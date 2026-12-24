@@ -38,6 +38,9 @@ public class BarWindow : Form {
     /// <summary>The keyboard was asked for and could not be had.</summary>
     public event Action? Unfocused;
 
+    /// <summary>The window the user was in is about to get the keyboard back, and comes to the front by that.</summary>
+    public event Action? Returning;
+
     /// <summary>It came on screen or went.</summary>
     public event Action? Toggled;
 
@@ -118,8 +121,13 @@ public class BarWindow : Form {
         if (on) {
             TakeKeyboard();
         } else if (GetForegroundWindow() == Handle) {
-            Native.Activate(foreground.Last);
+            Return();
         }
+    }
+
+    void Return() {
+        Returning?.Invoke();
+        Native.Activate(foreground.Last);
     }
 
     async void TakeKeyboard() {
@@ -143,7 +151,7 @@ public class BarWindow : Form {
     async void GiveBack() {
         await Task.Delay(80);
         if (typing || IsDisposed || GetForegroundWindow() != Handle) return;
-        Native.Activate(foreground.Last);
+        Return();
     }
 
     protected override void WndProc(ref Message m) {

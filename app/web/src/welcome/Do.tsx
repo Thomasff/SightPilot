@@ -25,29 +25,34 @@ export function Do() {
   const { phase, startedAt, outcome } = status.value;
   const over = phase === "idle" || phase === "done";
   const { at, before, know } = place.value;
-  const taught = !!before && over && startedAt !== before.startedAt;
+  const ended = !!before && over && startedAt !== before.startedAt;
+  // It may find nothing to teach, or fail; then the user decides what comes next.
+  const taught = ended && outcome === "ok" && since.value.some((i) => i.kind === "step" && i.text.startsWith("等"));
+  const onward = taught || (ended && outcome === "stopped");
   useEffect(() => {
-    if (!taught || at !== "task") return;
-    const timer = setTimeout(() => to({ at: "know" }), outcome === "ok" ? LEARNT_MS : 0);
+    if (!onward || at !== "task") return;
+    const timer = setTimeout(() => to({ at: "know" }), taught ? LEARNT_MS : 0);
     return () => clearTimeout(timer);
-  }, [taught]);
+  }, [onward]);
+  const teach = () => (to({ before: { startedAt } }), send({ type: "say", text: LESSON }));
 
   if (at === "start") return <Start />;
   return (
     <>
       {at === "know" ? <Know at={know} onGo={(know) => to({ know })} onDone={() => to({ at: "start" })} />
-        : taught && outcome === "ok" ? <Told key="learnt" lit h="就是这样" sub="想学别的软件，也可以这么说。" />
+        : taught ? <Told key="learnt" lit h="就是这样" sub="想学别的软件，也可以这么说。" />
+        : ended ? <Missed onLesson={teach} onNext={() => to({ at: "know" })} />
         : before ? <Told key="lesson" h="点我圈出来的地方" sub="你点了，我就圈下一处，不用告诉我。" />
-        : over ? <Offer onLesson={() => (to({ before: { startedAt } }), send({ type: "say", text: LESSON }))} onNext={() => to({ at: "know" })} />
+        : over ? <Offer onLesson={teach} onNext={() => to({ at: "know" })} />
         : <Going />}
       <Skip key="skip" onClick={() => go("off")} />
     </>
   );
 }
 
-function Told(p: { h: ComponentChildren; sub: ComponentChildren; lit?: boolean }) {
+function Told(p: { h: ComponentChildren; sub: ComponentChildren; lit?: boolean; look?: string }) {
   return (
-    <div class={`words ${p.lit ? "called" : ""}`}>
+    <div class={`words ${p.lit ? "called" : ""} ${p.look ?? ""}`}>
       <h1>{p.h}</h1>
       <p class="sub" role="status">{p.sub}</p>
     </div>
@@ -73,10 +78,10 @@ function Going() {
   if (touched && rested) return <Told key="touched" lit h="你一动，我就停手" sub="你停一会儿，我自己接着做。" />;
   if (changed.value) return <Told key="changed" lit h="听到了，按新的做" sub="不用从头说，也不用等我做完。" />;
   if (since.value.length === 0) return <Told key="begins" h="我开始做了" sub={task === EXAMPLE ? "先打开计算器。" : "你在旁边看着就行。"} />;
-  return (
-    <Told key="goes" h="不用等我做完" sub={mic.enabled ? `想改就直接说${number ? `“加到 ${number} 就行”` : "出来"}。`
-      : <>{hotkey.kind === "double" ? "双击" : "按"} <Keys text={keyText(hotkey)} />，改个主意试试。</>} />
-  );
+  const twice = hotkey.kind === "double";
+  return mic.enabled
+    ? <Told key="goes" look="now" h={<span>想改就直接说</span>} sub={`不用等我做完。${number ? `比如“加到 ${number} 就行”。` : ""}`} />
+    : <Told key="goes" look={`now ${twice ? "twice" : ""}`} h={<><span>{twice ? "双击" : "按"}</span> <Keys text={keyText(hotkey)} /> <span>改主意</span></>} sub="不用等我做完，现在就试试。" />;
 }
 
 /** The task is over: a step to be taught, or on to the rest. */
@@ -95,6 +100,20 @@ function Offer(p: { onLesson: () => void; onNext: () => void }) {
         <Button look="quiet" onClick={p.onNext}>下一步</Button>
       </div>
       {!failed && !changed.value && <p class="late now">刚才没来得及改主意？<Button onClick={again}>再做一遍</Button></p>}
+    </div>
+  );
+}
+
+/** The lesson ended without the user having had anything to click. */
+function Missed(p: { onLesson: () => void; onNext: () => void }) {
+  return (
+    <div class="words" key="missed">
+      <h1>刚才没教成</h1>
+      <p class="sub">可以再教一次，也可以接着往下看。</p>
+      <div class="choices">
+        <Button look="primary" onClick={p.onLesson}>再教一次</Button>
+        <Button look="quiet" onClick={p.onNext}>下一步</Button>
+      </div>
     </div>
   );
 }

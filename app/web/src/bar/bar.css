@@ -79,7 +79,6 @@ html:root[data-theme] { color-scheme: light; }
 .mic.recognizing.button { color: var(--accent); }
 .mic.off.button { color: var(--danger); }
 .mic.button:is(.listening, .hearing) { position: relative; isolation: isolate; overflow: hidden; background: var(--add-soft); color: var(--add-ink); }
-.mic-spot { --under: rgb(var(--bar-rgb)); }
 .mic.hearing.button { color: var(--flow-ink); }
 /* Whatever the button itself is doing, talking looks like this. */
 .mic.talking.button, .mic.talking.button:hover {

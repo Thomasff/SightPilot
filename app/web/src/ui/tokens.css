@@ -74,9 +74,8 @@
   --chart-2: #dd5f1f;
   --chart-rest: #7b818c;
 
-  /* Over the microphone while it hears someone, mixed with the bar. */
+  /* The hues that come over a microphone while it hears someone, see flow.css. */
   --flow-green: #1fb877;
-  --flow-deep: #12805a;
   --flow-sky: #1c9ad0;
   --flow-violet: #5a6be6;
 

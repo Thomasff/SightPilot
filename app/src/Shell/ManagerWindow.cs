@@ -14,7 +14,7 @@ public class ManagerWindow : Form {
 
     readonly ForegroundWatch foreground;
     readonly string file;
-    readonly System.Windows.Forms.Timer resized = new() { Interval = 800 };
+    readonly System.Windows.Forms.Timer resized = new() { Interval = 800 }, held = new() { Interval = 500 };
     bool quietly;
     JsonNode? page;       // for the page, once it says hello
     bool ready, dark, stage;
@@ -37,6 +37,10 @@ public class ManagerWindow : Form {
         Page = new(host, "manager.html", dark ? Color.FromArgb(0x1b, 0x1c, 0x1f) : Color.FromArgb(0xf6, 0xf7, 0xf8));
         Controls.Add(Page);
         resized.Tick += (_, _) => Save();
+        held.Tick += (_, _) => {
+            held.Stop();
+            OnTop(Handle, false);
+        };
         Resize += (_, _) => {
             if (!Visible) return;
             resized.Stop();
@@ -72,6 +76,14 @@ public class ManagerWindow : Form {
         StepAside(false);
         Raise(Handle);
         if (!quiet) Native.Activate(Handle);
+    }
+
+    /// <summary>Stays in front while another window is given the keyboard. That one comes to the front by it, only when it
+    /// gets to it, so raising this one afterwards may be too early.</summary>
+    public void HoldFront() {
+        OnTop(Handle, true);
+        held.Stop();
+        held.Start();
     }
 
     /// <summary>The page is listening now, or again.</summary>

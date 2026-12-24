@@ -115,9 +115,12 @@ public static class Native {
 
     /// <summary>In front of the other windows, once, without activating it.</summary>
     public static void Raise(IntPtr h) {
-        SetWindowPos(h, Topmost, 0, 0, 0, 0, SWP_NOACTIVATE | SWP_NOMOVE | SWP_NOSIZE);
-        SetWindowPos(h, NotTopmost, 0, 0, 0, 0, SWP_NOACTIVATE | SWP_NOMOVE | SWP_NOSIZE);
+        OnTop(h, true);
+        OnTop(h, false);
     }
+
+    /// <summary>Always in front of the other windows, or from now on only until one of them comes there.</summary>
+    public static void OnTop(IntPtr h, bool on) => SetWindowPos(h, on ? Topmost : NotTopmost, 0, 0, 0, 0, SWP_NOACTIVATE | SWP_NOMOVE | SWP_NOSIZE);
 
     /// <param name="quiet">Without activating it.</param>
     public static void Unminimize(IntPtr h, bool quiet) => ShowWindow(h, quiet ? 4 : 9);   // SW_SHOWNOACTIVATE, SW_RESTORE

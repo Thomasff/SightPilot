@@ -47,9 +47,10 @@
   .ball.mic::before { opacity: 0.28; }
   .ball.on .orb b { background: var(--add-soft); }
   .ball.on::before { opacity: 0.55; }
-  .orb .flow { --under: var(--stage); z-index: auto; }
-  .orb .flow i { filter: blur(12px); }
+  .orb .flow { z-index: auto; }
+  .orb .flow i { filter: blur(7px); }
   .ball.on .glow { background: conic-gradient(var(--flow-green), var(--flow-sky), var(--flow-violet), var(--flow-sky), var(--flow-green)); }
+  .ball.on.hearing .glow { opacity: 0.35; transition-duration: 1s; }
   .ball.on:is(.hearing, .talking) .face svg + svg { color: var(--flow-ink); }
   .face { position: absolute; inset: 0; border: 0; border-radius: 50%; background: none; cursor: pointer; animation: show 0.6s ease-out; }
   .face:hover { background: rgb(255 255 255 / 0.1); }
@@ -76,6 +77,13 @@
   .words > .next.quiet { color: var(--ink-2); animation-delay: 1.4s; }
   .note { margin: var(--gap-3) 0 0; font-size: var(--text-m); color: var(--ink-3); }
   .words > .note { animation-delay: 0.4s; }
+  /* Now is the time for it: light keeps passing over the words, and the key hops as it is pressed. Not one background for
+     all of the line: it would show through the moving key in the wrong place. */
+  .now h1 span {
+    color: transparent; background: linear-gradient(105deg, var(--ink) 38%, var(--flow-sky) 45%, var(--gleam) 50%, var(--flow-violet) 55%, var(--ink) 62%) 100% / 300% no-repeat; background-clip: text;
+    animation: gleam 0.8s linear infinite;
+  }
+  .now kbd ~ span { animation-delay: 0.3s; }
   .quote { overflow-wrap: anywhere; text-wrap: balance; }
   .quote.long { font-size: var(--text-title-s); }
   .skip { flex: none; margin-top: auto; border-radius: var(--round-full); color: var(--ink-2); font-family: var(--font); animation: show var(--slow) calc(var(--from) + 1.4s) ease-out both; }
@@ -159,12 +167,17 @@
   }
 }
 
+.stage { --gleam: #a5dcff; }
+:root[data-theme="dark"] .stage { --gleam: #ffffff; }
+
 /* The key shows how it is pressed, and the light answers. */
 .stage .press kbd { animation: 3.9s calc(var(--from) + 1.6s) ease-out infinite; }
 .stage .twice kbd { animation-name: tap-twice; }
 .stage .once kbd { animation-name: tap; }
 .stage .hold kbd { animation: tap-hold 4.8s 1.4s ease-out infinite; }
 .stage .hold.down kbd { animation: none; transform: translateY(3px); box-shadow: var(--key-down); }
+.stage .now kbd { animation: hop 1.2s ease-out infinite; }
+.stage .now.twice kbd { animation-name: hop-twice; }
 .stage:has(.press) .halo { animation: halo 3.9s calc(var(--from) + 1.6s) ease-out infinite; }
 .stage:has(.called) .halo { animation: halo-once 2.4s ease-out; }
 
@@ -215,6 +228,11 @@
 }
 @keyframes tap { 0%, 5.5% { transform: none; } 1.5%, 3% { transform: translateY(3px); box-shadow: var(--key-down); } }
 @keyframes tap-twice { 0%, 5%, 7%, 12% { transform: none; } 1.5%, 3%, 8.5%, 10% { transform: translateY(3px); box-shadow: var(--key-down); } }
+@keyframes hop { 0%, 34%, 100% { transform: none; } 8% { transform: translateY(3px) scale(1.04, 0.92); box-shadow: var(--key-down); } 20% { transform: translateY(-9px); } }
+@keyframes hop-twice {
+  0%, 52%, 100% { transform: none; } 7%, 28% { transform: translateY(3px) scale(1.04, 0.92); box-shadow: var(--key-down); } 17% { transform: translateY(-7px); } 40% { transform: translateY(-11px); }
+}
+@keyframes gleam { 65%, 100% { background-position: 0; } }
 @keyframes tap-hold { 0%, 42% { transform: none; } 3%, 38% { transform: translateY(3px); box-shadow: var(--key-down); } }
 @keyframes halo { 0%, 7% { opacity: 0; transform: scale(0.8); } 18% { opacity: 0.9; } 62%, 100% { opacity: 0; transform: scale(1.7) rotate(50deg); } }
 @keyframes halo-once { from { opacity: 0; transform: scale(0.8); } 20% { opacity: 0.9; } to { opacity: 0; transform: scale(1.7) rotate(50deg); } }
@@ -222,5 +240,5 @@
 @media (prefers-reduced-motion: reduce) {
   .stage:has(.greeted) { --from: 0s; }
   .stage .hello { display: none; }
-  .stage .ball, .stage .glow, .stage .orb i, .stage .words > *, .stage .sub span, .stage kbd, .stage .halo, .stage .know * { animation: none !important; }
+  .stage .ball, .stage .glow, .stage .orb i, .stage .words > *, .stage .sub span, .stage kbd, .stage .now span, .stage .halo, .stage .know * { animation: none !important; }
 }

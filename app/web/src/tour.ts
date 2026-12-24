@@ -7,7 +7,8 @@ import type { Settings } from "./protocol";
 // manager's window (welcome/), which stays beside the task. Here is what both know of it.
 
 export const EXAMPLE = "用计算器从 1 加到 30，点按钮一个一个加";
-export const LESSON = "教我把计算器换成科学型，圈出来让我自己点";
+/** Something is left to do whichever way the calculator is: it keeps what the last lesson made of it. */
+export const LESSON = "教我把计算器换成另一种类型，圈出来让我自己点";
 
 export const tour = computed(() => settings.value?.tour ?? "off");
 

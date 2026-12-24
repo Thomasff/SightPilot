@@ -64,6 +64,12 @@ public class Desk : ApplicationContext {
         };
         bar.Moved += to => Send(new() { ["type"] = "settings.set", ["patch"] = new JsonObject { ["bar"] = new JsonObject { ["position"] = to } } });
         bar.Unfocused += () => bar.Page.Send(new() { ["type"] = "host.unfocused" });
+        bar.Returning += () => {
+            // The first steps are what the user looks at, whatever they were in before.
+            if (!touring || !manager.Covers || doing && !manager.KeepClear(foreground.Last)) return;
+            manager.HoldFront();
+            Native.OnTop(bar.Handle, true);   // before it as ever
+        };
         bar.Toggled += WatchPresses;
         menus.Toggled += WatchPresses;
         bar.SystemChanged += () => {
