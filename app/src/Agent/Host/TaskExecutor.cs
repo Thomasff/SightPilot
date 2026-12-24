@@ -27,7 +27,7 @@ public abstract class TaskExecutor : Executor {
     public virtual IReadOnlyList<Rect>? Spot(JsonObject m) => null;
 
     public virtual Tools? Tools => null;
-    public virtual Crew? Crew => null;
+    public virtual Crew? Crew { get => null; set { } }
     /// <summary>The user's rules as told to the reviewer of commands.</summary>
     public virtual string RulesTold() => "";
     /// <summary>Ends the program that recognizes text; waits for what is being read. Off the loop.</summary>
