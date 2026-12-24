@@ -8,7 +8,7 @@ from test_vision import FakeDesk, FakeOverlay, FakeReader, O
 from PIL import Image
 import until as U
 
-FAST = dict(STILL_S=0.12, POLL_S=0.01, IDLE_S=0.01, RESTLESS_S=0.4, TREE_S=0.02, ASK_GAP_S=0.05, ASK_GAP_MAX_S=0.2,
+FAST = dict(STILL_S=0.12, ASK_STILL_S=0.12, POLL_S=0.01, IDLE_S=0.01, RESTLESS_S=0.4, TREE_S=0.02, ASK_GAP_S=0.05, ASK_GAP_MAX_S=0.2,
             ASK_MOVING_S=0.15, STALL_S=0.2, APPEAR_S=0.05)
 SIZE = (800, 600)
 BLUE, RED = (0, 0, 255), (255, 0, 0)
@@ -81,6 +81,20 @@ class Until(unittest.TestCase):
         self.assertGreater(self.took, 0.32)   # 0.12 after the last of them
         self.assertIn("附图 2（窗口，现在的样子），和图 1 比", note)   # picture 1 is how it was: not sent again
         self.assertIn("图 2 上", note)
+
+    def test_it_is_told_as_a_change_begins_and_goes_back(self):
+        seen, white = [], (255, 255, 255)
+        self.e.noticed = seen.append
+        self.assertEqual(self.wait((0.05, self.dot()), (0.1, self.dot(color=white)), (0.2, self.dot(300)), until="change")[2], "met")
+        self.assertEqual(seen, [True, False, True])
+
+    def test_text_is_read_only_where_the_view_tells_little(self):
+        for sparse in (True, False):
+            r = self.e.reader = FakeReader([dict(text="科学", box=[0, 0, 50, 10])])
+            self.e.sparse = sparse
+            _, note, end = self.wait((0.05, self.dot(100 if sparse else 300)), until="change")
+            self.assertEqual((end, bool(r.sizes), "文字：科学" in note), ("met", sparse, sparse))
+            self.assertIn("画面：变了约", note)
 
     def test_a_change_since_the_model_last_looked_counts(self):
         self.e._look()

@@ -781,6 +781,9 @@ class Host:
             self.patch(action=wording(e["act"]))
         elif kind == "watching":
             self.patch(action=wording(e["act"]), waiting="agent" in e["act"] or None)
+            self.waited = self.status.get("action")
+        elif kind == "noticed":
+            self.patch(action="看到变化了，等它停下来" if e["on"] else self.waited)
         elif kind == "mail":
             self.patch(outcome=None, endedAt=None, **(dict(phase="working") if self.status["phase"] == "done" else {}))
         elif kind == "onset":
@@ -797,7 +800,7 @@ class Host:
             self.step(e["ok"])
         elif kind == "watched":
             ok = e["end"] in ("met", "already", "moving")
-            self.step(ok)
+            self.step(ok, self.waited)
             self.patch(waiting=None, action="等到了，在想下一步" if ok else "在想下一步")   # it would look stuck otherwise
         elif kind == "mark":
             self.pending = (e.get("text") or "", len(self.ex.marks))
@@ -950,9 +953,9 @@ class Host:
         if change:
             self.patch(**change)
 
-    def step(self, ok):
+    def step(self, ok, text=None):
         d = self.ex.d.hwnd
-        self.item(kind="step", text=self.status.get("action") or "", ok=ok, **(dict(app=self.ex.app(d)) if d else {}))
+        self.item(kind="step", text=text or self.status.get("action") or "", ok=ok, **(dict(app=self.ex.app(d)) if d else {}))
 
     def flush(self, question=False):
         """What the assistant said last: a question once the task turns out to wait for the answer, else a reply."""

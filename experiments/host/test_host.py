@@ -496,6 +496,19 @@ class HostTest(unittest.TestCase):
             self.assertEqual(list(dict.fromkeys(actions[actions.index(wait):]))[:3], [wait, text, "点击“A”"])
             self.assertIn(("step", wait), self.items())
 
+    def test_a_change_seen_is_told_before_it_is_over(self):
+        async def wait_until(ex, a, stopped):
+            for on in (True, False, True):
+                ex.noticed(on)
+            return True, "说明", "met"
+        with mock.patch.object(Ex, "wait_until", wait_until, create=True):
+            self.play(Script(slow(dict(do="wait", until="change")), (slow(click("A")), 0.2), DONE), (0, self.SAY))
+        actions = [m["status"].get("action") for m in self.sent if m["type"] == "status"]
+        wait, seen = next(a for a in actions if a and a.endswith("画面变化")), "看到变化了，等它停下来"
+        told = [a for i, a in enumerate(actions) if i == 0 or a != actions[i-1]]
+        self.assertEqual(told[told.index(wait):][:5], [wait, seen, wait, seen, "等到了，在想下一步"])
+        self.assertIn(("step", wait), self.items())
+
     def test_takeover_with_changes_waits_for_resume(self):
         def touch():
             self.desk.ex[0].extra = "用户改了"

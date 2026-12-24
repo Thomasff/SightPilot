@@ -107,7 +107,7 @@ UNTIL_DOC = """
 {"do":"wait","until":"change","max":600} 等画面变了并停住，等用户或对方走一步用它就够。和你上次看到的画面比，所以你看完之后马上发生的变化也算。进度条、计时这类中途一直在变的不要用它，每变一下都会叫醒你，用下面两种
 {"do":"wait","until":"text","text":"安装完成","max":600} 等这段文字出现；"until":"gone" 是等它消失。只写你有把握的短字词。结局不止一种时 text 写成列表，出现任一个就叫你，如等安装写 ["完成","失败","错误"]，别只等成功那一种
 {"do":"wait","until":"ask","ask":"轮到黑方走了吗","max":600} 画面变了就另请一个模型看之前和现在两张图回答，“是”才叫你。它不知道任务，问题要单看图就能答是或否。每问一次都花用量，前两种能判断就不用它
-都可以加 "img":2,"box":[x1,y1,x2,y2] 只盯图 2 上的这块区域，避开时钟、广告、动画；要把可能变的地方都框进去，不写就盯整个窗口。"still":3 是停住多少秒才算变完（默认 1），中途会停顿的动画写长些。max 是最多等的秒数（默认 300，最多 1800）
+都可以加 "img":2,"box":[x1,y1,x2,y2] 只盯图 2 上的这块区域，避开时钟、广告、动画；要把可能变的地方都框进去，不写就盯整个窗口。"still":3 是停住多少秒才算变完（默认 0.5，ask 是 1），中途会停顿的动画写长些。max 是最多等的秒数（默认 300，最多 1800）
 - 要单独用，不放进动作列表：先做完你的动作，看到结果再等。对方可能已经回应了，先看结果里的画面。
 - 等的时候用户可以随便用电脑，不算接管。用户没说要等、也没有要等的事，就不要等。
 - 等到以后由慢层接着做；计划照旧时可以只写下一个动作。
@@ -572,6 +572,7 @@ class DeskEx:
         # box -> number. Waits compare against it. None when it was acted on since without looking at its pixels.
         self.eyed = None
         self.guard = None       # the box the last wait watched, see drifted()
+        self.noticed = None     # called as a wait for a change sees one begin (True), or go back to how it was (False)
         self.peeked, self.peeking = None, None   # the window during a takeover: (hwnd, frame, rect); the task taking it
         self.touches_seen = 0
         self.touch_shots = {}   # what a click of the user's was on, not read yet: text it stands as -> (kind, picture, x, y)
@@ -1046,7 +1047,7 @@ class DeskEx:
                 part = self.place(box, w["rect"], w.get("on"))
                 if (box[2]-box[0])*(box[3]-box[1]) > READ_AREA:
                     part += "，范围大，文字没读"
-                elif said := self.words_in(w["frame"].crop(box)):
+                elif w.get("read", True) and (said := self.words_in(w["frame"].crop(box))):
                     part += f"，文字：{said}"
                 parts.append(part)
             more = f"；另有 {len(found)-pixels.REGIONS} 处小变化" if len(found) > pixels.REGIONS else ""
@@ -1618,7 +1619,8 @@ class DeskEx:
         merged.paste(img.crop(w.area), w.area[:2])
         self.eyed = dict(hwnd=self.d.hwnd, frame=(merged, rect), shown={w.area: n})
         if compare:
-            told = dict(before=pixels.gray(old), last=pixels.gray(merged), frame=merged, rect=rect, moving=None, on=n)
+            # The view tells the text where there is one, and the picture comes along: starting the reader takes 1.5 s.
+            told = dict(before=pixels.gray(old), last=pixels.gray(merged), frame=merged, rect=rect, moving=None, on=n, read=self.sparse)
             note += await asyncio.to_thread(self._changes, told)
         return note
 

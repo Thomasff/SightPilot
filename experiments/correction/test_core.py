@@ -584,6 +584,15 @@ class Watching(unittest.TestCase):
         self.assertIn("等待结束（等到了）", m.requests[1][-1]["content"])
         self.assertIn("same_plan", kinds(s))
 
+    def test_what_stood_still_is_not_waited_for_again(self):
+        for until, more in ((dict(until="change"), False), (dict(until="text", text="完成"), True)):
+            m = Model((slow(dict(self.WAIT, **until)), 0), self.DONE)
+            s = Session("下棋", WaitEx(), m, idle_s=0.01)
+            drive(s)
+            over = next(i for i, e in enumerate(s.log) if e["kind"] == "watched")
+            call = next(e for e in s.log[over:] if e["kind"] == "call")
+            self.assertEqual(call["t"]-s.log[over]["t"] >= core.FIRST_MS, more, until)
+
     def test_the_users_hands_are_their_own_and_told_afterwards(self):
         ex = WaitEx(waits=0.3)
         s, m, status = self.go(ex, (slow(click("A")), 0), self.DONE, timed=[(0.1, lambda s: s.grab("单击“e4”"))])
@@ -592,22 +601,22 @@ class Watching(unittest.TestCase):
         self.assertIn("等的时候用户操作过：单击“e4”", m.requests[1][-2]["content"])
 
     def test_it_acts_only_once_the_users_hands_rest(self):
-        ex = WaitEx(waits=0.1)   # reported at 0.1 s, settled at 0.4 s, answered at 0.6 s; touched at 0.55 s
-        s, _, status = self.go(ex, (slow(click("A")), 0.2), self.DONE, timed=[(0.55, lambda s: s.grab("打字"))])
+        ex = WaitEx(waits=0.1)   # reported at 0.1 s, answered at 0.6 s; touched at 0.55 s
+        s, _, status = self.go(ex, (slow(click("A")), 0.5), self.DONE, timed=[(0.55, lambda s: s.grab("打字"))])
         self.assertEqual((status, ex.done), ("done", ["A"]))
         self.assertIn("yielding", kinds(s))
         self.assertGreater(next(e["t"] for e in s.log if e["kind"] == "act"), 800)
 
     def test_what_the_user_changed_after_the_report_is_looked_at_again(self):
         ex = WaitEx(waits=0.1, drift=True)
-        s, m, status = self.go(ex, (slow(click("A")), 0.3), (slow(click("B")), 0), self.DONE,
+        s, m, status = self.go(ex, (slow(click("A")), 0.6), (slow(click("B")), 0), self.DONE,
                                timed=[(0.6, lambda s: s.grab("单击“悔棋”"))])
         self.assertEqual((status, ex.done), ("done", ["B"]))
         self.assertIn("用户又操作了：单击“悔棋”", m.requests[2][-2]["content"])
 
     def test_once_it_acts_again_a_touch_is_a_takeover(self):
         s, _, _ = self.go(WaitEx(waits=0.05), (slow(click("A")), 0), ('{"do":"done"}', 0.5),
-                          timed=[(0.9, lambda s: s.grab("单击“B”"))])
+                          timed=[(0.6, lambda s: s.grab("单击“B”"))])
         self.assertIn("grab", kinds(s))
 
     def test_speech_and_stop_cut_it(self):

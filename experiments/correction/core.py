@@ -1405,6 +1405,7 @@ class Session:
             ok, note, end = False, "这里只能等固定秒数", None
         else:
             self.emit("watching", act=a)
+            self.ex.noticed = lambda on: self.emit("noticed", on=on)
             self.summarize(SUM_TOKENS)
             self.shared = "agent" if "agent" in a or self.shared == "agent" else "view" if "run" in a else "pixels"
             self.touches = []
@@ -1420,7 +1421,8 @@ class Session:
         else:
             what = "没等到"
         await self.tell(f"{'已执行' if ok else '未执行'} {said}：{note}"
-                        + (f"\n等的时候用户操作过{touch_summary(touches)}" if touches else ""))
+                        + (f"\n等的时候用户操作过{touch_summary(touches)}" if touches else ""),
+                        still=end == "met" and a.get("until") == "change")
         self.told = time.monotonic()
         if ok and end != "stopped":
             self.fails, self.looks = 0, 0
@@ -1459,9 +1461,10 @@ class Session:
             await asyncio.sleep(POLL_MS/1000)
         return self.status is None and (self.version == v or not words)
 
-    async def tell(self, said):
-        """Write the result of what was just done, with the settled view and any pictures, into the trunk."""
-        view = await self.settle()
+    async def tell(self, said, still=False):
+        """Write the result of what was just done, with the settled view and any pictures, into the trunk. still: the
+        screen is known to have come to rest."""
+        view = await self.settle(still)
         text = f"{said}\n当前界面：{self.screen(view)}"
         # An executor that sees pixels may attach screenshots (data URIs, one or a list) to the result; they stay in the
         # trunk.
@@ -1512,13 +1515,15 @@ class Session:
             self.emit("done", layer="act")
             await self.rest("proposed")
 
-    async def settle(self):
+    async def settle(self, still=False):
         """Wait until the view stays unchanged for SETTLE_MS, or FIRST_MS while nothing changed (capped); an utterance
         cuts the wait short. An executor that sees pixels also tells whether they moved since its last look (motion()),
         for windows the view says little of."""
         start = last = time.monotonic()
         changed = False
         prev = await self.ex.view()
+        if still:
+            return prev
         while 1000*(time.monotonic()-start) < SETTLE_CAP_MS and not self.inbox:
             await asyncio.sleep(POLL_MS/1000)
             cur = await self.ex.view()

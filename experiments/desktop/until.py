@@ -14,7 +14,8 @@ import pixels
 
 KINDS = {"change", "text", "gone", "ask"}
 MAX_S, DEFAULT_S = 1800, 300
-STILL_S = 1.0        # unchanged this long: the change is over; the model may ask for longer
+STILL_S = 0.5        # unchanged this long: the change is over; the model may ask for longer
+ASK_STILL_S = 1.0    # the same before a question: one asked too early costs a call and ASK_GAP_S
 MAX_STILL_S = 30
 POLL_S, IDLE_S = 0.25, 0.5   # between frames, just after a change and otherwise; a frame itself takes 65-95 ms
 RESTLESS_S = 10.0    # changed but never still for this long: tell the model rather than wait on (a looping animation)
@@ -98,7 +99,8 @@ class Watch:
         self.size = before[0].size
         self.before = before[0].crop(area)
         self.base = pixels.gray(self.before)
-        self.kind, self.still = a["until"], a.get("still") or STILL_S
+        self.kind = a["until"]
+        self.still = a.get("still") or (ASK_STILL_S if self.kind == "ask" else STILL_S)
         self.frame = None      # the latest (image, rect)
         self.basis = ""        # what the judge saw
         self.found = []        # which of the texts came
@@ -158,7 +160,10 @@ class Watch:
             await asyncio.sleep(POLL_S if time.monotonic()-self.moved < 2 else IDLE_S)
 
     async def change(self, g, now):
-        if not differ(self.base, g) or holding():   # as it was (a highlight under the passing pointer), or half done
+        seen = differ(self.base, g) and not holding()   # else as it was (a highlight under the passing pointer), or half done
+        if seen != (self.since is not None) and self.ex.noticed:
+            self.ex.noticed(seen)
+        if not seen:
             self.since = None
             return None
         self.since = self.since or now
