@@ -142,7 +142,7 @@ class Trial:
             if test():
                 return True
             if self.p.poll() is not None:
-                raise SystemExit("the host ended by itself, see stderr.txt")
+                raise SystemExit(f"the host ended by itself with {self.p.returncode:#x}, see stderr.txt")
             time.sleep(0.03)
         return False
 
