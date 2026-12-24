@@ -11,6 +11,7 @@ public static class KnownApps {
         ("explorer", "文件资源管理器", "文件资源管理器"), ("notepad", "记事本", "记事本"), ("mspaint", "画图", "画图"),
         ("windowsterminal", "终端", "终端"), ("weixin", "微信", "微信"), ("wxwork", "企业微信", "企业微信"),
         ("qq", "QQ", "QQ"), ("dingtalk", "钉钉", "钉钉"), ("feishu", "飞书", "飞书"),
+        ("calculatorapp", "计算器", "计算器"), ("systemsettings", "设置", "设置"),
     ];
 
     public static string NameOf(string id) => All.FirstOrDefault(a => a.Id == id).Name ?? id;

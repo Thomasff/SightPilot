@@ -6,6 +6,7 @@ import sys
 import tempfile
 import types
 import unittest
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import office as O  # noqa: E402
@@ -246,6 +247,32 @@ class Memory(Base):
             if state:
                 self.write(O.STATE_FILE, state)
             self.assertEqual(self.review(self.make(tools=True)), ["经验写入 " + SHIPPED])
+
+
+class StoreApps(unittest.TestCase):
+    """Every store app shows in a window of the same process, which is not the app's own."""
+    def setUp(self):
+        self.running = {1: "applicationframehost", 2: "applicationframehost", 3: "systemsettings", 4: "calculatorapp", 5: "excel"}
+        self.within, self.apart = {1: 3, 2: 4}, {}
+        for name, fake in (("process", self.running.get), ("inside", self.within.get), ("detached", self.apart.get)):
+            p = mock.patch.object(O.desk, name, fake)
+            p.start()
+            self.addCleanup(p.stop)
+
+    def test_each_goes_by_its_own_name(self):
+        self.assertEqual([O.desk.exe_of(h) for h in (1, 2, 5)], ["systemsettings", "calculatorapp", "excel"])
+
+    def test_minimized_or_just_started_its_window_is_not_inside_yet(self):
+        self.within.clear()
+        self.apart[2] = 4
+        self.assertEqual(O.desk.exe_of(2), "calculatorapp")
+
+    def test_the_shared_name_is_never_given(self):
+        self.within.clear()
+        self.assertEqual(O.desk.exe_of(1), "")
+
+    def test_names_people_use(self):
+        self.assertEqual((O.APP_EXE["计算器"], O.APP_EXE["设置"]), ("calculatorapp", "systemsettings"))
 
 
 if __name__ == "__main__":

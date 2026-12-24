@@ -214,7 +214,8 @@ OWN = "-自记"   # what the model learns about a memory that came with the app 
 # Process names of apps that rules call something else (KnownApps.cs).
 APP_EXE = {"word": "winword", "powerpoint": "powerpnt", "vs code": "code", "visual studio code": "code",
            "visual studio": "devenv", "edge": "msedge", "文件资源管理器": "explorer", "记事本": "notepad", "画图": "mspaint",
-           "终端": "windowsterminal", "微信": "weixin", "企业微信": "wxwork", "钉钉": "dingtalk", "飞书": "feishu"}
+           "终端": "windowsterminal", "微信": "weixin", "企业微信": "wxwork", "钉钉": "dingtalk", "飞书": "feishu",
+           "计算器": "calculatorapp", "设置": "systemsettings"}
 VIEW_CHARS = 9000
 LAMP = real.ROOT/".lab/env/desktop/Lamp.exe"
 MARK = real.ROOT/".lab/env/desktop/Mark.exe"

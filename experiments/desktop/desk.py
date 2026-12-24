@@ -30,6 +30,9 @@ _u32.GetDC.restype, _u32.GetDC.argtypes = ctypes.c_void_p, [ctypes.c_void_p]
 _u32.ReleaseDC.argtypes = [ctypes.c_void_p, ctypes.c_void_p]
 _u32.MonitorFromWindow.restype, _u32.MonitorFromWindow.argtypes = ctypes.c_void_p, [wintypes.HWND, wintypes.DWORD]
 _u32.PrintWindow.argtypes = [wintypes.HWND, ctypes.c_void_p, ctypes.c_uint]
+_u32.FindWindowExW.restype, _u32.FindWindowExW.argtypes = wintypes.HWND, [wintypes.HWND, wintypes.HWND, wintypes.LPCWSTR, wintypes.LPCWSTR]
+_u32.FindWindowW.restype, _u32.FindWindowW.argtypes = wintypes.HWND, [wintypes.LPCWSTR, wintypes.LPCWSTR]
+STORE_FRAME, STORE_WINDOW = "applicationframehost", "Windows.UI.Core.CoreWindow"
 
 P = dict(name=UIA.UIA_NamePropertyId, type=UIA.UIA_LocalizedControlTypePropertyId,
          ctype=UIA.UIA_ControlTypePropertyId, enabled=UIA.UIA_IsEnabledPropertyId,
@@ -807,7 +810,27 @@ def pid_of(hwnd):
 
 
 def exe_of(hwnd):
-    """Lower-case executable name of the window's process without .exe, e.g. "excel"; "" if it cannot be read."""
+    """Lower-case executable name of the window's process without .exe, e.g. "excel"; "" if it cannot be read.
+    Store apps all show in windows of one process: theirs is the one of the window inside."""
+    name = process(hwnd)
+    if name != STORE_FRAME:
+        return name
+    own = inside(hwnd) or detached(hwnd)
+    return process(own) if own else ""
+
+
+def inside(frame):
+    return _u32.FindWindowExW(frame, None, STORE_WINDOW, None)
+
+
+def detached(frame):
+    """A store app's own window while it is not in its frame: minimized, suspended or just started."""
+    buf = ctypes.create_unicode_buffer(512)
+    user32.GetWindowTextW(frame, buf, 512)
+    return _u32.FindWindowW(STORE_WINDOW, buf.value) if buf.value else None
+
+
+def process(hwnd):
     k32 = ctypes.WinDLL("kernel32")
     k32.OpenProcess.restype = ctypes.c_void_p
     h = k32.OpenProcess(0x1000, False, pid_of(hwnd))   # PROCESS_QUERY_LIMITED_INFORMATION
