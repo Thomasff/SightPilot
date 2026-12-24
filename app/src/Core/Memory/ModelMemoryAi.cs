@@ -31,8 +31,8 @@ public class ModelMemoryAi(Func<ModelAt?> model, Action<JsonObject> note) : IMem
         - 不超过 1000 字。
         """;
 
-    sealed class Talk {
-        public JsonArray Messages { get; set; } = [Message("system", IMemoryAi.Instructions)];
+    sealed class Talk(string page) {
+        public JsonArray Messages { get; set; } = [Message("system", IMemoryAi.Instructions(page))];
         /// <summary>The user's words, each with the place of its message; -1 once that gave way to a summary.</summary>
         public List<(int At, string Said)> Words { get; set; } = [];
         /// <summary>Being written, and the place of the first message that stays.</summary>
@@ -53,7 +53,7 @@ public class ModelMemoryAi(Func<ModelAt?> model, Action<JsonObject> note) : IMem
         // An answer still being stopped keeps the old one to itself.
         if (!talks.TryGetValue(turn.Page, out var talk) || fresh) {
             talk?.Gone.Cancel();
-            talks[turn.Page] = talk = new();
+            talks[turn.Page] = talk = new(turn.Page);
         }
         TakeSummary(talk, turn.Now);
         Hear(talk, turn.Messages);

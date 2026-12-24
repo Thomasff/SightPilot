@@ -116,7 +116,7 @@ public partial class MemoryService {
         var text = new StringBuilder($"# {PageName(page)}（{page}）\n");
         if (page == "proposals") {
             foreach (var p in ProposalFiles().Select(ReadProposal))
-                text.Append($"- {p.Kind}，来源：{p.Why}\n{Indent(p.Text)}\n");
+                text.Append($"- {p.Kind}，要记到：{(p.Path is null ? "（写得不完整，没法直接记下）" : $"{PageName(PageOf(p.Path))}（{PageOf(p.Path)}）")}，来源：{p.Why}\n{Indent(p.Text)}\n");
             return text.Append("这里的内容由用户自己选记或不记，你不能处理，可以帮用户判断。\n").ToString();
         }
         var bad = new List<string>();
