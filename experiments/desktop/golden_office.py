@@ -119,10 +119,21 @@ EXES = ["excel", "weixin", "chrome", "msedge", "notepad", "windowsterminal", "ou
 TITLES = ["预算.xlsx - Excel", "微信", "Inbox - Gmail - Google Chrome", "mail", "mailbox", "my mail 2", "e_mail", "邮箱", "TEAMS", "WhatſApp", "无标题", "Windows PowerShell", "", "飞书 - 文档", "SLACK | general"]
 
 
+BETWEEN = [" ", "  ", "\u3000", "\u200b", "\u00ad", "\u202e", "\ufeff", "\n", "\r\n", "\xa0", "\x1c", "\x85", "\u2028", "\u180e", "\u2060", "\u2065", "\t"]
+
+
+def word(r):
+    """Now and then with something between its letters."""
+    w = r.choice(WORDS)
+    if r.random() < 0.3:
+        w = "".join(c + (r.choice(BETWEEN) if r.random() < 0.4 else "") for c in r.choice(["", w]) or r.choice(BETWEEN))
+    return w
+
+
 def user_rule(r):
     x = dict(what=r.choice(["不许发送", "不许保存", "先问"]))
     if r.random() < 0.7:
-        x["names"] = r.sample(WORDS, r.randint(0, 2)) if r.random() < 0.8 else None
+        x["names"] = [word(r) for _ in range(r.randint(0, 2))] if r.random() < 0.8 else None
     if r.random() < 0.5:
         x["keys"] = r.sample(KEYS, r.randint(0, 2))
     if r.random() < 0.4:
@@ -144,7 +155,7 @@ def executor(title="", exe="", popup=False, **more):
 def gates(r):
     out = []
     for _ in range(9000):
-        q = dict(title=r.choice(TITLES), exe=r.choice(EXES), popup=r.random() < 0.3, node=r.random() < 0.6, names=r.choices(WORDS, k=r.randint(0, 3)),
+        q = dict(title=r.choice(TITLES), exe=r.choice(EXES), popup=r.random() < 0.3, node=r.random() < 0.6, names=[word(r) for _ in range(r.randint(0, 3))],
                  keys=r.choices(KEYS, k=r.choice([0, 0, 1, 2])), rules=[user_rule(r) for _ in range(r.choice([0, 0, 1, 2]))],
                  off=[x["id"] for x in O.DEFAULT_RULES if r.random() < 0.15])
         ex = executor(q["title"], q["exe"], q["popup"])
