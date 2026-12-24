@@ -515,7 +515,7 @@ class HostTest(unittest.TestCase):
         self.assertEqual(self.desk.ex[1].clicks, ["B"])
 
     def test_draft_pauses_and_sending_goes_on(self):
-        self.play(Script(slow(click("A")), slow(click("B")), DONE), (0, self.SAY), (0.05, dict(type="input", focused=True, text=False)),
+        self.play(Script((slow(click("A")), 0.5), slow(click("B")), DONE), (0, self.SAY), (0.25, dict(type="input", focused=True, text=False)),
                   (0.8, dict(type="input", focused=False, text=True)), (1.2, dict(type="say", text="改成 B")))
         paused = [m["status"]["pause"]["why"] for m in self.sent if m["type"] == "status" and m["status"].get("pause")]
         self.assertEqual(set(paused), {"typing"})
