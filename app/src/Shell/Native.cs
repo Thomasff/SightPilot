@@ -46,6 +46,7 @@ public static class Native {
     [DllImport("gdi32.dll")] static extern bool DeleteObject(IntPtr h);
     [DllImport("gdi32.dll")] static extern IntPtr CreateRectRgn(int l, int t, int r, int b);
     [DllImport("dwmapi.dll")] static extern int DwmSetWindowAttribute(IntPtr h, int attribute, ref int value, int size);
+    [DllImport("dwmapi.dll")] static extern int DwmGetWindowAttribute(IntPtr h, int attribute, out Side value, int size);
     [DllImport("dwmapi.dll")] static extern int DwmEnableBlurBehindWindow(IntPtr h, ref BlurBehind b);
     [DllImport("dwmapi.dll")] public static extern int DwmFlush();
     struct BlurBehind { public uint Flags; public int Enable; public IntPtr Region; public int Maximized; }
@@ -107,6 +108,10 @@ public static class Native {
     /// <summary>Leaves only a part of the window: the rest is neither seen nor clicked. Nothing in it moves, which moving
     /// the window and its contents the other way does for a frame.</summary>
     public static void Clip(IntPtr h, Rectangle part) => SetWindowRgn(h, CreateRectRgn(part.Left, part.Top, part.Right, part.Bottom), true);   // which then owns the region
+
+    /// <summary>What can be seen of a window, which has borders beyond that to drag it by. Empty when it is not on screen.</summary>
+    public static Rectangle Seen(IntPtr h) => IsWindowVisible(h) && !IsIconic(h) && DwmGetWindowAttribute(h, 9, out var r, 16) == 0
+        ? Rectangle.FromLTRB(r.L, r.T, r.R, r.B) : default;
 
     /// <summary>In front of the other windows, once, without activating it.</summary>
     public static void Raise(IntPtr h) {

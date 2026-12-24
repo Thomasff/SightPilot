@@ -1,72 +1,28 @@
 import { X } from "lucide-preact";
-import { send, settings, status } from "../link";
+import { settings } from "../link";
+import { EXAMPLE, go } from "../tour";
 import { Button } from "../ui";
-import { again, keyText, press } from "../ui/keys";
+import { again, press } from "../ui/keys";
 import "./hints";
-import { draft, hasDraft, setDraft, shrink, touring, typing } from "./state";
-import { changed, EXAMPLE, go, hint, LESSON, sooner, taught, type Hint } from "./tour";
+import { draft, touring, unskip } from "./state";
+import { hint, skipped, type Hint } from "./tour";
 
-/** The first steps with the assistant, told while it does a real task. */
+/** The one of the first steps that happens in the bar, sending the example, and the way back to those skipped. */
 export function Tour() {
-  const at = touring.value;
-  return at === "say" ? <Say /> : at === "change" ? <Change /> : at === "end" ? <End /> : null;
-}
-
-function skip() {
-  if (draft.peek() === EXAMPLE) setDraft("");
-  go("off");
-}
-
-function Say() {
+  if (!touring.value) return null;
+  if (skipped.value) {
+    return (
+      <section class="tour change" aria-label="首次引导">
+        <p>已跳过引导，以后可以在“设置 → 关于”里再看。</p>
+        <Button onClick={unskip}>继续看</Button>
+        <Button look="quiet" icon={<X size={14} />} label="关闭" onClick={() => (skipped.value = undefined)} />
+      </section>
+    );
+  }
   return (
     <section class="tour change" aria-label="首次引导">
       <p>{draft.value === EXAMPLE ? "句子填好了，按回车发出。" : "写好要做的事，按回车发出。"}</p>
-      <Button look="quiet" onClick={skip}>跳过</Button>
-    </section>
-  );
-}
-
-function Change() {
-  const { mic, hotkey } = settings.value!;
-  const number = sooner(5);   // it goes on while the user reads this
-  const how = typing.value ? (hasDraft.value ? "它停下来等你了，按回车发出。" : "它停下来等你了，写下要改的，按回车。")
-    : mic.enabled ? `不用等它做完，想改就直接说${number ? `“加到 ${number} 就行”` : "出来"}。`
-    : `不用等它做完，随时可以改主意。${again(hotkey)} ${keyText(hotkey)} 试试。`;
-  return (
-    <section class="tour change" aria-label="首次引导">
-      <p>{how}</p>
-      <Button look="quiet" onClick={skip}>跳过</Button>
-    </section>
-  );
-}
-
-function End() {
-  const { hotkey } = settings.value!;
-  const { outcome } = status.value;
-  const next = (text: string) => {
-    taught.value = text === LESSON;
-    if (text === EXAMPLE) send({ type: "conversation.new" });
-    send({ type: "say", text });
-  };
-  return (
-    <section class="tour end" aria-label="首次引导">
-      <p>{outcome === "failed" ? "这次没做成，平时就是这么用。" : "就这么用。"}还有三件事：</p>
-      <ul>
-        <li>你一动键盘或点鼠标，它就先停手让你。</li>
-        <li>连按两下 Esc，它马上停下。</li>
-        <li>它会一直留在这里。{press(hotkey)} 打开输入框，{again(hotkey)}就收起。</li>
-      </ul>
-      <p>其他不用记，想知道什么直接问它。</p>
-      <div class="options">
-        {!changed.value && !taught.value && <Button onClick={() => next(EXAMPLE)}>再来一次，试试插话</Button>}
-        {!taught.value && outcome === "ok" && <Button onClick={() => next(LESSON)}>让它教我一步</Button>}
-        <Button look="primary" onClick={() => {
-          go("off", ["stay"]);
-          // The first real task should not begin with the example.
-          send({ type: "conversation.new" });
-          shrink();
-        }}>知道了</Button>
-      </div>
+      <Button look="quiet" onClick={() => go("off")}>跳过</Button>
     </section>
   );
 }

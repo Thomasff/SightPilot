@@ -33,7 +33,7 @@ ARM_S = 0.6      # a question must have been there this long before an answer co
 STAY_S = 5        # our windows stay away this long after a hover, unless the next click comes sooner
 TRACES = 20       # conversations whose trace is kept
 TEXT_CHARS = 30   # of typed text or a name, in the wording of a step
-TOUR = "（用户正在看首次引导，怎么唤出、说话、插话和停下由程序在状态条里讲。你照常做任务，不用讲用法。用户问用法时看操作指南。）"
+TOUR = "（用户正在看首次引导，怎么唤出、说话、插话和停下由程序在旁边讲。你照常做任务，不用讲用法。用户问用法时看操作指南。）"
 REVIEW_S = dict(quick=3, model=5)   # which model reviews a command, in this order, and how long it may take
 CHECKING = "检查命令"
 RESULT_CHARS = 1500   # of a job's result, told again in later tasks

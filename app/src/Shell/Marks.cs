@@ -29,7 +29,7 @@ public sealed class Marks : IDisposable {
     }
 
     readonly ForegroundWatch foreground;
-    readonly Func<Rectangle> bar;
+    readonly Func<IEnumerable<Rectangle>> ours;
     readonly List<Shown> shown = [];
     readonly CloseButton close = new();
     readonly System.Windows.Forms.Timer timer = new() { Interval = Tick };
@@ -45,9 +45,9 @@ public sealed class Marks : IDisposable {
     /// <summary>A mark went away without the core asking for it.</summary>
     public event Action<string>? Closed;
 
-    /// <param name="bar">Where the bar is, to keep clear of it; empty when it is not shown.</param>
-    public Marks(ForegroundWatch foreground, Func<Rectangle> bar) {
-        (this.foreground, this.bar) = (foreground, bar);
+    /// <param name="ours">Where windows of ours are, to keep clear of them; empty for one that is not shown.</param>
+    public Marks(ForegroundWatch foreground, Func<IEnumerable<Rectangle>> ours) {
+        (this.foreground, this.ours) = (foreground, ours);
         foreground.Changed += OnForeground;
         close.Clicked += () => {
             if (hovered is { } s) Leave(s);
@@ -128,7 +128,7 @@ public sealed class Marks : IDisposable {
         } else if (m.At is { } at) {
             s.Bubble = Placement.Inside(new(at, size), work);
         } else {
-            var taken = shown.Where(o => o != s).SelectMany(o => o.Frames.Append(o.Bubble)).Append(bar()).Where(r => !r.IsEmpty);
+            var taken = shown.Where(o => o != s).SelectMany(o => o.Frames.Append(o.Bubble)).Concat(ours()).Where(r => !r.IsEmpty);
             // Words without a place go to the upper middle.
             Rectangle[] beside = s.Frames.Length > 0 ? s.Frames : [new(work.X + work.Width / 2, work.Y + work.Height / 10, 1, 1)];
             s.Bubble = m.Draft || s.Side is not null ? Grow(s, size, beside, work, taken, painter) : MarkLayout.Bubble(size, beside, work, taken, painter.Gap(m));

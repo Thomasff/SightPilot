@@ -30,8 +30,8 @@ public class Desk : ApplicationContext {
     (string? modifier, bool holding, bool busy)? watched;
     int unsaved;   // changes to the memories the user has not decided on
     int running;   // commands in the background that may be changing something
-    bool welcomed, touring, barReady, listens;
-    bool shown;    // the first steps are at one that only the manager shows
+    bool welcomed, barReady, listens;
+    bool touring, doing;   // the first steps are under way; they are at the first task
     readonly Dictionary<string, IDisposable> ways = [];   // where the core is clicking now
 
     /// <summary>For the executor, before it clicks.</summary>
@@ -51,7 +51,7 @@ public class Desk : ApplicationContext {
         foreground = new();
         bar = new(host, foreground);
         manager = new(host, foreground, home, Dark);
-        marks = new(foreground, () => bar.OnScreen ? bar.Area : default);
+        marks = new(foreground, () => [bar.OnScreen ? bar.Area : default, doing && manager.Covers ? manager.Bounds : default]);
         Aside = new(bar, manager, marks);
         hotkeys = new();
         tray = new(menus, () => Dark);
@@ -76,7 +76,7 @@ public class Desk : ApplicationContext {
         hotkeys.TalkNear += on => {
             if (welcomed) Send(new() { ["type"] = "mic.near", ["on"] = on });
             // Too short to count, which the first steps tell of.
-            if (!on && shown) manager.Page.Send(new() { ["type"] = "host.talk", ["on"] = false });
+            if (!on && touring) manager.Page.Send(new() { ["type"] = "host.talk", ["on"] = false });
         };
         hotkeys.TalkStarted += waited => {
             if (!ReadyForUser()) return;
@@ -97,11 +97,12 @@ public class Desk : ApplicationContext {
         };
         manager.Shut += () => {
             // They would go on unseen.
-            if (shown) Send(new() { ["type"] = "settings.set", ["patch"] = new JsonObject { ["tour"] = "off" } });
+            if (touring) Send(new() { ["type"] = "settings.set", ["patch"] = new JsonObject { ["tour"] = "off" } });
         };
         tray.Quit += Quit;
 
         foreground.Changed += TellTarget;
+        foreground.Changed += Accompany;
 
         app.Hub.Failed += Log.Write;
         app.Hub.Event += FromCore;
@@ -197,6 +198,11 @@ public class Desk : ApplicationContext {
         if (foreground.Last != 0) Send(new() { ["type"] = "target", ["hwnd"] = (long)foreground.Last });
     }
 
+    /// <summary>The first steps stay in view through the first task, beside the window it is in.</summary>
+    void Accompany() {
+        if (doing && manager.KeepClear(foreground.Last) && manager.Covers) Native.Raise(manager.Handle);
+    }
+
     /// <summary>The bar comes when one of them has something new for the user to answer.</summary>
     void OnJobs(JsonArray jobs) {
         var now = jobs.Where(j => (string?)j!["state"] == "offer" || (string?)j["state"] == "asking" && j["question"] is not null)
@@ -217,6 +223,7 @@ public class Desk : ApplicationContext {
         if (now != phase) tray.Show(now);
         (phase, started) = (now, since);
         if (news) ShowBar();
+        if (doing) manager.KeepClear(foreground.Last);   // which may have grown or been moved
         WatchKeys();
     }
 
@@ -224,9 +231,19 @@ public class Desk : ApplicationContext {
         theme = (string?)s["bar"]!["theme"] ?? "system";
         welcomed = (bool?)s["welcomed"] ?? false;
         string? tour = (string?)s["tour"];
-        touring = tour is "try" or "hold" or "listen" or "say";
-        shown = tour is "try" or "hold" or "listen";
+        if (!barReady) tour = null;   // left over from the last time; the bar gives it up
+        var (toured, did) = (touring, doing);
+        touring = tour is not (null or "off");
+        doing = tour == "do";
         manager.SetLook(Dark, FirstPages);
+        // Also as the task begins: the user's window has just come before it, with the keyboard back from the bar.
+        if (touring && !toured || doing && !did) manager.Open(null, quiet: true);
+        if (doing) manager.KeepClear(foreground.Last);
+        if (toured && !touring) {
+            manager.Dismiss();
+            ShowBar();   // which tells how to go on with what was skipped
+        }
+        if (did && !doing) manager.GoBack();
         bar.MoveTo(s["bar"]!["position"]!.DeepClone().AsObject());
         SetKeys(s["hotkey"]!, s["mic"]!["hold"]!);
         // Whoever has it listen all the time has to see that it does.
@@ -448,6 +465,7 @@ public class Desk : ApplicationContext {
         if (disposing) {
             app.Hub.Event -= FromCore;
             foreground.Changed -= TellTarget;
+            foreground.Changed -= Accompany;
             tray.Dispose();
             hotkeys.Dispose();
             marks.Dispose();

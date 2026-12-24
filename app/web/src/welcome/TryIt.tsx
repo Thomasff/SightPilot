@@ -1,22 +1,19 @@
-import { useEffect } from "preact/hooks";
 import { request, send, settings, status } from "../link";
 import { Button } from "../ui";
 import { keyText } from "../ui/keys";
+import { Do } from "./Do";
 import { Hello, Keys, Skip } from "./parts";
 import { Hold, Listen } from "./Speak";
 
-/** Has the user call the assistant for the first time, and talk to it. The bar takes over from there, see bar/tour.ts. */
+/** Has the user call the assistant for the first time, talk to it, and give it a first task. */
 export function TryIt({ greet }: { greet: boolean }) {
   const { hotkey, tour, mic } = settings.value!;
   const busy = !["idle", "done"].includes(status.value.phase);
   const twice = hotkey.kind === "double";
-  // It has begun: this window would only be in the way.
-  useEffect(() => () => {
-    if (settings.peek()!.tour === "do") send({ type: "host.close" });
-  }, []);
   const skip = <Skip key="skip" onClick={() => void request("settings.set", { patch: { tour: "off" } }).catch(() => undefined)} />;
   if (tour === "hold") return <><Hold />{skip}</>;
   if (tour === "listen") return <><Listen />{skip}</>;
+  if (tour === "do") return <Do />;
   if (tour === "say") {
     return (
       <>

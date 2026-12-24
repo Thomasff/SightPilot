@@ -139,6 +139,14 @@ static class SelfTest {
         Is("dropped with its panel open upwards", (open.Down, Math.Abs(open.Bounds.Bottom - 1500) <= 1), (false, true));
         var middle = Placement.Of(Placement.Dropped(new(300, 735, 780, 72), true, 72, 117, work), 1200, work);
         Is("dropped across the middle", (middle.Bounds.Top >= 0, middle.Bounds.Bottom <= 1528), (true, true));
+
+        static Rectangle? Beside(Rectangle other, Rectangle? r = null) => Placement.Beside(r ?? new(700, 200, 1100, 1100), other, new(660, 720), new(0, 0, 2560, 1528), 12);
+        Is("not in the way", Beside(new(100, 100, 500, 800)), new Rectangle(700, 200, 1100, 1100));
+        Is("pushed aside", Beside(new(600, 300, 480, 800)), new Rectangle(1092, 200, 1100, 1100));
+        Is("to the roomier side", Beside(new(1500, 300, 480, 800)), new Rectangle(388, 200, 1100, 1100));
+        Is("made narrower", Beside(new(1000, 300, 600, 800)), new Rectangle(0, 200, 988, 1100));
+        Is("no room beside it", Beside(new(300, 0, 2000, 1528)), null);
+        Is("above a low one", Beside(new(0, 900, 2560, 628)), new Rectangle(700, 0, 1100, 888));
     }
 
     static void Bubbles() {

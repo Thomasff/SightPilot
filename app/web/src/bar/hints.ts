@@ -1,7 +1,8 @@
 import { computed, effect, signal } from "@preact/signals";
 import { confirms, onEvent, settings, status } from "../link";
+import { go, tour } from "../tour";
 import { fresh, hasDraft, live, results } from "./state";
-import { go, hint, tour, type Hint } from "./tour";
+import { hint, skipped, type Hint } from "./tour";
 
 // What the first steps leave out is told where the user first meets it: each once, and one in a task at most.
 
@@ -25,7 +26,7 @@ const met: Record<Hint, () => boolean> = {
   stay: () => status.value.phase === "done" && !fresh.value,
 };
 
-const next = computed(() => (tour.value !== "off" || !settings.value ? undefined
+const next = computed(() => (tour.value !== "off" || skipped.value || !settings.value ? undefined
   : (Object.keys(met) as Hint[]).find((h) => !settings.value!.hints.includes(h) && met[h]())));
 
 let last: number | null | undefined = null;   // the task that had one

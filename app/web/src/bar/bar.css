@@ -165,8 +165,6 @@ html:root[data-theme] { color-scheme: light; }
 .bar > .results > div { min-width: 0; }
 .bar > .tour { flex: none; color: var(--ink-2); }
 .tour p { color: var(--ink); }
-.tour ul { margin: var(--gap-1) 0; padding-left: 1.2em; }
-.tour .options { justify-content: flex-end; }
 .bar > .tour.change { display: flex; align-items: center; gap: var(--gap-2); padding-block: var(--gap-2); }
 .tour.change p { flex: 1; min-width: 0; }
 .tour.change .button { flex: none; }

@@ -7,20 +7,27 @@
   }
   :scope:has(.greeted) { --from: 3.3s; }
   :scope:has(.key) { --ball: clamp(88px, 20vh, 140px); }
-  :scope:has(.many) { --ball: 88px; padding-top: clamp(24px, 6vh, 44px); }
+  :scope:has(.many, .ideas) { --ball: 88px; padding-top: clamp(24px, 6vh, 44px); }
+  :scope:has(.know) { --ball: 0px; padding-top: clamp(16px, 7vh, 64px); }
+  :scope:has(.know) .ball { position: absolute; opacity: 0; }
 
+  @media (max-height: 660px) { .know > .screen { width: min(100%, 45vh) !important; } }
   @media (max-height: 560px) {
     :scope { --ball: 96px !important; --text-title: 36px; --text-title-s: 28px; --text-hello: 48px; padding-top: 24px; padding-bottom: var(--gap-2); }
-    :scope:has(.many) { --ball: 40px !important; padding-top: var(--gap-3); }
+    :scope:has(.many, .ideas) { --ball: 40px !important; padding-top: var(--gap-3); }
+    :scope:has(.know) { --ball: 0px !important; padding-top: var(--gap-3); }
     :scope:has(.key) { --ball: 56px !important; }
     .words, .hello { margin-top: var(--gap-3) !important; }
     .words ul { gap: var(--gap-3); margin-top: var(--gap-4); }
     .words .next { margin-top: var(--gap-4) !important; }
+    .know > .screen { width: min(100%, 52vh) !important; }
+    .know > :is(h1, .dots) { margin-top: var(--gap-3) !important; }
+    .ideas ul { gap: var(--gap-2) !important; }
   }
 
   /* ---------- the ball ---------- */
 
-  .ball { flex: none; position: relative; width: var(--ball); height: var(--ball); animation: rise var(--slow) var(--glide) both; transition: width var(--slow) var(--glide), height var(--slow) var(--glide); }
+  .ball { flex: none; position: relative; width: var(--ball); height: var(--ball); animation: rise var(--slow) var(--glide) both; transition: width var(--slow) var(--glide), height var(--slow) var(--glide), opacity var(--calm); }
   .ball::before { content: ""; position: absolute; inset: 40% 4% -24%; border-radius: 50%; opacity: 0.75; filter: blur(38px); background: linear-gradient(90deg, var(--orb-green), var(--orb-violet), var(--orb-rose)); }
   .halo { position: absolute; inset: -10%; border-radius: 50%; opacity: 0; filter: blur(26px); background: conic-gradient(var(--orb-green), var(--orb-sky), var(--orb-violet), var(--orb-rose), var(--orb-green)); }
   .orb { position: absolute; inset: 0; border-radius: 50%; overflow: hidden; isolation: isolate; background: var(--orb-green); }
@@ -59,7 +66,7 @@
   .hello { position: absolute; top: calc(clamp(28px, 13vh, 100px) + var(--ball)); font-size: var(--text-hello); font-weight: 300; line-height: 1.2; animation: hello 3.1s 0.6s ease-in-out both; }
   .words > * { animation: rise var(--slow) calc(var(--from) + 0.15s) var(--glide) both; }
   h1 { margin: 0; font-size: var(--text-title); font-weight: 400; line-height: 1.25; animation-delay: var(--from) !important; }
-  .many h1 { font-size: var(--text-title-s); }
+  :is(.many, .know, .ideas) h1 { font-size: var(--text-title-s); text-wrap: balance; }
   .sub { margin: var(--gap-3) 0 0; font-size: var(--text-sub); color: var(--ink-2); }
   .sub span { display: inline-block; animation: swap 0.6s var(--glide); }
   .words > .next { min-height: 44px; margin-top: var(--gap-6); padding: 0 var(--gap-6); border-radius: var(--round-full); font-size: var(--text-l); animation-name: rise-hidden; animation-delay: calc(var(--from) + 0.6s); }
@@ -70,13 +77,71 @@
   .quote.long { font-size: var(--text-title-s); }
   .skip { flex: none; margin-top: auto; border-radius: var(--round-full); color: var(--ink-2); font-family: var(--font); animation: show var(--slow) calc(var(--from) + 1.4s) ease-out both; }
   .words > .late { margin-top: var(--gap-5); font-size: var(--text-l); color: var(--ink-2); animation: show var(--slow) calc(var(--from) + 10s) ease-out both; }
+  .words > .late.now { animation-delay: 1.4s; }
   .late .button { margin-left: var(--gap-2); border-radius: var(--round-full); }
+  .words > .choices { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--gap-3); margin-top: var(--gap-6); animation-name: rise-hidden; animation-delay: 0.6s; }
+  .choices .button { min-height: 44px; padding: 0 var(--gap-6); border-radius: var(--round-full); font-size: var(--text-l); }
 
   ul { display: grid; gap: var(--gap-5); max-width: 520px; margin: var(--gap-6) auto 0; padding: 0; list-style: none; text-align: left; }
   li { display: flex; gap: var(--gap-4); }
   li svg { flex: none; margin-top: 3px; color: var(--accent); stroke-width: 1.5; }
   h2 { margin: 0 0 2px; font-size: var(--text-l); font-weight: 600; }
   li p { margin: 0; text-wrap: pretty; color: var(--ink-2); font-size: var(--text-m); }
+
+  /* What one could ask for: when, and in which words. */
+  .ideas ul { display: grid; gap: var(--gap-3); width: fit-content; margin-top: var(--gap-5); }
+  .ideas li { align-items: baseline; font-size: var(--text-l); }
+  .ideas li span { flex: none; color: var(--ink-3); font-size: var(--text-m); }
+  .ideas q { quotes: "“" "”"; }
+  .words.ideas > .next { margin-top: var(--gap-5); }
+
+  /* ---------- the small screen ---------- */
+
+  .know { --t: 7s; }
+  .know.stop { --t: 5.5s; }
+  .know.call { --t: 7.5s; }
+  .know > .screen {
+    position: relative; width: min(440px, 100%, 60vh); aspect-ratio: 16 / 10; margin: 0 auto; border-radius: var(--round-l); overflow: hidden; font: var(--text-xs)/1 var(--font); color: var(--ink);
+    background: linear-gradient(130deg, var(--orb-green), var(--orb-sky) 40%, var(--orb-violet) 75%, var(--orb-rose)); box-shadow: 0 0 0 1px var(--line), 0 18px 40px -22px rgb(52 60 100 / 0.5);
+  }
+  .know h1 { margin-top: var(--gap-5); }
+  .app { position: absolute; left: 30%; top: 27%; width: 40%; height: 64%; display: grid; grid: 20% repeat(3, 1fr) / repeat(4, 1fr); gap: 4%; padding: 2.5%; border-radius: var(--round-m); background: var(--surface); box-shadow: 0 6px 18px -8px rgb(0 0 0 / 0.35); }
+  .app b { grid-column: 1 / -1; border-radius: var(--round-s); background: var(--hover); }
+  .app i { border-radius: var(--round-s); background: var(--surface-2); }
+  .pill { position: absolute; left: 50%; top: 6%; width: 46%; height: 22px; translate: -50%; border-radius: var(--round-full); background: var(--raised); box-shadow: 0 3px 10px -4px rgb(0 0 0 / 0.4); overflow: hidden; }
+  .pill i { position: absolute; left: 6px; top: 6px; width: 10px; height: 10px; border-radius: 50%; background: var(--working); }
+  .pill span { position: absolute; left: 24px; top: 0; line-height: 22px; white-space: nowrap; }
+  .pill .act { opacity: 0; }
+  .hand { position: absolute; left: 45%; top: 50%; display: flex; align-items: flex-end; color: var(--accent); }
+  .hand svg { flex: none; fill: currentColor; stroke: var(--surface); }
+  .hand em { margin: 12px 0 0 -4px; padding: 3px 6px; border-radius: var(--round-full); background: var(--accent); color: var(--on-accent); font-style: normal; }
+  .hand.yours { left: 78%; top: 42%; color: var(--ink); }
+  .yours em { background: var(--ink); color: var(--surface); }
+  .yours i { position: absolute; left: -10px; top: -10px; width: 24px; height: 24px; border-radius: 50%; border: 2px solid var(--ink); opacity: 0; }
+  .know:not(.yield) .yours, .know:not(.yield) .mine { opacity: 0; }
+  .yield .mine { opacity: 0.3; }
+  .yield .pill i, .stop .pill i { background: var(--paused); }
+  .call .pill i { background: var(--done); }
+
+  .yield .mine { animation: mine-yields var(--t) var(--ease) both; }
+  .yield .yours { animation: yours var(--t) var(--ease) both; }
+  .yours i { animation: ring var(--t) ease-out both; }
+  .yield .act { animation: first-again var(--t) both; }
+  .yield .then { animation: between var(--t) both; }
+  .yield .pill i { animation: rests var(--t) both; }
+  .stop .mine { animation: mine-stops var(--t) var(--ease) both; }
+  .stop .act { animation: first var(--t) both; }
+  .stop .then { animation: afterwards var(--t) both; }
+  .stop .pill i { animation: ends var(--t) both; }
+  .call .pill { animation: opens var(--t) var(--ease) both; }
+  .call .then { animation: asks var(--t) both; }
+
+  .words > .dots { display: flex; justify-content: center; gap: var(--gap-2); margin-top: var(--gap-5); }
+  .dots button { width: 44px; padding: var(--gap-2) 0; border: 0; background: none; cursor: pointer; }
+  .dots i { display: block; height: 4px; border-radius: var(--round-full); background: linear-gradient(var(--accent), var(--accent)) 0 / 0 no-repeat var(--line); }
+  .dots .past i, .dots .now i { background-size: 100%; }
+  .dots .now i { animation: fill var(--t) linear; }
+  .words.know > .next { margin-top: var(--gap-2); color: var(--ink-2); }
 
   .key { width: min(420px, 100%); margin: var(--gap-5) auto 0; }
   .key .field { min-height: 44px; padding: 0 var(--gap-4); border-radius: var(--round-m); font-size: var(--text-l); }
@@ -99,6 +164,40 @@
 .stage:has(.press) .halo { animation: halo 3.9s calc(var(--from) + 1.6s) ease-out infinite; }
 .stage:has(.called) .halo { animation: halo-once 2.4s ease-out; }
 
+.stage .know kbd { animation: tap-twice-late var(--t) ease-out; }
+.stage .know.double kbd { animation-name: call-twice; }
+.stage .know.single kbd { animation-name: call-once; }
+
+/* The three things, each told in the time of --t. */
+@keyframes fill { from { background-size: 0; } }
+@keyframes mine-yields {
+  0% { left: 18%; top: 96%; opacity: 0; } 6%, 9% { left: 35%; top: 52%; opacity: 1; } 14%, 17% { left: 45%; top: 52%; } 22%, 26% { left: 55%; top: 68%; opacity: 1; }
+  30%, 72% { left: 55%; top: 68%; opacity: 0.3; } 78%, 80% { left: 55%; top: 68%; opacity: 1; } 86%, 89% { left: 65%; top: 52%; } 95%, 100% { left: 45%; top: 84%; opacity: 1; }
+}
+@keyframes yours {
+  0%, 16% { left: 108%; top: 88%; opacity: 0; } 18% { opacity: 1; } 25%, 27% { left: 78%; top: 42%; scale: 1; } 26% { scale: 0.86; } 40%, 42% { left: 84%; top: 62%; scale: 1; } 41% { scale: 0.86; }
+  56% { left: 84%; top: 62%; opacity: 1; } 64%, 100% { left: 108%; top: 88%; opacity: 0; }
+}
+@keyframes ring { 0%, 26%, 33%, 41%, 48%, 100% { opacity: 0; scale: 1.5; } 26.1%, 41.1% { opacity: 0.7; scale: 0.4; } }
+@keyframes first-again { 0%, 26% { opacity: 1; } 28%, 76% { opacity: 0; } 78%, 100% { opacity: 1; } }
+@keyframes between { 0%, 27% { opacity: 0; } 29%, 75% { opacity: 1; } 77%, 100% { opacity: 0; } }
+@keyframes rests { 0%, 26%, 78%, 100% { background: var(--working); } 28%, 76% { background: var(--paused); } }
+@keyframes mine-stops {
+  0% { left: 18%; top: 96%; opacity: 0; } 8%, 12% { left: 35%; top: 52%; opacity: 1; } 18%, 22% { left: 45%; top: 52%; } 28%, 32% { left: 55%; top: 68%; } 38%, 44% { left: 65%; top: 52%; opacity: 1; scale: 1; }
+  47%, 100% { left: 65%; top: 52%; opacity: 0; scale: 0.7; }
+}
+@keyframes first { 0%, 44% { opacity: 1; } 46%, 100% { opacity: 0; } }
+@keyframes afterwards { 0%, 45% { opacity: 0; } 47%, 100% { opacity: 1; } }
+@keyframes ends { 0%, 44% { background: var(--working); } 46%, 100% { background: var(--paused); } }
+@keyframes tap-twice-late { 0%, 37%, 40%, 41.5%, 45% { transform: none; } 38%, 39%, 42.5%, 43.5% { transform: translateY(3px); box-shadow: var(--key-down); } }
+@keyframes opens {
+  0%, 17% { width: 22px; opacity: 1; translate: -50%; } 22%, 58% { width: 46%; } 63%, 66% { width: 22px; opacity: 1; translate: -50%; } 70%, 88% { width: 22px; opacity: 0; translate: -50% -34px; }
+  93% { width: 22px; opacity: 1; translate: -50%; } 97%, 100% { width: 46%; }
+}
+@keyframes asks { 0%, 21% { opacity: 0; } 24%, 56% { opacity: 1; } 59%, 96% { opacity: 0; } 98%, 100% { opacity: 1; } }
+@keyframes call-twice { 0%, 11%, 13.5%, 14.5%, 17%, 53%, 55.5%, 56.5%, 59%, 85%, 87.5%, 88.5%, 91% { transform: none; } 12%, 13%, 15.5%, 16%, 54%, 55%, 57.5%, 58%, 86%, 87%, 89.5%, 90% { transform: translateY(3px); box-shadow: var(--key-down); } }
+@keyframes call-once { 0%, 14%, 17%, 55%, 59%, 87%, 91% { transform: none; } 15%, 16%, 56%, 58%, 88%, 90% { transform: translateY(3px); box-shadow: var(--key-down); } }
+
 @keyframes spin { to { transform: rotate(1turn); } }
 @keyframes show { from { opacity: 0; visibility: hidden; } }
 @keyframes swap { from { opacity: 0; transform: translateY(8px); filter: blur(4px); } }
@@ -119,5 +218,5 @@
 @media (prefers-reduced-motion: reduce) {
   .stage:has(.greeted) { --from: 0s; }
   .stage .hello { display: none; }
-  .stage .ball, .stage .glow, .stage .orb i, .stage .words > *, .stage .sub span, .stage kbd, .stage .halo { animation: none !important; }
+  .stage .ball, .stage .glow, .stage .orb i, .stage .words > *, .stage .sub span, .stage kbd, .stage .halo, .stage .know * { animation: none !important; }
 }

@@ -8,7 +8,7 @@ import {
   answering, background, beside, box, boxEntered, boxLeft, busiest, clickMic, doing, draft, end, explaining, fold, fresh, gripped, hasDraft, live, ongoing, openBox, opened, over, panelOpen, passing, reach, recognizing,
   near, resume, secondsLeft, setComposing, setDraft, shape, shrink, spoken, submit, talk, talkEnds, talking, typing, unfold,
 } from "./state";
-import { tour } from "./tour";
+import { tour } from "../tour";
 
 /** The state in a word or two. */
 export function stateName(s: Status) {

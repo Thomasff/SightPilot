@@ -7,7 +7,8 @@ namespace SightPilot.Shell;
 
 /// <summary>The window for history, memory and settings. Made when first opened, then kept; closing only hides it.</summary>
 public class ManagerWindow : Form {
-    static readonly Size Smallest = new(640, 480), Usual = new(1000, 700);
+    static readonly Size Smallest = new(640, 480), Usual = new(1000, 700), Narrow = new(440, 480);   // the last only beside another window
+    const int Gap = 8;
 
     record Saved(int Width, int Height, bool Maximized);
 
@@ -17,6 +18,8 @@ public class ManagerWindow : Form {
     bool quietly;
     JsonNode? page;       // for the page, once it says hello
     bool ready, dark, stage;
+    (Rectangle bounds, bool maximized)? before;   // where it was, while it keeps clear of another window
+    bool moved;                                   // by the user since then
 
     public WebPage Page { get; }
 
@@ -117,6 +120,38 @@ public class ManagerWindow : Form {
     /// <summary>Out of the way of a click for a moment.</summary>
     public void StepAside(bool on) => Cloak(Handle, on);
 
+    // ---------- beside another window ----------
+
+    /// <summary>Makes room for a window the user has to see as well, until <see cref="GoBack"/>.</summary>
+    /// <returns>Whether that window is free now. It is not where there is no room, or the user wants this one there.</returns>
+    public bool KeepClear(IntPtr other) {
+        var theirs = Seen(other);
+        if (!Covers || theirs.IsEmpty) return true;
+        bool maximized = WindowState == FormWindowState.Maximized;
+        if (!Bounds.IntersectsWith(theirs)) return true;
+        var from = maximized ? RestoreBounds : Bounds;
+        if (moved || Placement.Beside(from, theirs, Times(Narrow, Density), Native.Monitor.Of(Handle).Work, (int)(Gap * Density)) is not { } to) return false;
+        before ??= (from, maximized);
+        MinimumSize = Times(Narrow, Density);
+        WindowState = FormWindowState.Normal;
+        Bounds = to;
+        return true;
+    }
+
+    public void GoBack() {
+        if (before is not { } was) return;
+        before = null;
+        moved = false;
+        MinimumSize = Times(Smallest, Density);
+        Bounds = was.bounds;
+        if (was.maximized) WindowState = FormWindowState.Maximized;
+    }
+
+    protected override void OnResizeEnd(EventArgs e) {
+        base.OnResizeEnd(e);
+        moved = before is not null;
+    }
+
     // ---------- size ----------
 
     double Density => DeviceDpi / 96.0;
@@ -141,16 +176,17 @@ public class ManagerWindow : Form {
     void Save() {
         resized.Stop();
         if (WindowState == FormWindowState.Minimized) return;
-        var s = Times((WindowState == FormWindowState.Normal ? Bounds : RestoreBounds).Size, 1 / Density);
+        var (bounds, maximized) = before ?? (WindowState == FormWindowState.Normal ? Bounds : RestoreBounds, WindowState == FormWindowState.Maximized);
+        var s = Times(bounds.Size, 1 / Density);
         try {
-            Files.Write(file, JsonSerializer.Serialize(new Saved(s.Width, s.Height, WindowState == FormWindowState.Maximized), Hub.Json));
+            Files.Write(file, JsonSerializer.Serialize(new Saved(s.Width, s.Height, maximized), Hub.Json));
         } catch (Exception e) when (e is IOException or UnauthorizedAccessException) {
             Log.Write(e);
         }
     }
 
     protected override void OnDpiChanged(DpiChangedEventArgs e) {
-        MinimumSize = Times(Smallest, e.DeviceDpiNew / 96.0);
+        MinimumSize = Times(before is null ? Smallest : Narrow, e.DeviceDpiNew / 96.0);
         base.OnDpiChanged(e);
     }
 }

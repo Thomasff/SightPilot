@@ -14,6 +14,8 @@ const marks = signal<Mark[]>([]);
 const manager = signal<Page | null>(null);
 const toast = signal<{ title: string; text: string } | null>(null);
 
+let touring = false;
+
 void request("dev.list", {}).then((list) => (scripts.value = list));
 onEvent((e) => {
   if (e.type === "mark") marks.value = [...marks.value.filter((m) => m.id !== e.mark.id), e.mark];
@@ -21,6 +23,10 @@ onEvent((e) => {
   if (e.type === "toast") {
     toast.value = e;
     setTimeout(() => (toast.value = null), 5000);
+  }
+  if (e.type === "settings" && touring !== (e.settings.tour !== "off")) {
+    touring = !touring;
+    manager.value = touring ? manager.value ?? { tab: "history" } : null;
   }
   if (e.type === "panel" && e.panel.do === "open") manager.value = e.panel.page ?? { tab: "history" };
 });

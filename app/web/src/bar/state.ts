@@ -1,7 +1,8 @@
 import { batch, computed, effect, signal } from "@preact/signals";
 import { confirms, connected, conversation, jobs, mic, onEvent, proposals, request, runs, send, settings, status } from "../link";
 import type { Item, Job, Phase } from "../protocol";
-import { EXAMPLE, go, hint, sooner, stage, tour, tucked } from "./tour";
+import { changed, EXAMPLE, go, sooner, tour } from "../tour";
+import { hint, sending, skipped, tucked } from "./tour";
 import type { Shape } from "./width";
 
 // What the bar page itself remembers: the draft, whether the box has the focus, what is unfolded, and what to say in
@@ -237,8 +238,8 @@ function suggest() {
   if (tour.peek() === "try" && over.peek()) {
     if (ongoing.peek()) send({ type: "conversation.new" });
     go("hold");
-  } else if (touring.peek() === "say" && empty) draft.value = EXAMPLE;
-  else if (touring.peek() === "change" && empty && !settings.peek()!.mic.enabled) {
+  } else if (sending.peek() && empty) draft.value = EXAMPLE;
+  else if (tour.peek() === "do" && !over.peek() && !changed.peek() && empty && !settings.peek()!.mic.enabled) {
     const number = sooner(2);
     if (number) draft.value = filled = `加到 ${number} 就行`;
   }
@@ -248,7 +249,7 @@ function suggest() {
 effect(() => {
   const at = tour.value;
   if (at === "do") return;
-  if (draft.peek() === filled) {
+  if (draft.peek() === filled || (at === "off" && draft.peek() === EXAMPLE)) {
     filled = undefined;
     setDraft("");
   }
@@ -289,6 +290,7 @@ effect(() => {
 
 /** Says something and leaves the box. The core takes the words before it hears that the box is empty. */
 export function say(text: string, keepDraft = false) {
+  skipped.value = undefined;
   send({ type: "say", text });
   if (!keepDraft) draft.value = "";
   // Being spoken to makes the core forget the box, so a draft that stays is reported anew.
@@ -426,7 +428,7 @@ export function talkEnds(cancel = false) {
 /** Puts what was said where the caret is, in place of what is selected, or of what the first steps had put there. */
 function insert(words: string) {
   const el = box.current!;
-  const { start, end } = (trying() || touring.peek()) && [EXAMPLE, filled].includes(el.value) ? { start: 0, end: el.value.length }
+  const { start, end } = tour.peek() !== "off" && [EXAMPLE, filled].includes(el.value) ? { start: 0, end: el.value.length }
     : spot.text === el.value ? spot : { start: el.selectionStart, end: el.selectionEnd };
   const gap = (a: string, b: string) => (/[a-z0-9]{2}/i.test(a + b) ? " " : "");
   const [before, after] = [el.value.charAt(start - 1), el.value.charAt(end)];
@@ -468,8 +470,15 @@ export function clickMic() {
   else explaining.value = !explaining.value;
 }
 
-/** What the first steps have to tell now. Whatever waits for the user comes before. */
-export const touring = computed(() => (panelOpen.value || explaining.value || waitsForUser.value ? undefined : stage.value));
+/** The user goes on with the first steps after all. */
+export function unskip() {
+  const to = skipped.peek()!;
+  go(to);
+  if (to === "say") openBox();   // where the example goes
+}
+
+/** The first steps have something to tell here. Whatever waits for the user comes before. */
+export const touring = computed(() => (sending.value || !!skipped.value) && !panelOpen.value && !explaining.value && !waitsForUser.value);
 
 // ---------- remarks in passing ----------
 
@@ -612,6 +621,7 @@ export function reach() {
 
 /** Back to the small bar. A draft stays in it. */
 export function shrink() {
+  skipped.value = undefined;
   giveFocusBack();
   fold();
   opened.value = false;

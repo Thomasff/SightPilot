@@ -1,0 +1,109 @@
+import type { ComponentChildren } from "preact";
+import { effect, signal } from "@preact/signals";
+import { useEffect } from "preact/hooks";
+import { send, settings, status } from "../link";
+import { changed, EXAMPLE, go, LESSON, since, sooner, tour } from "../tour";
+import { Button } from "../ui";
+import { keyText } from "../ui/keys";
+import { Know, THINGS } from "./Know";
+import { Keys, Skip } from "./parts";
+
+const LEARNT_MS = 3500;
+
+/** How far they are. It stays when the user skips the rest, who may go on with it.
+ *  before: the task there was as they asked to be taught; know: which of the things to know is told. */
+const place = signal<{ at: "task" | "know" | "start"; before?: { startedAt?: number }; know: number }>({ at: "task", know: 0 });
+effect(() => {
+  if (["try", "hold", "listen", "say"].includes(tour.value)) place.value = { at: "task", know: 0 };
+});
+const to = (change: Partial<typeof place.value>) => (place.value = { ...place.peek(), ...change });
+
+/** The first task, which is really done in another window beside this one. Here stands what the user can do meanwhile, and
+ *  then what else there is to know. */
+export function Do() {
+  const { phase, startedAt, outcome } = status.value;
+  const over = phase === "idle" || phase === "done";
+  const { at, before, know } = place.value;
+  const taught = !!before && over && startedAt !== before.startedAt;
+  useEffect(() => {
+    if (!taught || at !== "task") return;
+    const timer = setTimeout(() => to({ at: "know" }), outcome === "ok" ? LEARNT_MS : 0);
+    return () => clearTimeout(timer);
+  }, [taught]);
+
+  if (at === "start") return <Start />;
+  return (
+    <>
+      {at === "know" ? <Know at={know} onGo={(n) => to(n < THINGS ? { know: n } : { at: "start" })} />
+        : taught && outcome === "ok" ? <Told key="learnt" lit h="就是这样" sub="想学别的软件，也可以这么说。" />
+        : before ? <Told key="lesson" h="点我圈出来的地方" sub="你点了，我就圈下一处，不用告诉我。" />
+        : over ? <Offer onLesson={() => (to({ before: { startedAt } }), send({ type: "say", text: LESSON }))} onNext={() => to({ at: "know" })} />
+        : <Going />}
+      <Skip key="skip" onClick={() => go("off")} />
+    </>
+  );
+}
+
+function Told(p: { h: string; sub: ComponentChildren; lit?: boolean }) {
+  return (
+    <div class={`words ${p.lit ? "called" : ""}`}>
+      <h1>{p.h}</h1>
+      <p class="sub" role="status">{p.sub}</p>
+    </div>
+  );
+}
+
+function Going() {
+  const { phase, pause, task } = status.value;
+  const { mic, hotkey } = settings.value!;
+  if (phase === "asking" || phase === "error") return <Told key="asks" h="我在等你" sub="看一下状态条。" />;
+  if (phase === "paused" && pause?.why === "typing") return <Told key="typing" lit h="我停下来等你了" sub="写好按回车，我接着做。" />;
+  if (phase === "paused" && (pause?.why ?? "touched") === "touched") return <Told key="touched" lit h="你一动，我就停手" sub="你停一会儿，我自己接着做。" />;
+  if (changed.value) return <Told key="changed" lit h="听到了，按新的做" sub="不用从头说，也不用等我做完。" />;
+  if (since.value.length === 0) return <Told key="begins" h="我开始做了" sub={task === EXAMPLE ? "先打开计算器。" : "你在旁边看着就行。"} />;
+  const number = sooner(5);   // it goes on while the user reads this
+  return (
+    <Told key="goes" h="不用等我做完" sub={mic.enabled ? `想改就直接说${number ? `“加到 ${number} 就行”` : "出来"}。`
+      : <>{hotkey.kind === "double" ? "双击" : "按"} <Keys text={keyText(hotkey)} />，改个主意试试。</>} />
+  );
+}
+
+/** The task is over: a step to be taught, or on to the rest. */
+function Offer(p: { onLesson: () => void; onNext: () => void }) {
+  const failed = status.value.outcome === "failed";
+  const again = () => {
+    send({ type: "conversation.new" });
+    send({ type: "say", text: EXAMPLE });
+  };
+  return (
+    <div class="words" key="offer">
+      <h1>{failed ? "这次没做成" : "我也能教你"}</h1>
+      <p class="sub">{failed ? "可以再试一次，也可以接着往下看。" : "想自己学会，就让我圈出来，你来点。"}</p>
+      <div class="choices">
+        {failed ? <Button look="primary" onClick={again}>再试一次</Button> : <Button look="primary" onClick={p.onLesson}>教我一步</Button>}
+        <Button look="quiet" onClick={p.onNext}>下一步</Button>
+      </div>
+      {!failed && !changed.value && <p class="late now">刚才没来得及改主意？<Button onClick={again}>再做一遍</Button></p>}
+    </div>
+  );
+}
+
+const IDEAS = [
+  ["看网页", "用三句话说说这页讲了什么"],
+  ["做表格", "按金额从大到小排，再加一行合计"],
+  ["找文件", "看看下载文件夹里什么最占地方，先别删"],
+  ["改设置", "把电脑换成深色模式"],
+  ["学软件", "教我在 PPT 里给标题加动画，我自己点"],
+];
+
+function Start() {
+  return (
+    <div class="words ideas" key="start">
+      <h1>开始探索吧</h1>
+      <p class="sub">想做什么，说一句就行。比如：</p>
+      <ul>{IDEAS.map(([at, say]) => <li key={at}><span>{at}</span><q>{say}</q></li>)}</ul>
+      <Button look="primary" class="next" onClick={() => go("off", ["stay"])}>开始使用</Button>
+      <p class="note">忘了怎么用，直接问我。</p>
+    </div>
+  );
+}

@@ -13,7 +13,7 @@ export function Ball() {
   }), []);
   const choosing = tour === "listen";
   const deaf = !enabled || state === "failed" || state === "automuted";
-  const look = [choosing && "mic", choosing && !deaf && "on", (state === "talking" || (choosing && state === "hearing")) && state].filter(Boolean).join(" ");
+  const look = [choosing && "mic", choosing && !deaf && "on", (state === "talking" || ((choosing || tour === "do") && state === "hearing")) && state].filter(Boolean).join(" ");
   return (
     <div ref={el} class={`ball ${look}`}>
       <i class="glow" /><i class="halo" />

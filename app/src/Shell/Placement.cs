@@ -35,6 +35,21 @@ public readonly record struct Placement(Rectangle Bounds, bool Down, int From, i
         return new() { ["at"] = "custom", ["x"] = Math.Round(x, 4), ["y"] = Math.Round(y, 4) };
     }
 
+    /// <summary>Where a window goes to leave another one free: no larger than it is, and no farther from where it is than
+    /// needed.</summary>
+    /// <returns>Null when no side of the other one has room for the least size.</returns>
+    public static Rectangle? Beside(Rectangle r, Rectangle other, Size least, Rectangle work, int gap) {
+        if (!r.IntersectsWith(other)) return r;
+        Rectangle[] sides = [
+            Rectangle.FromLTRB(work.Left, work.Top, other.Left - gap, work.Bottom), Rectangle.FromLTRB(other.Right + gap, work.Top, work.Right, work.Bottom),
+            Rectangle.FromLTRB(work.Left, work.Top, work.Right, other.Top - gap), Rectangle.FromLTRB(work.Left, other.Bottom + gap, work.Right, work.Bottom),
+        ];
+        return sides.Where(s => s.Width >= least.Width && s.Height >= least.Height)
+            .Select(s => Inside(new(r.X, r.Y, Math.Min(r.Width, s.Width), Math.Min(r.Height, s.Height)), s))
+            .OrderByDescending(s => (long)s.Width * s.Height).ThenBy(s => Math.Abs(s.X - r.X) + Math.Abs(s.Y - r.Y))
+            .Cast<Rectangle?>().FirstOrDefault();
+    }
+
     public static Rectangle Inside(Rectangle r, Rectangle work) => new(
         Math.Clamp(r.X, work.Left, Math.Max(work.Left, work.Right - r.Width)),
         Math.Clamp(r.Y, work.Top, Math.Max(work.Top, work.Bottom - r.Height)), r.Width, r.Height);
