@@ -249,12 +249,31 @@ class Memory(Base):
             self.assertEqual(self.review(self.make(tools=True)), ["经验写入 " + SHIPPED])
 
 
+class Reading(unittest.TestCase):
+    """A window is walked with elements of our own in place of its real ones."""
+    def element(self, name, rect, kids=(), offscreen=False, focus=False):
+        P = O.desk.P
+        have = {P["name"]: name, P["ctype"]: 50007, P["offscreen"]: offscreen, P["focus"]: focus}
+        return types.SimpleNamespace(
+            GetCachedPropertyValue=have.get, CachedBoundingRectangle=types.SimpleNamespace(**dict(zip(("left", "top", "right", "bottom"), rect))),
+            GetCachedChildren=lambda: types.SimpleNamespace(Length=len(kids), GetElement=lambda i: kids[i]))
+
+    def test_what_is_offscreen_shows_only_in_an_open_list(self):
+        d = O.desk.Desk.__new__(O.desk.Desk)
+        d.nodes, d.seen, d.there, d.focus, d.me = [], set(), False, set(), ""
+        item, away = self.element("宋体", (10, 20, 90, 40), offscreen=True), self.element("楷体", (10, 220, 90, 240), offscreen=True)
+        opened = self.element("字体", (0, 0, 100, 200), (item, away), focus=True)
+        shut = self.element("字号", (100, 0, 200, 200), (self.element("五号", (110, 20, 190, 40), offscreen=True),))
+        d._walk(self.element("窗口", (0, 0, 300, 300), (opened, shut)), None, 0)
+        self.assertEqual([n.name for n in d.nodes], ["窗口", "字体", "宋体", "字号"])
+
+
 class StoreApps(unittest.TestCase):
     """Every store app shows in a window of the same process, which is not the app's own."""
     def setUp(self):
         self.running = {1: "applicationframehost", 2: "applicationframehost", 3: "systemsettings", 4: "calculatorapp", 5: "excel"}
         self.within, self.apart = {1: 3, 2: 4}, {}
-        for name, fake in (("process", self.running.get), ("inside", self.within.get), ("detached", self.apart.get)):
+        for name, fake in (("process", self.running.get), ("framed", self.within.get), ("detached", self.apart.get)):
             p = mock.patch.object(O.desk, name, fake)
             p.start()
             self.addCleanup(p.stop)

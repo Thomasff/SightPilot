@@ -815,11 +815,11 @@ def exe_of(hwnd):
     name = process(hwnd)
     if name != STORE_FRAME:
         return name
-    own = inside(hwnd) or detached(hwnd)
+    own = framed(hwnd) or detached(hwnd)
     return process(own) if own else ""
 
 
-def inside(frame):
+def framed(frame):
     return _u32.FindWindowExW(frame, None, STORE_WINDOW, None)
 
 
