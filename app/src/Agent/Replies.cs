@@ -1,4 +1,5 @@
 using System.Collections.Frozen;
+using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
@@ -8,7 +9,7 @@ namespace SightPilot.Agent;
 /// <summary>Reading what the model wrote, and the small texts told to it. The functions of the same names in core.py.</summary>
 public static partial class Replies {
     const double JumpKeep = 0.5, SameName = 0.6;
-    const int PastChars = 6000, TouchChars = 200;
+    internal const int PastChars = 6000, TouchChars = 200;
     /// <summary>These get nothing done, so they are no progress either.</summary>
     public static readonly FrozenSet<string> Reading = ["look", "windows", "view", "read", "list", "search"];
 
@@ -48,6 +49,20 @@ public static partial class Replies {
         kept.Reverse();
         return "这个对话里之前的记录，用来理解用户说的“刚才”“那个”。里面的事已经结束，不要重做；界面可能变了，以当前界面为准：\n"
             + string.Join('\n', kept) + "\n（记录结束）\n";
+    }
+
+    /// <summary>For the model, which has no clock.</summary>
+    public static string Clock() {
+        var t = DateTime.Now;
+        return string.Create(CultureInfo.InvariantCulture, $"现在是 {t:yyyy-MM-dd} 周{"日一二三四五六"[(int)t.DayOfWeek]} {t:HH:mm}。");
+    }
+
+    /// <summary>Rough token cost of a PNG data URI, from its size: ~1650 pixels a token, at least 180, at most 1000.</summary>
+    public static int PictureTokens(string uri) {
+        string data = uri[(uri.IndexOf(',') + 1)..];
+        byte[] head = Convert.FromBase64String(data[..Math.Min(44, data.Length)]);
+        ulong Side(int at) => head.Skip(at).Take(4).Aggregate(0UL, (n, b) => n << 8 | b);
+        return (int)Math.Clamp(Side(16) * Side(20) / 1650, 180, 1000);
     }
 
     /// <summary>What the user did during a takeover, repeats merged ("打字×12"); "" for nothing.</summary>
@@ -98,7 +113,7 @@ public static partial class Replies {
     /// turn that the next call took as real; a reply without valid JSON is kept whole so a rewrite can see it.</summary>
     public static string OwnWords(string? raw) => First(raw).Text is { Length: > 0 } text ? text : raw ?? "";
 
-    static string? Said(JsonNode? o) => o?.GetValueKind() == JsonValueKind.String ? o.GetValue<string>() : null;
+    internal static string? Said(JsonNode? o) => o?.GetValueKind() == JsonValueKind.String ? o.GetValue<string>() : null;
 
     /// <summary>What an action is on, to tell a second try at the same thing: its target as the model words it.</summary>
     public static string Subject(JsonObject a) {
@@ -115,13 +130,19 @@ public static partial class Replies {
     public static List<JsonObject>? StepsOf(JsonNode? act) =>
         act is JsonObject one ? [one] : act is JsonArray all && all.All(a => a is JsonObject) ? [.. all.Cast<JsonObject>()] : null;
 
+    /// <summary>Whether the agent field says whom a wait is for, instead of handing work over.</summary>
+    public static bool Awaits(JsonObject o) => Said(o["do"]) == "wait" && Said(o["agent"]) is not null;
+
     /// <summary>bool(o)</summary>
     internal static bool Truthy(JsonNode? o) => o switch {
         null => false,
         JsonObject x => x.Count > 0,
         JsonArray x => x.Count > 0,
-        _ => o.GetValueKind() switch { JsonValueKind.True => true, JsonValueKind.String => o.GetValue<string>() != "", JsonValueKind.Number => o.GetValue<double>() != 0, _ => false },
+        _ => o.GetValueKind() switch { JsonValueKind.True => true, JsonValueKind.String => o.GetValue<string>() != "", JsonValueKind.Number => Number(o) != 0, _ => false },
     };
+
+    /// <summary>float(o) of a number, however it is held.</summary>
+    internal static double Number(JsonNode o) => o.GetValue<object>() is JsonElement e ? e.GetDouble() : Convert.ToDouble(o.GetValue<object>(), CultureInfo.InvariantCulture);
 
     /// <summary>A check written as a last step of its own belongs to the step before it.</summary>
     public static void FoldCheck(JsonObject reply) {
