@@ -80,8 +80,8 @@
   /* Now is the time for it: light keeps passing over the words, and the key hops as it is pressed. Not one background for
      all of the line: it would show through the moving key in the wrong place. */
   .now h1 span {
-    color: transparent; background: linear-gradient(105deg, var(--ink) 38%, var(--flow-sky) 45%, var(--gleam) 50%, var(--flow-violet) 55%, var(--ink) 62%) 100% / 300% no-repeat; background-clip: text;
-    animation: gleam 0.8s linear infinite;
+    color: transparent; background: linear-gradient(105deg, var(--still) 38%, var(--gleam) 50%, var(--still) 62%) 100% / 300% no-repeat; background-clip: text;
+    animation: gleam 1s linear infinite;
   }
   .now kbd ~ span { animation-delay: 0.3s; }
   .quote { overflow-wrap: anywhere; text-wrap: balance; }
@@ -167,8 +167,8 @@
   }
 }
 
-.stage { --gleam: #a5dcff; }
-:root[data-theme="dark"] .stage { --gleam: #ffffff; }
+.stage { --still: var(--ink); --gleam: #b9bdc5; }
+:root[data-theme="dark"] .stage { --still: #a3a8b1; --gleam: #ffffff; }
 
 /* The key shows how it is pressed, and the light answers. */
 .stage .press kbd { animation: 3.9s calc(var(--from) + 1.6s) ease-out infinite; }

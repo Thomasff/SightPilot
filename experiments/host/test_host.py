@@ -1331,6 +1331,25 @@ class RealWindows(unittest.TestCase):
         self.assertTrue(all(W.main_of(h) in now for h in now))
         self.assertIsNone(W.front_window({X.desk.pid_of(h) for h in now}))
 
+    def test_behind_ours_is_not_what_always_stays_on_top(self):
+        W = X.W
+        saved = W._u32, W.is_main, W.main_windows, W.desk.pid_of
+        ours, ball, shut, work = 1, 2, 3, 4
+        now, front = [ball, shut, work], ours
+        W._u32 = types.SimpleNamespace(GetForegroundWindow=lambda: front, GetAncestor=lambda h, how: h, IsIconic=lambda h: h == shut,
+                                       GetWindowLongW=lambda h, which: 0x8 if h.value == ball else 0)
+        W.is_main, W.main_windows, W.desk.pid_of = lambda h: True, lambda mine=(): now, lambda h: h
+        try:
+            self.assertEqual(W.front_window({ours}), work)
+            front = ball   # they are in it
+            self.assertEqual(W.front_window({ours}), ball)
+            now, front = [ball, shut], ours
+            self.assertEqual(W.front_window({ours}), ball)
+            now = [shut]
+            self.assertIsNone(W.front_window({ours}))
+        finally:
+            W._u32, W.is_main, W.main_windows, W.desk.pid_of = saved
+
     def test_ours_near(self):
         W, d = X.W, X.desk
         h = next((h for h in W.main_windows() if not W._u32.IsIconic(h)), None)

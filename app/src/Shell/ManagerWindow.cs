@@ -1,3 +1,4 @@
+using System.Runtime.InteropServices;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using SightPilot.Core;
@@ -20,6 +21,7 @@ public class ManagerWindow : Form {
     bool ready, dark, stage;
     (Rectangle bounds, bool maximized)? before;   // where it was, while it keeps clear of another window
     bool moved;                                   // by the user since then
+    Size least;                                   // instead of MinimumSize: setting that takes the keyboard
 
     public WebPage Page { get; }
 
@@ -144,8 +146,8 @@ public class ManagerWindow : Form {
         var from = maximized ? RestoreBounds : Bounds;
         if (moved || Placement.Beside(from, theirs, Times(Narrow, Density), Native.Monitor.Of(Handle).Work, (int)(Gap * Density)) is not { } to) return false;
         before ??= (from, maximized);
-        MinimumSize = Times(Narrow, Density);
-        WindowState = FormWindowState.Normal;
+        least = Times(Narrow, Density);
+        if (maximized) Unminimize(Handle, quiet: true);
         Bounds = to;
         return true;
     }
@@ -154,7 +156,7 @@ public class ManagerWindow : Form {
         if (before is not { } was) return;
         before = null;
         moved = false;
-        MinimumSize = Times(Smallest, Density);
+        least = Times(Smallest, Density);
         Bounds = was.bounds;
         if (was.maximized) WindowState = FormWindowState.Maximized;
     }
@@ -165,6 +167,13 @@ public class ManagerWindow : Form {
     }
 
     // ---------- size ----------
+
+    protected override void WndProc(ref Message m) {
+        base.WndProc(ref m);
+        if (m.Msg != WM_GETMINMAXINFO) return;
+        Marshal.WriteInt32(m.LParam, 24, least.Width);   // ptMinTrackSize
+        Marshal.WriteInt32(m.LParam, 28, least.Height);
+    }
 
     double Density => DeviceDpi / 96.0;
     static Size Times(Size s, double by) => new((int)Math.Round(s.Width * by), (int)Math.Round(s.Height * by));
@@ -177,7 +186,7 @@ public class ManagerWindow : Form {
             Log.Write(e);
         }
         var monitor = Native.Monitor.Of(foreground.Last);
-        MinimumSize = Times(Smallest, monitor.Scale);
+        least = Times(Smallest, monitor.Scale);
         var want = Times(new(saved.Width, saved.Height), monitor.Scale);
         var work = monitor.Work;
         want = new(Math.Min(want.Width, work.Width), Math.Min(want.Height, work.Height));
@@ -198,7 +207,7 @@ public class ManagerWindow : Form {
     }
 
     protected override void OnDpiChanged(DpiChangedEventArgs e) {
-        MinimumSize = Times(before is null ? Smallest : Narrow, e.DeviceDpiNew / 96.0);
+        least = Times(before is null ? Smallest : Narrow, e.DeviceDpiNew / 96.0);
         base.OnDpiChanged(e);
     }
 }

@@ -7,7 +7,7 @@ namespace SightPilot.Shell;
 public static class Native {
     public const int WS_EX_TOPMOST = 0x8, WS_EX_TRANSPARENT = 0x20, WS_EX_TOOLWINDOW = 0x80, WS_EX_LAYERED = 0x80000,
         WS_EX_NOACTIVATE = 0x8000000;
-    public const int WM_ACTIVATE = 0x6, WM_SETTINGCHANGE = 0x1A, WM_SETCURSOR = 0x20, WM_MOUSEACTIVATE = 0x21,
+    public const int WM_ACTIVATE = 0x6, WM_SETTINGCHANGE = 0x1A, WM_SETCURSOR = 0x20, WM_MOUSEACTIVATE = 0x21, WM_GETMINMAXINFO = 0x24,
         WM_DISPLAYCHANGE = 0x7E, WM_LBUTTONUP = 0x202, WM_HOTKEY = 0x312;
     public const int MA_NOACTIVATE = 3;
     const int GWL_EXSTYLE = -20;

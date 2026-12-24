@@ -13,7 +13,7 @@ const TOUCHED_MS = 700;   // the first press of the hotkey is a touch too
 
 /** How far they are. It stays when the user skips the rest, who may go on with it.
  *  before: the task there was as they asked to be taught; know: which of the things to know is told. */
-const place = signal<{ at: "task" | "know" | "start"; before?: { startedAt?: number }; know: number }>({ at: "task", know: 0 });
+const place = signal<{ at: "task" | "know" | "start"; before?: { endedAt?: number }; know: number }>({ at: "task", know: 0 });
 effect(() => {
   if (["try", "hold", "listen", "say"].includes(tour.value)) place.value = { at: "task", know: 0 };
 });
@@ -22,19 +22,19 @@ const to = (change: Partial<typeof place.value>) => (place.value = { ...place.pe
 /** The first task, which is really done in another window beside this one. Here stands what the user can do meanwhile, and
  *  then what else there is to know. */
 export function Do() {
-  const { phase, startedAt, outcome } = status.value;
+  const { phase, pause, endedAt, outcome } = status.value;
   const over = phase === "idle" || phase === "done";
   const { at, before, know } = place.value;
-  const ended = !!before && over && startedAt !== before.startedAt;
+  const ended = !!before && over && endedAt !== before.endedAt;   // not startedAt: right after a task the core goes on with that one
   // It may find nothing to teach, or fail; then the user decides what comes next.
-  const taught = ended && outcome === "ok" && since.value.some((i) => i.kind === "step" && i.text.startsWith("等"));
+  const taught = ended && outcome === "ok" && since.value.some((i) => i.kind === "step" && i.at > (before.endedAt ?? 0) && i.text.startsWith("等"));
   const onward = taught || (ended && outcome === "stopped");
   useEffect(() => {
     if (!onward || at !== "task") return;
     const timer = setTimeout(() => to({ at: "know" }), taught ? LEARNT_MS : 0);
     return () => clearTimeout(timer);
   }, [onward]);
-  const teach = () => (to({ before: { startedAt } }), send({ type: "say", text: LESSON }));
+  const teach = () => (to({ before: { endedAt } }), send({ type: "say", text: LESSON }));
 
   if (at === "start") return <Start />;
   return (
@@ -42,6 +42,8 @@ export function Do() {
       {at === "know" ? <Know at={know} onGo={(know) => to({ know })} onDone={() => to({ at: "start" })} />
         : taught ? <Told key="learnt" lit h="就是这样" sub="想学别的软件，也可以这么说。" />
         : ended ? <Missed onLesson={teach} onNext={() => to({ at: "know" })} />
+        : phase === "asking" || phase === "error" ? <Told key="asks" h="我在等你" sub="看一下状态条。" />
+        : phase === "paused" && pause?.why === "away" ? <Away app={pause.app!} />
         : before ? <Told key="lesson" h="点我圈出来的地方" sub="你点了，我就圈下一处，不用告诉我。" />
         : over ? <Offer onLesson={teach} onNext={() => to({ at: "know" })} />
         : <Going />}
@@ -59,6 +61,17 @@ function Told(p: { h: ComponentChildren; sub: ComponentChildren; lit?: boolean; 
   );
 }
 
+/** The user is in another window, which the assistant leaves to them. */
+function Away(p: { app: string }) {
+  return (
+    <div class="words" key="away">
+      <h1>你去了别的窗口</h1>
+      <p class="sub" role="status">我不会抢。切回{p.app}，或点“接着做”，我就继续。</p>
+      <div class="choices"><Button look="primary" onClick={() => send({ type: "resume" })}>接着做</Button></div>
+    </div>
+  );
+}
+
 function Going() {
   const { phase, pause, task } = status.value;
   const { mic, hotkey } = settings.value!;
@@ -70,7 +83,6 @@ function Going() {
     return () => (clearTimeout(timer), setRested(false));
   }, [touched]);
   const number = sooner(5);   // it goes on while the user reads this
-  if (phase === "asking" || phase === "error") return <Told key="asks" h="我在等你" sub="看一下状态条。" />;
   if (phase === "paused" && pause?.why === "typing") {
     const ready = !mic.enabled && !changed.value && sooner(2);   // as suggest() in bar/state.ts
     return <Told key="typing" lit h={<>按 <kbd>回车</kbd> 发出</>} sub={ready ? `我停下来等你了。“加到 ${ready} 就行”已经填好，也可以改成别的。` : "我停下来等你了。写下要改的，发出后我就按新的做。"} />;

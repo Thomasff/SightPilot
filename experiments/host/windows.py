@@ -99,7 +99,9 @@ def front_window(mine=()):
     root = _u32.GetAncestor(_u32.GetForegroundWindow(), GA_ROOTOWNER)
     if root and is_main(root) and desk.pid_of(root) not in mine:
         return root
-    return next((h for h in main_windows(mine) if not _u32.IsIconic(h)), None)
+    now = [h for h in main_windows(mine) if not _u32.IsIconic(h)]
+    # What stays on top of everything, such as the floating ball of a chat app, comes first wherever the user was.
+    return next((h for h in now if not _u32.GetWindowLongW(wintypes.HWND(h), -20) & 0x8), now[0] if now else None)   # WS_EX_TOPMOST
 
 
 def main_of(h):
