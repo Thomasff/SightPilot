@@ -7,6 +7,7 @@ static partial class Program {
     /// <summary>--press [pid]: Ctrl+C for all on the console of that process. It reaches every program on a console, so one
     /// of its own has to go there. Not Ctrl+Break: PowerShell takes that for a wish to debug and goes on with the next command.</summary>
     static int Main(string[] args) {
+        if (args is ["--ears", .. var rest]) return Voice.Listen.Main(rest);
         if (args is not ["--press", var pid]) return 2;
         FreeConsole();
         bool there = AttachConsole(uint.Parse(pid));

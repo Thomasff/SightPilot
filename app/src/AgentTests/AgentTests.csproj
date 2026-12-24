@@ -4,6 +4,7 @@
     <RootNamespace>SightPilot.AgentTests</RootNamespace>
     <AssemblyName>SightPilot.AgentTests</AssemblyName>
     <IsTestProject>true</IsTestProject>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <VSTestResultsDirectory>$(ArtifactsPath)\TestResults</VSTestResultsDirectory>
   </PropertyGroup>
   <ItemGroup>

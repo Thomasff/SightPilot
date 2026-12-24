@@ -5,9 +5,20 @@
     <RootNamespace>SightPilot.Agent</RootNamespace>
     <AssemblyName>SightPilot.Agent</AssemblyName>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <StartupObject>SightPilot.Agent.Program</StartupObject>
   </PropertyGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="SightPilot.AgentTests" />
     <Content Include="Work\parse.ps1" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+  <!-- The library behind Voice/Silero.cs. Its C# package is not needed, and would bring the libraries for eight other systems along. -->
+  <PropertyGroup>
+    <Sherpa>org.k2fsa.sherpa.onnx.runtime.win-x64</Sherpa>
+    <SherpaVersion>2.0.4</SherpaVersion>
+    <SherpaFolder>$(NuGetPackageRoot)\$(Sherpa)\$(SherpaVersion)\runtimes\win-x64\native\</SherpaFolder>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageDownload Include="$(Sherpa)" Version="[$(SherpaVersion)]" />
+    <None Include="$(SherpaFolder)sherpa-onnx-c-api.dll;$(SherpaFolder)onnxruntime.dll" CopyToOutputDirectory="PreserveNewest" Visible="false" />
   </ItemGroup>
 </Project>
