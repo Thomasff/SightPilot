@@ -6,8 +6,11 @@
     <AssemblyName>SightPilot.Agent</AssemblyName>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <StartupObject>SightPilot.Agent.Program</StartupObject>
+    <!-- Every frame of a window is an array of some 8 MB. This and ConserveMemory keep the heap at a few of them instead of a dozen. -->
+    <ConcurrentGarbageCollection>false</ConcurrentGarbageCollection>
   </PropertyGroup>
   <ItemGroup>
+    <RuntimeHostConfigurationOption Include="System.GC.ConserveMemory" Value="5" />
     <InternalsVisibleTo Include="SightPilot.AgentTests" />
     <InternalsVisibleTo Include="SightPilot.AgentCheck" />
     <Content Include="Work\parse.ps1" CopyToOutputDirectory="PreserveNewest" />

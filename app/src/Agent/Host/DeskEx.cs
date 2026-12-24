@@ -246,7 +246,10 @@ public partial class DeskEx : TaskExecutor {
     public override string App(nint h) => Windows.ExeOf(h);
     /// <summary>The window views and pictures come from now; compaction keeps the latest of each.</summary>
     public override string Where() => TitleOf(D.Hwnd);
-    public override void CloseReader() => Reader?.Close();
+    public override void CloseReader() {
+        Reader?.Close();
+        GC.Collect(2, GCCollectionMode.Aggressive, true, true);   // the pictures of the task, which is over: nothing else may need memory for hours
+    }
 
     // ---------- threads ----------
 
