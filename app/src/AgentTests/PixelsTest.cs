@@ -100,7 +100,11 @@ public class PixelsTest {
 
             """), dir.Path);
 
-    static string Started(TempFolder dir) => File.Exists(dir.At("started")) ? File.ReadAllText(dir.At("started")) : "";
+    static string Started(TempFolder dir) {
+        if (!File.Exists(dir.At("started"))) return "";
+        using var file = new StreamReader(new FileStream(dir.At("started"), FileMode.Open, FileAccess.Read, FileShare.ReadWrite));   // it may still be writing
+        return file.ReadToEnd();
+    }
 
     [TestMethod] public void OneServerForAllCalls() {
         using var dir = new TempFolder();
