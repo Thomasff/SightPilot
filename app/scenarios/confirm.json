@@ -1,0 +1,19 @@
+{
+  "title": "发送前确认",
+  "about": "敏感动作弹确认；同意和拒绝走不同的后续",
+  "task": "把周报发给张伟",
+  "steps": [
+    { "status": { "target": { "title": "写邮件 - Outlook", "app": "Outlook" }, "step": { "index": 2, "total": 3, "title": "检查内容" } } },
+    { "act": "在“主题”输入“第 51 周周报”", "app": "Outlook" },
+    { "status": { "step": { "index": 3, "total": 3, "title": "发送" } } },
+    {
+      "confirm": {
+        "kind": "action", "title": "发送这封邮件？", "object": "张伟 <zhangwei@example.com>",
+        "detail": "**主题** 第 51 周周报\n\n**附件** 周报51.docx\n\n张伟，你好：附件是本周周报，进度和下周安排都在里面。",
+        "yes": "发送", "no": "不发送"
+      },
+      "onYes": [ { "act": "点击“发送”", "app": "Outlook" }, { "reply": "周报已发给张伟。" } ],
+      "onNo": [ { "reply": "没有发送，邮件留在草稿里。" } ]
+    }
+  ]
+}

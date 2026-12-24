@@ -1,0 +1,12 @@
+.dev { height: 100%; display: flex; }
+.dev aside { flex: none; width: 150px; padding: var(--gap-2); display: flex; flex-direction: column; gap: 2px; overflow: auto; border-right: 1px solid var(--line); }
+.dev aside > button:not(.button) { padding: 4px 6px; border: 0; background: none; text-align: left; }
+.dev aside > button:hover { background: var(--hover); }
+.dev aside hr { width: 100%; border: 0; border-top: 1px solid var(--line); }
+.desktop { flex: 1; position: relative; overflow: hidden; background: #dfe5ec; }
+.sheet { position: absolute; inset: 0; background: repeating-linear-gradient(#fff 0 27px, #d9dde3 27px 28px); margin: 60px 0 0; }
+.desktop iframe { position: absolute; border: 0; }
+#bar { z-index: 2; color-scheme: normal; }
+#manager { inset: 70px 40px 30px; width: calc(100% - 80px); height: calc(100% - 100px); border-radius: var(--round-m); box-shadow: 0 8px 40px rgb(0 0 0 / 0.35); }
+.mark { position: relative; z-index: 1; width: fit-content; margin: 240px 0 0 180px; padding: 6px 10px; border-radius: 6px; background: #d9480f; color: #fff; }
+.toast { position: absolute; right: 12px; bottom: 12px; z-index: 3; width: 300px; padding: 12px; border-radius: 8px; background: #2b2b2b; color: #fff; }

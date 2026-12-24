@@ -1,0 +1,21 @@
+{
+  "title": "记住一条内容",
+  "about": "任务中写记忆要先给用户看改动",
+  "task": "以后备注都加上【备注】开头，记住",
+  "steps": [
+    {
+      "confirm": {
+        "kind": "memory", "title": "记住这条内容？", "object": "Excel 的偏好 · apps\\excel\\备注规则.md",
+        "diff": [
+          { "op": "same", "text": "Excel 加备注时的写法" },
+          { "op": "del", "text": "- 备注写在 F 列" },
+          { "op": "add", "text": "- 备注写在 G 列对应的行" },
+          { "op": "add", "text": "- 开头加上“【备注】”" }
+        ],
+        "yes": "记住", "no": "不记"
+      },
+      "onYes": [ { "reply": "记住了，以后都这样写备注。" } ],
+      "onNo": [ { "reply": "好，不记。" } ]
+    }
+  ]
+}

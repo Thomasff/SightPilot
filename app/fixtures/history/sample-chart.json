@@ -1,0 +1,56 @@
+{
+  "id": "sample-chart",
+  "title": "示例：这个图表是什么意思",
+  "updatedAt": 1797732340000,
+  "items": [
+    {
+      "id": "s1",
+      "at": 1797732300000,
+      "kind": "user",
+      "text": "这个图表是什么意思？"
+    },
+    {
+      "id": "s2",
+      "at": 1797732303000,
+      "kind": "reply",
+      "text": "这是各季度的销售额，柱子越高卖得越多。第三季度最高，约 420 万。",
+      "marked": true
+    },
+    {
+      "id": "s3",
+      "at": 1797732328000,
+      "kind": "user",
+      "text": "把第三季度的柱子改成橙色"
+    },
+    {
+      "id": "s4",
+      "at": 1797732332000,
+      "kind": "step",
+      "text": "点击第三季度的柱子",
+      "ok": true,
+      "app": "PowerPoint"
+    },
+    {
+      "id": "s5",
+      "at": 1797732335000,
+      "kind": "step",
+      "text": "点击“形状填充”",
+      "ok": true,
+      "app": "PowerPoint"
+    },
+    {
+      "id": "s6",
+      "at": 1797732338000,
+      "kind": "step",
+      "text": "点击“橙色”",
+      "ok": true,
+      "app": "PowerPoint"
+    },
+    {
+      "id": "s7",
+      "at": 1797732340000,
+      "kind": "reply",
+      "text": "改好了。"
+    }
+  ]
+}

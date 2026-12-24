@@ -1,0 +1,23 @@
+{
+  "title": "运行命令",
+  "about": "拿不准的命令写明为什么问；同意后在后台跑，任务停了也能结束它",
+  "task": "把 demo 的依赖装好，再跑一遍测试",
+  "steps": [
+    { "status": { "action": "检查命令" } },
+    { "wait": 900 },
+    {
+      "confirm": {
+        "kind": "action", "title": "运行这条命令？", "object": "D:\\work\\demo",
+        "detail": "```powershell\nnpm install\n```\n\n**为什么问你**：会安装或卸载软件",
+        "yes": "同意", "no": "不同意"
+      },
+      "onYes": [
+        { "act": "运行 npm install" },
+        { "run": "npm test -- --runInBand --reporter=verbose --coverage", "ms": 60000 },
+        { "act": "等命令跑完", "ms": 15000 },
+        { "reply": "测试还在后台跑，跑完会告诉你。" }
+      ],
+      "onNo": [ { "reply": "没有安装，测试也没有跑。" } ]
+    }
+  ]
+}

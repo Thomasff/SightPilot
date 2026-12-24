@@ -1,0 +1,16 @@
+.manager { height: 100%; display: flex; flex-direction: column; }
+.tabs { flex: none; display: flex; gap: var(--gap-1); padding: 0 var(--gap-3); border-bottom: 1px solid var(--line); }
+.tabs button {
+  display: flex; align-items: center; gap: 6px; height: 42px; padding: 0 var(--gap-3);
+  border: 0; border-bottom: 2px solid transparent; margin-bottom: -1px;
+  background: none; color: var(--ink-2); cursor: default;
+}
+.tabs button:hover { color: var(--ink); }
+.tabs button:focus-visible { outline-offset: -3px; }
+.tabs button[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--accent); }
+.tabs .count {
+  min-width: 18px; padding: 0 5px; border-radius: 9px;
+  background: var(--warn-soft); color: var(--warn-ink); font-size: var(--text-xs); line-height: 18px; text-align: center;
+}
+.tabs .new { width: 7px; height: 7px; border-radius: 50%; background: var(--accent); }
+.manager > main { flex: 1; min-height: 0; }

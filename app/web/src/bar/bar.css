@@ -1,0 +1,183 @@
+/* The page is as high as the bar may get. The window shows only the part .bar takes, the rest is see-through. */
+html, body { background: transparent; }
+/* A dark page gets an opaque backdrop wherever what is around it is light, so only the bar itself is dark. */
+html:root[data-theme] { color-scheme: light; }
+:root[data-theme="dark"] .bar { color-scheme: dark; }
+
+.bar {
+  --round: calc(var(--bar-h) / 2);
+  --alpha: var(--bar-alpha);
+  position: fixed; display: flex; overflow: hidden;
+  transition: left var(--calm) var(--ease), width var(--calm) var(--ease), background-color var(--calm) var(--ease);
+  border: 1px solid var(--line-strong); border-radius: var(--round);
+  background: rgb(var(--bar-rgb) / var(--alpha));
+}
+.bar:has(.box:focus) { border-color: var(--accent); }
+.bar.down { top: 0; flex-direction: column; }
+.bar.up { bottom: 0; flex-direction: column-reverse; }
+/* Longer text needs a calmer ground than a single line does. */
+.bar:has(> section) { --alpha: max(var(--bar-alpha), 0.96); }
+
+.unseen { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* ---------- the row that is always there ---------- */
+
+.capsule {
+  position: relative; isolation: isolate; overflow: clip; cursor: move; flex: none; display: flex; align-items: center; gap: var(--gap-2);
+  /* The border is part of the height. */
+  min-height: calc(var(--bar-h) - 2px); padding: 0 5px;
+  /* Laid out for where the bar is going, which then only uncovers it. Squeezed on the way, the text would break into lines.
+     A bar that opens to the left keeps its right end under the mouse, and has room enough already. */
+  min-width: calc(var(--row) - 2px);
+}
+/* All but the box stays where it is in a single line, at the edge that does not move, however high the box gets. */
+.mic-spot, .note, .buttons { align-self: flex-start; margin-block: calc((var(--bar-h) - 30px) / 2); }
+.bar.up :is(.mic-spot, .note, .buttons) { align-self: flex-end; }
+.note { flex: 0 1 auto; min-width: 8px; max-width: 50%; display: flex; align-items: center; gap: 6px; height: 28px; }
+.main { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.main.working { color: var(--ink); }
+
+/* Wherever the mouse does not show the arrows of a move, pressing does something else. */
+.spare { flex: 0 0 12px; align-self: stretch; margin: 0 -4px; }
+.resting .spare { flex: 1 1 0; }
+
+.spot { flex: 1 1 0; min-width: 0; position: relative; display: flex; }
+.box {
+  flex: 1 1 auto; min-width: 0; field-sizing: content; max-height: 128px; margin: 5px 0; padding: 4px 0;
+  border: 0; background: none; outline: none; resize: none; line-height: 20px; overflow-wrap: anywhere;
+}
+/* Only a place to click then, and what is being done gets the room. */
+.brief .spot { flex: none; }
+.resting .spot { flex: 0 1 auto; }   /* the name of another program may be long */
+.resting .box { min-width: 72px; }
+.brief .note { flex: 1 1 0; max-width: none; }
+/* A draft in the small bar shows how it begins. */
+.small .box { max-height: 28px; overflow: hidden; }
+.small .box:not(:placeholder-shown) { color: transparent; }
+.beginning { position: absolute; inset: 5px 0; padding: 4px 0; line-height: 20px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; pointer-events: none; }
+/* Where nothing follows, it runs on into the round end, over the place to take hold of. */
+.spot:has(+ .spare) .beginning { right: -12px; }
+/* A crescent along the round end, over the dots: there is more behind it. */
+.cut::after {
+  content: ""; position: absolute; inset: 0; border-radius: var(--round); pointer-events: none; animation: appear var(--calm) var(--ease);
+  box-shadow: inset -28px 0 14px -10px rgb(0 0 0 / 0.32);
+}
+:root[data-theme="dark"] .cut::after { box-shadow: inset -28px 0 14px -10px rgb(0 0 0 / 0.7); }
+.box::placeholder { color: var(--ink-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+.buttons { flex: none; display: flex; align-items: center; gap: 2px; }
+.capsule .button { min-height: 28px; border-radius: var(--round-full); }
+.capsule .button.icon { width: 28px; }
+.buttons .button.quiet { color: var(--ink-2); }
+.buttons .button.quiet:hover { color: var(--ink); }
+.buttons .button.resume { border-color: var(--line-strong); background: none; margin-right: var(--gap-1); }
+.buttons .button.resume:hover { background: var(--hover); }
+.buttons .button.stop:hover { color: var(--danger); }
+.buttons .button.beside { gap: 3px; padding: 0 6px; font-size: var(--text-s); font-variant-numeric: tabular-nums; }
+.bar.up .unfold svg { transform: scaleY(-1); }
+
+.mic.recognizing.button { color: var(--accent); }
+.mic.off.button { color: var(--danger); }
+.mic.button:is(.listening, .hearing) { position: relative; isolation: isolate; overflow: hidden; background: var(--add-soft); color: var(--add-ink); }
+/* The colours come and go, and the size never changes. */
+.flow {
+  position: absolute; inset: 0; z-index: -1; opacity: 0; transition: opacity 1.1s ease-in-out; background: var(--green);
+  --green: color-mix(in srgb, var(--flow-green) 52%, rgb(var(--bar-rgb))); --deep: color-mix(in srgb, var(--flow-deep) 52%, rgb(var(--bar-rgb)));
+  --sky: color-mix(in srgb, var(--flow-sky) 52%, rgb(var(--bar-rgb))); --violet: color-mix(in srgb, var(--flow-violet) 52%, rgb(var(--bar-rgb)));
+}
+.flow.on { opacity: 1; transition-duration: 0.6s; }
+@starting-style { .flow.on { opacity: 0; } }
+.flow i { position: absolute; inset: -15%; border-radius: 50%; animation: turn 6s linear infinite; }
+.flow i:nth-child(1) { background: conic-gradient(var(--green), var(--sky), var(--green) 45%, var(--deep) 70%, var(--green)); }
+.flow i:nth-child(2) { background: radial-gradient(circle at 74% 34%, var(--violet), transparent 40%); animation-duration: 4.5s; animation-direction: reverse; }
+.flow i:nth-child(3) { background: radial-gradient(circle at 30% 74%, var(--green), transparent 50%); animation-duration: 8s; }
+@keyframes turn { to { transform: rotate(1turn); } }
+/* Whatever the button itself is doing, talking looks like this. */
+.mic.talking.button, .mic.talking.button:hover {
+  background: var(--voice); color: var(--on-voice); transform: scale(calc(1 + 0.14 * var(--level))); transition: transform 200ms ease-out;
+}
+.mic.recognizing svg { animation: breathe 1s ease-in-out infinite; }
+.mic.failed.button { background: var(--warn-soft); color: var(--warn-ink); }
+.mic.automuted.button { color: var(--ink-3); }
+
+/* Behind the row, and cut off where the row ends. */
+.mic-spot { --level: 0; position: relative; display: flex; }
+.glow { position: absolute; inset: 50% auto auto 50%; z-index: -1; pointer-events: none; animation: appear var(--calm) var(--ease); }
+.glow::before {
+  content: ""; position: absolute; inset: -70px -420px; transition: opacity 200ms ease-out;
+  background: radial-gradient(ellipse 50% 60% at center, rgb(var(--voice-rgb) / 0.65), rgb(var(--voice-rgb) / 0.24) 45%, transparent);
+  opacity: calc(0.35 + 0.65 * var(--level));
+}
+/* Nothing can be sent yet, and its place is kept. */
+.capsule:has(.glow) .button.primary { visibility: hidden; }
+/* Laid out at its largest and only ever scaled down, so that it stays sharp without being drawn anew. */
+.glow i {
+  --reach: 0.3; position: absolute; width: 336px; height: 336px; margin: -168px; border-radius: 50%; opacity: 0;
+  background: radial-gradient(circle, transparent 35%, rgb(var(--voice-rgb) / 0.5) 62%, transparent 72%);
+  animation: ripple 1.8s linear infinite; will-change: transform, opacity;
+}
+.glow i:nth-child(2) { animation-delay: -0.6s; }
+.glow i:nth-child(3) { animation-delay: -1.2s; }
+@keyframes ripple {
+  from { transform: scale(0.075); opacity: calc(0.4 + 0.6 * var(--reach)); }
+  to { transform: scale(calc((5 + 7 * var(--reach)) / 12)); opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) { .mic.recognizing svg, .glow i, .flow i { animation: none; } }
+
+/* ---------- what unfolds ---------- */
+
+/* As wide as the bar is going to be, so that its lines do not break anew while it gets there. */
+.bar > section, .bar > .say { width: calc(var(--width) - 2px); animation: appear var(--calm) var(--ease); }
+@keyframes appear { from { opacity: 0; } }
+.bar > section { min-height: 0; padding: var(--gap-3) var(--gap-4); border: 0 solid var(--line); }
+.bar.down > section { border-top-width: 1px; }
+.bar.up > section { border-bottom-width: 1px; }
+
+/* The card scrolls in its middle and keeps its buttons in sight, so everything beside it gives way first. */
+.bar > .confirm { display: flex; flex-direction: column; overflow: hidden; }
+.bar > .error { flex: none; display: flex; align-items: center; gap: var(--gap-2); }
+.bar > .error p { flex: 1; overflow-wrap: anywhere; }
+.bar > .question, .bar > .offer { overflow-y: auto; overflow-wrap: anywhere; }
+.bar > .offer { flex: none; }
+.bar small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--text-s); color: var(--ink-3); }
+.offer .options { justify-content: flex-end; }
+.offer .options .button { min-width: 72px; transition: opacity var(--quick), background var(--quick); }
+.offer .options .button[aria-disabled="true"] { opacity: 0.45; }
+.options { display: flex; flex-wrap: wrap; gap: var(--gap-2); margin-top: var(--gap-2); }
+.options .button { max-width: 100%; min-height: 30px; height: auto; padding-block: 4px; white-space: normal; text-align: left; overflow-wrap: anywhere; }
+.bar > .runs { flex: none; display: grid; gap: var(--gap-1); padding-block: var(--gap-2); }
+.runs div { display: flex; align-items: center; gap: var(--gap-2); min-width: 0; font-size: var(--text-s); color: var(--ink-2); }
+.runs .what { flex: none; color: var(--ink); }
+.runs span { flex: none; font-variant-numeric: tabular-nums; }
+.runs code { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink-3); }
+.runs .job { flex: 0 1 auto; min-width: 64px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink); }
+.runs .now { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink-3); }
+.runs .dot { flex: none; }
+.runs .job:nth-last-child(2) { flex-grow: 1; }
+.runs .button { flex: none; min-height: 28px; }
+.panel .runs { flex: none; display: grid; gap: var(--gap-1); max-height: 160px; overflow-y: auto; padding: var(--gap-2) var(--gap-2) var(--gap-2) var(--gap-4); border-bottom: 1px solid var(--line); }
+.bar > .say { flex: none; padding: 0 var(--gap-4) var(--gap-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--text-s); color: var(--ink-2); }
+.bar.up > .say { padding: var(--gap-2) var(--gap-4) 0; }
+.bar > .reply { flex-shrink: 1000; display: flex; align-items: start; gap: var(--gap-2); max-height: 280px; overflow-y: auto; }
+.bar > .reply .markdown { flex: 1; min-width: 0; }
+.bar > .reply .button { position: sticky; top: 0; margin: -4px -8px 0 0; min-height: 26px; width: 26px; }
+.bar > .results { flex-shrink: 1000; display: grid; gap: var(--gap-3); max-height: 320px; overflow-y: auto; }
+.bar > .results > div { min-width: 0; }
+.bar > .proposals { flex: none; padding: var(--gap-1) var(--gap-2); }
+.proposals .button { color: var(--accent); }
+
+.bar > .panel { flex: 0 1000 auto; max-height: 420px; display: flex; flex-direction: column; padding: 0; overflow: hidden; }
+.panel header { flex: none; display: flex; align-items: center; gap: 2px; padding: var(--gap-1) var(--gap-2); border-bottom: 1px solid var(--line); }
+.panel header .button { min-height: 28px; color: var(--ink-2); }
+.panel header .button.icon { width: 28px; }
+.panel .workspace { min-width: 0; padding: 0 var(--gap-2); font-size: var(--text-s); }
+.panel .workspace span { overflow: hidden; text-overflow: ellipsis; }
+.panel .workspace svg { flex: none; }
+.panel .space { flex: 1; }
+.panel .hint { padding: var(--gap-4); color: var(--ink-3); }
+.panel footer {
+  flex: none; display: flex; gap: var(--gap-4); padding: var(--gap-2) var(--gap-4); border-top: 1px solid var(--line);
+  color: var(--ink-2); font-size: var(--text-s); font-variant-numeric: tabular-nums; white-space: nowrap;
+}
+.panel footer .target { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.panel .log { flex: 0 1 auto; min-height: 0; padding: var(--gap-3) var(--gap-4); }

@@ -1,0 +1,444 @@
+using System.Text.Json.Nodes;
+using SightPilot.Core;
+
+namespace SightPilot.Shell;
+
+/// <summary>Everything on the desktop, put together: passes messages between the core, the pages and the windows.
+/// All of it runs on the window thread, except where the core calls in.</summary>
+public class Desk : ApplicationContext {
+    const uint Away = 60_000;   // ms without input after which the user counts as gone
+
+    readonly App app;
+    readonly SynchronizationContext ui;
+    readonly ForegroundWatch foreground;
+    readonly BarWindow bar;
+    readonly ManagerWindow manager;
+    readonly Marks marks;
+    readonly Hotkeys hotkeys;
+    readonly Tray tray;
+    readonly Popup menus = new();
+    readonly string? play;
+    string phase = "idle";
+    long? started;
+    HashSet<string> wanting = [];
+    bool working;                          // in the background
+    string? hotkey, hold;                  // as the settings had them last
+    string? hotkeyProblem, holdProblem;
+    string theme;
+    string? modifier;     // of the double tap that calls up the bar
+    bool holding;         // the right Ctrl key is for talking
+    (string? modifier, bool holding, bool busy)? watched;
+    int unsaved;   // changes to the memories the user has not decided on
+    int running;   // commands in the background that may be changing something
+    bool welcomed, barReady, listens;
+    readonly Dictionary<string, IDisposable> ways = [];   // where the core is clicking now
+
+    /// <summary>For the executor, before it clicks.</summary>
+    public StepAside Aside { get; }
+
+    /// <param name="play">A scenario to play at once.</param>
+    public Desk(App app, string home, string web, string? play) {
+        (this.app, this.play) = (app, play);
+        ui = new WindowsFormsSynchronizationContext();
+        SynchronizationContext.SetSynchronizationContext(ui);
+        // Nothing runs in the core yet, so its settings can be read directly this once.
+        var settings = app.Settings.Current;
+        theme = (string?)settings["bar"]!["theme"] ?? "system";
+        welcomed = (bool?)settings["welcomed"] ?? false;
+
+        var host = new WebHost(home, web);
+        foreground = new();
+        bar = new(host, foreground);
+        manager = new(host, foreground, home, Dark);
+        marks = new(foreground, () => bar.OnScreen ? bar.Area : default);
+        Aside = new(bar, manager, marks);
+        hotkeys = new();
+        tray = new(menus, () => Dark);
+
+        bar.Page.Received += m => FromPage(bar.Page, m);
+        manager.Page.Received += m => FromPage(manager.Page, m);
+        bar.Page.Broken += why => {
+            tray.Toast("界面打不开", why);
+            manager.Open(null, quiet: true);   // it says the same, with room for it and a way to try again
+        };
+        bar.Moved += to => Send(new() { ["type"] = "settings.set", ["patch"] = new JsonObject { ["bar"] = new JsonObject { ["position"] = to } } });
+        bar.Unfocused += () => bar.Page.Send(new() { ["type"] = "host.unfocused" });
+        bar.Toggled += WatchPresses;
+        menus.Toggled += WatchPresses;
+        bar.SystemChanged += () => {
+            marks.ScreensChanged();
+            tray.Show();
+            manager.SetDark(Dark);
+        };
+        marks.Closed += id => Send(new() { ["type"] = "mark.closed", ["id"] = id });
+        hotkeys.Called += () => Call(toggle: true);
+        hotkeys.TalkNear += on => {
+            if (welcomed) Send(new() { ["type"] = "mic.near", ["on"] = on });
+        };
+        hotkeys.TalkStarted += waited => {
+            if (!ReadyForUser()) return;
+            ShowBar();
+            bar.Page.Send(new() { ["type"] = "host.talk", ["on"] = true, ["waited"] = waited });
+        };
+        hotkeys.TalkEnded += cancel => bar.Page.Send(new() { ["type"] = "host.talk", ["on"] = false, ["cancel"] = cancel });
+        hotkeys.Stopped += () => Send(new() { ["type"] = "stop" });
+        hotkeys.Pressed += OnPress;
+        tray.Called += () => Call();
+        tray.Noticed += ShowBar;
+        tray.Opened += tab => manager.Open(new JsonObject { ["tab"] = tab }, quiet: false);
+        tray.Played += Play;
+        tray.SteppingAside += ShowSteppingAside;
+        tray.Quit += Quit;
+
+        foreground.Changed += TellTarget;
+
+        app.Hub.Failed += Log.Write;
+        app.Hub.Event += FromCore;
+        // The core's current state, the way a page gets it.
+        app.Hub.Receive(new() { ["type"] = "hello" }, FromCore);
+        app.Hub.Receive(new() { ["type"] = "dev.list", ["req"] = 0 }, r => {
+            if (r["data"]?.DeepClone() is JsonArray list) ui.Post(_ => tray.SetDemos(list), null);
+        });
+
+        TellTarget();
+
+        bar.Show();
+        bar.Page.Start();
+        if (!welcomed) manager.Open(null, quiet: false);
+    }
+
+    bool Dark => theme == "system" ? Theme.AppsDark : theme == "dark";
+
+    bool Busy => phase is "working" or "paused" or "asking" or "error";
+
+    void Send(JsonObject message) => app.Hub.Receive(message, _ => { });
+
+    // ---------- from the core ----------
+
+    // On the core's queue. Turned into text there, since the message may change once this returns; posted in order.
+    void FromCore(JsonObject message) {
+        string json = message.ToJsonString(Hub.Json);
+        bool ours = (string?)message["type"] is "way" or "way.done" or "mark.hold";
+        ui.Post(_ => {
+            if (!ours) {
+                bar.Page.SendText(json);
+                manager.Page.SendText(json);
+            }
+            Follow(JsonNode.Parse(json)!.AsObject());
+        }, null);
+    }
+
+    void Follow(JsonObject m) {
+        switch ((string?)m["type"]) {
+            case "status": OnStatus(m["status"]!); break;
+            case "settings": OnSettings(m["settings"]!); break;
+            case "confirms":
+                bool asked = Aside.Confirming;
+                Aside.Confirming = m["confirms"]!.AsArray().Any(c => (bool?)c!["draft"] != true);
+                if (Aside.Confirming && !asked) ShowBar();   // work in the background asks without a task
+                break;
+            case "jobs": OnJobs(m["jobs"]!.AsArray()); break;
+            case "runs": running = m["runs"]!.AsArray().Count(r => !(bool)r!["reads"]!); break;
+            case "memory.draft": unsaved = m["changes"]!.AsArray().Count; break;
+            case "mark": marks.Show(m["mark"]!.AsObject()); break;
+            case "mark.clear": marks.Clear((string?)m["id"]); break;
+            case "mark.hold": marks.Hold((bool)m["on"]!); break;
+            case "way": MakeWay((string)m["id"]!, m["path"]!.AsArray()); break;
+            case "way.done": EndWay((string?)m["id"]); break;
+            case "toast":
+                // Someone at the computer has the bar to look at.
+                if (hotkeys.Presence.IdleMs >= Away) tray.Toast((string?)m["title"] ?? "SightPilot", (string?)m["text"] ?? "");
+                break;
+            case "panel":
+                var panel = m["panel"]!;
+                if ((string?)panel["do"] == "open") manager.Open(panel["page"], quiet: true);
+                else if ((string?)panel["do"] == "expand") ShowBar();
+                break;
+        }
+    }
+
+    /// <summary>The core is about to use the mouse there.</summary>
+    async void MakeWay(string id, JsonArray path) {
+        menus.Close();
+        IDisposable? way = null;
+        try {
+            way = await Aside.Clear([.. path.Select(p => new Point((int)p![0]!, (int)p[1]!))]);
+        } catch (Exception e) {
+            Log.Write(e);
+        }
+        if (way is not null) ways[id] = way;
+        Send(new() { ["type"] = "way.clear", ["id"] = id, ["ok"] = way is not null });
+    }
+
+    /// <param name="id">Null for all: the core is gone.</param>
+    void EndWay(string? id) {
+        foreach (string k in ways.Keys.Where(k => id is null || k == id).ToList()) {
+            ways.Remove(k, out var way);
+            way!.Dispose();
+        }
+    }
+
+    /// <summary>The window a task starts in is the one the user was at last.</summary>
+    void TellTarget() {
+        if (foreground.Last != 0) Send(new() { ["type"] = "target", ["hwnd"] = (long)foreground.Last });
+    }
+
+    /// <summary>The bar comes when one of them has something new for the user to answer.</summary>
+    void OnJobs(JsonArray jobs) {
+        var now = jobs.Where(j => (string?)j!["state"] == "offer" || (string?)j["state"] == "asking" && j["question"] is not null)
+            .Select(j => $"{j!["conversation"]} {j["id"]} {j["state"]}").ToHashSet();
+        bool news = !now.IsSubsetOf(wanting);
+        wanting = now;
+        // Stopping reaches those of the open conversation: the others say where they are from.
+        working = jobs.Any(j => (string?)j!["state"] is "working" or "queued" or "asking" && j["from"] is null);
+        if (news) ShowBar();
+        WatchKeys();
+    }
+
+    void OnStatus(JsonNode s) {
+        string now = (string?)s["phase"] ?? "idle";
+        long? since = (long?)s["startedAt"];
+        // The bar comes with a new task, and when the user is needed. In between, hidden stays hidden.
+        bool news = now != phase && now is "asking" or "error" || now == "working" && since != started;
+        if (now != phase) tray.Show(now);
+        (phase, started) = (now, since);
+        if (news) ShowBar();
+        WatchKeys();
+    }
+
+    void OnSettings(JsonNode s) {
+        theme = (string?)s["bar"]!["theme"] ?? "system";
+        welcomed = (bool?)s["welcomed"] ?? false;
+        manager.SetDark(Dark);
+        bar.MoveTo(s["bar"]!["position"]!.DeepClone().AsObject());
+        SetKeys(s["hotkey"]!, s["mic"]!["hold"]!);
+        // Whoever has it listen all the time has to see that it does.
+        bool hears = welcomed && (bool)s["mic"]!["enabled"]!;
+        if (hears && !listens) ShowBar();
+        listens = hears;
+    }
+
+    void SetKeys(JsonNode call, JsonNode talk) {
+        // After a failure, saving again tries again.
+        bool callChanged = call.ToJsonString() != hotkey || hotkeyProblem is not null;
+        bool talkChanged = talk.ToJsonString() != hold || holdProblem is not null;
+        if (!callChanged && !talkChanged) return;
+        (hotkey, hold) = (call.ToJsonString(), talk.ToJsonString());
+        var was = (hotkeyProblem, holdProblem);
+        if (callChanged) hotkeyProblem = Register(call, hotkeys.Register);
+        if (talkChanged) holdProblem = Register(talk, hotkeys.RegisterHold);
+        if ((hotkeyProblem, holdProblem) != was) {
+            TellHotkey();
+            if ((hotkeyProblem ?? holdProblem) is { } problem && !manager.Covers) tray.Toast("快捷键没有生效", problem);
+        }
+        modifier = (string?)call["kind"] == "double" ? (string?)call["key"] ?? "Ctrl" : null;
+        holding = (string?)talk["kind"] == "key";
+        WatchKeys();
+    }
+
+    /// <returns>What is wrong with it, for the user.</returns>
+    static string? Register(JsonNode wanted, Func<Combo?, bool> register) {
+        string? combo = (string?)wanted["kind"] == "combo" ? (string?)wanted["keys"] ?? "" : null;
+        var parsed = combo is null ? null : Combo.Parse(combo);
+        bool registered = register(parsed);
+        return combo is not null && parsed is null ? $"看不懂“{combo}”，请换一个。"
+            : !registered ? $"“{combo}”已被别的软件占用，请换一个。" : null;
+    }
+
+    void TellHotkey() => manager.Page.Send(new() { ["type"] = "host.hotkey", ["problem"] = hotkeyProblem, ["hold"] = holdProblem });
+
+    void WatchPresses() => hotkeys.WatchPresses(bar.OnScreen || menus.IsOpen);
+
+    void WatchKeys() {
+        var now = (modifier, holding, Busy || working);
+        if (now == watched) return;
+        watched = now;
+        hotkeys.Watch(modifier, holding, Busy || working);   // double Esc only means something while there is something to stop
+    }
+
+    // ---------- from the pages ----------
+
+    void FromPage(WebPage page, JsonObject m) {
+        string type = (string?)m["type"] ?? "";
+        try {
+            switch (type) {
+                case "hello":
+                    app.Hub.Receive(m, r => ToPage(page, r));
+                    if (page == bar.Page) OnBarReady();
+                    else ui.Post(_ => {
+                        manager.PageReady();
+                        TellHotkey();
+                    }, null);
+                    break;
+                case "host.size" when page == bar.Page:
+                    bar.SetSize(new((float)m["left"]!, 0, (float)m["width"]!, (float)m["height"]!), (float)m["widest"]!, (float)m["middle"]!);
+                    break;
+                case "host.drag" when page == bar.Page: bar.StartDrag(); break;
+                case "host.focus" when page == bar.Page: bar.Focus((bool)m["on"]!); break;
+                case "host.hide": bar.Dismiss(); break;
+                case "host.bar": Call(); break;
+                case "host.manager": manager.Open(m["page"], quiet: false); break;
+                case "host.close": manager.Dismiss(); break;
+                case "host.pick-folder": PickFolder(page, m); break;
+                case "host.app-icon": SendIcon(page, m); break;
+                case "host.open": OpenLink(page, m); break;
+                case "host.open-file" or "host.file-menu": OnFile(page, m, menu: type == "host.file-menu"); break;
+                case "conversation.open" when page == manager.Page:
+                    app.Hub.Receive(m, r => {
+                        ToPage(page, r);
+                        // The user wants to go on with it, and that happens in the bar.
+                        if (r["error"] is null) ui.Post(_ => Call(), null);
+                    });
+                    break;
+                default:
+                    if (!type.StartsWith("host.")) app.Hub.Receive(m, r => ToPage(page, r));
+                    break;
+            }
+        } catch (Exception e) when (e is InvalidOperationException or FormatException or NullReferenceException) {
+            Log.Write($"A bad message from a page, {type}: {e.Message}");
+        }
+    }
+
+    void ToPage(WebPage page, JsonObject reply) {
+        string json = reply.ToJsonString(Hub.Json);
+        ui.Post(_ => page.SendText(json), null);
+    }
+
+    void OnBarReady() {
+        bar.TellSide();
+        if (barReady) return;
+        barReady = true;
+        if (play is not null) Play(play);
+    }
+
+    void PickFolder(WebPage page, JsonObject m) {
+        using var dialog = new FolderBrowserDialog { Description = "选择文件夹", UseDescriptionForTitle = true };
+        string? path = dialog.ShowDialog(page.FindForm()) == DialogResult.OK ? dialog.SelectedPath : null;
+        page.Send(new() { ["type"] = "reply", ["req"] = m["req"]?.DeepClone(), ["data"] = path });
+    }
+
+    void OpenLink(WebPage page, JsonObject m) {
+        var answer = new JsonObject { ["type"] = "reply", ["req"] = m["req"]?.DeepClone(), ["data"] = null };
+        try {
+            Links.Open((string)m["url"]!);
+        } catch (UserError e) {
+            answer["error"] = e.Message;
+        }
+        page.Send(answer);
+    }
+
+    /// <summary>Opens a file a page names, or puts up what else can be done with it. The answer comes when that is over.</summary>
+    async void OnFile(WebPage page, JsonObject m, bool menu) {
+        void Answer(string? problem) {
+            var answer = new JsonObject { ["type"] = "reply", ["req"] = m["req"]?.DeepClone(), ["data"] = null };
+            if (problem is not null) answer["error"] = problem;
+            page.Send(answer);
+        }
+        try {
+            string named = (string)m["path"]!;
+            string path = await Task.Run(() => LocalFiles.Find(named));
+            if (!menu) {
+                LocalFiles.Open(path);
+                Answer(null);
+                return;
+            }
+            var at = page.PointToScreen(new((int)(double)m["x"]!, (int)(double)m["y"]!));
+            FileMenu.Show(menus, path, (string?)m["workspace"], at, Dark, Answer);
+            if (page == manager.Page) menus.TakeKeyboard();
+        } catch (UserError e) {
+            Answer(e.Message);
+        } catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidOperationException or FormatException or NullReferenceException or ArgumentException) {
+            Log.Write(e);
+            Answer("没能打开。");
+        }
+    }
+
+    async void SendIcon(WebPage page, JsonObject m) =>
+        ToPage(page, new() { ["type"] = "reply", ["req"] = m["req"]?.DeepClone(), ["data"] = await OtherApps.Icon((string)m["app"]!) });
+
+    // ---------- from the user ----------
+
+    /// <summary>Another start of the app. May be called from any thread.</summary>
+    public void Wake() => ui.Post(_ => {
+        if (welcomed) ShowBar();
+        else Call();   // which sees to the first-run page
+    }, null);
+
+    void ShowBar() {
+        if (bar.Page.IsBroken) bar.Page.Start();
+        bar.Appear();
+    }
+
+    /// <summary>The first-run page comes first; opens it when that is still to be done.</summary>
+    bool ReadyForUser() {
+        if (!welcomed) manager.Open(null, quiet: false);
+        return welcomed;
+    }
+
+    /// <param name="toggle">Also puts it away, where its input box is open already.</param>
+    void Call(bool toggle = false) {
+        if (!ReadyForUser()) return;
+        ShowBar();
+        JsonObject m = new() { ["type"] = "host.input" };
+        if (toggle) m["toggle"] = true;
+        bar.Page.Send(m);
+    }
+
+    async void OnPress(Point at) {
+        if (menus.Covers(at)) return;
+        menus.Close();
+        if (!bar.OnScreen || Native.IsAt(bar.Handle, at)) return;
+        if (Native.GetForegroundWindow() == bar.Handle) {
+            // A press that leaves the keyboard here was on something that helps typing, like the input method's list.
+            await Task.Delay(150);
+            if (bar.IsDisposed || Native.GetForegroundWindow() == bar.Handle) return;
+        }
+        bar.Page.Send(new() { ["type"] = "host.outside" });
+    }
+
+    void Play(string name) => Send(new() { ["type"] = "dev.play", ["name"] = name });
+
+    async void ShowSteppingAside() {
+        ShowBar();
+        await Task.Delay(400);
+        // Once, then a run of three, which keeps it away until the last.
+        foreach (int pause in (int[])[1500, 300, 300, 300]) {
+            using (var way = await Aside.Clear(new Point(bar.Area.Left + bar.Area.Width / 2, bar.Area.Top + bar.Area.Height / 2))) {
+                if (way is null) {
+                    tray.Toast("现在不能收起", "状态条上有事情等你处理。");
+                    return;
+                }
+                await Task.Delay(300);   // where the click would be
+            }
+            await Task.Delay(pause);
+        }
+    }
+
+    async void Quit() {
+        if (unsaved > 0 && MessageBox.Show($"记忆与规则里有 {unsaved} 处改动还没保存，退出后就没有了。\n\n仍要退出吗？", "SightPilot",
+            MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) != DialogResult.Yes) return;
+        if (Busy) {
+            // What goes on in the background can be gone on with next time, unlike after a stop of the user's.
+            _ = app.Hub.Receive(new() { ["type"] = "stop", ["quitting"] = true }, _ => { });
+            for (int i = 0; Busy && i < 20; i++) await Task.Delay(100);   // what it leaves running is told before that it stopped
+        }
+        if (running > 0 && MessageBox.Show("还有命令在后台运行，退出时会结束它，可能留下半成品。\n\n结束命令并退出吗？", "SightPilot",
+            MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) != DialogResult.Yes) return;
+        ExitThread();
+    }
+
+    protected override void Dispose(bool disposing) {
+        if (disposing) {
+            app.Hub.Event -= FromCore;
+            foreground.Changed -= TellTarget;
+            tray.Dispose();
+            hotkeys.Dispose();
+            marks.Dispose();
+            menus.Dispose();
+            foreground.Dispose();
+            bar.Dispose();
+            manager.Dispose();
+        }
+        base.Dispose(disposing);
+    }
+}

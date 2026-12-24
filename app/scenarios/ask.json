@@ -1,0 +1,16 @@
+{
+  "title": "需要你回答",
+  "about": "拿不准时提问，可点选项，也可打字回答；同时圈出目标",
+  "task": "把 C4 改成去年的数",
+  "steps": [
+    { "status": { "target": { "title": "季度预算.xlsx - Excel", "app": "Excel" }, "step": { "index": 1, "total": 2, "title": "找到去年的数" } } },
+    { "act": "点击“C4”", "app": "Excel" },
+    { "mark": { "rect": [600, 520, 760, 560], "text": "要改成 120 还是 1200？" } },
+    { "toast": { "title": "SightPilot 在等你回答", "text": "要改成 120 还是 1200？" }, "for": "needed" },
+    { "ask": "去年有两份表，要改成 120 还是 1200？", "options": ["120", "1200"] },
+    { "clear": true },
+    { "status": { "step": { "index": 2, "total": 2, "title": "改好并检查" } } },
+    { "act": "输入新的数", "app": "Excel" },
+    { "reply": "C4 已改好。" }
+  ]
+}

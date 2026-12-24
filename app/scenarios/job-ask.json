@@ -1,0 +1,62 @@
+{
+  "title": "后台提问",
+  "about": "后台做到一半要用户决定；可以当场回答，也可以先放着",
+  "task": "把软件的端口改成 8081",
+  "steps": [
+    {
+      "job": {
+        "title": "改端口配置",
+        "do": [
+          {
+            "action": "正在找配置文件",
+            "ms": 2500
+          },
+          {
+            "question": "有两个配置文件，软件用的是哪个？config.ini 还是 config.local.ini？"
+          },
+          {
+            "action": "正在改 config.local.ini",
+            "ms": 5000
+          }
+        ],
+        "result": {
+          "text": "已改好 config.local.ini。",
+          "files": [
+            {
+              "path": "D:\\work\\demo\\config.local.ini",
+              "op": "changed",
+              "diff": [
+                {
+                  "op": "same",
+                  "text": "[server]"
+                },
+                {
+                  "op": "same",
+                  "text": "host = 127.0.0.1"
+                },
+                {
+                  "op": "del",
+                  "text": "port = 8080"
+                },
+                {
+                  "op": "add",
+                  "text": "port = 8081"
+                },
+                {
+                  "op": "same",
+                  "text": "timeout = 30"
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "wait": 600
+    },
+    {
+      "reply": "已经在后台改了，改完告诉你。"
+    }
+  ]
+}

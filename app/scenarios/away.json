@@ -1,0 +1,15 @@
+{
+  "title": "你在用别的窗口，等你让出来",
+  "about": "用户去了别的窗口，助手不抢回来，等点“现在用”、说话或自己切回去",
+  "task": "把 A 列按日期排序",
+  "steps": [
+    { "status": { "step": { "index": 1, "total": 2, "title": "选中 A 列" } } },
+    { "act": "点击“A1”", "app": "Excel" },
+    { "status": { "action": "点击“数据”" } },
+    { "touch": { "ms": 600, "away": "Excel" } },
+    { "act": "点击“数据”", "app": "Excel" },
+    { "status": { "step": { "index": 2, "total": 2, "title": "排序" } } },
+    { "act": "点击“升序”", "app": "Excel" },
+    { "reply": "A 列已按日期从早到晚排好。" }
+  ]
+}

@@ -1,0 +1,106 @@
+import { BookOpen, FolderCheck, MousePointerClick, ScrollText } from "lucide-preact";
+import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
+import { MOVE_MS, moving } from "../bar/width";
+import { confirms, decided, send } from "../link";
+import type { Confirm } from "../protocol";
+import { Button, Diff, Markdown } from "../ui";
+import { useArmed } from "../ui/armed";
+import "./confirm.css";
+
+const KINDS = {
+  action: { name: "要替你做", Icon: MousePointerClick },
+  memory: { name: "要写入记忆", Icon: BookOpen },
+  rule: { name: "要改规则", Icon: ScrollText },
+  trust: { name: "不在信任的文件夹里", Icon: FolderCheck },
+};
+
+let lastGone = -Infinity;
+
+/** The questions only the user may answer, unfolded below the bar one after another. The frame stays: only what is in it
+ *  changes, and it goes to the height of the next one in one move. */
+export function Confirms() {
+  const c = confirms.value[0]!;
+  const frame = useRef<HTMLElement>(null);
+  const first = useRef(c.id);
+  const was = useRef({ id: c.id, height: 0 });
+  const move = useRef<Animation | null>(null);
+
+  useLayoutEffect(() => {
+    const el = frame.current!, id = was.current.id, running = move.current?.playState === "running";
+    if (id === c.id) {
+      if (!running) was.current.height = el.offsetHeight;
+      return;
+    }
+    const before = running ? el.offsetHeight : was.current.height;
+    move.current?.cancel();
+    const height = el.offsetHeight;
+    was.current = { id: c.id, height };
+    if (height === before || matchMedia("(prefers-reduced-motion: reduce)").matches) return void (moving.value = 0);
+    const scale = el.getBoundingClientRect().height / height;
+    moving.value = Math.ceil(el.closest(".bar")!.getBoundingClientRect().height + Math.max(0, before - height) * scale);
+    const now = move.current = el.animate([{ height: `${before}px` }, { height: `${height}px` }], { duration: MOVE_MS, easing: "cubic-bezier(0.2, 0, 0, 1)" });
+    now.onfinish = () => void (moving.value = 0);
+  });
+  useEffect(() => () => void (moving.value = 0), []);
+
+  return (
+    <section class="confirm" ref={frame}>
+      <Card key={c.id} confirm={c} nth={decided.value + 1} of={decided.value + confirms.value.length} turned={c.id !== first.current} />
+    </section>
+  );
+}
+
+function Card({ confirm: c, nth, of, turned }: { confirm: Confirm; nth: number; of: number; turned: boolean }) {
+  const { armed, by } = useArmed(!c.draft);   // counted from when it is all there
+  const [next, setNext] = useState(false);
+  const [sent, setSent] = useState(false);
+  const answered = useRef(false);
+  const more = useRef<HTMLDivElement>(null);
+  const reading = useRef(false);   // the user scrolled up in what is being written
+
+  useEffect(() => {
+    setNext(performance.now() - lastGone < 1500);
+    return () => void (lastGone = performance.now());
+  }, []);
+
+  useLayoutEffect(() => {
+    if (c.draft && !reading.current && more.current) more.current.scrollTop = more.current.scrollHeight;
+  }, [c.draft, c.detail]);
+
+  const answer = (yes: boolean, also?: true) => ({
+    ...by(() => {
+      if (answered.current) return;
+      answered.current = true;
+      setSent(true);
+      send({ type: "confirm", id: c.id, yes, ...(also && { also }) });
+    }),
+    "aria-disabled": !armed || sent,
+    "aria-describedby": "confirm-how",
+  });
+
+  const { name, Icon } = KINDS[c.kind];
+  return (
+    <div class={`ask ${c.kind} ${armed && !sent ? "armed" : ""} ${turned ? "turned" : ""}`} role="group" aria-labelledby="confirm-title" aria-describedby="confirm-object">
+      <header>
+        <div class="kind"><Icon size={14} aria-hidden="true" />{name}{of > 1 ? <span class="count" role="img" aria-label={`第 ${nth} 项，共 ${of} 项`}>{nth}/{of}</span> : next && <span class="tag accent">下一项</span>}</div>
+        <h2 id="confirm-title">{c.title}</h2>
+        <p id="confirm-object">{c.object}</p>
+      </header>
+      {(c.detail || c.diff) && (
+        <div class="more" ref={more} onScroll={(e) => {
+          const { scrollHeight, scrollTop, clientHeight } = e.currentTarget;
+          reading.current = scrollHeight - scrollTop - clientHeight > 24;
+        }}>
+          {c.detail && <Markdown text={c.detail} />}
+          {c.diff && <Diff lines={c.diff} />}
+        </div>
+      )}
+      <footer class={c.also && "three"}>
+        <span id="confirm-how" role="status">{c.draft ? "还在写，写完再选" : armed && (sent ? "已回答" : "点按钮，或说出按钮上的字")}</span>
+        <Button {...answer(true)}>{c.yes}</Button>
+        {c.also && <Button {...answer(true, true)}>{c.also}</Button>}
+        <Button {...answer(false)}>{c.no}</Button>
+      </footer>
+    </div>
+  );
+}

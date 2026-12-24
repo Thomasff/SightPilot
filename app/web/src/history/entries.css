@@ -1,0 +1,50 @@
+.log { overflow-y: auto; overscroll-behavior: contain; }
+.log:focus-visible { outline-offset: -2px; }
+
+.entries, .entry .body > ol { margin: 0; padding: 0; list-style: none; }
+.entries { display: flex; flex-direction: column; gap: var(--gap-3); user-select: text; overflow-wrap: anywhere; }
+.entry { position: relative; display: flex; align-items: start; gap: var(--gap-2); }
+.entry .body { flex: 1; min-width: 0; white-space: pre-wrap; }
+.entry .markdown { white-space: normal; }
+.entry .sign { flex: none; margin-top: 2px; color: var(--ink-3); }
+.entry .sign.asking { color: var(--asking); }
+.entry .sign.yes { color: var(--done); }
+
+.entry.user { flex-direction: row-reverse; }
+.entry.user:not(:first-child) { margin-top: var(--gap-2); }
+.entry .said {
+  max-width: 82%; padding: 6px var(--gap-3); border-radius: var(--round-l);
+  background: var(--accent-soft); white-space: pre-wrap;
+}
+.entry .said svg { margin-right: 6px; vertical-align: -2px; color: var(--ink-2); }
+.entry .aside { display: inline-flex; align-items: center; gap: 4px; margin-top: 2px; font-size: var(--text-xs); color: var(--ink-3); }
+.entry .tags { display: flex; flex-wrap: wrap; gap: var(--gap-1); margin-top: var(--gap-1); }
+.entry .tags .tag { white-space: normal; }
+.entry.confirm { color: var(--ink-2); }
+.entry.notice { font-size: var(--text-s); color: var(--ink-3); }
+.entry.doing { align-items: center; color: var(--ink-2); padding-left: 4px; }
+.entry.doing span:last-child { min-width: 0; }
+
+.entry .fold {
+  display: inline-flex; align-items: center; gap: 6px; min-height: 26px; margin-left: -6px; padding: 0 6px;
+  border: 0; border-radius: var(--round-s); background: none; color: var(--ink-2);
+}
+.entry .fold:hover { background: var(--hover); color: var(--ink); }
+.entry .fold .failed { margin-left: -6px; color: var(--danger); }
+.entry .turn { transition: transform var(--quick) var(--ease); }
+.entry .fold[aria-expanded="true"] .turn { transform: rotate(90deg); }
+.entry .body > ol { margin: 2px 0 0 7px; padding-left: 14px; border-left: 1px solid var(--line); }
+.entry .body > ol li { position: relative; display: flex; align-items: start; gap: 6px; padding: 2px 0; color: var(--ink-2); white-space: normal; }
+.entry .body > ol svg { flex: none; margin-top: 3px; color: var(--ink-3); }
+.entry .body > ol li.failed, .entry .body > ol li.failed > svg { color: var(--danger); }
+.entry .body > ol .what { flex: 1; min-width: 0; }
+.entry .body > ol .app { flex: none; font-size: var(--text-xs); line-height: 20px; color: var(--ink-3); }
+
+.delete.button { min-height: 26px; flex: none; }
+.delete.icon.button { width: 26px; color: var(--ink-3); }
+.delete.icon.button:hover { color: var(--danger); }
+.delete.sure.button { padding: 0 var(--gap-2); border-color: var(--danger); font-size: var(--text-s); }
+.entry .delete { margin: -3px 0; }
+.entry .delete svg { margin: 0; }
+.delete.hidden { opacity: 0; }
+.entry:hover > .delete.hidden, .entry .body > ol li:hover > .delete.hidden, .delete.hidden:focus-visible { opacity: 1; }

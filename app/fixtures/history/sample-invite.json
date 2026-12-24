@@ -1,0 +1,153 @@
+{
+  "id": "sample-invite",
+  "title": "示例：把会议纪要做成表格，发给大家",
+  "workspace": "E:\\示例\\周会",
+  "updatedAt": 1797837692000,
+  "items": [
+    {
+      "id": "s1",
+      "at": 1797837600000,
+      "kind": "user",
+      "text": "把会议纪要里的待办整理成表格，发给参会的人"
+    },
+    {
+      "id": "s2",
+      "at": 1797837603000,
+      "kind": "notice",
+      "text": "开始操作“会议纪要.docx”"
+    },
+    {
+      "id": "s3",
+      "at": 1797837607000,
+      "kind": "step",
+      "text": "滚动到“待办事项”",
+      "ok": true,
+      "app": "Word"
+    },
+    {
+      "id": "s4",
+      "at": 1797837610000,
+      "kind": "step",
+      "text": "复制选中的 6 行",
+      "ok": true,
+      "app": "Word"
+    },
+    {
+      "id": "s5",
+      "at": 1797837615000,
+      "kind": "step",
+      "text": "新建工作簿",
+      "ok": true,
+      "app": "Excel"
+    },
+    {
+      "id": "s6",
+      "at": 1797837619000,
+      "kind": "step",
+      "text": "在 A1 粘贴",
+      "ok": true,
+      "app": "Excel"
+    },
+    {
+      "id": "s7",
+      "at": 1797837625000,
+      "kind": "step",
+      "text": "点击“套用表格格式”",
+      "ok": false,
+      "app": "Excel"
+    },
+    {
+      "id": "s8",
+      "at": 1797837629000,
+      "kind": "step",
+      "text": "点击“开始”选项卡",
+      "ok": true,
+      "app": "Excel"
+    },
+    {
+      "id": "s9",
+      "at": 1797837632000,
+      "kind": "step",
+      "text": "点击“套用表格格式”",
+      "ok": true,
+      "app": "Excel"
+    },
+    {
+      "id": "s10",
+      "at": 1797837637000,
+      "kind": "question",
+      "text": "有两条待办没写负责人，怎么填？",
+      "options": [
+        "先空着",
+        "都填我自己",
+        "我来说"
+      ]
+    },
+    {
+      "id": "s11",
+      "at": 1797837651000,
+      "kind": "user",
+      "text": "先空着"
+    },
+    {
+      "id": "s12",
+      "at": 1797837655000,
+      "kind": "step",
+      "text": "保存为“待办清单.xlsx”",
+      "ok": true,
+      "app": "Excel"
+    },
+    {
+      "id": "s13",
+      "at": 1797837661000,
+      "kind": "user",
+      "text": "标题加粗，截止日期标成红色",
+      "voice": true
+    },
+    {
+      "id": "s14",
+      "at": 1797837666000,
+      "kind": "step",
+      "text": "把第 1 行设为粗体",
+      "ok": true,
+      "app": "Excel"
+    },
+    {
+      "id": "s15",
+      "at": 1797837670000,
+      "kind": "step",
+      "text": "把 D2:D7 的字体设为红色",
+      "ok": true,
+      "app": "Excel"
+    },
+    {
+      "id": "s16",
+      "at": 1797837679000,
+      "kind": "step",
+      "text": "新建邮件，添加附件“待办清单.xlsx”",
+      "ok": true,
+      "app": "Outlook"
+    },
+    {
+      "id": "s17",
+      "at": 1797837687000,
+      "kind": "confirm",
+      "text": "发送邮件“本周待办清单”给 5 位参会人",
+      "yes": true
+    },
+    {
+      "id": "s18",
+      "at": 1797837690000,
+      "kind": "step",
+      "text": "点击“发送”",
+      "ok": true,
+      "app": "Outlook"
+    },
+    {
+      "id": "s19",
+      "at": 1797837692000,
+      "kind": "reply",
+      "text": "已经发出去了。\n\n- 表格共 **6 条**待办，存为 `待办清单.xlsx`\n- 第 3、5 条没有负责人，先空着\n- 截止日期最早的是 **12 月 23 日**"
+    }
+  ]
+}

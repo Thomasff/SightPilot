@@ -1,0 +1,41 @@
+[
+ {
+  "what": "删整行前先问我",
+  "names": [
+   "删除工作表行",
+   "删除整行"
+  ],
+  "app": "Excel",
+  "then": "ask"
+ },
+ {
+  "what": "不许在微信里发消息",
+  "names": [
+   "发送"
+  ],
+  "keys": [
+   "enter",
+   "ctrl+enter"
+  ],
+  "app": "微信",
+  "then": "block"
+ },
+ {
+  "what": "不要碰付款按钮",
+  "names": [
+   "付款",
+   "支付",
+   "立即购买"
+  ],
+  "then": "block"
+ },
+ {
+  "what": "保存 PPT 前先问我",
+  "keys": [
+   "ctrl+s"
+  ],
+  "app": "PowerPoint",
+  "then": "ask",
+  "off": true
+ }
+]

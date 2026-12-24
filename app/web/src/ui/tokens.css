@@ -1,0 +1,126 @@
+/* Every colour, size and duration of the interface. Pages use these names and no literal values. */
+:root {
+  --font: "Segoe UI Variable Text", "Segoe UI", "Microsoft YaHei UI", sans-serif;
+  --mono: "Cascadia Mono", Consolas, "Microsoft YaHei UI", monospace;
+  --text-xs: 11px;
+  --text-s: 12px;
+  --text-m: 13px;
+  --text-l: 15px;
+  --text-xl: 20px;
+
+  --gap-1: 4px;
+  --gap-2: 8px;
+  --gap-3: 12px;
+  --gap-4: 16px;
+  --gap-5: 24px;
+  --gap-6: 32px;
+
+  --round-s: 5px;
+  --round-m: 8px;
+  --round-l: 14px;
+  --round-full: 999px;
+
+  --quick: 120ms;
+  --calm: 200ms;
+  --ease: cubic-bezier(0.2, 0, 0, 1);
+
+  /* Bar height at scale 1. */
+  --bar-h: 40px;
+
+  color-scheme: light;
+  --bg: #f6f7f8;
+  --surface: #ffffff;
+  --surface-2: #f0f1f3;
+  --raised: #ffffff;
+  --hover: rgb(0 0 0 / 0.05);
+  --press: rgb(0 0 0 / 0.09);
+  --line: #e1e3e7;
+  --line-strong: #c4c8ce;
+  --ink: #1b1d21;
+  --ink-2: #565b64;
+  --ink-3: #6c717b;
+  --accent: #1f6feb;
+  --accent-hover: #1a60cf;
+  --on-accent: #ffffff;
+  --accent-soft: #e6f0fe;
+  --accent-ink: #1a56b8;
+  --danger: #c42b1c;
+  --danger-soft: #fdebe9;
+  --add-soft: #e3f5e8;
+  --add-ink: #12693a;
+  --del-soft: #fdebe9;
+  --del-ink: #a3261a;
+  --warn-soft: #fdf1d8;
+  --warn-ink: #7d5200;
+  /* The bar and its panel, made translucent by --bar-alpha. */
+  --bar-rgb: 255 255 255;
+
+  --working: #1f6feb;
+  --asking: #c27c0e;
+  --paused: #7b818c;
+  --done: #1a7f45;
+  --error: #c42b1c;
+
+  /* Parts of a chart, only ever beside their names. */
+  --chart-1: #257de0;
+  --chart-2: #dd5f1f;
+  --chart-rest: #7b818c;
+
+  /* Over the microphone while it hears someone, mixed with the bar. */
+  --flow-green: #1fb877;
+  --flow-deep: #12805a;
+  --flow-sky: #1c9ad0;
+  --flow-violet: #5a6be6;
+
+  /* Talking while something is held. */
+  --voice: #1f9d55;
+  --voice-rgb: 31 157 85;
+  --on-voice: #ffffff;
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #1b1c1f;
+  --surface: #242529;
+  --surface-2: #2d2f34;
+  --raised: #474a52;
+  --hover: rgb(255 255 255 / 0.07);
+  --press: rgb(255 255 255 / 0.12);
+  --line: #37393f;
+  --line-strong: #565a63;
+  --ink: #eceef1;
+  --ink-2: #b4b9c2;
+  --ink-3: #969ca7;
+  --accent: #6aa8ff;
+  --accent-hover: #86b8ff;
+  --on-accent: #0b1a30;
+  --accent-soft: #1d3252;
+  --accent-ink: #9cc5ff;
+  --danger: #ff8a7d;
+  --danger-soft: #47211e;
+  --add-soft: #173724;
+  --add-ink: #86dba6;
+  --del-soft: #47211e;
+  --del-ink: #ffab9f;
+  --warn-soft: #3f3012;
+  --warn-ink: #f4c465;
+  --bar-rgb: 32 33 37;
+
+  --working: #6aa8ff;
+  --asking: #f0b23f;
+  --paused: #9aa0ab;
+  --done: #5fcb8a;
+  --error: #ff8a7d;
+
+  --chart-1: #338ced;
+  --chart-2: #e76624;
+  --chart-rest: #8b919c;
+
+  --voice: #35c274;
+  --voice-rgb: 53 194 116;
+  --on-voice: #06280f;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root { --quick: 0ms; --calm: 0ms; }
+}

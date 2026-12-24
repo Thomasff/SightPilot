@@ -1,0 +1,128 @@
+using System.Text.Json;
+using System.Text.Json.Nodes;
+
+namespace SightPilot.Core;
+
+/// <summary>A rule every user starts with. Its words are for display; the check itself is the executor's.</summary>
+public record DefaultRule(string Id, string What, string[] Names, string[] Keys, string? App = null, string? Also = null);
+
+/// <summary>
+/// rules\rules.json: the user's rules, an array of { what, names, keys, app, then }, plus "off": true on one switched
+/// off. rules\defaults.json: { "off": [ids] }, the default rules the user switched off.
+/// </summary>
+public class Rules(MemoryFiles files) {
+    static readonly JsonSerializerOptions Format = new(Hub.Json) { WriteIndented = true, IndentSize = 1, NewLine = "\n" };
+
+    // The same as DEFAULT_RULES of the executor.
+    public static readonly DefaultRule[] Defaults = [
+        new("send", "发送、提交、发布前先问我", ["发送", "提交", "发布"], []),
+        new("delete", "删除前先问我", ["删除"], [], null, "在列表里选中文件、邮件、幻灯片等按 Delete 也算；清空单元格或文字不算"),
+        new("close", "关闭、重启、重置或关机前先问我", ["关闭", "重启", "重置", "关机"], ["alt+f4", "ctrl+w", "ctrl+f4"], null, "关掉弹出的小对话框不算"),
+        new("run", "运行或安装程序前先问我", ["运行", "调试", "安装"], ["win+r"], null, "在终端里按回车执行命令也算"),
+        new("excel-delete", "用快捷键删除单元格或整行前先问我", [], ["ctrl+minus"], "excel"),
+    ];
+
+    /// <summary>The user's rules and the state of their file.</summary>
+    public (JsonArray Rules, Source File) Read() {
+        var file = files.Read(MemoryFiles.Rules);
+        try {
+            if (file.Mark == "") return ([], file);
+            if (JsonNode.Parse(file.Text) is JsonArray all && all.All(Whole)) return (all, file);
+        } catch (JsonException) {
+        }
+        throw new UserError("规则文件的格式坏了，读不出来。修好或删掉 rules\\rules.json 后再试");
+    }
+
+    static bool Whole(JsonNode? r) =>
+        r is JsonObject o && Text(o["what"]) && (o["app"] is null || Text(o["app"])) && Texts(o["names"]) && Texts(o["keys"]);
+
+    static bool Text(JsonNode? n) => n?.GetValueKind() == JsonValueKind.String;
+    static bool Texts(JsonNode? n) => n is null || n is JsonArray a && a.All(Text);
+
+    /// <summary>The user's rules after a change to them. <paramref name="mark"/> is the file as the page saw it.</summary>
+    public void Change(string mark, Action<JsonArray> change) {
+        if (Read().File.Mark != mark) throw new ChangedError();
+        files.Commit([Changed(change)]);
+    }
+
+    /// <summary>The same, not written yet.</summary>
+    public Change Changed(Action<JsonArray> change) {
+        var (rules, file) = Read();
+        change(rules);
+        return new(file.Path, file.Mark, MemoryFiles.Fit(rules.ToJsonString(Format), file.Text));
+    }
+
+    /// <summary>Takes over what the user filled in, leaving other fields alone.</summary>
+    public static void Fill(JsonObject rule, JsonObject form) {
+        string what = ((string?)form["what"] ?? "").Trim();
+        var names = Words(form["names"]);
+        var keys = Words(form["keys"]).Select(Canon).Distinct().ToList();
+        if (what.Length == 0) throw new UserError("先写一句规则说明");
+        if (names.Count + keys.Count == 0) throw new UserError("至少写一个按钮名称或快捷键，否则助手不知道什么时候算碰到");
+        rule["what"] = what;
+        Set("names", names);
+        Set("keys", keys);
+        if (((string?)form["app"])?.Trim() is { Length: > 0 } app) rule["app"] = app;
+        else rule.Remove("app");
+        rule["then"] = (string?)form["then"] == "ask" ? "ask" : "block";
+
+        void Set(string key, List<string> words) {
+            if (words.Count == 0) rule.Remove(key);
+            else rule[key] = new JsonArray([.. words.Select(w => (JsonNode)w)]);
+        }
+        static List<string> Words(JsonNode? n) =>
+            [.. (n as JsonArray ?? []).Select(w => ((string?)w ?? "").Trim()).Where(w => w.Length > 0).Distinct()];
+    }
+
+    // ---------- default rules ----------
+
+    /// <summary>Ids of the default rules switched off. A file that cannot be read switches nothing off.</summary>
+    public HashSet<string> Off() {
+        try {
+            var file = files.Read(MemoryFiles.Defaults);
+            return file.Mark == "" ? [] : [.. (JsonNode.Parse(file.Text)?["off"] as JsonArray ?? []).Select(x => (string?)x ?? "")];
+        } catch (Exception e) when (e is JsonException or InvalidOperationException or UserError) {
+            return [];
+        }
+    }
+
+    public void SwitchDefault(string id, bool on) {
+        if (Defaults.All(d => d.Id != id)) throw new UserError("没有这条规则");
+        files.Commit([Switched([(id, on)])]);
+    }
+
+    /// <summary>Default rules switched on or off, not written yet.</summary>
+    public Change Switched(IEnumerable<(string Id, bool On)> switches) {
+        var off = Off();
+        foreach (var (id, on) in switches) {
+            if (on) off.Remove(id);
+            else off.Add(id);
+        }
+        var saved = new JsonObject { ["off"] = new JsonArray([.. off.Order().Select(x => (JsonNode)x)]) };
+        return new(MemoryFiles.Defaults, files.MarkOf(MemoryFiles.Defaults), saved.ToJsonString(Format));
+    }
+
+    // ---------- keys ----------
+
+    static readonly string[] Modifiers = ["ctrl", "shift", "alt", "win"];
+    static readonly HashSet<string> Named = [
+        "enter", "tab", "esc", "delete", "backspace", "up", "down", "left", "right", "home", "end", "pageup", "pagedown",
+        "space", "insert", "minus", "equal", "grave", .. Enumerable.Range(1, 12).Select(i => $"f{i}"),
+    ];
+    static readonly Dictionary<string, string> Aliases = new() {
+        ["control"] = "ctrl", ["escape"] = "esc", ["del"] = "delete", ["return"] = "enter", ["windows"] = "win", ["ins"] = "insert",
+        ["-"] = "minus", ["="] = "equal", ["`"] = "grave", ["backquote"] = "grave", ["backtick"] = "grave",
+        ["回车"] = "enter", ["空格"] = "space", ["退格"] = "backspace", ["删除"] = "delete",
+        ["上"] = "up", ["下"] = "down", ["左"] = "left", ["右"] = "right",
+    };
+
+    /// <summary>The spelling the executor compares by (canon in its desk.py), refusing what no keyboard has.</summary>
+    public static string Canon(string combo) {
+        var parts = combo.ToLowerInvariant().Replace(" ", "").Replace('＋', '+').Split('+').Select(p => Aliases.GetValueOrDefault(p, p)).ToList();
+        var mods = Modifiers.Where(parts.Contains).ToList();
+        var rest = parts.Except(Modifiers).ToList();
+        if (rest.Count != 1 || !(Named.Contains(rest[0]) || rest[0].Length == 1 && rest[0][0] is > ' ' and < '\x7f'))
+            throw new UserError($"看不懂快捷键“{combo}”，写成 Enter、Ctrl+S 这样");
+        return string.Join('+', mods.Append(rest[0]));
+    }
+}

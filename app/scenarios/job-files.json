@@ -1,0 +1,141 @@
+{
+  "title": "做完带文件",
+  "about": "改了 5 个文件，先收成一行；能看改动、撤回和恢复；“使用说明.md”你后来又改过，撤回前先问",
+  "task": "把项目里的端口都改成 8081",
+  "steps": [
+    {
+      "job": {
+        "title": "统一端口",
+        "do": [
+          {
+            "action": "正在搜索 8080",
+            "ms": 1500
+          },
+          {
+            "action": "正在改 config.ini",
+            "ms": 1500
+          }
+        ],
+        "result": {
+          "text": "5 个文件里的端口都改成了 **8081**，检查过没有漏掉的。",
+          "files": [
+            {
+              "path": "D:\\work\\demo\\config.ini",
+              "op": "changed",
+              "diff": [
+                {
+                  "op": "same",
+                  "text": "[server]"
+                },
+                {
+                  "op": "same",
+                  "text": "host = 127.0.0.1"
+                },
+                {
+                  "op": "del",
+                  "text": "port = 8080"
+                },
+                {
+                  "op": "add",
+                  "text": "port = 8081"
+                },
+                {
+                  "op": "same",
+                  "text": "timeout = 30"
+                }
+              ]
+            },
+            {
+              "path": "D:\\work\\demo\\docs\\使用说明.md",
+              "op": "changed",
+              "diff": [
+                {
+                  "op": "same",
+                  "text": "## 启动"
+                },
+                {
+                  "op": "del",
+                  "text": "打开 http://localhost:8080"
+                },
+                {
+                  "op": "add",
+                  "text": "打开 http://localhost:8081"
+                }
+              ],
+              "since": [
+                {
+                  "op": "same",
+                  "text": "## 启动"
+                },
+                {
+                  "op": "same",
+                  "text": "打开 http://localhost:8081"
+                },
+                {
+                  "op": "add",
+                  "text": "第一次打开要等半分钟左右。"
+                }
+              ]
+            },
+            {
+              "path": "D:\\work\\demo\\test\\config.ini",
+              "op": "changed",
+              "diff": [
+                {
+                  "op": "same",
+                  "text": "[server]"
+                },
+                {
+                  "op": "same",
+                  "text": "host = 127.0.0.1"
+                },
+                {
+                  "op": "del",
+                  "text": "port = 8080"
+                },
+                {
+                  "op": "add",
+                  "text": "port = 8081"
+                },
+                {
+                  "op": "same",
+                  "text": "timeout = 30"
+                }
+              ]
+            },
+            {
+              "path": "D:\\work\\demo\\start.cmd",
+              "op": "new",
+              "diff": [
+                {
+                  "op": "add",
+                  "text": "@echo off"
+                },
+                {
+                  "op": "add",
+                  "text": "demo.exe --port 8081"
+                }
+              ]
+            },
+            {
+              "path": "D:\\work\\demo\\旧的启动脚本，名字特别长的那一个-2025年第四季度备份.cmd",
+              "op": "deleted",
+              "diff": [
+                {
+                  "op": "del",
+                  "text": "demo.exe --port 8080"
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "await": true
+    },
+    {
+      "reply": "端口都改好了。"
+    }
+  ]
+}

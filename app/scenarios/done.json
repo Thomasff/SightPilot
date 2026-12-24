@@ -1,0 +1,23 @@
+{
+  "title": "正常完成",
+  "about": "几步操作，中间切换步骤，最后给一段回答",
+  "task": "把四季度的合计补上，顺便标出最高的一季",
+  "steps": [
+    { "status": { "target": { "title": "季度预算.xlsx - Excel", "app": "Excel" }, "notice": "开始操作“季度预算.xlsx”", "step": { "index": 1, "total": 3, "title": "看清表格" }, "action": "查看界面" } },
+    { "wait": 1200 },
+    { "act": "点击“E2”", "app": "Excel" },
+    { "status": { "notice": null, "step": { "index": 2, "total": 3, "title": "填写合计" } } },
+    { "act": "输入“=SUM(B2:D2)”", "app": "Excel" },
+    { "act": "按 Ctrl+D 向下填充", "app": "Excel" },
+    { "act": "点击“合计”", "app": "Excel", "ok": false },
+    { "act": "点击“E1”", "app": "Excel" },
+    { "status": { "step": { "index": 3, "total": 3, "title": "标出最高的一季" }, "say": "第三季度最高，给它填上底色。" } },
+    { "act": "选中 D2:D9", "app": "Excel", "ms": 700 },
+    { "act": "点击“填充颜色”", "app": "Excel" },
+    { "reply": "合计已补在 **E 列**，最高的是第三季度，共 `48,200`，已填上黄色。" }
+  ],
+  "onSay": [
+    { "reply": "好，按新的要求调整。" },
+    { "act": "按 Ctrl+Z 撤销", "app": "Excel" }
+  ]
+}

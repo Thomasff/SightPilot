@@ -1,0 +1,6 @@
+/* The look of the settings without their list of sections. */
+@scope (.skills) {
+  :scope.settings { grid-template-columns: minmax(0, 1fr); }
+  :scope .notice { left: var(--gap-4); }
+  :scope .row > .what { overflow-wrap: anywhere; }
+}

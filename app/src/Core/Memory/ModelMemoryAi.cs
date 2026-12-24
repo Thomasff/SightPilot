@@ -1,0 +1,197 @@
+using System.Diagnostics;
+using System.Text;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+
+namespace SightPilot.Core;
+
+/// <summary>
+/// Answers with the main model. Each page's conversation is kept as it was sent, tool calls, results and thoughts
+/// included, and only grows at its end, so that the service finds most of it in its cache.
+/// The model thinks, a little: without that it changed more than was asked for in the tests of docs\realtime-design.md,
+/// and here nobody waits for the next click.
+/// A long conversation is summed up in the background once an answer is complete, as the tasks do it (docs\realtime-design.md).
+/// The next answer starts from the summary if it is there by then. The page shows the whole conversation all the same.
+/// </summary>
+/// <param name="model">The one to ask now; null while there is no key.</param>
+/// <param name="note">Hears of every request, see <see cref="ModelClient"/>.</param>
+public class ModelMemoryAi(Func<ModelAt?> model, Action<JsonObject> note) : IMemoryAi {
+    const int MaxRounds = 20, MaxTokens = 8000, ShowMs = 50;
+    /// <summary>Tokens from which a conversation is summed up, and how many more to wait for after that failed.</summary>
+    const int LongTokens = 60000, RetryTokens = 8000;
+    /// <summary>So many of the user's messages, with all that followed them, stay as they are.</summary>
+    const int KeepTurns = 2;
+    /// <summary>What is left must be at most this share, or it is not worth losing the cache.</summary>
+    const double Gain = 0.6;
+    const string SummaryAsk = """
+        【总结】前面的对话太长，较早的部分马上要换成你现在写的总结。之后你只看得到：用户说过的每句话原文、最近两轮对话、这一页现在的内容，还有这份总结。写给接着聊的自己看，直接写正文，不要调用工具，也不要回答用户：
+        - 按先后写，由粗到细。前面已经有总结的，合成一份，更早的写得更粗。
+        - 一定要写：商量出的结论和理由；你提过、用户还没答复的建议；改了哪些、原来是什么；用户撤销或不同意的改动；哪些已经保存，哪些还没有。
+        - 读过的别的页和历史对话里，只写以后还用得上的内容。编号（如 m3、r1）照原样写。
+        - 不超过 1000 字。
+        """;
+
+    sealed class Talk {
+        public JsonArray Messages { get; set; } = [Message("system", IMemoryAi.Instructions)];
+        /// <summary>The user's words, each with the place of its message; -1 once that gave way to a summary.</summary>
+        public List<(int At, string Said)> Words { get; set; } = [];
+        /// <summary>Being written, and the place of the first message that stays.</summary>
+        public (Task<string> Text, int Keep)? Summary { get; set; }
+        public CancellationTokenSource Gone { get; } = new();
+        public long SumFrom { get; set; } = LongTokens;
+        /// <summary>How many of the page's messages are in it.</summary>
+        public int Heard { get; set; }
+    }
+
+    readonly Dictionary<string, Talk> talks = [];
+
+    static JsonObject Message(string role, string content) => new() { ["role"] = role, ["content"] = content };
+
+    public async Task Reply(AiTurn turn, MemoryTools tools, Action<string> say, CancellationToken stop) {
+        // One user message is also there when the first answer broke off and is tried again; then more came after it.
+        bool fresh = turn.Messages[^1].Kind == "user" && turn.Messages.Count(m => m.Kind == "user") == 1;
+        // An answer still being stopped keeps the old one to itself.
+        if (!talks.TryGetValue(turn.Page, out var talk) || fresh) {
+            talk?.Gone.Cancel();
+            talks[turn.Page] = talk = new();
+        }
+        TakeSummary(talk, turn.Now);
+        Hear(talk, turn.Messages);
+        var at = model() ?? throw new UserError("还没有填模型的密钥，请先到“设置”的“模型 API”里填写");
+
+        string before = "";   // what the page still shows in the same place
+        for (int round = 0; round < MaxRounds; round++) {
+            var answer = await Ask(at, talk, before, say, stop);
+            var message = Message("assistant", answer.Text);
+            if (answer.Reasoning != "") message["reasoning_content"] = answer.Reasoning;
+            if (answer.Calls.Count > 0) {
+                Run(talk, message, answer.Calls, tools, out bool any);
+                before = any ? "" : before + answer.Text + (answer.Text == "" ? "" : "\n\n");
+                continue;
+            }
+            if (answer.Text != "") talk.Messages.Add(message);
+            if (!answer.Full) throw new UserError("回答太长，没有说完");
+            if (answer.Text == "") throw new UserError("模型没有给出回答");
+            if (answer.Input >= talk.SumFrom) SumUp(at, talk, answer.Input.Value);
+            return;
+        }
+        throw new UserError("这次的步骤太多，先停在这里");
+    }
+
+    void SumUp(ModelAt at, Talk talk, long size) {
+        var words = talk.Words.Where(w => w.At > 1).ToList();
+        if (talk.Summary is not null || words.Count < KeepTurns || words[^KeepTurns].At < 3) return;
+        talk.SumFrom = size + RetryTokens;
+        talk.Summary = (Write(), words[^KeepTurns].At);
+
+        async Task<string> Write() {
+            var all = talk.Messages.DeepClone().AsArray();
+            all.Add(Message("user", SummaryAsk));
+            try {
+                // Tools and thinking as in the conversation, to find that in the cache.
+                var answer = await ModelClient.Ask(at, new("compact", all) { Tools = MemoryTools.Specs, Think = true, MaxTokens = MaxTokens }, note, null, talk.Gone.Token);
+                return answer.Full && answer.Calls.Count == 0 ? answer.Text.Trim() : "";
+            } catch (Exception e) when (e is UserError or OperationCanceledException) {
+                return "";   // the conversation goes on as it is
+            }
+        }
+    }
+
+    /// <summary>Puts a finished summary in the place of what it covers.</summary>
+    static void TakeSummary(Talk talk, string now) {
+        if (talk.Summary is not { Text.IsCompleted: true } sum) return;
+        talk.Summary = null;
+        if (!sum.Text.IsCompletedSuccessfully || sum.Text.Result is not { Length: > 0 } text) return;
+        string said = string.Join('\n', talk.Words.Where(w => w.At < sum.Keep).Select(w => $"「{w.Said}」"));
+        JsonArray messages = [talk.Messages[0]!.DeepClone(),
+            Message("user", $"（更早的对话已换成总结）\n{now}\n用户说过的话，原文，按先后：\n{said}\n\n总结：\n{text}")];
+        foreach (var m in talk.Messages.Skip(sum.Keep)) messages.Add(m!.DeepClone());
+        if (messages.ToJsonString().Length > Gain * talk.Messages.ToJsonString().Length) return;
+        talk.Messages = messages;
+        talk.Words = [.. talk.Words.Select(w => (w.At < sum.Keep ? -1 : w.At - sum.Keep + 2, w.Said))];
+        talk.SumFrom = LongTokens;
+    }
+
+    /// <summary>Takes in what is new on the page. Replies and steps are here already, in full.</summary>
+    static void Hear(Talk talk, IReadOnlyList<AiMessage> messages) {
+        var told = new StringBuilder();
+        bool asked = false;
+        foreach (var m in messages.Skip(talk.Heard)) {
+            if (m.Kind == "notice") told.Append($"（页面对用户说：{m.Text}）\n");
+            if (m.Kind != "user") continue;
+            talk.Words.Add((talk.Messages.Count, m.Said));
+            talk.Messages.Add(Message("user", told + m.Text));
+            told.Clear();
+            asked = true;
+        }
+        talk.Heard = messages.Count;
+        // Tried again. After words of the user's or the result of a tool it can simply go on.
+        if (!asked && (told.Length > 0 || (string?)talk.Messages[^1]!["role"] == "assistant"))
+            talk.Messages.Add(Message("user", told + "（刚才的回答中断了，请接着答完用户的上一句话。）"));
+    }
+
+    async Task<ModelAnswer> Ask(ModelAt at, Talk talk, string before, Action<string> say, CancellationToken stop) {
+        string text = "", shown = "";
+        long last = 0;
+        void Show() {
+            if (shown == text) return;
+            say(before + (shown = text));
+            last = Stopwatch.GetTimestamp();
+        }
+        try {
+            var request = new ModelRequest("memory", talk.Messages) { Tools = MemoryTools.Specs, Think = true, MaxTokens = MaxTokens };
+            var answer = await ModelClient.Ask(at, request, note, soFar => {
+                text = soFar;
+                // Every time all of the conversation goes to the page.
+                if (Stopwatch.GetElapsedTime(last).TotalMilliseconds >= ShowMs) Show();
+            }, stop);
+            Show();
+            return answer;
+        } catch (Exception e) {
+            // The user has read it and may refer to it.
+            Show();
+            if (text != "") talk.Messages.Add(Message("assistant", text));
+            if (e is ModelError { Code: "400" or "413" } && talk.Messages.Any(m => (string?)m!["role"] == "assistant"))
+                throw new UserError(e.Message + "。可能是对话太长了，可以开始新对话");
+            throw;
+        }
+    }
+
+    /// <summary>Whatever happens, every call gets a result: without one the service refuses the conversation from then on.</summary>
+    /// <param name="any">Whether one of them worked, which the page shows.</param>
+    static void Run(Talk talk, JsonObject message, IReadOnlyList<ToolCall> calls, MemoryTools tools, out bool any) {
+        var read = calls.Select(c => (c.Id, c.Name, Args: Arguments(c.Arguments))).ToList();
+        message["tool_calls"] = new JsonArray([.. read.Select((c, i) => (JsonNode)new JsonObject {
+            ["id"] = c.Id, ["type"] = "function",
+            ["function"] = new JsonObject { ["name"] = c.Name, ["arguments"] = c.Args is null ? "{}" : calls[i].Arguments },
+        })]);
+        talk.Messages.Add(message);
+        any = false;
+        int done = 0;
+        void Answer(string result) => talk.Messages.Add(new JsonObject { ["role"] = "tool", ["tool_call_id"] = read[done++].Id, ["content"] = result });
+        try {
+            foreach (var c in read) {
+                string result;
+                try {
+                    result = tools.Call(c.Name, c.Args ?? throw new UserError("参数不是完整的 JSON 对象"));
+                    any = true;
+                } catch (UserError e) {
+                    result = "没有做成：" + e.Message;
+                }
+                Answer(result);
+            }
+        } finally {
+            while (done < read.Count) Answer("没有执行，回答中断了");
+        }
+    }
+
+    static JsonObject? Arguments(string json) {
+        try {
+            var args = JsonNode.Parse(json.Trim() is { Length: > 0 } s ? s : "{}") as JsonObject;
+            _ = args?.Count;   // a key given twice shows only now
+            return args;
+        } catch (Exception e) when (e is JsonException or ArgumentException) {
+            return null;
+        }
+    }
+}

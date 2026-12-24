@@ -1,0 +1,11 @@
+{
+  "title": "密钥失效",
+  "about": "出错后要去设置里换密钥，再重试",
+  "task": "把标题居中",
+  "steps": [
+    { "wait": 600 },
+    { "error": { "kind": "key", "text": "模型密钥失效了，请在设置里更换", "canRetry": true } },
+    { "act": "点击“居中”", "app": "PowerPoint" },
+    { "reply": "标题已居中。" }
+  ]
+}

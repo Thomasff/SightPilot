@@ -1,0 +1,44 @@
+{
+  "id": "sample-agenda",
+  "title": "示例：按上周的格式写这周的议程",
+  "workspace": "E:\\示例\\周会",
+  "updatedAt": 1797640031000,
+  "items": [
+    {
+      "id": "s1",
+      "at": 1797640000000,
+      "kind": "user",
+      "text": "按上周的格式写这周的议程"
+    },
+    {
+      "id": "s2",
+      "at": 1797640006000,
+      "kind": "step",
+      "text": "打开“议程-上周.docx”",
+      "ok": true,
+      "app": "Word"
+    },
+    {
+      "id": "s3",
+      "at": 1797640014000,
+      "kind": "step",
+      "text": "另存为“议程-本周.docx”",
+      "ok": true,
+      "app": "Word"
+    },
+    {
+      "id": "s4",
+      "at": 1797640025000,
+      "kind": "step",
+      "text": "把日期改成 12 月 21 日",
+      "ok": true,
+      "app": "Word"
+    },
+    {
+      "id": "s5",
+      "at": 1797640031000,
+      "kind": "reply",
+      "text": "写好了，存为 `议程-本周.docx`。上周没讨论完的两项放在最前面。"
+    }
+  ]
+}

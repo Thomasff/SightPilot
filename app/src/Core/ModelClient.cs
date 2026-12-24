@@ -1,0 +1,230 @@
+using System.Diagnostics;
+using System.Net;
+using System.Text;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+
+namespace SightPilot.Core;
+
+/// <summary>A model at an address compatible with OpenAI's, and the key for it. The key belongs in no message and no log.</summary>
+/// <param name="Url">With or without /chat/completions.</param>
+/// <param name="Quick">The one for small jobs, for the usage record.</param>
+public record ModelAt(string Url, string Name, string Key, bool Quick) {
+    public Uri Address => new(Url.TrimEnd('/') is var u && u.EndsWith("/chat/completions") ? u : u + "/chat/completions");
+
+    // The usual one of a record would show the key.
+    public override string ToString() => $"{Name}（{Address.Host}）";
+}
+
+/// <param name="Purpose">One of docs\usage-stats.md.</param>
+/// <param name="Messages">As they are sent, with "reasoning_content" where a model that thought gave one.</param>
+public record ModelRequest(string Purpose, JsonArray Messages) {
+    /// <summary>Name, description and parameters of each.</summary>
+    public JsonArray? Tools { get; init; }
+    public bool Think { get; init; }
+    public int MaxTokens { get; init; } = 4000;
+    /// <summary>For the whole answer.</summary>
+    public TimeSpan Limit { get; init; } = TimeSpan.FromMinutes(5);
+    public string? Conversation { get; init; }
+}
+
+/// <param name="Arguments">JSON, if the model kept to it.</param>
+public record ToolCall(string Id, string Name, string Arguments);
+
+/// <param name="Full">False if it was too long and ends in the middle.</param>
+public record ModelAnswer(string Text, string Reasoning, IReadOnlyList<ToolCall> Calls, bool Full) {
+    /// <summary>Tokens of the request, if the service told.</summary>
+    public long? Input { get; init; }
+}
+
+/// <summary>A request that failed, in words for the user: never those of the service.</summary>
+/// <param name="code">For the usage record: the HTTP status or the kind of failure.</param>
+/// <param name="passing">Likely to be over in a moment, and nothing was answered yet.</param>
+public class ModelError(string code, string message, bool passing = false) : UserError(message) {
+    public string Code => code;
+    public bool Passing => passing;
+}
+
+/// <summary>Asks a model, streaming. Every request is noted once, with the fields of docs\usage-stats.md.</summary>
+public static class ModelClient {
+    const int Attempts = 2;
+    static readonly TimeSpan Pause = TimeSpan.FromSeconds(1.5);
+    /// <summary>Between two lines. A busy service sends empty ones to say that it is still there.</summary>
+    static readonly TimeSpan Silence = TimeSpan.FromSeconds(60);
+
+    // Straight to the address, as the core in Python does, and no further: a redirect would take the key elsewhere.
+    static readonly HttpClient Http = new(new SocketsHttpHandler {
+        AllowAutoRedirect = false, UseProxy = false, UseCookies = false,
+        ConnectTimeout = TimeSpan.FromSeconds(15), PooledConnectionLifetime = TimeSpan.FromMinutes(5),
+    }) { Timeout = Timeout.InfiniteTimeSpan };
+
+    /// <summary>Stays on the queue it is called from. A failure is a <see cref="ModelError"/>.</summary>
+    /// <param name="note">Hears of every request, those that failed or were stopped included.</param>
+    /// <param name="say">Gets the text while it comes: all of it so far.</param>
+    public static async Task<ModelAnswer> Ask(ModelAt model, ModelRequest request, Action<JsonObject> note, Action<string>? say, CancellationToken stop) {
+        for (int attempt = 1; ; attempt++) {
+            try {
+                return await Once(model, request, note, say, stop);
+            } catch (ModelError e) when (e.Passing && attempt < Attempts) {
+                await Task.Delay(Pause, stop);
+            }
+        }
+    }
+
+    static async Task<ModelAnswer> Once(ModelAt model, ModelRequest request, Action<JsonObject> note, Action<string>? say, CancellationToken stop) {
+        stop.ThrowIfCancellationRequested();
+        long at = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), start = Stopwatch.GetTimestamp();
+        long Ms() => (long)Stopwatch.GetElapsedTime(start).TotalMilliseconds;
+        long? first = null;
+        string result = "error", error = "";
+        var got = new Incoming();
+        using var limit = new CancellationTokenSource(request.Limit);
+        using var quiet = CancellationTokenSource.CreateLinkedTokenSource(stop, limit.Token);
+        quiet.CancelAfter(Silence);
+        try {
+            using var message = new HttpRequestMessage(HttpMethod.Post, model.Address) {
+                Content = new StringContent(Body(model, request).ToJsonString(Hub.Json), Encoding.UTF8, "application/json"),
+            };
+            message.Headers.TryAddWithoutValidation("Authorization", "Bearer " + model.Key);
+            using var answer = await Http.SendAsync(message, HttpCompletionOption.ResponseHeadersRead, quiet.Token);
+            if (answer.StatusCode != HttpStatusCode.OK) throw Refused((int)answer.StatusCode);
+            using var lines = new StreamReader(await answer.Content.ReadAsStreamAsync(quiet.Token));
+            while (await lines.ReadLineAsync(quiet.Token) is { } line) {
+                quiet.CancelAfter(Silence);
+                if (!line.StartsWith("data:")) continue;
+                if (line[5..].Trim() is var data && data == "[DONE]") break;
+                int before = got.Text.Length;
+                if (got.Take(data)) first ??= Ms();
+                if (got.Text.Length > before) say?.Invoke(got.Text.ToString());
+            }
+            var whole = got.Answer();
+            result = "ok";
+            return whole;
+        } catch (Exception) when (stop.IsCancellationRequested) {
+            result = "cut";
+            throw new OperationCanceledException(stop);
+        } catch (OperationCanceledException) {
+            throw Failed("timeout", "模型服务一直没有回应，请检查网络后再试");
+        } catch (HttpRequestException e) {
+            throw Failed(e.HttpRequestError.ToString(), "连不上模型服务，请检查网络后再试", passing: true);
+        } catch (IOException e) {
+            throw Failed(e.GetType().Name, "和模型服务的连接断了，没有回答完");
+        } catch (Exception e) {
+            error = e is ModelError known ? known.Code : e.GetType().Name;
+            throw;
+        } finally {
+            // Long throughout: a number made in C# converts to its own type only.
+            note(new() {
+                ["at"] = at, ["conversation"] = request.Conversation, ["task"] = null, ["purpose"] = request.Purpose,
+                ["host"] = model.Address.Host, ["model"] = model.Name, ["quick"] = model.Quick,
+                ["input"] = got.Count("prompt_tokens"),
+                ["cached"] = got.Count("prompt_cache_hit_tokens") ?? got.Count("prompt_tokens_details", "cached_tokens"),
+                ["output"] = got.Count("completion_tokens"), ["reasoning"] = got.Count("completion_tokens_details", "reasoning_tokens"),
+                ["images"] = 0L, ["firstMs"] = first, ["ms"] = Ms(), ["result"] = result, ["error"] = result == "error" ? error : null,
+            });
+        }
+
+        ModelError Failed(string code, string text, bool passing = false) {
+            error = code;
+            return new(code, text, passing);
+        }
+    }
+
+    static ModelError Refused(int status) => new(status.ToString(), status switch {
+        >= 300 and < 400 => "模型的接口地址转到了别处，请在设置里改成最终的地址",
+        400 or 413 or 422 => $"模型服务不接受这次请求（{status}）",
+        401 => "模型不接受这个密钥，请在设置里检查",
+        402 => "模型账户余额不足",
+        403 => "这个密钥没有使用该模型的权限",
+        404 => "没有找到这个模型，请在设置里检查接口地址和模型名称",
+        429 => "请求太频繁，或额度用完了，请稍后再试",
+        _ => $"模型服务出错了（{status}），请稍后再试",
+    }, passing: status is 429 or 500 or 502 or 503 or 504);
+
+    static JsonObject Body(ModelAt model, ModelRequest request) {
+        string host = model.Address.Host;
+        bool deepSeek = host.EndsWith("deepseek.com"), qwen = host.EndsWith("aliyuncs.com");
+        var messages = request.Messages.DeepClone().AsArray();
+        var body = new JsonObject {
+            ["model"] = model.Name, ["messages"] = messages, ["stream"] = true,
+            ["stream_options"] = new JsonObject { ["include_usage"] = true },
+        };
+        if (request.Tools is { } tools)
+            body["tools"] = new JsonArray([.. tools.Select(t => (JsonNode)new JsonObject { ["type"] = "function", ["function"] = t!.DeepClone() })]);
+        // Every service has its own word for thinking, and others may refuse one they do not know.
+        if (deepSeek) {
+            body["thinking"] = new JsonObject { ["type"] = request.Think ? "enabled" : "disabled" };
+            if (request.Think) body["reasoning_effort"] = "low";
+        } else {
+            if (qwen) body["enable_thinking"] = request.Think;
+            foreach (var m in messages) m!.AsObject().Remove("reasoning_content");
+        }
+        if (deepSeek || qwen) {
+            body["max_tokens"] = request.MaxTokens;
+            if (!request.Think) body["temperature"] = 0;
+        }
+        return body;
+    }
+
+    /// <summary>An answer put together from its pieces.</summary>
+    sealed class Incoming {
+        sealed class Piece {
+            public string Id = "", Name = "";
+            public readonly StringBuilder Arguments = new();
+        }
+
+        public StringBuilder Text { get; } = new();
+        readonly StringBuilder reasoning = new();
+        readonly SortedDictionary<int, Piece> calls = [];
+        string? finish;
+        JsonObject? usage;
+
+        /// <summary>True if there was something of the answer in it.</summary>
+        public bool Take(string data) {
+            bool any = false;
+            try {
+                var chunk = JsonNode.Parse(data)!.AsObject();
+                if (chunk["error"] is not null) throw new ModelError("stream", "模型服务中途出错了，请稍后再试");
+                usage = chunk["usage"] as JsonObject ?? usage;
+                foreach (var choice in chunk["choices"] as JsonArray ?? []) {
+                    finish = (string?)choice!["finish_reason"] ?? finish;
+                    if (choice["delta"] is not JsonObject delta) continue;
+                    any |= Add(Text, delta["content"]) | Add(reasoning, delta["reasoning_content"]);
+                    foreach (var part in delta["tool_calls"] as JsonArray ?? []) {
+                        string id = (string?)part!["id"] ?? "";
+                        // Some leave the index out; then an id tells that another one begins.
+                        int index = (int?)part["index"] ?? (id != "" ? calls.Count : calls.Count - 1);
+                        if (!calls.TryGetValue(index, out var call)) calls[index] = call = new();
+                        if (call.Id == "") call.Id = id;
+                        if (call.Name == "") call.Name = (string?)part["function"]?["name"] ?? "";
+                        Add(call.Arguments, part["function"]?["arguments"]);
+                        any = true;
+                    }
+                }
+            } catch (Exception e) when (e is JsonException or InvalidOperationException or ArgumentException or FormatException or NullReferenceException) {
+                throw new ModelError("format", NotAnAnswer);
+            }
+            return any;
+        }
+
+        const string NotAnAnswer = "收到的不是模型的回答，请检查接口地址和网络";
+
+        static bool Add(StringBuilder to, JsonNode? piece) {
+            int before = to.Length;
+            return to.Append((string?)piece).Length > before;
+        }
+
+        public ModelAnswer Answer() => finish switch {
+            // Such as the sign-in page of a network, or a line that was cut.
+            null => throw (Text.Length + reasoning.Length + calls.Count == 0 ? new ModelError("format", NotAnAnswer) : new("incomplete", "和模型服务的连接断了，没有回答完")),
+            "content_filter" => throw new ModelError(finish, "模型服务拦下了这次回答"),
+            "insufficient_system_resource" => throw new ModelError(finish, "模型服务太忙，没有回答完，请稍后再试"),
+            _ => new(Text.ToString(), reasoning.ToString(),
+                [.. calls.Select(c => new ToolCall(c.Value.Id != "" ? c.Value.Id : $"call_{c.Key}", c.Value.Name, c.Value.Arguments.ToString()))], finish != "length") { Input = Count("prompt_tokens") },
+        };
+
+        /// <summary>null for what the service did not tell.</summary>
+        public long? Count(string name, string? part = null) =>
+            (part is null ? usage?[name] : (usage?[name] as JsonObject)?[part]) is JsonValue v && v.TryGetValue(out long n) ? n : null;
+    }
+}

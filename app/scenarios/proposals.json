@@ -1,0 +1,24 @@
+{
+  "title": "任务结束后想记住",
+  "about": "任务做完后留下 2 条想记住的内容，等用户在“记忆与规则”里决定",
+  "task": "把这周的销售数据做成柱状图，放到周报第 4 页",
+  "steps": [
+    { "status": { "target": { "title": "销售数据.xlsx - Excel", "app": "Excel" }, "step": { "index": 1, "total": 2, "title": "生成图表" }, "action": "查看界面" } },
+    { "wait": 700 },
+    { "act": "选中 A1:B8", "app": "Excel" },
+    { "act": "点击“推荐的图表”", "app": "Excel" },
+    { "status": { "target": { "title": "周报.pptx - PowerPoint", "app": "PowerPoint" }, "step": { "index": 2, "total": 2, "title": "放进周报" }, "notice": "开始操作“周报.pptx”" } },
+    { "act": "点击“幻灯片 4”", "app": "PowerPoint" },
+    { "act": "按 Ctrl+V 粘贴", "app": "PowerPoint" },
+    { "reply": "柱状图已放到周报第 4 页，颜色按你说的改成了蓝色。" },
+    {
+      "call": {
+        "type": "memory.dev-propose",
+        "items": [
+          { "kind": "软件", "path": "apps/powerpnt/图表偏好.md", "why": "图表粘贴过去后，你让我把颜色改成了蓝色，并去掉网格线", "text": "PPT 里图表的样式\n- 柱子用蓝色，不要默认的橙色。\n- 去掉网格线，数值直接标在柱子上。" },
+          { "kind": "偏好", "path": "偏好.md", "why": "你说“以后一周都从周一算起”", "text": "- 说“这周”时，一周从周一算起。" }
+        ]
+      }
+    }
+  ]
+}

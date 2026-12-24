@@ -1,0 +1,14 @@
+{
+  "title": "没听清",
+  "about": "任务中有人说话但没识别出文字：第一次 4 秒后自己继续，第二次说“继续”",
+  "task": "把第五行标红",
+  "steps": [
+    { "mic": { "state": "listening" } },
+    { "act": "选中第 5 行", "app": "Excel" },
+    { "unclear": true },
+    { "act": "点击“填充颜色”", "app": "Excel" },
+    { "unclear": { "then": "继续", "ms": 1500 } },
+    { "act": "点击“红色”", "app": "Excel" },
+    { "reply": "第 5 行已标红。" }
+  ]
+}

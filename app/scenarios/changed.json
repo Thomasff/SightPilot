@@ -1,0 +1,16 @@
+{
+  "title": "你改了内容，等你继续",
+  "about": "用户接手改了一格，要点“继续”或说新的要求才往下做",
+  "task": "把每个人的部门填上",
+  "steps": [
+    { "status": { "step": { "index": 1, "total": 2, "title": "填写部门" } } },
+    { "act": "在 C2 输入“销售”", "app": "Excel" },
+    { "act": "在 C3 输入“市场”", "app": "Excel" },
+    { "status": { "action": "在 C4 输入“财务”" } },
+    { "touch": { "ms": 1800, "changed": true } },
+    { "status": { "notice": "C4 你已经填了，跳过" } },
+    { "wait": 1200 },
+    { "act": "在 C5 输入“研发”", "app": "Excel" },
+    { "reply": "部门都填好了，**C4** 保留你填的内容。" }
+  ]
+}

@@ -1,0 +1,13 @@
+{
+  "title": "麦克风出错",
+  "about": "一直听的麦克风坏了，任务照常做；点麦克风图标重试",
+  "task": "把第五行标红",
+  "steps": [
+    { "mic": { "state": "listening" } },
+    { "act": "选中第 5 行", "app": "Excel" },
+    { "mic": { "state": "failed" } },
+    { "act": "点击“填充颜色”", "app": "Excel", "ms": 5000 },
+    { "act": "点击“红色”", "app": "Excel", "ms": 2000 },
+    { "reply": "第 5 行已标红。" }
+  ]
+}

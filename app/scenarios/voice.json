@@ -1,0 +1,24 @@
+{
+  "title": "语音插话",
+  "about": "麦克风的几种状态：在听、听到人声、边说边出字、不是对它说的",
+  "task": "把第五行标红",
+  "steps": [
+    { "mic": { "state": "listening" } },
+    { "act": "选中第 5 行", "app": "Excel" },
+    { "mic": { "state": "hearing" } },
+    { "wait": 900 },
+    { "mic": { "state": "hearing", "draft": "不对" } },
+    { "wait": 1200 },
+    { "mic": { "state": "listening", "heard": "不对，是第六行" } },
+    { "item": { "kind": "user", "text": "不对，是第六行", "voice": true } },
+    { "act": "选中第 6 行", "app": "Excel" },
+    { "mic": { "state": "hearing" } },
+    { "wait": 700 },
+    { "mic": { "state": "listening", "heard": "饭好了叫我" } },
+    { "wait": 1500 },
+    { "mic": { "state": "listening", "ignored": true } },
+    { "wait": 1500 },
+    { "act": "点击“填充颜色”", "app": "Excel" },
+    { "reply": "第 6 行已标红。" }
+  ]
+}

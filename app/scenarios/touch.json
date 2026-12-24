@@ -1,0 +1,16 @@
+{
+  "title": "误碰，自动继续",
+  "about": "用户碰了一下别处，界面没变，停手 1.5 秒后自己继续",
+  "task": "把 A 列按日期排序",
+  "steps": [
+    { "status": { "step": { "index": 1, "total": 2, "title": "选中 A 列" } } },
+    { "act": "点击“A1”", "app": "Excel" },
+    { "status": { "action": "点击“数据”" } },
+    { "wait": 500 },
+    { "touch": { "ms": 1500, "changed": false } },
+    { "act": "点击“数据”", "app": "Excel" },
+    { "status": { "step": { "index": 2, "total": 2, "title": "排序" } } },
+    { "act": "点击“升序”", "app": "Excel" },
+    { "reply": "A 列已按日期从早到晚排好。" }
+  ]
+}

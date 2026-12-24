@@ -1,0 +1,60 @@
+{
+  "title": "上次没做完",
+  "about": "退出时没做完的只列在面板里，点“接着做”才做",
+  "task": "上次改到哪了？",
+  "steps": [
+    {
+      "job": {
+        "title": "改端口配置",
+        "left": true,
+        "do": [
+          {
+            "action": "正在读 config.ini",
+            "ms": 2500
+          },
+          {
+            "action": "正在改 config.ini",
+            "ms": 5000
+          }
+        ],
+        "result": {
+          "text": "端口已改成 8081。",
+          "files": [
+            {
+              "path": "D:\\work\\demo\\config.ini",
+              "op": "changed",
+              "diff": [
+                {
+                  "op": "same",
+                  "text": "[server]"
+                },
+                {
+                  "op": "same",
+                  "text": "host = 127.0.0.1"
+                },
+                {
+                  "op": "del",
+                  "text": "port = 8080"
+                },
+                {
+                  "op": "add",
+                  "text": "port = 8081"
+                },
+                {
+                  "op": "same",
+                  "text": "timeout = 30"
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "wait": 600
+    },
+    {
+      "reply": "上次改端口配置没做完，要接着做的话，展开面板点“接着做”。"
+    }
+  ]
+}

@@ -1,0 +1,20 @@
+@scope (.welcome) {
+  :scope.settings { display: flex; flex-direction: column; }
+  :scope > .scroll { flex: 1; min-height: 0; }
+  :scope .body { max-width: 640px; margin: 0 auto; padding-top: var(--gap-6); padding-bottom: var(--gap-5); }
+  :scope h1 { margin: 0 0 var(--gap-1); font-size: var(--text-xl); font-weight: 600; }
+  :scope .cloud {
+    display: flex; gap: var(--gap-3); margin-bottom: var(--gap-4); padding: var(--gap-3) var(--gap-4);
+    border-radius: var(--round-m); background: var(--accent-soft);
+  }
+  :scope .cloud h2 { margin-bottom: var(--gap-1); font-size: var(--text-l); }
+  :scope .cloud p:last-child { margin: 0; }
+  :scope .cloud svg { flex: none; margin-top: 2px; color: var(--accent); }
+  :scope .part { flex-wrap: nowrap; align-items: flex-start; padding-block: var(--gap-3); }
+  :scope .part > svg { flex: none; color: var(--ink-2); }
+  :scope .part .field { margin-top: var(--gap-2); }
+  :scope footer { flex: none; border-top: 1px solid var(--line); background: var(--surface); }
+  :scope footer > div { display: flex; align-items: center; justify-content: space-between; gap: var(--gap-4); max-width: 640px; min-height: 56px; margin: 0 auto; padding: var(--gap-2) var(--gap-5); }
+  :scope footer p { margin: 0; color: var(--ink-2); }
+  :scope footer p.bad { color: var(--danger); }
+}

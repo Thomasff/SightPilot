@@ -1,0 +1,12 @@
+{
+  "title": "断网，重试",
+  "about": "出错时暂停并写明原因，点“重试”接着做",
+  "task": "把标题改成“年度总结”",
+  "steps": [
+    { "status": { "target": { "title": "汇报.pptx - PowerPoint", "app": "PowerPoint" }, "step": { "index": 1, "total": 2, "title": "找到标题" } } },
+    { "act": "点击“标题”", "app": "PowerPoint" },
+    { "error": { "kind": "network", "text": "连不上模型服务，请检查网络", "canRetry": true } },
+    { "act": "输入“年度总结”", "app": "PowerPoint" },
+    { "reply": "标题已改成“年度总结”。" }
+  ]
+}

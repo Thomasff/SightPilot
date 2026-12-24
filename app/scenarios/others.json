@@ -1,0 +1,15 @@
+{
+  "title": "别的软件在用麦克风",
+  "about": "一直听：听到人声，然后微信输入法开始录音，先不听，它停下后接着听",
+  "steps": [
+    { "status": { "phase": "idle", "task": null, "startedAt": null, "tokens": null } },
+    { "mic": { "state": "listening" } },
+    { "wait": 1500 },
+    { "mic": { "state": "hearing" } },
+    { "wait": 4000 },
+    { "mic": { "state": "automuted", "by": "微信输入法" } },
+    { "wait": 8000 },
+    { "mic": { "state": "listening" } },
+    { "wait": 3000 }
+  ]
+}

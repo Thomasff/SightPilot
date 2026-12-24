@@ -1,0 +1,352 @@
+using System.Text;
+using System.Text.Json.Nodes;
+
+namespace SightPilot.Core;
+
+// What the assistant wants changed. It is kept here, memory by memory and rule by rule, the words of a page as one, and nothing reaches the files
+// before the user saves it. Each change is tied to the text it was made from, not to a state of the file, so the user can
+// go on changing other things by hand meanwhile.
+public partial class MemoryService {
+    /// <summary>A memory, a rule or the words of a page, one a line, as the model knows it, by a short name of its own.</summary>
+    /// <param name="Key">What it is found by on disk; null for a new one.</param>
+    /// <param name="Was">Its text on disk, for a rule its JSON; null for a new one.</param>
+    sealed record Thing(string Ref, string Kind, string Page, string Group, string? Key, string? Was) {
+        public const string Entry = "entry", Rule = "rule", Default = "default", Words = "words";
+
+        string? now = Was;
+        /// <summary>What it is to become; null to delete it.</summary>
+        public string? Now {
+            get => now;
+            set {
+                now = value;
+                if (!Changed) By = null;
+            }
+        }
+
+        /// <summary>The page in whose conversation it was changed first.</summary>
+        public string? By { get; set; }
+
+        public bool IsRule => Kind is Rule or Default;
+
+        public bool Changed => !IsRule ? Now != Was : !JsonNode.DeepEquals(Parse(Was), Parse(Now));
+        public static JsonNode? Parse(string? json) => json is null ? null : JsonNode.Parse(json);
+    }
+
+    /// <param name="Note">Where a memory comes from, for the model.</param>
+    record OnDisk(string Kind, string Page, string Group, string Key, string Text, string Note);
+
+    readonly List<Thing> things = [];   // in the order the model met them
+    int lastRef;
+
+    IEnumerable<Thing> Staged => things.Where(t => t.Changed);
+
+    // ---------- what is there ----------
+
+    static string PageName(string page) => page switch {
+        "prefs" => "通用偏好", "flows" => "任务流程", "proposals" => "待确认", _ => KnownApps.NameOf(page["app:".Length..]),
+    };
+
+    static string Usual(string page) => page == "proposals" ? page : Place(page).App is { } app ? "app:" + app : page;
+
+    /// <summary>What tells the user's rules apart: their whole text, and a number for those that are alike.</summary>
+    static List<string> RuleKeys(JsonArray all) {
+        var keys = new List<string>();
+        foreach (var r in all) {
+            string text = r!.ToJsonString(Hub.Json);
+            int twins = keys.Count(k => k == text || k.StartsWith(text + "~"));
+            keys.Add(twins > 0 ? $"{text}~{twins}" : text);
+        }
+        return keys;
+    }
+
+    static string RulePage(string? app) => app is { Length: > 0 } ? "app:" + KnownApps.IdOf(app) : "prefs";
+
+    /// <summary>Everything on a page that can be changed. On an app's page these include the rules for every app.</summary>
+    /// <param name="unread">Told of what cannot be read, so that it is not taken for gone.</param>
+    List<OnDisk> Things(string page, Action<string>? unread = null) {
+        var (found, bad) = Load(page);
+        foreach (var b in bad) unread?.Invoke((string)b!["path"]!);
+        var all = found.SelectMany(f => f.Entries).Select(e => new OnDisk(Thing.Entry, page, Kind(e), e.Id, e.Text,
+            e.From switch { Entry.Shipped => "预装", Entry.Self => $"模型自记 {e.Date}", _ => "用户写的" })).ToList();
+        if (page == "flows") return all;
+        bool Here(string at) => at == page || at == "prefs";
+        try {
+            var own = rules.Read().Rules;
+            all.AddRange(own.Zip(RuleKeys(own), (r, key) => new OnDisk(Thing.Rule, RulePage((string?)r!["app"]), "", key, r.ToJsonString(Hub.Json), ""))
+                .Where(r => Here(r.Page)));
+        } catch (UserError) {
+            unread?.Invoke(MemoryFiles.Rules);
+        }
+        try {
+            all.Add(new(Thing.Words, page, "", page, string.Join('\n', Words.Of(words.Read().All, WordsOf(page))), ""));
+        } catch (UserError) {
+            unread?.Invoke(MemoryFiles.Words);
+        }
+        var off = rules.Off();
+        all.AddRange(Rules.Defaults.Select(d => new OnDisk(Thing.Default, RulePage(d.App), "", d.Id, DefaultJson(d, !off.Contains(d.Id)), "内置，"))
+            .Where(r => Here(r.Page)));
+        return all;
+    }
+
+    static string DefaultJson(DefaultRule d, bool on) {
+        var o = new JsonObject { ["what"] = d.What, ["then"] = "ask" };
+        if (d.Names.Length > 0) o["names"] = new JsonArray([.. d.Names.Select(n => (JsonNode)n)]);
+        if (d.Keys.Length > 0) o["keys"] = new JsonArray([.. d.Keys.Select(k => (JsonNode)k)]);
+        if (d.App is not null) o["app"] = KnownApps.TitleOf(d.App);
+        if (!on) o["off"] = true;
+        return o.ToJsonString(Hub.Json);
+    }
+
+    static bool IsOn(JsonNode rule) => !(rule["off"] is JsonValue v && v.TryGetValue(out bool off) && off);
+
+    // ---------- for the model ----------
+
+    Thing Known(OnDisk x) {
+        // A default rule keeps its id while it changes.
+        things.RemoveAll(t => t.Kind == x.Kind && t.Key == x.Key && t.Was != x.Text && !t.Changed);
+        var known = things.FirstOrDefault(t => t.Kind == x.Kind && t.Key == x.Key);
+        if (known is null) things.Add(known = new($"{(x.Kind == Thing.Entry ? "m" : x.Kind == Thing.Words ? "w" : "r")}{++lastRef}", x.Kind, x.Page, x.Group, x.Key, x.Text));
+        return known;
+    }
+
+    /// <summary>A page as the model reads it, the changes not saved yet included. A line that starts with [name] begins
+    /// a memory or a rule; everything taken from a file is indented, so that no file can pass for another one.</summary>
+    internal string Describe(string page) {
+        page = Usual(page);
+        var text = new StringBuilder($"# {PageName(page)}（{page}）\n");
+        if (page == "proposals") {
+            foreach (var p in ProposalFiles().Select(ReadProposal))
+                text.Append($"- {p.Kind}，来源：{p.Why}\n{Indent(p.Text)}\n");
+            return text.Append("这里的内容由用户自己选记或不记，你不能处理，可以帮用户判断。\n").ToString();
+        }
+        var bad = new List<string>();
+        var shown = Things(page, bad.Add).Select(x => (Thing: Known(x), x.Note)).ToList();
+        shown.AddRange(things.Where(t => t.Key is null && t.Changed && (t.Page == page || t.Kind == Thing.Rule && t.Page == "prefs")).Select(t => (t, "")));
+        if (page != "flows") {
+            text.Append("## 规则\n");
+            foreach (var (t, note) in shown.Where(x => x.Thing.IsRule)) {
+                var r = Thing.Parse(t.Now ?? t.Was)!;
+                string app = (string?)r["app"] is { Length: > 0 } a ? $"只管 {KnownApps.NameOf(KnownApps.IdOf(a))}" : "所有软件";
+                text.Append($"[{t.Ref}] {(IsOn(r) ? "开" : "关")} · {((string?)r["then"] == "ask" ? "先问" : "拦下")} · {note}{app} · {OneLine((string)r["what"]!)}{Mark(t)}\n");
+                foreach (var (key, name) in ((string, string)[])[("names", "按钮"), ("keys", "按键")])
+                    if (r[key] is JsonArray { Count: > 0 } words) text.Append($"  {name}：{string.Join("、", words.Select(w => OneLine((string)w!)))}\n");
+            }
+        }
+        foreach (var (t, _) in shown.Where(x => x.Thing.Kind == Thing.Words))
+            text.Append($"## 常用词（{t.Ref}）{Mark(t)}\n词：{(t.Now is { Length: > 0 } w ? w.Replace("\n", "、") : "（没有）")}\n");
+        text.Append("## 记忆\n");
+        foreach (var (t, note) in shown.Where(x => x.Thing.Kind == Thing.Entry))
+            text.Append($"[{t.Ref}] {(page == "flows" ? "流程" : t.Group == "experience" ? "经验" : "称呼与偏好")}{(note == "" ? "" : " · " + note)}{Mark(t)}\n{Indent(t.Now ?? t.Was!)}\n");
+        foreach (string path in bad) text.Append($"读不出来：{path}\n");
+        return text.ToString();
+
+        static string Mark(Thing t) => !t.Changed ? "" : t.Was is null ? "（新增，未保存）" : t.Now is null ? "（将删除，未保存）" : "（已改，未保存）";
+        static string OneLine(string s) => s.ReplaceLineEndings(" ");
+        static string Indent(string s) => "  " + s.ReplaceLineEndings("\n").Replace("\n", "\n  ");
+    }
+
+    /// <summary>The pages there are, for the model to choose from.</summary>
+    internal string Pages() {
+        var apps = Overview()["apps"]!.AsArray().Select(a => $"app:{a!["id"]}（{a["name"]}）");
+        return string.Join("、", apps.Prepend("flows（任务流程）").Prepend("prefs（通用偏好）"));
+    }
+
+    // ---------- the model's changes ----------
+
+    /// <summary>What a name stands for. The model is told if it is no longer there.</summary>
+    Thing Find(string name) {
+        var t = things.FirstOrDefault(t => t.Ref == name.Trim('[', ']', ' ')) ?? throw new UserError($"没有编号 {name}，先用 read 看一遍");
+        if (t.Key is null || t.Changed || Things(t.Page).Any(x => x.Kind == t.Kind && x.Key == t.Key && x.Text == t.Was)) return t;
+        throw new UserError($"{name} 刚在别处被改过或删掉了，重新 read 再改");
+    }
+
+    /// <param name="Answer">For the model.</param>
+    /// <param name="Step">For the user.</param>
+    internal record Done(string Answer, string Step);
+
+    internal Done AddEntry(string page, string? group, string text) {
+        page = Usual(page);
+        text = Clean(text);
+        if (page == "prefs") {   // one document
+            var doc = things.FirstOrDefault(t => t.Page == page && t.Kind == Thing.Entry && t.Key is null)
+                ?? Things(page).Where(x => x.Kind == Thing.Entry).Select(Known).FirstOrDefault();
+            if (doc is not null) {
+                doc.Now = doc.Now is null ? text : doc.Now + "\n" + text;
+                return Told(doc, "补充");
+            }
+        } else if (Place(page) is { App: not null } at) {
+            files.Allowed(at.Folder + "/x");
+        }
+        var t = new Thing($"m{++lastRef}", Thing.Entry, page, group == "experience" && page != "flows" ? "experience" : "preference", null, null) { Now = text };
+        things.Add(t);
+        return Told(t, "新增");
+    }
+
+    internal Done EditEntry(string name, string old, string to) {
+        var t = Find(name);
+        if (t.Kind != Thing.Entry) throw new UserError(t.IsRule ? "这是规则，用 rule 改" : "这是常用词，用 words 改");
+        if (t.Now is null) throw new UserError($"{name} 已经标为删除，要改先 undo");
+        old = old.ReplaceLineEndings("\n");
+        int at = old.Length == 0 ? -1 : t.Now.IndexOf(old, StringComparison.Ordinal);
+        if (at < 0) throw new UserError("找不到这段原文，要和 read 看到的一字不差（不含每行开头的缩进）");
+        if (t.Now.IndexOf(old, at + 1, StringComparison.Ordinal) >= 0) throw new UserError("这段原文不止一处，多带上几个字");
+        t.Now = Clean(t.Now[..at] + to.ReplaceLineEndings("\n") + t.Now[(at + old.Length)..]);
+        return Told(t, "修改");
+    }
+
+    internal Done DeleteEntry(string name) {
+        var t = Find(name);
+        if (t.Kind != Thing.Entry) throw new UserError(t.IsRule ? "这是规则，用 rule 的 drop 删" : "这是常用词，用 words 的 remove 删");
+        return Delete(t);
+    }
+
+    static Done Delete(Thing t) {
+        t.Now = null;
+        return Told(t, "删除");
+    }
+
+    /// <param name="form">The fields to set, spelled as in the file; those left out stay as they are. An app is meant by
+    /// any of its names; an empty one stands for every app.</param>
+    internal Done SetRule(string? name, JsonObject form, bool? on, bool drop) {
+        var t = name is null ? null : Find(name);
+        if (t is { IsRule: false }) throw new UserError(t.Kind == Thing.Entry ? "这是记忆，用 edit 改" : "这是常用词，用 words 改");
+        if (t is not null && t.Now is null) throw new UserError($"{name} 已经标为删除，要改先 undo");
+        if (t?.Kind == Thing.Default && (drop || form.Count > 0)) throw new UserError("内置规则不能修改或删除，只能用 on 开关");
+        rules.Read();   // refused while the file is broken: it could not be saved
+        if (drop) return Delete(t ?? throw new UserError("删除规则要写 id"));
+        var rule = Thing.Parse(t?.Now)?.AsObject() ?? [];
+        if (t is null || form.Count > 0) {
+            var all = new JsonObject { ["then"] = "block" };
+            foreach (string key in (string[])["what", "names", "keys", "app", "then"])
+                if ((form[key] ?? rule[key])?.DeepClone() is { } value) all[key] = value;
+            if ((string?)all["app"] is { Length: > 0 } app) all["app"] = KnownApps.TitleOf(KnownApps.IdOf(app));
+            Rules.Fill(rule, all);
+        }
+        if (on == true) rule.Remove("off");
+        if (on == false) rule["off"] = true;
+        bool added = t is null;
+        if (t is null) things.Add(t = new($"r{++lastRef}", Thing.Rule, RulePage((string?)rule["app"]), "", null, null));
+        t.Now = rule.ToJsonString(Hub.Json);
+        return Told(t, added ? "新增" : form.Count > 0 ? "修改" : on == true ? "打开" : "关闭");
+    }
+
+    internal Done SetWords(string page, List<string> add, List<string> remove) {
+        page = Usual(page);
+        if (WordsOf(page) is not Words.Common and var app) files.Allowed($"{MemoryFiles.Apps}/{app}/x");
+        words.Read();   // refused while the file is broken
+        if (add.Count + remove.Count == 0) throw new UserError("add 和 remove 至少写一个");
+        var t = Known(Things(page).First(x => x.Kind == Thing.Words));
+        var list = t.Now!.Split('\n').ToList();
+        foreach (string w in Words.Clean(remove))
+            if (!list.Remove(w)) throw new UserError($"常用词里没有“{w}”");
+        t.Now = string.Join('\n', Words.Clean(list.Concat(add)));
+        return Told(t, "修改");
+    }
+
+    internal Done Undo(string name) {
+        var t = things.FirstOrDefault(t => t.Ref == name.Trim('[', ']', ' ') && t.Changed) ?? throw new UserError($"{name} 没有未保存的改动");
+        string title = TitleOf(t);
+        t.Now = t.Was;
+        return new("已撤回", $"撤回：{title}");
+    }
+
+    static Done Told(Thing t, string what) =>
+        new(t.Changed ? $"[{t.Ref}] 已改到草稿，等用户保存" : $"[{t.Ref}] 和原来一样，没有改动", $"{what}{(t.IsRule ? "规则" : "")}：{TitleOf(t)}");
+
+    static string Clean(string text) =>
+        text.ReplaceLineEndings("\n").Trim() is { Length: > 0 } s ? s : throw new UserError("内容是空的。要删除整条用 delete");
+
+    // ---------- for the page ----------
+
+    static string TitleOf(Thing t) =>
+        t.Kind == Thing.Words ? "常用词" : t.Kind == Thing.Entry ? Entry.TitleOf(t.Now ?? t.Was ?? "") : (string?)Thing.Parse(t.Now ?? t.Was)?["what"] ?? "";
+
+    /// <summary>DraftChange[] of data.ts.</summary>
+    JsonObject DraftEvent() => new() {
+        ["type"] = "memory.draft",
+        ["changes"] = new JsonArray([.. Staged.Select(t => {
+            var o = new JsonObject {
+                ["ref"] = t.Ref, ["by"] = t.By, ["key"] = t.Key, ["kind"] = t.IsRule ? "rule" : t.Kind, ["page"] = t.Page, ["where"] = PageName(t.Page),
+                ["group"] = t.Group, ["title"] = TitleOf(t), ["op"] = t.Was is null ? "add" : t.Now is null ? "delete" : "edit",
+            };
+            if (!t.IsRule) {
+                o["lines"] = LineDiff.Between(t.Was, t.Now);
+                return (JsonNode)o;
+            }
+            foreach (var (key, json) in ((string, string?)[])[("was", t.Was), ("now", t.Now)]) {
+                if (Thing.Parse(json) is not JsonObject r) continue;
+                r["on"] = IsOn(r);
+                r.Remove("off");
+                o[key] = r;
+            }
+            return o;
+        })]),
+    };
+
+    /// <summary>Drops the changes whose memory or rule is no longer what they were made from, and returns them.</summary>
+    List<Thing> DropLost() {
+        var lost = new List<Thing>();
+        foreach (var page in Staged.Where(t => t.Key is not null).GroupBy(t => t.Page).ToList()) {
+            var unread = new List<string>();
+            var there = Things(page.Key, unread.Add);
+            foreach (var t in page) {
+                if (there.FirstOrDefault(x => x.Kind == t.Kind && x.Key == t.Key) is { } x) {
+                    // The user switched a default rule by hand to what was asked for.
+                    if (x.Text == t.Was) continue;
+                    things.Remove(t);
+                    if (t.Kind == Thing.Words) lost.Add(t);
+                } else if (!unread.Any(p => t.Kind == Thing.Entry ? t.Key!.StartsWith(p + "#") : p == (t.IsRule ? MemoryFiles.Rules : MemoryFiles.Words))) {
+                    things.Remove(t);
+                    lost.Add(t);
+                }
+            }
+        }
+        return lost;
+    }
+
+    /// <summary>Writes every change, or none.</summary>
+    void SaveDraft() {
+        var todo = Staged.ToList();
+        var changes = new List<Change>();
+        var after = new List<Action>();
+        foreach (var file in todo.Where(t => t.Kind == Thing.Entry && t.Key is not null).GroupBy(t => t.Key![..t.Key!.LastIndexOf('#')])) {
+            var source = files.Read(files.Allowed(file.Key));
+            var entries = preinstalled.Of(source);
+            var edits = file.Select(t => (Entry: entries.FirstOrDefault(e => e.Id == t.Key) ?? throw new ChangedError(), Text: t.Now)).ToList();
+            changes.Add(new(source.Path, source.Mark, EntryText.With(source, edits)));
+            foreach (var (e, text) in edits.Where(x => x.Text is not null)) {
+                if (e.From == Entry.Shipped) after.Add(() => preinstalled.Edited(source.Path, text!));
+                // It was shown before it was saved.
+                if (e.From == Entry.Self) after.Add(() => See(preinstalled.Of(files.Read(source.Path)).Where(n => n.Text == text)));
+            }
+        }
+        foreach (var t in todo.Where(t => t.Kind == Thing.Entry && t.Key is null)) {
+            var (folder, app) = Place(t.Page);
+            if (t.Page == "prefs") {
+                var file = files.Read(folder);
+                changes.Add(new(folder, file.Mark, EntryText.Plus(file, t.Now!)));
+                continue;
+            }
+            string prefix = app is not null && t.Group == "experience" ? "经验-" : "";
+            changes.Add(new(files.NewName(folder, Entry.TitleOf(t.Now!), prefix, changes.Select(c => c.Path)), "", t.Now + "\n"));
+        }
+        if (todo.Any(t => t.Kind == Thing.Rule))
+            changes.Add(rules.Changed(all => {
+                var keys = RuleKeys(all);
+                var at = todo.Where(t => t.Kind == Thing.Rule && t.Key is not null).Select(t => (Index: keys.IndexOf(t.Key!), t.Now)).ToList();
+                if (at.Any(x => x.Index < 0)) throw new ChangedError();
+                foreach (var (index, now) in at.OrderByDescending(x => x.Index)) {
+                    if (now is null) all.RemoveAt(index);
+                    else all[index] = Thing.Parse(now);
+                }
+                foreach (var t in todo.Where(t => t.Kind == Thing.Rule && t.Key is null)) all.Add(Thing.Parse(t.Now));
+            }));
+        if (todo.Any(t => t.Kind == Thing.Default))
+            changes.Add(rules.Switched(todo.Where(t => t.Kind == Thing.Default).Select(t => (t.Key!, IsOn(Thing.Parse(t.Now)!)))));
+        if (todo.Any(t => t.Kind == Thing.Words))
+            changes.Add(words.Changed(todo.Where(t => t.Kind == Thing.Words).Select(t => (WordsOf(t.Page), (IEnumerable<string>)t.Now!.Split('\n')))));
+        files.Commit(changes);
+        foreach (var t in todo) things.Remove(t);
+        foreach (var act in after) act();
+    }
+}

@@ -1,0 +1,269 @@
+// Checks what the settings accept, and that the model key stays where it belongs.
+// Run: npm test   (build first: dotnet build app\src\Serve)
+import assert from "node:assert/strict";
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { describe, test } from "node:test";
+import { serve } from "./port.mjs";
+
+function newHome(t) {
+  const home = mkdtempSync(join(tmpdir(), "sightpilot-"));
+  t.after(() => rmSync(home, { recursive: true, force: true }));
+  return home;
+}
+
+/** `heard` is everything that left the core: messages and console output. */
+async function core(t, home) {
+  const { child, port, log } = await serve(["--home", home]);
+  const c = { settings: undefined, heard: log() };
+  child.stdout.on("data", (d) => (c.heard += d));
+  child.stderr.on("data", (d) => (c.heard += d));
+  const socket = new WebSocket(`ws://localhost:${port}/ws`, { headers: { Origin: "http://localhost" } });
+  await new Promise((done, fail) => ((socket.onopen = done), (socket.onerror = fail)));
+  const replies = new Map();
+  let first;
+  const ready = new Promise((done) => (first = done));
+  socket.onmessage = (e) => {
+    c.heard += e.data;
+    const m = JSON.parse(e.data);
+    if (m.type === "reply") replies.get(m.req)(m);
+    if (m.type === "settings") ((c.settings = m.settings), first());
+  };
+  let req = 0;
+  c.ask = (m) => new Promise((done) => (replies.set(++req, done), socket.send(JSON.stringify({ ...m, req }))));
+  c.set = (patch) => c.ask({ type: "settings.set", patch });
+  c.quit = async () => {
+    if (child.exitCode !== null || child.signalCode !== null) return;
+    socket.close();
+    child.kill();
+    await new Promise((done) => child.once("exit", done));
+  };
+  t.after(c.quit);
+  socket.send(JSON.stringify({ type: "hello" }));
+  await ready;
+  return c;
+}
+
+describe("settings", { concurrency: true }, () => {
+  test("good values are merged in and kept", async (t) => {
+    const home = newHome(t);
+    let c = await core(t, home);
+    for (const patch of [
+      { bar: { show: { say: true }, theme: "dark", scale: 1.3, opacity: 0.8, colors: { working: "#12aBcd" } } },
+      { bar: { colors: { asking: "#ffffff" }, position: { at: "custom", x: 0.25, y: 1 } } },
+      { hotkey: { kind: "combo", keys: "Ctrl+Shift+Space" }, notify: { done: false }, mic: { enabled: true, hold: { kind: "combo", keys: "Ctrl+Alt+Space" } } },
+      { trustedDirs: ["E:\\演示", "\\\\server\\share\\报表"], welcomed: true },
+    ]) assert.equal((await c.set(patch)).error, undefined, JSON.stringify(patch));
+    await c.quit();
+    c = await core(t, home);
+    const { bar, hotkey, notify, mic, trustedDirs, welcomed } = c.settings;
+    assert.deepEqual([bar.show.say, bar.show.step, bar.theme, bar.scale, bar.opacity], [true, true, "dark", 1.3, 0.8]);
+    assert.deepEqual(bar.colors, { asking: "#ffffff" }, "colours are replaced whole");
+    assert.deepEqual(bar.position, { at: "custom", x: 0.25, y: 1 });
+    assert.deepEqual([hotkey, notify, mic, welcomed], [{ kind: "combo", keys: "Ctrl+Shift+Space" }, { done: false, needed: true }, { enabled: true, known: true, hold: { kind: "combo", keys: "Ctrl+Alt+Space" } }, true]);
+    assert.equal(trustedDirs.length, 2);
+    assert.equal(readdirSync(home).filter((f) => f.includes("bad")).length, 0);
+    await c.ask({ type: "settings.reset-bar" });
+    assert.deepEqual([c.settings.bar.theme, c.settings.bar.scale, c.settings.bar.colors, c.settings.bar.position, c.settings.welcomed], ["system", 1, {}, { at: "top" }, true]);
+  });
+
+  test("bad values are refused and change nothing", async (t) => {
+    const home = newHome(t);
+    const c = await core(t, home);
+    const before = structuredClone(c.settings);
+    for (const patch of [
+      null, [], "x", { other: 1 }, { bar: 1 }, { bar: null }, { bar: { other: 1 } }, { bar: { show: { other: true } } },
+      { bar: { show: { step: "true" } } }, { bar: { show: { step: null } } }, { bar: { theme: "pink" } },
+      { bar: { scale: 0.84 } }, { bar: { scale: 1.31 } }, { bar: { scale: "1" } }, { bar: { opacity: 0 } }, { bar: { opacity: 1.01 } },
+      { bar: { colors: { idle: "#000000" } } }, { bar: { colors: { done: "red" } } }, { bar: { colors: { done: "#000000\n" } } },
+      { bar: { colors: { done: "url(http://a)" } } }, { bar: { colors: [] } },
+      { bar: { position: { at: "middle" } } }, { bar: { position: { at: "top", x: 1 } } }, { bar: { position: "top" } },
+      { bar: { position: { at: "custom", x: 0.5 } } }, { bar: { position: { at: "custom", x: 2, y: 0 } } },
+      { hotkey: { kind: "double", key: "Enter" } }, { hotkey: { kind: "combo", keys: "A" } }, { hotkey: { kind: "combo", keys: "Shift+A" } },
+      { hotkey: { kind: "combo", keys: "Alt+Ctrl+A" } }, { hotkey: { kind: "combo", keys: "Ctrl+" } }, { hotkey: { kind: "combo", keys: "Alt+F4" } },
+      { hotkey: { kind: "combo", keys: "Ctrl+A\n" } }, { hotkey: { kind: "combo", keys: "Ctrl+A", key: "Ctrl" } }, { hotkey: { kind: "double", keys: "Ctrl" } },
+      { notify: { done: 1 } }, { mic: { enabled: "yes" } }, { mic: true }, { mic: { hold: { kind: "key", keys: "Ctrl+K" } } }, { mic: { hold: { kind: "combo", keys: "Shift+A" } } }, { mic: { hold: "off" } }, { welcomed: 1 },
+      { trustedDirs: "E:\\" }, { trustedDirs: [1] }, { trustedDirs: ["演示"] }, { trustedDirs: ["E:演示"] }, { trustedDirs: ["E:\\a\\..\\b"] },
+      { trustedDirs: ["\\\\?\\E:\\a"] }, { trustedDirs: ["E:\\ok", ""] },
+      { welcomed: true, bar: { theme: "pink" } },
+    ]) assert.ok((await c.set(patch)).error, "took " + JSON.stringify(patch));
+    assert.deepEqual((await core(t, home)).settings, before);
+    assert.deepEqual(c.settings, before);
+  });
+
+  test("a page cannot claim there is a key", async (t) => {
+    const home = newHome(t);
+    let c = await core(t, home);
+    for (const model of [{ hasKey: true }, {}, true]) assert.ok((await c.set({ model })).error);
+    assert.equal(c.settings.model.hasKey, false);
+    await c.quit();
+    writeFileSync(join(home, "settings.json"), JSON.stringify({ model: { hasKey: true } }));
+    c = await core(t, home);
+    assert.equal(c.settings.model.hasKey, false, "nor can the file");
+    await c.quit();
+    for (const junk of ["", "junk", "anVuaw=="]) {
+      writeFileSync(join(home, "model.key"), junk);
+      c = await core(t, home);
+      assert.deepEqual([c.settings.model.hasKey, c.settings.model.keys], [false, []], "nor can a key file that does not decrypt");
+      await c.quit();
+    }
+  });
+
+  test("the key is kept, replaced and deleted without being shown", async (t) => {
+    const home = newHome(t);
+    const secret = "sk-made-up-0123456789";
+    const second = "sk-another-9876543210";
+    let c = await core(t, home);
+    let heard = "";
+    const hasKey = () => c.settings.model.hasKey;
+    const reply = await c.ask({ type: "settings.key", key: `  ${secret}\r\n` });
+    assert.deepEqual([reply.error, reply.data, hasKey()], [undefined, null, true]);
+    await c.set({ welcomed: true });
+    heard += c.heard;
+    await c.quit();
+
+    c = await core(t, home);
+    assert.equal(hasKey(), true, "still there after a restart");
+    const file = readFileSync(join(home, "model.key"), "utf8");
+    const change = (key) => c.ask({ type: "settings.key", id: "model", key });
+    for (const key of ["   ", "two words", "中文密钥", `${second}\n${second}`, 5, { a: secret }]) {
+      assert.ok((await change(key)).error);
+      assert.equal(readFileSync(join(home, "model.key"), "utf8"), file, "a refused key leaves the old one");
+    }
+    assert.ok((await c.ask({ type: "settings.key" })).error, "a new one needs a key");
+    for (const key of ["", undefined]) assert.equal((await change(key)).error, undefined);
+    assert.equal(readFileSync(join(home, "model.key"), "utf8"), file, "a key left out does not delete");
+    assert.equal((await change(second)).error, undefined);
+    assert.notEqual(readFileSync(join(home, "model.key"), "utf8"), file);
+
+    heard += c.heard;
+    const files = readdirSync(home, { recursive: true, withFileTypes: true }).filter((f) => f.isFile()).map((f) => readFileSync(join(f.parentPath, f.name)));
+    const plain = [...files.map(String), ...files.map((f) => Buffer.from(String(f), "base64").toString("latin1")), heard].join("\n");
+    for (const s of [secret, second]) assert.ok(!plain.includes(s) && !plain.includes(Buffer.from(s).toString("base64").slice(0, 16)));
+
+    await c.ask({ type: "settings.forget", id: "model" });
+    assert.deepEqual([hasKey(), c.settings.model.key, c.settings.model.keys], [false, null, []]);
+    assert.ok(!existsSync(join(home, "model.key")));
+  });
+
+  test("the quick model is kept, and a key stays with its address", async (t) => {
+    const home = newHome(t);
+    const [secret, other] = ["sk-quick-0123456789", "sk-other-9876543210"];
+    let c = await core(t, home);
+    const set = async (name, url = "", key = "") => (await c.ask({ type: "settings.quick", id: c.settings.model.quick?.id, name, url, key })).error;
+    const quick = () => {
+      if (!c.settings.model.quick) return null;
+      const { id, label, ...rest } = c.settings.model.quick;
+      assert.deepEqual([id, label], ["quick", "small"]);
+      return rest;
+    };
+    assert.equal(quick(), null);
+    assert.equal(await set(" small "), undefined);
+    assert.deepEqual(quick(), { name: "small", url: "", hasKey: false });
+    for (const [name, url, key] of [
+      ["", "https://a.example"], ["", "", secret], ["x", "a.example"], ["x", "http://a.example"], ["x", "file:///c:/a"], ["x", "https://me:pw@a.example"],
+      ["x", "https://a.example?key=1"], ["x", "", "two words"], ["x", "https://a.example", 5],
+    ]) assert.ok(await set(name, url, key), `took ${name} ${url} ${key}`);
+    assert.deepEqual(quick(), { name: "small", url: "", hasKey: false }, "a refused one changes nothing");
+    assert.equal(await set("small", "https://a.example/v1/", secret), undefined);
+    assert.deepEqual(quick(), { name: "small", url: "https://a.example/v1", hasKey: true });
+    await set("smaller", "https://a.example/v1");
+    assert.deepEqual(quick(), { name: "smaller", url: "https://a.example/v1", hasKey: true }, "the key stays");
+    let heard = c.heard;
+    await c.quit();
+    c = await core(t, home);
+    assert.deepEqual(quick(), { name: "smaller", url: "https://a.example/v1", hasKey: true }, "after a restart too");
+    assert.equal(await set("local", "http://localhost:11434/v1"), undefined);
+    assert.equal(quick().hasKey, false, "not for another address");
+    await set("local", "http://localhost:11434/v1", other);
+    await c.ask({ type: "settings.key", key: secret });
+    assert.deepEqual([c.settings.model.hasKey, quick().name], [true, "local"]);
+    heard += c.heard;
+    const plain = heard + ["settings.json", "model.key", "quick.key"].map((f) => readFileSync(join(home, f), "utf8")).join("\n");
+    for (const s of [secret, other]) assert.ok(!plain.includes(s));
+    await set("");
+    assert.equal(quick().name, "local", "nothing is deleted by leaving it empty");
+    await c.ask({ type: "settings.forget", quick: true, id: "quick" });
+    assert.deepEqual([quick(), existsSync(join(home, "quick.key")), c.settings.model.hasKey], [null, false, true]);
+  });
+
+  test("several keys under names of the user's, one of them in use", async (t) => {
+    const home = newHome(t);
+    let c = await core(t, home);
+    const model = () => c.settings.model;
+    const labels = (quick) => (quick ? model().quicks : model().keys).map((k) => k.label);
+    const put = async (label, key, id) => (await c.ask({ type: "settings.key", id, label, key })).error;
+    const use = async (id, quick = false) => (await c.ask({ type: "settings.use", quick, id })).error;
+    const forget = async (id, quick = false) => (await c.ask({ type: "settings.forget", quick, id })).error;
+    await put("", "sk-a");
+    await put(" 公司的 ", "sk-b");
+    await put("", "sk-c");
+    assert.deepEqual([labels(), model().key], [["默认", "公司的", "默认 2"], "model-3"], "a new one is used at once");
+    assert.match(await put("公司的", "sk-d"), /公司的/, "two with one name could not be told apart");
+    assert.match(await put("默认", "", "model-2"), /默认/);
+    assert.equal(await put("公司", "", "model-2"), undefined);
+    assert.deepEqual([labels(), model().key], [["默认", "公司", "默认 2"], "model-3"], "a new name changes nothing else");
+    for (const id of ["model-9", "..\\model", "quick", "", null, 5]) assert.ok(await use(id), `took ${id}`);
+    for (const id of ["model-9", "..\\model", "", null]) assert.ok(await forget(id), `took ${id}`);
+    assert.equal(await use("model-2"), undefined);
+    await c.quit();
+    c = await core(t, home);
+    assert.deepEqual([labels(), model().key, model().hasKey], [["默认", "公司", "默认 2"], "model-2", true], "after a restart too");
+    assert.equal(readdirSync(home).filter((f) => f.includes("bad")).length, 0);
+    await forget("model-3");
+    assert.equal(model().key, "model-2", "another one deleted");
+    await forget("model-2");
+    assert.deepEqual([labels(), model().key, model().hasKey, readdirSync(home).filter((f) => f.endsWith(".key"))], [["默认"], "model", true, ["model.key"]], "the next is used");
+
+    const quick = async (m) => (await c.ask({ type: "settings.quick", key: "", url: "", ...m })).error;
+    await quick({ name: "small", url: "https://a.example/v1", key: "sk-q" });
+    await quick({ name: "small", url: "https://b.example/v1" });
+    assert.deepEqual([labels(true), model().quick.id, model().quick.hasKey], [["small", "small 2"], "quick-2", false], "a key is not passed on to another");
+    await use("quick", true);
+    assert.deepEqual([model().quick.url, model().quick.hasKey], ["https://a.example/v1", true]);
+    await use(null, true);
+    assert.deepEqual([model().quick, labels(true).length, model().key], [null, 2, "model"], "the main model does it, and the others stay");
+    await use("quick", true);
+    await forget("quick", true);
+    assert.deepEqual([model().quick, labels(true)], [null, ["small 2"]], "words do not go to another service unasked");
+  });
+
+  test("what was saved when there was only one is taken over", async (t) => {
+    const home = newHome(t);
+    let c = await core(t, home);
+    await c.ask({ type: "settings.key", key: "sk-main" });
+    await c.ask({ type: "settings.quick", name: "small", url: "https://a.example/v1", key: "sk-quick" });
+    await c.ask({ type: "settings.key", key: "sk-second" });
+    await c.quit();
+    const path = join(home, "settings.json");
+    const files = () => ["model.key", "quick.key"].map((f) => readFileSync(join(home, f), "utf8"));
+    const before = files();
+    writeFileSync(path, JSON.stringify({ welcomed: true, model: { hasKey: true, quick: { name: "small", url: "https://a.example/v1", hasKey: true } } }));
+    c = await core(t, home);
+    const { key, keys, hasKey, quick, quicks } = c.settings.model;
+    assert.deepEqual([key, keys, hasKey], ["model", [{ id: "model", label: "默认", hasKey: true }, { id: "model-2", label: "默认 2", hasKey: true }], true]);
+    assert.deepEqual([quick, quicks], [{ id: "quick", label: "默认", name: "small", url: "https://a.example/v1", hasKey: true }, [quick]]);
+    assert.deepEqual([files(), c.settings.welcomed, readdirSync(home).filter((f) => f.includes("bad"))], [before, true, []]);
+  });
+
+  test("a broken settings file is put aside, not fatal", async (t) => {
+    const home = newHome(t);
+    const path = join(home, "settings.json");
+    const aside = () => readdirSync(home).filter((f) => f.startsWith("settings.bad-"));
+    for (const text of ["", "{ \"bar\": ", "null", "[1]", "3", '{ "welcomed": true, "welcomed": true }']) {
+      writeFileSync(path, text);
+      const c = await core(t, home);
+      assert.equal(c.settings.welcomed, false);
+      assert.equal(c.settings.bar.theme, "system");
+      assert.ok(aside().some((f) => readFileSync(join(home, f), "utf8") === text), text);
+      assert.equal((await c.set({ bar: { theme: "dark" } })).error, undefined, "can be saved again");
+      await c.quit();
+      aside().forEach((f) => rmSync(join(home, f)));
+    }
+    writeFileSync(path, JSON.stringify({ welcomed: true, old: 1, bar: { scale: 99, theme: "light" }, trustedDirs: ["E:\\演示"] }));
+    const c = await core(t, home);
+    assert.deepEqual([c.settings.welcomed, c.settings.bar.scale, c.settings.bar.theme, c.settings.trustedDirs, c.settings.old], [true, 1, "light", ["E:\\演示"], undefined], "what is usable is kept");
+    assert.equal(aside().length, 1);
+  });
+});

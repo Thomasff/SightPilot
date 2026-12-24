@@ -1,0 +1,27 @@
+/* What holds the card may be short. The card then takes that height and scrolls in its middle; the holder, a flex
+   column, does not scroll itself (.confirm in bar.css). */
+.ask { flex: 0 1 auto; min-height: 0; display: flex; flex-direction: column; gap: var(--gap-3); }
+/* The next one comes in from the side, as a page is turned. */
+.ask.turned { animation: turn var(--calm) var(--ease); }
+@keyframes turn { from { opacity: 0; transform: translateX(16px); } }
+.ask header { flex: none; }
+.ask .kind { display: flex; align-items: center; gap: 6px; margin-bottom: 2px; color: var(--ink-2); font-size: var(--text-s); }
+.ask .count { margin-left: auto; font-variant-numeric: tabular-nums; }
+.ask.action .kind svg, .ask.rule .kind svg { color: var(--warn-ink); }
+.ask h2 { margin: 0; font-size: var(--text-l); font-weight: 600; }
+.ask h2, .ask #confirm-object { max-height: 4.5em; overflow-y: auto; overflow-wrap: anywhere; }
+.ask #confirm-object { user-select: text; }
+
+/* At least a few lines, or nobody would know there is something to read. */
+.ask .more { flex: 0 1 auto; min-height: 40px; overflow-y: auto; padding: var(--gap-2) var(--gap-3); border: 1px solid var(--line); border-radius: var(--round-s); background: var(--surface); }
+.ask .more:has(> .diff:only-child) { padding: 0; }
+.ask .more > .diff:only-child { border: 0; }
+.ask .markdown + .diff { margin-top: var(--gap-2); }
+
+.ask footer { flex: none; display: flex; align-items: center; justify-content: flex-end; gap: var(--gap-2); }
+.ask footer span { margin-right: auto; color: var(--ink-3); font-size: var(--text-s); }
+/* Three buttons leave no room beside them. */
+.ask footer.three { flex-wrap: wrap; }
+.ask footer.three span { flex: 1 0 100%; }
+.ask footer .button { min-width: 88px; max-width: 45%; min-height: 32px; border-color: var(--line-strong); opacity: 0.45; transition: opacity var(--quick), background var(--quick); }
+.ask.armed footer .button { opacity: 1; }

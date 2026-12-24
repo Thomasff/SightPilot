@@ -1,0 +1,56 @@
+namespace SightPilot.Core;
+
+/// <summary>The parts put together. The shell and the development server both start from here.</summary>
+public sealed class App : IDisposable {
+    readonly List<IDisposable> parts = [];
+
+    public Hub Hub { get; } = new();
+    public SettingsStore Settings { get; }
+
+    /// <param name="home">Everything the app writes goes here.</param>
+    /// <param name="source">The app folder, with scenarios\ and fixtures\.</param>
+    /// <param name="core">The program of the real core and its arguments; null for the stand-in with its samples.</param>
+    /// <param name="releases">Where to look for a newer version instead of GitHub, for tests.</param>
+    /// <param name="guard">See <see cref="RealCore"/>.</param>
+    public App(string home, string source, string[]? core, string? releases = null, bool guard = false) {
+        Settings = new(Hub, home);
+        var keys = new KeyStore(Settings, home);
+        var models = new Models(Settings, keys);
+        UsageLog? log = null;
+        Hub.Add(keys);   // these two before Settings, which takes the rest of "settings."
+        Hub.Add(new ModelTest(models, record => log?.Note(record)));
+        Hub.Add(Settings);
+        Hub.Add(new Updates(Hub, Settings, home, releases));
+        string fixtures = Path.Combine(source, "fixtures"), shipped = Path.Combine(fixtures, "preinstalled");
+        Hub.Add(new Skills(Hub, home, Path.Combine(fixtures, "skills")));
+        var history = new History(home, core is null ? Path.Combine(fixtures, "history") : null);
+        history.Failed += Hub.Report;
+        var talks = new Conversations(Hub, Settings, history);
+        Hub.Add(talks);
+        if (core is null) {
+            Memory(Path.Combine(fixtures, "memory"), new FakeMemoryAi());
+            var usage = new FakeUsage(history);
+            Hub.Add(usage);
+            Hub.Add(new FakeCore(Hub, Settings, talks, usage, Path.Combine(source, "scenarios")));
+        } else {
+            var usage = log = new UsageLog(Hub, history, home);
+            Memory(null, new ModelMemoryAi(models.Main, usage.Note));
+            Hub.Add(usage);
+            var real = new RealCore(Hub, Settings, models, talks, usage, Path.Combine(home, "memory"), core, guard);
+            Hub.Add(real);
+            parts.Add(real);
+        }
+
+        void Memory(string? sample, IMemoryAi ai) {
+            var memory = new MemoryService(Hub, home, shipped, sample, ai, history);
+            Hub.Add(memory);
+            parts.Add(memory);
+        }
+    }
+
+    /// <summary>The real core as it is started from the repository.</summary>
+    public static string[] CoreIn(string root) =>
+        [Path.Combine(root, ".lab", "env", "office", "Scripts", "python.exe"), Path.Combine(root, "experiments", "host", "host.py")];
+
+    public void Dispose() => parts.ForEach(p => p.Dispose());
+}

@@ -1,0 +1,113 @@
+{
+  "title": "后台在做",
+  "about": "一边操作一边在后台改文件；操作完只剩后台在做，结果等停手后再显示；再派的一件排队，在另一个对话里也能看到",
+  "task": "把端口改成 8081，再把会议纪要的标题加粗",
+  "steps": [
+    {
+      "job": {
+        "title": "改端口配置",
+        "do": [
+          {
+            "action": "正在读 config.ini",
+            "ms": 3000
+          },
+          {
+            "action": "正在改 config.ini",
+            "ms": 9000
+          },
+          {
+            "action": "正在检查 config.ini",
+            "ms": 9000
+          }
+        ],
+        "result": {
+          "text": "端口已改成 8081，其他设置没动。",
+          "files": [
+            {
+              "path": "D:\\work\\demo\\config.ini",
+              "op": "changed",
+              "diff": [
+                {
+                  "op": "same",
+                  "text": "[server]"
+                },
+                {
+                  "op": "same",
+                  "text": "host = 127.0.0.1"
+                },
+                {
+                  "op": "del",
+                  "text": "port = 8080"
+                },
+                {
+                  "op": "add",
+                  "text": "port = 8081"
+                },
+                {
+                  "op": "same",
+                  "text": "timeout = 30"
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "job": {
+        "title": "整理更新说明",
+        "do": [
+          {
+            "action": "正在读 CHANGELOG.md",
+            "ms": 6000
+          },
+          {
+            "action": "正在写 更新说明.md",
+            "ms": 12000
+          }
+        ],
+        "result": {
+          "text": "更新说明写好了，共 12 条。",
+          "files": [
+            {
+              "path": "D:\\work\\demo\\docs\\更新说明.md",
+              "op": "new",
+              "diff": [
+                {
+                  "op": "add",
+                  "text": "# 更新说明"
+                },
+                {
+                  "op": "add",
+                  "text": ""
+                },
+                {
+                  "op": "add",
+                  "text": "- 端口可以设置"
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "act": "切换到“会议纪要.docx”",
+      "ms": 1200,
+      "app": "Word"
+    },
+    {
+      "act": "选中标题",
+      "ms": 2500,
+      "app": "Word"
+    },
+    {
+      "act": "点击“加粗”",
+      "ms": 2500,
+      "app": "Word"
+    },
+    {
+      "reply": "标题已加粗，配置文件还在后台改。"
+    }
+  ]
+}

@@ -1,0 +1,14 @@
+{
+  "title": "让模型管理界面",
+  "about": "模型收起、移动面板，再打开记忆页",
+  "task": "把面板挪到左上角，再打开 Excel 的记忆",
+  "steps": [
+    { "panel": { "do": "expand" } },
+    { "wait": 1200 },
+    { "panel": { "do": "collapse" } },
+    { "panel": { "do": "move", "position": { "at": "top-left" } } },
+    { "wait": 1500 },
+    { "panel": { "do": "open", "page": { "tab": "memory", "app": "excel" } } },
+    { "reply": "面板已挪到左上角，Excel 的记忆也打开了。" }
+  ]
+}

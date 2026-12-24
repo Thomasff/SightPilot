@@ -1,0 +1,104 @@
+import { effect, signal } from "@preact/signals";
+import MarkdownIt from "markdown-it";
+import type { ComponentChildren, JSX } from "preact";
+import { settings } from "../link";
+import { fileLinks } from "./files";
+import "./hint";
+import type { DiffLine, Phase } from "../protocol";
+import "./tokens.css";
+import "./ui.css";
+
+// The pieces every page is built from. Looks are in ui.css, values in tokens.css.
+
+type ButtonProps = Omit<JSX.IntrinsicElements["button"], "icon"> & {
+  look?: "primary" | "danger" | "quiet";
+  /** An icon alone: `label` is then what it is called. */
+  icon?: ComponentChildren;
+  label?: string;
+};
+
+export function Button({ look = undefined, icon, label, children, class: more, ...rest }: ButtonProps) {
+  const alone = icon !== undefined && children === undefined;
+  return (
+    <button type="button" class={["button", look, alone && "icon", more].filter(Boolean).join(" ")}
+      data-hint={label} aria-label={label} {...rest}>
+      {icon}
+      {children}
+    </button>
+  );
+}
+
+export function Switch(p: { on: boolean; label: string; disabled?: boolean; onChange: (on: boolean) => void }) {
+  return (
+    <input type="checkbox" role="switch" class="switch" checked={p.on} disabled={p.disabled} aria-label={p.label}
+      onChange={(e) => p.onChange(e.currentTarget.checked)} />
+  );
+}
+
+export function Segments<T extends string>(p: {
+  value: T; label: string; options: { value: T; text: string }[]; onChange: (value: T) => void;
+}) {
+  // One stop for Tab; the arrows move and choose, as with any radio group.
+  const step = (e: KeyboardEvent) => {
+    const by = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
+    if (!by) return;
+    e.preventDefault();
+    const at = (p.options.findIndex((o) => o.value === p.value) + by + p.options.length) % p.options.length;
+    ((e.currentTarget as HTMLElement).children[at] as HTMLElement).focus();
+    p.onChange(p.options[at].value);
+  };
+  return (
+    <div class="segments" role="radiogroup" aria-label={p.label} onKeyDown={step}>
+      {p.options.map((o) => (
+        <button type="button" role="radio" key={o.value} aria-checked={o.value === p.value} tabIndex={o.value === p.value ? 0 : -1}
+          onClick={() => p.onChange(o.value)}>
+          {o.text}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+export function Dot({ phase }: { phase: Phase }) {
+  return <span class={`dot ${phase}`} aria-hidden="true" />;
+}
+
+// Raw HTML stays text and only links to files work: what is shown may come from a model or a file.
+const md = new MarkdownIt({ html: false, linkify: false, breaks: true }).disable(["image", "link", "autolink"]).use(fileLinks);
+
+export function Markdown({ text }: { text: string }) {
+  return <div class="markdown" dangerouslySetInnerHTML={{ __html: md.render(text) }} />;
+}
+
+const SIGNS = { same: "", add: "+", del: "−" };
+
+export function Diff({ lines }: { lines: DiffLine[] }) {
+  return (
+    <div class="diff">
+      {lines.map((l, i) => <div key={i} class={l.op} data-sign={SIGNS[l.op]}>{l.text || " "}</div>)}
+    </div>
+  );
+}
+
+export const phaseNames: Record<Phase, string> = {
+  idle: "就绪", working: "工作中", paused: "已暂停", asking: "等你回答", done: "完成", error: "出错",
+};
+
+// ---------- theme ----------
+
+const systemDark = matchMedia("(prefers-color-scheme: dark)");
+const system = signal(systemDark.matches);
+systemDark.addEventListener("change", () => (system.value = systemDark.matches));
+
+/** Follows the theme and state colours from the settings, on every page. */
+effect(() => {
+  const bar = settings.value?.bar;
+  const theme = bar?.theme ?? "system";
+  const root = document.documentElement;
+  root.dataset.theme = theme === "system" ? (system.value ? "dark" : "light") : theme;
+  for (const phase of ["working", "asking", "paused", "done", "error"] as const) {
+    const own = bar?.colors[phase];
+    if (own) root.style.setProperty(`--${phase}`, own);
+    else root.style.removeProperty(`--${phase}`);
+  }
+});

@@ -1,0 +1,28 @@
+namespace SightPilot.Core;
+
+/// <summary>Memories are filed by process name, rules name an app by a word of its window title, and people know it by
+/// yet another name. This ties the three together for common apps; any other app goes by what it is given.</summary>
+public static class KnownApps {
+    static readonly (string Id, string Name, string Title)[] All = [
+        ("excel", "Excel", "Excel"), ("winword", "Word", "Word"), ("powerpnt", "PowerPoint", "PowerPoint"),
+        ("outlook", "Outlook", "Outlook"), ("onenote", "OneNote", "OneNote"), ("wps", "WPS", "WPS"),
+        ("code", "VS Code", "Visual Studio Code"), ("devenv", "Visual Studio", "Visual Studio"),
+        ("msedge", "Edge", "Edge"), ("chrome", "Chrome", "Chrome"), ("firefox", "Firefox", "Firefox"),
+        ("explorer", "文件资源管理器", "文件资源管理器"), ("notepad", "记事本", "记事本"), ("mspaint", "画图", "画图"),
+        ("windowsterminal", "终端", "终端"), ("weixin", "微信", "微信"), ("wxwork", "企业微信", "企业微信"),
+        ("qq", "QQ", "QQ"), ("dingtalk", "钉钉", "钉钉"), ("feishu", "飞书", "飞书"),
+    ];
+
+    public static string NameOf(string id) => All.FirstOrDefault(a => a.Id == id).Name ?? id;
+
+    /// <summary>What a rule for the app is to look for in window titles.</summary>
+    public static string TitleOf(string id) => All.FirstOrDefault(a => a.Id == id).Title ?? id;
+
+    public static bool Knows(string id) => All.Any(a => a.Id == id);
+
+    /// <summary>The app meant by any of its three names.</summary>
+    public static string IdOf(string name) {
+        name = name.Trim().ToLowerInvariant();
+        return All.FirstOrDefault(a => a.Id == name || a.Name.ToLowerInvariant() == name || a.Title.ToLowerInvariant() == name).Id ?? name;
+    }
+}

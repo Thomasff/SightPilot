@@ -1,0 +1,146 @@
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using SightPilot.Core;
+using static SightPilot.Shell.Native;
+
+namespace SightPilot.Shell;
+
+/// <summary>The window for history, memory and settings. Made when first opened, then kept; closing only hides it.</summary>
+public class ManagerWindow : Form {
+    static readonly Size Smallest = new(640, 480), Usual = new(1000, 700);
+
+    record Saved(int Width, int Height, bool Maximized);
+
+    readonly ForegroundWatch foreground;
+    readonly string file;
+    readonly System.Windows.Forms.Timer resized = new() { Interval = 800 };
+    bool quietly;
+    JsonNode? page;       // for the page, once it says hello
+    bool ready, dark;
+
+    public WebPage Page { get; }
+
+    public ManagerWindow(WebHost host, ForegroundWatch foreground, string home, bool dark) {
+        this.foreground = foreground;
+        this.dark = dark;
+        file = Path.Combine(home, "window.json");
+        Text = "SightPilot";
+        AutoScaleMode = AutoScaleMode.None;
+        StartPosition = FormStartPosition.Manual;
+        Icon = AppIcon.Make(SystemInformation.IconSize.Width, AppIcon.Look.App);
+        Page = new(host, "manager.html", dark ? Color.FromArgb(0x1b, 0x1c, 0x1f) : Color.FromArgb(0xf6, 0xf7, 0xf8));
+        Controls.Add(Page);
+        resized.Tick += (_, _) => Save();
+        Resize += (_, _) => {
+            if (!Visible) return;
+            resized.Stop();
+            resized.Start();
+        };
+    }
+
+    protected override bool ShowWithoutActivation => quietly;
+
+    protected override void OnHandleCreated(EventArgs e) {
+        base.OnHandleCreated(e);
+        KeepOutOfCapture(Handle);
+        DarkTitle(Handle, dark);
+    }
+
+    // ---------- opening and closing ----------
+
+    /// <param name="to">The page to show; null leaves it where it was.</param>
+    /// <param name="quiet">In view but without taking the keyboard: nobody asked with their own hands.</param>
+    public void Open(JsonNode? to, bool quiet) {
+        if (to is not null) {
+            page = to.DeepClone();
+            if (ready) TellPage();
+        }
+        bool first = !IsHandleCreated;
+        if (!Visible) {
+            quietly = quiet;
+            if (first) Restore();
+            Show();
+            if (first) Page.Start();
+        }
+        if (WindowState == FormWindowState.Minimized) Unminimize(Handle, quiet);
+        StepAside(false);
+        Raise(Handle);
+        if (!quiet) Native.Activate(Handle);
+    }
+
+    /// <summary>The page is listening now, or again.</summary>
+    public void PageReady() {
+        ready = true;
+        TellPage();
+    }
+
+    void TellPage() {
+        if (page is null) return;
+        Page.Send(new() { ["type"] = "host.page", ["page"] = page });
+        page = null;
+    }
+
+    public void Dismiss() {
+        if (!Visible) return;
+        bool active = GetForegroundWindow() == Handle;
+        Save();
+        Hide();
+        // Left alone, Windows would pick another window of ours.
+        if (active) Native.Activate(foreground.Last);
+    }
+
+    protected override void OnFormClosing(FormClosingEventArgs e) {
+        base.OnFormClosing(e);
+        if (e.CloseReason != CloseReason.UserClosing) return;
+        e.Cancel = true;
+        Dismiss();
+    }
+
+    public void SetDark(bool on) {
+        dark = on;
+        if (IsHandleCreated) DarkTitle(Handle, on);
+    }
+
+    /// <summary>Whether it is on screen, or would be if it had not stepped aside.</summary>
+    public bool Covers => Visible && WindowState != FormWindowState.Minimized;
+
+    /// <summary>Out of the way of a click for a moment.</summary>
+    public void StepAside(bool on) => Cloak(Handle, on);
+
+    // ---------- size ----------
+
+    double Density => DeviceDpi / 96.0;
+    static Size Times(Size s, double by) => new((int)Math.Round(s.Width * by), (int)Math.Round(s.Height * by));
+
+    void Restore() {
+        Saved saved = new(Usual.Width, Usual.Height, false);
+        try {
+            if (File.Exists(file)) saved = JsonSerializer.Deserialize<Saved>(File.ReadAllText(file), Hub.Json) ?? saved;
+        } catch (Exception e) when (e is JsonException or IOException) {
+            Log.Write(e);
+        }
+        var monitor = Native.Monitor.Of(foreground.Last);
+        MinimumSize = Times(Smallest, monitor.Scale);
+        var want = Times(new(saved.Width, saved.Height), monitor.Scale);
+        var work = monitor.Work;
+        want = new(Math.Min(want.Width, work.Width), Math.Min(want.Height, work.Height));
+        Bounds = new(work.X + (work.Width - want.Width) / 2, work.Y + (work.Height - want.Height) / 2, want.Width, want.Height);
+        if (saved.Maximized) WindowState = FormWindowState.Maximized;
+    }
+
+    void Save() {
+        resized.Stop();
+        if (WindowState == FormWindowState.Minimized) return;
+        var s = Times((WindowState == FormWindowState.Normal ? Bounds : RestoreBounds).Size, 1 / Density);
+        try {
+            Files.Write(file, JsonSerializer.Serialize(new Saved(s.Width, s.Height, WindowState == FormWindowState.Maximized), Hub.Json));
+        } catch (Exception e) when (e is IOException or UnauthorizedAccessException) {
+            Log.Write(e);
+        }
+    }
+
+    protected override void OnDpiChanged(DpiChangedEventArgs e) {
+        MinimumSize = Times(Smallest, e.DeviceDpiNew / 96.0);
+        base.OnDpiChanged(e);
+    }
+}

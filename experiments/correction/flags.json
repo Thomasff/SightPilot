@@ -1,0 +1,2128 @@
+{
+ "edge": "159.0.4402.55",
+ "flags": [
+  {
+   "id": "temporary-unexpire-flags-m157",
+   "name": "Temporarily unexpire M157 flags.",
+   "options": [
+    "Default",
+    "Enabled",
+    "Disabled"
+   ],
+   "selected": "Default"
+  },
+  {
+   "id": "temporary-unexpire-flags-m158",
+   "name": "Temporarily unexpire M158 flags.",
+   "options": [
+    "Default",
+    "Enabled",
+    "Disabled"
+   ],
+   "selected": "Default"
+  },
+  {
+   "id": "enable-benchmarking",
+   "name": "Enable benchmarking",
+   "options": [
+    "Disabled",
+    "Default Feature States",
+    "Match Field Trial Testing Config"
+   ],
+   "selected": "Disabled"
+  },
+  {
+   "id": "ignore-gpu-blocklist",
+   "name": "Override software rendering list",
+   "options": [
+    "已禁用",
+    "已启用"
+   ],
+   "selected": "已禁用"
+  },
+  {
+   "id": "disable-accelerated-2d-canvas",
+   "name": "Accelerated 2D canvas",
+   "options": [
+    "已禁用",
+    "已启用"
+   ],
+   "selected": "已启用"
+  },
+  {
+   "id": "ui-disable-partial-swap",
+   "name": "Partial swap",
+   "options": [
+    "已禁用",
+    "已启用"
+   ],
+   "selected": "已启用"
+  },
+  {
+   "id": "enable-webrtc-allow-input-volume-adjustment",
+   "name": "Allow WebRTC to adjust the input volume.",
+   "options": [
+    "Default",
+    "Enabled",
+    "Disabled"
+   ],
+   "selected": "Default"
+  },
+  {
+   "id": "enable-webrtc-apm-downmix-capture-audio-method",
+   "name": "WebRTC downmix capture audio method.",
+   "options": [
+    "Default",
+    "Enabled",
+    "Enabled - Average all the input channels",
+    "Enabled - Use first channel",
+    "Disabled"
+   ],
+   "selected": "Default"
+  },
+  {
+   "id": "show-autofill-type-predictions",
+   "name": "Show Autofill predictions",
+   "options": [
+    "Default",
+    "Enabled",
+    "Enabled - show predictions as title",
+    "Disabled"
+   ],
+   "selected": "Default"
+  },
+  {
+   "id": "smooth-scrolling",
+   "name": "Smooth Scrolling",
+   "options": [
+    "Default",
+    "Enabled",
+    "Disabled"
+   ],
+   "selected": "Default"
+  },
+  {
+   "id": "blocking-focus-without-user-activation",
+   "name": "Blocking Focus Without User Activation",
+   "options": [
+    "Default",
+    "Enabled",
+    "Disabled"
+   ],
+   "selected": "Default"
+  },
+  {
+   "id": "enable-quic",
+   "name": "Experimental QUIC protocol",
+   "options": [
+    "Default",
+    "Enabled",
+    "Disabled"
+   ],
+   "selected": "Default"
+  },
+  {
+   "id": "webtransport-developer-mode",
+   "name": "WebTransport Developer Mode",
+   "options": [
+    "已禁用",
+    "已启用"
+   ],
+   "selected": "已禁用"
+  },
+  {
+   "id": "disable-javascript-harmony-shipping",
+   "name": "Latest stable JavaScript features",
+   "options": [
+    "已禁用",
+    "已启用"
+   ],
+   "selected": "已启用"
+  },
+  {
+   "id": "enable-javascript-harmony",
+   "name": "Experimental JavaScript",
+   "options": [
+    "已禁用",
+    "已启用"
+   ],
+   "selected": "已禁用"
+  },
+  {
+   "id": "enable-experimental-webassembly-features",
+   "name": "Experimental WebAssembly",
+   "options": [
+    "已禁用",
+    "已启用"
+   ],
+   "selected": "已禁用"
+  },
+  {
+   "id": "enable-webassembly-baseline",
+   "name": "WebAssembly baseline compiler",
+   "options": [
+    "Default",
+    "Enabled",
+    "Disabled"
+   ],
+   "selected": "Default"
+  },
+  {
+   "id": "enable-webassembly-lazy-compilation",
+   "name": "WebAssembly lazy compilation",
+   "options": [
+    "Default",
+    "Enabled",
+    "Disabled"
+   ],
+   "selected": "Default"
+  },
+  {
+   "id": "enable-webassembly-tiering",
+   "name": "WebAssembly tiering",
+   "options": [
+    "Default",
+    "Enabled",
+    "Disabled"
+   ],
+   "selected": "Default"
+  },
+  {
+   "id": "enable-future-v8-vm-features",
+   "name": "Future V8 VM features",
+   "options": [
+    "Default",
+    "Enabled",
+    "Disabled"
+   ],
+   "selected": "Default"
+  },
+  {
+   "id": "enable-gpu-rasterization",
+   "name": "GPU rasterization",
+   "options": [
+    "Default",
+    "Enabled",
+    "Disabled"
+   ],
+   "selected": "Default"
+  },
+  {
+   "id": "enable-experimental-web-platform-features",
+   "name": "Experimental Web Platform features",
+   "options": [
+    "已禁用",
+    "已启用"
+   ],
+   "selected": "已禁用"
+  },
+  {
+   "id": "disable-accelerated-video-decode",
+   "name": "Hardware-accelerated video decode",
+   "options": [
+    "已禁用",
+    "已启用"
+   ],
+   "selected": "已启用"
+  },
+  {
+   "id": "disable-accelerated-video-encode",
+   "name": "Hardware-accelerated video encode",
+   "options": [
+    "已禁用",
+    "已启用"
+   ],
+   "selected": "已启用"
+  },
+  {
+   "id": "enable-hardware-secure-decryption-fallback",
+   "name": "Hardware Secure Decryption Fallback",
+   "options": [
+    "Default",
+    "Enabled",
+    "Disabled"
+   ],
+   "selected": "Default"
+  },
+  {
+   "id": "zero-copy-video-capture",
+   "name": "Enable Zero-Copy Video Capture",
+   "options": [
+    "Default",
+    "Enabled",
+    "Disabled"
+   ],
+   "selected": "Default"
+  },
+  {
+   "id": "enable-show-autofill-signatures",
+   "name": "Show autofill signatures.",
+   "options": [
+    "已禁用",
+    "已启用"
+   ],
+   "selected": "已禁用"
+  },
+  {
+   "id": "enable-webgl-draft-extensions",
+   "name": "WebGL Draft Extensions",
+   "options": [
+    "已禁用",
+    "已启用"
+   ],
+   "selected": "已禁用"
+  },
+  {
+   "id": "enable-zero-copy",
+   "name": "Zero-copy rasterizer",
+   "options": [
+    "Default",
+    "Enabled",
+    "Disabled"
+   ],
+   "selected": "Default"
+  },
+  {
+   "id": "enable-isolated-web-apps",
+   "name": "Enable Isolated Web Apps",
+   "options": [
+    "Default",
+    "Enabled",
+    "Disabled"
+   ],
+   "selected": "Default"
+  },
+  {
+   "id": "enable-isolated-web-app-dev-mode",
+   "name": "Enable Isolated Web App Developer Mode",
+   "options": [
+    "Default",
+    "Enabled",
+    "Disabled"
+   ],
+   "selected": "Default"
+  },
+  {
+   "id": "isolate-origins",
+   "name": "Isolate additional origins",
+   "options": [
+    "已禁用",
+    "已启用"
+   ],
+   "selected": "已禁用"
+  },
+  {
+   "id": "site-isolation-trial-opt-out",
+   "name": "Disable site isolation",
+   "options": [
+    "Default",
+    "Disabled (not recommended)"
+   ],
+   "selected": "Default"
+  },
+  {
+   "id": "enable-desktop-pwas-tab-strip",
+   "name": "Desktop PWA tab strips",
+   "options": [
+    "Default",
+    "Enabled",
+    "Disabled"
+   ],
+   "selected": "Default"
+  },
+  {
+   "id": "enable-desktop-pwas-tab-strip-settings",
+   "name": "Desktop PWA tab strips settings",
+   "options": [
+    "Default",
+    "Enabled",
+    "Disabled"
+   ],
+   "selected": "Default"
+  },
+  {
+   "id": "enable-desktop-pwas-tab-strip-customizations",
+   "name": "Desktop PWA tab strip customizations",
+   "options": [
+    "Default",
+    "Enabled",
+    "Disabled"
+   ],
+   "selected": "Default"
+  },
+  {
+   "id": "enable-desktop-pwas-additional-windowing-controls",
+   "name": "Desktop PWA Additional Windowing Controls",
+   "options": [
+    "Default",
+    "Enabled",
+    "Disabled"
+   ],
+   "selected": "Default"
+  },
+  {
+   "id": "record-web-app-debug-info",
+   "name": "Record web app debug info",
+   "options": [
+    "Default",
+    "Enabled",
+    "Disabled"
+   ],
+   "selected": "Default"
+  },
+  {
+   "id": "media-router-cast-allow-all-ips",
+   "name": "Connect to Cast devices on all IP addresses",
+   "options": [
+    "Default",
+    "Enabled",
+    "Disabled"
+   ],
+   "selected": "Default"
+  },
+  {
+   "id": "allow-all-sites-to-initiate-mirroring",
+   "name": "Allow all sites to initiate mirroring",
+   "options": [
+    "Default",
+    "Enabled",
+    "Disabled"
+   ],
+   "selected": "Default"
+  },
+  {
+   "id": "cast-message-logging",
+   "name": "Enables logging of all Cast messages.",
+   "options": [
+    "Default",
+    "Enabled",
+    "Disabled"
+   ],
+   "selected": "Default"
+  },
+  {
+   "id": "cast-streaming-hardware-h264",
+   "name": "Toggle hardware accelerated H.264 video encoding for Cast Streaming",
+   "options": [
+    "Default",
+    "Enabled",
+    "Disabled"
+   ],
+   "selected": "Default"
+  },
+  {
+   "id": "cast-streaming-hardware-vp8",
+   "name": "Toggle hardware accelerated VP8 video encoding for Cast Streaming",
+   "options": [
+    "Default",
+    "Enabled",
+    "Disabled"
+   ],
+   "selected": "Default"
+  },
+  {
+   "id": "cast-streaming-hardware-vp9",
+   "name": "Toggle hardware accelerated VP9 video encoding for Cast Streaming",
+   "options": [
+    "Default",
+    "Enabled",
+    "Disabled"
+   ],
+   "selected": "Default"
+  },
+  {
+   "id": "enable-cast-streaming-win-hardware-h264",
+   "name": "Enable hardware H264 video encoding on for Cast Streaming on Windows",
+   "options": [
+    "Default",
+    "Enabled",
+    "Disabled"
+   ],
+   "selected": "Default"
+  },
+  {
+   "id": "webxr-webgpu-binding",
+   "name": "WebXR/WebGPU Binding",
+   "options": [
+    "Default",
+    "Enabled",
+    "Disabled"
+   ],
+   "selected": "Default"
+  },
+  {
+   "id": "webxr-incubations",
+   "name": "WebXR Incubations",
+   "options": [
+    "Default",
+    "Enabled",
+    "Disabled"
+   ],
+   "selected": "Default"
+  },
+  {
+   "id": "webxr-internals",
+   "name": "WebXR Internals Debugging Page",
+   "options": [
+    "Default",
+    "Enabled",
+    "Disabled"
+   ],
+   "selected": "Default"
+  },
+  {
+   "id": "webxr-runtime",
+   "name": "Force WebXr Runtime",
+   "options": [
+    "Default",
+    "No Runtime",
+    "OpenXR",
+    "Orientation Sensors"
+   ],
+   "selected": "Default"
+  },
+  {
+   "id": "webxr-hand-anonymization",
+   "name": "WebXr Hand Anonymization Strategy",
+   "options": [
+    "Default",
+    "Runtime Provided",
+    "Chrome Fallback",
+    "None (Not Recommended)"
+   ],
+   "selected": "Default"
+  },
+  {
+   "id": "system-keyboard-lock",
+   "name": "Experimental system keyboard lock",
+   "options": [
+    "Default",
+    "Enabled",
+    "Disabled"
+   ],
+   "selected": "Default"
+  },
+  {
+   "id": "disallow-doc-written-script-loads",
+   "name": "Block scripts loaded via document.write",
+   "options": [
+    "Default",
+    "Enabled",
+    "Disabled"
+   ],
+   "selected": "Default"
+  },
+  {
+   "id": "use-winrt-midi-api",
+   "name": "Use Windows Runtime MIDI API",
+   "options": [
+    "Default",
+    "Enabled",
+    "Disabled"
+   ],
+   "selected": "Default"
+  },
+  {
+   "id": "force-ui-direction",
+   "name": "Force UI direction",
+   "options": [
+    "Default",
+    "Left-to-right",
+    "Right-to-left"
+   ],
+   "selected": "Default"
+  },
+  {
+   "id": "force-text-direction",
+   "name": "Force text direction",
+   "options": [
+    "Default",
+    "Left-to-right",
+    "Right-to-left"
+   ],
+   "selected": "Default"
+  },
+  {
+   "id": "enable-tls13-early-data",
+   "name": "TLS 1.3 Early Data",
+   "options": [
+    "Default",
+    "Enabled",
+    "Disabled"
+   ],
+   "selected": "Default"
+  },
+  {
+   "id": "enable-force-dark",
+   "name": "Auto Dark Mode for Web Contents",
+   "options": [
+    "Default",
+    "Enabled",
+    "Disabled"
+   ],
+   "selected": "Default"
+  },
+  {
+   "id": "enable-web-payments-experimental-features",
+   "name": "Experimental Web Payments API features",
+   "options": [
+    "Default",
+    "Enabled",
+    "Disabled"
+   ],
+   "selected": "Default"
+  },
+  {
+   "id": "fill-on-account-select",
+   "name": "Fill passwords on account selection",
+   "options": [
+    "Default",
+    "Enabled",
+    "Disabled"
+   ],
+   "selected": "Default"
+  },
+  {
+   "id": "force-color-profile",
+   "name": "Force color profile",
+   "options": [
+    "Default",
+    "sRGB",
+    "Display P3 D65",
+    "ITU-R BT.2020",
+    "Color spin with gamma 2.4",
+    "scRGB linear (HDR where available)",
+    "HDR10 (HDR where available)"
+   ],
+   "selected": "Default"
+  },
+  {
+   "id": "forced-colors",
+   "name": "Forced Colors",
+   "options": [
+    "Default",
+    "Enabled",
+    "Disabled"
+   ],
+   "selected": "Default"
+  },
+  {
+   "id": "enable-parallel-downloading",
+   "name": "Parallel downloading",
+   "options": [
+    "Default",
+    "Enabled",
+    "Disabled"
+   ],
+   "selected": "Default"
+  },
+  {
+   "id": "enable-network-logging-to-file",
+   "name": "Enable network logging to file",
+   "options": [
+    "已禁用",
+    "已启用"
+   ],
+   "selected": "已禁用"
+  },
+  {
+   "id": "unsafely-treat-insecure-origin-as-secure",
+   "name": "Insecure origins treated as secure",
+   "options": [
+    "已禁用",
+    "已启用"
+   ],
+   "selected": "已禁用"
+  },
+  {
+   "id": "use-angle",
+   "name": "Choose ANGLE graphics backend",
+   "options": [
+    "Default",
+    "D3D11",
+    "D3D11 WARP"
+   ],
+   "selected": "Default"
+  },
+  {
+   "id": "edge-ad-selection-api",
+   "name": "Ad Selection API",
+   "options": [
+    "已禁用",
+    "已启用"
+   ],
+   "selected": "已禁用"
+  },
+  {
+   "id": "edge-ad-selection-debug-token",
+   "name": "Ad Selection API - Consented Debug Token",
+   "options": [
+    "已禁用",
+    "已启用"
+   ],
+   "selected": "已禁用"
+  },
+  {
+   "id": "edge-agent-identity-profiles",
+   "name": "Agent identity browser profiles",
+   "options": [
+    "Default",
+    "Enabled",
+    "Disabled"
+   ],
+   "selected": "Default"
+  },
+  {
+   "id": "edge-install-platform-experiences-helper",
+   "name": "Platform Experiences Helper",
+   "options": [
+    "Default",
+    "Enabled",
+    "Disabled"
+   ],
+   "selected": "Default"
+  },
+  {
+   "id": "edge-continuity-platform",
+   "name": "Edge continuity platform",
+   "options": [
+    "Default",
+    "Enabled",
+    "Disabled"
+   ],
+   "selected": "Default"
+  },
+  {
+   "id": "edge-continuity-upload-from-mobile",
+   "name": "Edge Continuity Platform Upload from mobile",
+   "options": [
+    "Default",
+    "Enabled",
+    "Disabled"
+   ],
+   "selected": "Default"
+  },
+  {
+   "id": "edge-experimental-tracking-prevention-features",
+   "name": "Experimental Tracking Prevention Features",
+   "options": [
+    "Default",
+    "Enabled",
+    "Disabled"
+   ],
+   "selected": "Default"
+  },
+  {
+   "id": "edge-favorites-admin-export",
+   "name": "Favorites configuration export for administrators",
+   "options": [
+    "Default",
+    "Enabled",
+    "Disabled"
+   ],
+   "selected": "Default"
+  },
+  {
+   "id": "edge-optin-experimentation",
+   "name": "Enable experimentation 'full' mode",
+   "options": [
+    "Default",
+    "Enabled",
+    "Disabled"
+   ],
+   "selected": "Default"
+  },
+  {
+   "id": "edge-find-aura",
+   "name": "Use Aura for Find on page",
+   "options": [
+    "Default",
+    "Enabled",
+    "Disabled"
+   ],
+   "selected": "Default"
+  },
+  {
+   "id": "edge-omnibox-aura",
+   "name": "Use Aura for Omnibox",
+   "options": [
+    "Default",
+    "Enabled",
+    "Disabled"
+   ],
+   "selected": "Default"
+  },
+  {
+   "id": "edge-omnibox-autocomplete-favicon-cache",
+   "name": "Searchbox Autocomplete Favicon Cache",
+   "options": [
+    "Default",
+    "Enabled",
+    "Disabled"
+   ],
+   "selected": "Default"
+  },
+  {
+   "id": "edge-omnibox-composer-search-chat-turnaround-ux",
+   "name": "CMFeature: Composer Search Chat Turnaround UX",
+   "options": [
+    "Default",
+    "Enabled",
+    "Disabled"
+   ],
+   "selected": "Default"
+  },
+  {
+   "id": "edge-omnibox-composer-outerframe-text-buffer",
+   "name": "CMFeature: Composer Outerframe Text Buffer",
+   "options": [
+    "Default",
+    "Enabled",
+    "Disabled"
+   ],
+   "selected": "Default"
+  },
+  {
+   "id": "edge-omnibox-composer-outerframe-text-buffer-visibility",
+   "name": "CMFeature: Composer Outerframe Text Buffer Visibility",
+   "options": [
+    "Default",
+    "Enabled",
+    "Disabled"
+   ],
+   "selected": "Default"
+  },
+  {
+   "id": "edge-omnibox-direct-nav-eager-deduplication",
+   "name": "Edge Omnibox Remove Near-Duplicate Direct Navigations",
+   "options": [
+    "Default",
+    "Enabled",
+    "Disabled"
+   ],
+   "selected": "Default"
+  },
+  {
+   "id": "edge-omnibox-document-eager-deduplication",
+   "name": "Edge Omnibox Remove Near-Duplicate Documents",
+   "options": [
+    "Default",
+    "Enabled",
+    "Disabled"
+   ],
+   "selected": "Default"
+  },
+  {
+   "id": "edge-omnibox-eager-deduplication",
+   "name": "Edge Omnibox Remove Near-Duplicates",
+   "options": [
+    "Default",
+    "Enabled",
+    "Disabled"
+   ],
+   "selected": "Default"
+  },
+  {
+   "id": "edge-omnibox-mark-only-deduplication",
+   "name": "Edge Omnibox Mark Near-Duplicates",
+   "options": [
+    "Default",
+    "Enabled",
+    "Disabled"
+   ],
+   "selected": "Default"
+  },
+  {
+   "id": "edge-blueprint-remix",
+   "name": "Generate Web Apps Remix",
+   "options": [
+    "Default",
+    "Enabled",
+    "Disabled"
+   ],
+   "selected": "Default"
+  },
+  {
+   "id": "edge-omnibox-focus-ring-mai-colors-and-size",
+   "name": "Edge Omnibox Focus Ring MAI Colors and Sizes",
+   "options": [
+    "Default",
+    "Enabled",
+    "Enabled Omnibox light/dark mode colors #242424/#DEDEDE, size 32px, V:4px padding",
+    "Enabled Omnibox light/dark mode colors #464FEB/#B0BEFF, size 32px, V:4px padding",
+    "Enabled Omnibox light/dark mode colors #2169EB/#235CCF, size 36px, V:6px padding",
+    "Enabled Omnibox light/dark mode colors #242424/#DEDEDE, size 36px, V:6px padding",
+    "Enabled Omnibox light/dark mode colors #464FEB/#B0BEFF, size 36px, V:6px padding",
+    "Disabled"
+   ],
+   "selected": "Default"
+  },
+  {
+   "id": "edge-omnibox-search-provider-decay",
+   "name": "Omnibox nav-aware search history decay window",
+   "options": [
+    "Default",
+    "Enabled",
+    "Enabled Decay window: nav 5 days, non-nav 5 days",
+    "Enabled Decay window: nav 2 days, non-nav 5 days",
+    "Enabled Decay window: nav 2 days, non-nav 7 days",
+    "Disabled"
+   ],
+   "selected": "Default"
+  },
+  {
+   "id": "edge-omnibox-shortcuts-continuous-import-search-history",
+   "name": "Omnibox shortcuts from continuously imported search history",
+   "options": [
+    "Default",
+    "Enabled",
+    "Disabled"
+   ],
+   "selected": "Default"
+  },
+  {
+   "id": "edge-omnibox-shortcuts-edge-search-history",
+   "name": "Omnibox shortcuts from Edge search history",
+   "options": [
+    "Default",
+    "Enabled",
+    "Disabled"
+   ],
+   "selected": "Default"
+  },
+  {
+   "id": "edge-omnibox-shortcuts-search-relevance-tuning",
+   "name": "Omnibox shortcuts search relevance tuning V1",
+   "options": [
+    "Default",
+    "Enabled",
+    "Enabled V1: ShortcutsSearchBoostMinHits=4",
+    "Disabled"
+   ],
+   "selected": "Default"
+  },
+  {
+   "id": "edge-omnibox-shortcuts-search-relevance-tuning-v2",
+   "name": "Omnibox shortcuts search relevance tuning V2",
+   "options": [
+    "Default",
+    "Enabled",
+    "Enabled T1: GlobalSearchPenalty=2",
+    "Enabled T2: NavProtectionMargin=1",
+    "Enabled T3: NavProtectionMargin=1, SearchBoostMinHits=3",
+    "Enabled T4: MaxBoostedSearches=1",
+    "Enabled T5: MinTypedChars=2",
+    "Enabled T6: SearchUrlHitRatio=2, StrongSearchMinHitsExclusive=8",
+    "Disabled"
+   ],
+   "selected": "Default"
+  },
+  {
+   "id": "edge-commercial-copilot-msa-in-bizchat",
+   "name": "Commercial Copilot: Route MSA accounts through BizChat",
+   "options": [
+    "Default",
+    "Enabled",
+    "Disabled"
+   ],
+   "selected": "Default"
+  },
+  {
+   "id": "edge-copilot-mode",
+   "name": "Edge Copilot Mode",
+   "options": [
+    "Default",
+    "Enabled",
+    "Disabled"
+   ],
+   "selected": "Default"
+  },
+  {
+   "id": "edge-copilot-per-tab",
+   "name": "Copilot Sidepanel Per Tab",
+   "options": [
+    "Default",
+    "Enabled",
+    "Disabled"
+   ],
+   "selected": "Default"
+  },
+  {
+   "id": "edge-copilot-bridge-cowork",
+   "name": "Edge Cowork Bridge",
+   "options": [
+    "Default",
+    "Enabled",
+    "Disabled"
+   ],
+   "selected": "Default"
+  },
+  {
+   "id": "edge-direct-navigation-ranking",
+   "name": "Direct Navigation Suggestion Ranking",
+   "options": [
+    "Default",
+    "Enabled",
+    "Enabled Ratio with 1600 max relevance score",
+    "Enabled Logarithmic with 1600 max relevance score",
+    "Enabled Combined with 1600 max relevance score",
+    "Enabled Ratio with 1400 max relevance score",
+    "Enabled Logarithmic with 1400 max relevance score",
+    "Enabled Combined with 1400 max relevance score",
+    "Enabled Ratio with 1200 max relevance score",
+    "Enabled Logarithmic with 1200 max relevance score",
+    "Enabled Combined with 1200 max relevance score",
+    "Disabled"
+   ],
+   "selected": "Default"
+  },
+  {
+   "id": "edge-ntp-composer",
+   "name": "CMFeature: Unified Composer NTP",
+   "options": [
+    "Default",
+    "Enabled",
+    "Disabled"
+   ],
+   "selected": "Default"
+  },
+  {
+   "id": "edge-studio-ntp",
+   "name": "CMFeature: Enable Studio-Based Edge NTP",
+   "options": [
+    "Default",
+    "Enabled",
+    "Enabled use NTP route",
+    "Disabled"
+   ],
+   "selected": "Default"
+  },
+  {
+   "id": "edge-tools-cowork-show-tab-banner",
+   "name": "Cowork review banner",
+   "options": [
+    "Default",
+    "Enabled",
+    "Disabled"
+   ],
+   "selected": "Default"
+  },
+  {
+   "id": "edge-tools-cowork-review-host-side-panel",
+   "name": "Cowork review side panel",
+   "options": [
+    "Default",
+    "Enabled",
+    "Disabled"
+   ],
+   "selected": "Default"
+  },
+  {
+   "id": "edge-tools-cowork-tab-identity",
+   "name": "Cowork tab identity",
+   "options": [
+    "Default",
+    "Enabled",
+    "Enabled tab strip only",
+    "Enabled address bar only",
+    "Disabled"
+   ],
+   "selected": "Default"
+  },
+  {
+   "id": "edge-tools-cowork-agent-tab-close-confirmation",
+   "name": "Cowork agent tab close confirmation",
+   "options": [
+    "Default",
+    "Enabled",
+    "Enabled locked tabs only",
+    "Enabled locked tabs and tabs in review",
+    "Disabled"
+   ],
+   "selected": "Default"
+  },
+  {
+   "id": "edge-tools-hidden-tab-recycle",
+   "name": "Close idle hidden agent tabs",
+   "options": [
+    "Default",
+    "Enabled",
+    "Enabled 1 minute idle",
+    "Enabled 30 minutes idle",
+    "Disabled"
+   ],
+   "selected": "Default"
+  },
+  {
+   "id": "edge-onejs-ntp",
+   "name": "Enable OneJS-Based Edge NTP",
+   "options": [
+    "已禁用",
+    "已启用"
+   ],
+   "selected": "已禁用"
+  },
+  {
+   "id": "edge-onejs-ntp-card-framework",
+   "name": "Card Framework for OneJS-Based Edge NTP",
+   "options": [
+    "Default",
+    "Enabled",
+    "Disabled"
+   ],
+   "selected": "Default"
+  },
+  {
+   "id": "edge-omnibox-commercial-copilot-chat",
+   "name": "Omnibox Work: Enable Copilot Chat",
+   "options": [
+    "Default",
+    "Enabled",
+    "Disabled"
+   ],
+   "selected": "Default"
+  },
+  {
+   "id": "edge-omnibox-consumer-copilot-chat",
+   "name": "Omnibox Consumer: Enable Copilot Chat",
+   "options": [
+    "Default",
+    "Enabled",
+    "Enabled Chat on top",
+    "Enabled Chat below Search What You Typed",
+    "Enabled Chat on bottom",
+    "Enabled Chat dynamic",
+    "Disabled"
+   ],
+   "selected": "Default"
+  },
+  {
+   "id": "edge-journeys-aad-support",
+   "name": "Edge Commercial Journeys (Get Things Done) Support",
+   "options": [
+    "Default",
+    "Enabled",
+    "Disabled"
+   ],
+   "selected": "Default"
+  },
+  {
+   "id": "edge-ai-search",
+   "name": "Edge AI Mode",
+   "options": [
+    "Default",
+    "Enabled",
+    "Enabled with only zero-suggest enabled",
+    "Enabled with context inputs and zero-suggest enabled",
+    "Enabled with context inputs, zero-suggest, and animation enabled",
+    "Disabled"
+   ],
+   "selected": "Default"
+  },
+  {
+   "id": "edge-omnibox-ui-hide-steady-state-url-scheme",
+   "name": "Omnibox UI Hide Steady-State URL Scheme",
+   "options": [
+    "Default",
+    "Enabled",
+    "Disabled"
+   ],
+   "selected": "Default"
+  },
+  {
+   "id": "edge-omnibox-ui-hide-steady-state-url-trivial-subdomains",
+   "name": "Omnibox UI Hide Steady-State URL Trivial Subdomains",
+   "options": [
+    "Default",
+    "Enabled",
+    "Disabled"
+   ],
+   "selected": "Default"
+  },
+  {
+   "id": "edge-prerender-new-tab-page-trigger",
+   "name": "NewTabPagePrerender",
+   "options": [
+    "Default",
+    "Enabled",
+    "Disabled"
+   ],
+   "selected": "Default"
+  },
+  {
+   "id": "edge-sdsm-plus",
+   "name": "Enhanced Security Mode Plus",
+   "options": [
+    "Default",
+    "Enabled",
+    "Disabled"
+   ],
+   "selected": "Default"
+  },
+  {
+   "id": "edge-visual-rejuv-mica",
+   "name": "Show Windows 11 visual effects in browser",
+   "options": [
+    "Default",
+    "Enabled",
+    "Disabled"
+   ],
+   "selected": "Default"
+  },
+  {
+   "id": "edge-remix",
+   "name": "Web Remix",
+   "options": [
+    "Default",
+    "Enabled",
+    "Disabled"
+   ],
+   "selected": "Default"
+  },
+  {
+   "id": "edge-webui-webvitals",
+   "name": "Web UI Web Vitals Performance Measurement Tool",
+   "options": [
+    "Default",
+    "Enabled",
+    "Disabled"
+   ],
+   "selected": "Default"
+  },
+  {
+   "id": "edge-workspaces-emoji",
+   "name": "Workspaces Emoji",
+   "options": [
+    "Default",
+    "Enabled",
+    "Disabled"
+   ],
+   "selected": "Default"
+  },
+  {
+   "id": "edge-workspaces-inline-window-switching",
+   "name": "Workspaces Inline Window Switching",
+   "options": [
+    "Default",
+    "Enabled",
+    "Disabled"
+   ],
+   "selected": "Default"
+  },
+  {
+   "id": "edge-workspaces-pinning",
+   "name": "Workspace Pinning",
+   "options": [
+    "Default",
+    "Enabled",
+    "Disabled"
+   ],
+   "selected": "Default"
+  },
+  {
+   "id": "edge-playready-drm-win10",
+   "name": "PlayReady DRM for Windows",
+   "options": [
+    "Default",
+    "Enabled",
+    "Disabled"
+   ],
+   "selected": "Default"
+  },
+  {
+   "id": "edge-widevine-drm",
+   "name": "Widevine DRM",
+   "options": [
+    "Default",
+    "Enabled",
+    "Disabled"
+   ],
+   "selected": "Default"
+  },
+  {
+   "id": "edge-disable-variations-seed-fetch-throttling",
+   "name": "Enable Experimentation Payload Fetch on startup",
+   "options": [
+    "已禁用",
+    "已启用"
+   ],
+   "selected": "已禁用"
+  },
+  {
+   "id": "edge-click-once",
+   "name": "ClickOnce Support",
+   "options": [
+    "Default",
+    "Enabled",
+    "Disabled"
+   ],
+   "selected": "Default"
+  },
+  {
+   "id": "edge-devtools-wdp-remote-debugging",
+   "name": "Enable remote debugging through Windows Device Portal",
+   "options": [
+    "Default",
+    "Enabled",
+    "Disabled"
+   ],
+   "selected": "Default"
+  },
+  {
+   "id": "edge-extended-etw-events",
+   "name": "Edge Extended ETW Events Logging",
+   "options": [
+    "Default",
+    "Enabled",
+    "Disabled"
+   ],
+   "selected": "Default"
+  },
+  {
+   "id": "edge-emulate-windows-sku",
+   "name": "Emulate Windows SKU",
+   "options": [
+    "Default",
+    "Xbox",
+    "Xbox OS",
+    "Holographic (HoloLens)",
+    "Team (Surface Hub)",
+    "Server"
+   ],
+   "selected": "Default"
+  },
+  {
+   "id": "edge-family-safety-use-profile-account-for-manual-testing",
+   "name": "Use profile account for manual Family Safety testing",
+   "options": [
+    "Default",
+    "Enabled",
+    "Disabled"
+   ],
+   "selected": "Default"
+  },
+  {
+   "id": "edge-microsoft-360-viewer",
+   "name": "Microsoft 360 Viewer Extension",
+   "options": [
+    "Default",
+    "Enabled",
+    "Disabled"
+   ],
+   "selected": "Default"
+  },
+  {
+   "id": "edge-refresh-rate-boost-on-scroll",
+   "name": "Boost screen refresh rate when scrolling.",
+   "options": [
+    "Default",
+    "Enabled",
+    "Disabled"
+   ],
+   "selected": "Default"
+  },
+  {
+   "id": "edge-smartscreen-wcf-sync",
+   "name": "Force Synchronous SmartScreen Reputation checks when WCF is Enabled",
+   "options": [
+    "Default",
+    "Enabled",
+    "Disabled"
+   ],
+   "selected": "Default"
+  },
+  {
+   "id": "edge-window-tab-manager",
+   "name": "Browser tab experiences in Windows",
+   "options": [
+    "Default",
+    "Enabled",
+    "Disabled"
+   ],
+   "selected": "Default"
+  },
+  {
+   "id": "edge-prompt-api",
+   "name": "Prompt API",
+   "options": [
+    "Default",
+    "Enabled",
+    "Disabled"
+   ],
+   "selected": "Default"
+  },
+  {
+   "id": "edge-summarizer-api",
+   "name": "Summarizer API",
+   "options": [
+    "Default",
+    "Enabled",
+    "Disabled"
+   ],
+   "selected": "Default"
+  },
+  {
+   "id": "edge-writer-api",
+   "name": "Writer API",
+   "options": [
+    "Default",
+    "Enabled",
+    "Disabled"
+   ],
+   "selected": "Default"
+  },
+  {
+   "id": "edge-rewriter-api",
+   "name": "Rewriter API",
+   "options": [
+    "Default",
+    "Enabled",
+    "Disabled"
+   ],
+   "selected": "Default"
+  },
+  {
+   "id": "edge-decisions-api",
+   "name": "Decisions API",
+   "options": [
+    "Default",
+    "Enabled",
+    "Disabled"
+   ],
+   "selected": "Default"
+  },
+  {
+   "id": "edge-llm-on-device-model-debug-logs",
+   "name": "Enable on device AI model debug logs",
+   "options": [
+    "已禁用",
+    "已启用"
+   ],
+   "selected": "已禁用"
+  },
+  {
+   "id": "edge-llm-on-device-model-performance-param",
+   "name": "Enable on device AI model performance parameters override",
+   "options": [
+    "Default",
+    "Enabled",
+    "Enabled BypassPerfRequirement",
+    "Disabled"
+   ],
+   "selected": "Default"
+  },
+  {
+   "id": "edge-digsig-enabled-pdf",
+   "name": "Enable Digital Signature for PDF on Legacy (PDFium based) PDF Viewer",
+   "options": [
+    "Default",
+    "Enabled",
+    "Disabled"
+   ],
+   "selected": "Default"
+  },
+  {
+   "id": "edge-ai-explain-devtools",
+   "name": "Explain Console errors with Copilot",
+   "options": [
+    "Default",
+    "Enabled",
+    "Disabled"
+   ],
+   "selected": "Default"
+  },
+  {
+   "id": "edge-devtools-css-copilot",
+   "name": "Enable CSS Copilot",
+   "options": [
+    "Default",
+    "Enabled",
+    "Disabled"
+   ],
+   "selected": "Default"
+  },
+  {
+   "id": "edge-devtools-open-vscode",
+   "name": "Open DevTools source files in Visual Studio Code",
+   "options": [
+    "Default",
+    "Enabled",
+    "Disabled"
+   ],
+   "selected": "Default"
+  },
+  {
+   "id": "edge-devtools-symbol-server-extension",
+   "name": "Enable DevTools symbol server extension support",
+   "options": [
+    "Default",
+    "Enabled",
+    "Disabled"
+   ],
+   "selected": "Default"
+  },
+  {
+   "id": "edge-devtools-uncaught-exception",
+   "name": "Log DevTools uncaught exceptions to the Console",
+   "options": [
+    "Default",
+    "Enabled",
+    "Disabled"
+   ],
+   "selected": "Default"
+  },
+  {
+   "id": "edge-pdf-viewer-xfa",
+   "name": "Enable support for XFA in PDF",
+   "options": [
+    "Default",
+    "Enabled",
+    "Disabled"
+   ],
+   "selected": "Default"
+  },
+  {
+   "id": "edge-global-media-controls-updated-ui",
+   "name": "Use Updated UI for Global Media Controls",
+   "options": [
+    "Default",
+    "Enabled",
+    "Disabled"
+   ],
+   "selected": "Default"
+  },
+  {
+   "id": "edge-overlay-scrollbars-win-style",
+   "name": "Fluent overlay scrollbars.",
+   "options": [
+    "Default",
+    "Enabled",
+    "Disabled"
+   ],
+   "selected": "Default"
+  },
+  {
+   "id": "edge-pdf-extension-oopif",
+   "name": "OOPIF for PDF Viewer Extension",
+   "options": [
+    "Default",
+    "Enabled",
+    "Disabled"
+   ],
+   "selected": "Default"
+  },
+  {
+   "id": "edge-pdf-webui-update",
+   "name": "PDF WebUI Visual Update",
+   "options": [
+    "Default",
+    "Enabled",
+    "Disabled"
+   ],
+   "selected": "Default"
+  },
+  {
+   "id": "edge-pdf-page-organizer",
+   "name": "PDF Merge and Organize",
+   "options": [
+    "Default",
+    "Enabled",
+    "Disabled"
+   ],
+   "selected": "Default"
+  },
+  {
+   "id": "edge-pdf-mip-view-label",
+   "name": "PDF MIP view label",
+   "options": [
+    "Default",
+    "Enabled",
+    "Disabled"
+   ],
+   "selected": "Default"
+  },
+  {
+   "id": "enable-gpu-service-logging",
+   "name": "Enable gpu service logging",
+   "options": [
+    "已禁用",
+    "已启用"
+   ],
+   "selected": "已禁用"
+  },
+  {
+   "id": "hardware-media-key-handling",
+   "name": "Hardware Media Key Handling",
+   "options": [
+    "Default",
+    "Enabled",
+    "Disabled"
+   ],
+   "selected": "Default"
+  },
+  {
+   "id": "strict-origin-isolation",
+   "name": "Strict-Origin-Isolation",
+   "options": [
+    "Default",
+    "Enabled",
+    "Disabled"
+   ],
+   "selected": "Default"
+  },
+  {
+   "id": "enable-unsafe-webgpu",
+   "name": "Unsafe WebGPU Support",
+   "options": [
+    "已禁用",
+    "已启用"
+   ],
+   "selected": "已禁用"
+  },
+  {
+   "id": "force-high-performance-gpu",
+   "name": "Force High Performance GPU",
+   "options": [
+    "已禁用",
+    "已启用"
+   ],
+   "selected": "已禁用"
+  },
+  {
+   "id": "elastic-overscroll",
+   "name": "Elastic Overscroll",
+   "options": [
+    "Default",
+    "Enabled",
+    "Disabled"
+   ],
+   "selected": "Default"
+  },
+  {
+   "id": "heavy-ad-privacy-mitigations",
+   "name": "Heavy ad privacy mitigations",
+   "options": [
+    "Default",
+    "Enabled",
+    "Disabled"
+   ],
+   "selected": "Default"
+  },
+  {
+   "id": "run-video-capture-service-in-browser",
+   "name": "Run video capture service in browser",
+   "options": [
+    "Default",
+    "Enabled",
+    "Disabled"
+   ],
+   "selected": "Default"
+  },
+  {
+   "id": "enable-media-foundation-video-capture",
+   "name": "MediaFoundation Video Capture",
+   "options": [
+    "Default",
+    "Enabled",
+    "Disabled"
+   ],
+   "selected": "Default"
+  },
+  {
+   "id": "enable-experimental-cookie-features",
+   "name": "Enable experimental cookie features",
+   "options": [
+    "Default",
+    "Enabled"
+   ],
+   "selected": "Default"
+  },
+  {
+   "id": "web-machine-learning-neural-network",
+   "name": "Enables WebNN API",
+   "options": [
+    "Default",
+    "Enabled",
+    "Disabled"
+   ],
+   "selected": "Default"
+  },
+  {
+   "id": "experimental-web-machine-learning-neural-network",
+   "name": "Enables experimental WebNN API features",
+   "options": [
+    "Default",
+    "Enabled",
+    "Disabled"
+   ],
+   "selected": "Default"
+  },
+  {
+   "id": "webnn-onnxruntime",
+   "name": "ONNX Runtime backend for WebNN",
+   "options": [
+    "Default",
+    "Enabled",
+    "Disabled"
+   ],
+   "selected": "Default"
+  },
+  {
+   "id": "trees-in-viz",
+   "name": "Trees in viz",
+   "options": [
+    "Default",
+    "Enabled",
+    "Disabled"
+   ],
+   "selected": "Default"
+  },
+  {
+   "id": "fedcm-autofill",
+   "name": "FedCmAutofill",
+   "options": [
+    "Default",
+    "Enabled",
+    "Disabled"
+   ],
+   "selected": "Default"
+  },
+  {
+   "id": "fedcm-delegation",
+   "name": "FedCM with delegation support",
+   "options": [
+    "Default",
+    "Enabled",
+    "Disabled"
+   ],
+   "selected": "Default"
+  },
+  {
+   "id": "email-verification-protocol",
+   "name": "Email Verification Protocol",
+   "options": [
+    "Default",
+    "Enabled",
+    "Disabled"
+   ],
+   "selected": "Default"
+  },
+  {
+   "id": "fedcm-idp-registration",
+   "name": "FedCM with IdP Registration support",
+   "options": [
+    "Default",
+    "Enabled",
+    "Disabled"
+   ],
+   "selected": "Default"
+  },
+  {
+   "id": "fedcm-lightweight-mode",
+   "name": "FedCmLightweightMode",
+   "options": [
+    "Default",
+    "Enabled",
+    "Disabled"
+   ],
+   "selected": "Default"
+  },
+  {
+   "id": "fedcm-metrics-endpoint",
+   "name": "FedCmMetricsEndpoint",
+   "options": [
+    "Default",
+    "Enabled",
+    "Disabled"
+   ],
+   "selected": "Default"
+  },
+  {
+   "id": "fedcm-without-well-known-enforcement",
+   "name": "FedCmWithoutWellKnownEnforcement",
+   "options": [
+    "Default",
+    "Enabled",
+    "Disabled"
+   ],
+   "selected": "Default"
+  },
+  {
+   "id": "fedcm-segmentation-platform",
+   "name": "FedCmSegmentationPlatform",
+   "options": [
+    "Default",
+    "Enabled",
+    "Disabled"
+   ],
+   "selected": "Default"
+  },
+  {
+   "id": "web-identity-digital-credentials",
+   "name": "DigitalCredentials",
+   "options": [
+    "Default",
+    "Enabled",
+    "Enabled with dialog depending on what credentials are requested",
+    "Enabled without dialog",
+    "Enabled with confirmation dialog with mild warning before sending identity request to Android OS",
+    "Enabled with confirmation dialog with severe warning before sending identity request to Android OS",
+    "Disabled"
+   ],
+   "selected": "Default"
+  },
+  {
+   "id": "web-identity-digital-credentials-creation",
+   "name": "DigitalCredentialsCreation",
+   "options": [
+    "Default",
+    "Enabled",
+    "Disabled"
+   ],
+   "selected": "Default"
+  },
+  {
+   "id": "bind-cookies-to-port",
+   "name": "Bind cookies to their setting origin's port",
+   "options": [
+    "Default",
+    "Enabled",
+    "Disabled"
+   ],
+   "selected": "Default"
+  },
+  {
+   "id": "bind-cookies-to-scheme",
+   "name": "Bind cookies to their setting origin's scheme",
+   "options": [
+    "Default",
+    "Enabled",
+    "Disabled"
+   ],
+   "selected": "Default"
+  },
+  {
+   "id": "test-third-party-cookie-phaseout",
+   "name": "Test Third Party Cookie Phaseout",
+   "options": [
+    "已禁用",
+    "已启用"
+   ],
+   "selected": "已禁用"
+  },
+  {
+   "id": "api-contextual-tasks-private",
+   "name": "Extensions Contextual Tasks API",
+   "options": [
+    "Default",
+    "Enabled",
+    "Disabled"
+   ],
+   "selected": "Default"
+  },
+  {
+   "id": "skia-graphite",
+   "name": "Skia Graphite",
+   "options": [
+    "Default",
+    "Enabled",
+    "Enabled dawn frontend validation enabled",
+    "Enabled dawn frontend validation disabled",
+    "Enabled dawn debug labels enabled",
+    "Disabled"
+   ],
+   "selected": "Default"
+  },
+  {
+   "id": "enable-delegated-compositing",
+   "name": "Enable delegated compositing",
+   "options": [
+    "Default",
+    "Enabled",
+    "Disabled"
+   ],
+   "selected": "Default"
+  },
+  {
+   "id": "browser-initiated-automatic-picture-in-picture",
+   "name": "Browser initiated automatic picture in picture",
+   "options": [
+    "Default",
+    "Enabled",
+    "Disabled"
+   ],
+   "selected": "Default"
+  },
+  {
+   "id": "origin-keyed-processes-by-default",
+   "name": "Origin-keyed Processes by default",
+   "options": [
+    "Default",
+    "Enabled",
+    "Disabled"
+   ],
+   "selected": "Default"
+  },
+  {
+   "id": "enable-compression-dictionary-transport",
+   "name": "Compression dictionary transport",
+   "options": [
+    "Default",
+    "Enabled",
+    "Disabled"
+   ],
+   "selected": "Default"
+  },
+  {
+   "id": "enable-user-navigation-capturing-pwa",
+   "name": "Desktop PWA Link Capturing",
+   "options": [
+    "Default",
+    "Enabled",
+    "Enabled V1, On by default",
+    "Enabled V1, Off by default",
+    "Enabled V2, On by default",
+    "Enabled V2, Off by default",
+    "Enabled V2, On by app client_mode",
+    "Disabled"
+   ],
+   "selected": "Default"
+  },
+  {
+   "id": "deprecate-unload",
+   "name": "Deprecate the unload event",
+   "options": [
+    "Default",
+    "Enabled",
+    "Disabled"
+   ],
+   "selected": "Default"
+  },
+  {
+   "id": "enable-standard-device-bound-session-credentials",
+   "name": "Device Bound Session Credentials (Standard)",
+   "options": [
+    "Default",
+    "Enabled",
+    "Enabled - For developers",
+    "Disabled"
+   ],
+   "selected": "Default"
+  },
+  {
+   "id": "root-scrollbar-follows-browser-theme",
+   "name": "Make scrollbar follow theme",
+   "options": [
+    "Default",
+    "Enabled",
+    "Disabled"
+   ],
+   "selected": "Default"
+  },
+  {
+   "id": "local-network-access-check",
+   "name": "Local Network Access Checks",
+   "options": [
+    "Default",
+    "Enabled",
+    "Enabled (Blocking)",
+    "Disabled"
+   ],
+   "selected": "Default"
+  },
+  {
+   "id": "web-app-install-element",
+   "name": "Web App Install Element",
+   "options": [
+    "Default",
+    "Enabled",
+    "Disabled"
+   ],
+   "selected": "Default"
+  },
+  {
+   "id": "web-app-installation-api",
+   "name": "Web App Installation API",
+   "options": [
+    "Default",
+    "Enabled",
+    "Disabled"
+   ],
+   "selected": "Default"
+  },
+  {
+   "id": "enable-devtools-deep-link-via-extensibility-api",
+   "name": "Extensibility API support for deep-links within DevTools",
+   "options": [
+    "Default",
+    "Enabled",
+    "Disabled"
+   ],
+   "selected": "Default"
+  },
+  {
+   "id": "contextual-tasks",
+   "name": "Contextual Tasks",
+   "options": [
+    "Default",
+    "Enabled",
+    "Enabled - with Dogfood Feedback",
+    "Disabled"
+   ],
+   "selected": "Default"
+  },
+  {
+   "id": "contextual-tasks-rearchitecture",
+   "name": "Contextual Tasks Rearchitecture",
+   "options": [
+    "Default",
+    "Enabled",
+    "Disabled"
+   ],
+   "selected": "Default"
+  },
+  {
+   "id": "contextual-tasks-side-panel-rearchitecture",
+   "name": "Contextual Tasks Side Panel Rearchitecture",
+   "options": [
+    "Default",
+    "Enabled",
+    "Disabled"
+   ],
+   "selected": "Default"
+  },
+  {
+   "id": "omnibox-debug-logs",
+   "name": "Omnibox debug logs",
+   "options": [
+    "Default",
+    "Enabled",
+    "Disabled"
+   ],
+   "selected": "Default"
+  },
+  {
+   "id": "contextual-tasks-search-query",
+   "name": "Contextual Tasks Search Query",
+   "options": [
+    "Default",
+    "Enabled",
+    "Disabled"
+   ],
+   "selected": "Default"
+  },
+  {
+   "id": "dom-storage-sqlite",
+   "name": "DOM Storage SQLite Backend",
+   "options": [
+    "Default",
+    "Enabled",
+    "Disabled"
+   ],
+   "selected": "Default"
+  },
+  {
+   "id": "idb-sqlite-backing-store",
+   "name": "IDB SQLite Backing Store",
+   "options": [
+    "Default",
+    "Enabled",
+    "Disabled"
+   ],
+   "selected": "Default"
+  },
+  {
+   "id": "enable-arabic-indic-digit-input",
+   "name": "Arabic-Indic Digit Input",
+   "options": [
+    "Default",
+    "Enabled",
+    "Disabled"
+   ],
+   "selected": "Default"
+  },
+  {
+   "id": "devtools-protocol-monitor",
+   "name": "Enable protocol monitor in DevTools",
+   "options": [
+    "Default",
+    "Enabled",
+    "Disabled"
+   ],
+   "selected": "Default"
+  },
+  {
+   "id": "enable-webmcp-testing",
+   "name": "WebMCP for testing",
+   "options": [
+    "Default",
+    "Enabled",
+    "Disabled"
+   ],
+   "selected": "Default"
+  },
+  {
+   "id": "devtools-enable-durable-messages",
+   "name": "Preserve HTTP message bodies across navigations for DevTools",
+   "options": [
+    "Default",
+    "Enabled",
+    "Disabled"
+   ],
+   "selected": "Default"
+  },
+  {
+   "id": "unthrottle-async-touch-moves",
+   "name": "Unthrottle async touch moves",
+   "options": [
+    "Default",
+    "Enabled",
+    "Enabled unthrottled when GSU unconsumed",
+    "Enabled unthrottled always",
+    "Disabled"
+   ],
+   "selected": "Default"
+  },
+  {
+   "id": "devtools-instrumentation-breakpoints",
+   "name": "Instrumentation breakpoints",
+   "options": [
+    "Default",
+    "Enabled",
+    "Disabled"
+   ],
+   "selected": "Default"
+  },
+  {
+   "id": "devtools-source-map-scopes-in-sources-panel",
+   "name": "Source map scopes in the Sources panel",
+   "options": [
+    "Default",
+    "Enabled",
+    "Disabled"
+   ],
+   "selected": "Default"
+  },
+  {
+   "id": "universal-opt-out",
+   "name": "Universal Opt Out",
+   "options": [
+    "Default",
+    "Enabled",
+    "Enabled with forced eligibility",
+    "Disabled"
+   ],
+   "selected": "Default"
+  },
+  {
+   "id": "universal-opt-out-settings",
+   "name": "Universal Opt Out Settings",
+   "options": [
+    "Default",
+    "Enabled",
+    "Disabled"
+   ],
+   "selected": "Default"
+  }
+ ]
+}
