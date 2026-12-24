@@ -2,7 +2,7 @@
 .markdown + .changes { margin-top: var(--gap-2); }
 .changes ul { margin: 0; padding: 0; list-style: none; }
 .changes li + li { margin-top: 2px; }
-.changes .fold + ul { margin-top: 2px; }
+.changes .fold + .unfolds > ul { margin-top: 2px; }
 .changes .fold {
   display: inline-flex; align-items: center; gap: 6px; min-height: 26px; margin-left: -6px; padding: 0 6px;
   border: 0; border-radius: var(--round-s); background: none; color: var(--ink-2);

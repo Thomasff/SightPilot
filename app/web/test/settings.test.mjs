@@ -45,6 +45,8 @@ async function core(t, home) {
   return c;
 }
 
+const usual = { name: "deepseek-flash", url: "https://api.deepseek.com", context: null };
+
 describe("settings", { concurrency: true }, () => {
   test("good values are merged in and kept", async (t) => {
     const home = newHome(t);
@@ -232,6 +234,31 @@ describe("settings", { concurrency: true }, () => {
     assert.deepEqual([model().quick, labels(true)], [null, ["small 2"]], "words do not go to another service unasked");
   });
 
+  test("the main model may be any at a compatible address", async (t) => {
+    const home = newHome(t);
+    let c = await core(t, home);
+    const put = async (m) => (await c.ask({ type: "settings.key", ...m })).error;
+    const main = () => { const { id, label, hasKey, ...rest } = c.settings.model.keys.find((k) => k.id === c.settings.model.key); return [label, rest]; };
+    await put({ key: "sk-a" });
+    assert.deepEqual(main(), ["默认", usual]);
+    const other = { name: "big", url: "https://a.example/v1", context: 128000 };
+    assert.equal(await put({ ...other, url: other.url + "/", key: "sk-b" }), undefined);
+    assert.deepEqual(main(), ["big", other], "called after the model");
+    for (const m of [{ name: "" }, { url: "" }, { url: "http://a.example" }, { url: "a.example" }, { context: 63999 }, { context: 100000.5 }, { context: "128000" }, { context: true }])
+      assert.ok(await put({ id: "model-2", key: "sk-c", ...m }), `took ${JSON.stringify(m)}`);
+    assert.match(await put({ id: "model-2", url: "https://b.example/v1" }), /密钥/, "the key was not meant for there");
+    assert.deepEqual(main(), ["big", other], "a refused one changes nothing");
+    assert.equal(await put({ id: "model-2", label: "公司的" }), undefined);
+    assert.deepEqual(main(), ["公司的", other], "what is left out stays");
+    await c.ask({ type: "settings.quick", name: "small", url: "", key: "sk-q" });
+    assert.equal(c.settings.model.quick.url, other.url, "its key stays with the address it was given for");
+    await c.quit();
+    c = await core(t, home);
+    assert.deepEqual([main(), readdirSync(home).filter((f) => f.includes("bad"))], [["公司的", other], []], "after a restart too");
+    assert.equal(await put({ id: "model-2", name: "bigger", context: null }), undefined);
+    assert.deepEqual(main()[1], { ...other, name: "bigger", context: null });
+  });
+
   test("what was saved when there was only one is taken over", async (t) => {
     const home = newHome(t);
     let c = await core(t, home);
@@ -245,7 +272,7 @@ describe("settings", { concurrency: true }, () => {
     writeFileSync(path, JSON.stringify({ welcomed: true, model: { hasKey: true, quick: { name: "small", url: "https://a.example/v1", hasKey: true } } }));
     c = await core(t, home);
     const { key, keys, hasKey, quick, quicks } = c.settings.model;
-    assert.deepEqual([key, keys, hasKey], ["model", [{ id: "model", label: "默认", hasKey: true }, { id: "model-2", label: "默认 2", hasKey: true }], true]);
+    assert.deepEqual([key, keys, hasKey], ["model", [{ id: "model", label: "默认", hasKey: true, ...usual }, { id: "model-2", label: "默认 2", hasKey: true, ...usual }], true]);
     assert.deepEqual([quick, quicks], [{ id: "quick", label: "默认", name: "small", url: "https://a.example/v1", hasKey: true }, [quick]]);
     assert.deepEqual([files(), c.settings.welcomed, readdirSync(home).filter((f) => f.includes("bad"))], [before, true, []]);
   });

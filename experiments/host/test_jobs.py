@@ -164,6 +164,22 @@ class JobTest(T.HostTest):
         self.assertEqual(sum(k == "user" for k, _ in ((x["item"]["kind"], 0) for x in self.sent if x["type"] == "item")), 1)
         self.assertIn([("a1", "asking")], self.jobs())
 
+    def stopped_in_words(self, how):
+        m = Both(hand(task="改端口"), job=[(use("tell_main", text="改成几？", wait=True), 0.6), ("x", 5)])
+        with mock.patch.object(J.Jobs, "due", lambda *a: None):
+            self.go(m, (1.2, how))   # the main one is done by then
+        self.assertEqual((self.host.jobs.crews["k1"].get("a1").state, self.jobs()[-1], len(m.asked), len(m.heard)), ("halted", [], 1, 1))
+        self.assertEqual([t for k, t in self.items() if k == "user"], ["做事"])
+
+    def test_stopped_by_typing(self):
+        self.stopped_in_words(dict(type="say", text="停"))
+
+    def test_stopped_in_place_of_an_answer(self):
+        self.stopped_in_words(dict(type="job.answer", conversation="k1", id="a1", text="停止"))
+
+    def test_stopped_by_voice(self):
+        self.stopped_in_words(lambda: self.host.mic.event(dict(type="words", text="先停")))
+
     def test_the_user_answers_it_and_stops_it(self):
         m = Both(hand(task="改端口"), hand(), job=[(use("tell_main", text="改成几？", wait=True), 0.6), ("x", 5)])
         with mock.patch.object(J.Jobs, "due", lambda *a: None):

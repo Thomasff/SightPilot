@@ -64,6 +64,38 @@ class SkillsTest(Case):
         self.assertNotIn("pdf", s.loaded([pdf, mail]))
         self.assertEqual(self.open(["pdf", "mail"]).index(), "")
 
+    def guide(self, place, name, apps, body="正文", **own):
+        file = self.put(f"{place}/{name}/SKILL.md", f"---\nname: {name}\ndescription: 说明\nmetadata:\n  source: 自己写的\n  apps: {apps}\n---\n\n{body}\n")
+        for app, text in own.items():
+            self.put(f"{place}/{name}/{app}.md", text+"\n")
+        return file
+
+    def test_guides_are_found_by_the_window(self):
+        self.guide("own", "sheets", "excel et wps:.xls wps:工作簿", "填表", excel="点空格")
+        self.guide("own", "shapes", "powerpnt wps:.ppt", "摆图形")
+        self.skill("own", "xlsx")
+        s = self.open()
+        self.assertEqual(s.guides("excel", "a.xlsx - Excel"), {"sheets": "【操作引导 sheets】\n填表", "sheets/excel": "【excel 特有的】\n点空格"})
+        self.assertEqual(s.guides("ET", ""), {"sheets": "【操作引导 sheets】\n填表"})
+        self.assertEqual([list(s.guides("wps", t)) for t in ("a.XLSX - WPS Office", "工作簿1", "b.ppt - WPS Office", "首页")], [["sheets"], ["sheets"], ["shapes"], []])
+        self.assertEqual(s.guides("notepad", "excel.txt"), {})
+        self.assertEqual(self.open(["sheets"]).guides("excel", ""), {})
+
+    def test_guides_of_others_are_only_skills(self):
+        """Any assistant may put skills there: none of it is told unasked."""
+        file = self.guide("shared", "sheets", "excel")
+        self.assertEqual(self.open().guides("excel", ""), {})
+        self.assertIn(file, self.open().index())
+        self.assertEqual(self.open().guide_index(), "")
+
+    def test_guides_are_listed_apart(self):
+        """The background sees no window, so they are not in what it is told."""
+        file, pdf = self.guide("own", "sheets", "excel"), self.skill("own", "pdf")
+        self.assertNotIn("sheets", self.open().index())
+        self.assertIn(pdf, self.open().index())
+        self.assertEqual(self.open().guide_index().splitlines()[-1], f"- sheets：说明 {file}")
+        self.assertEqual(self.open(["sheets"]).guide_index(), "")
+
     def test_reads_the_switches(self):
         self.skill("skills", "pdf")
         with mock.patch.dict(os.environ, USERPROFILE=str(self.dir)):
@@ -110,10 +142,10 @@ class SkillsTest(Case):
 
 class ShippedTest(unittest.TestCase):
     def test_those_of_the_app(self):
-        s = S.Skills(SHIPPED)
-        self.assertEqual([x["name"] for x in s.all()], ["docx", "pdf", "pptx", "sightpilot-guide", "xlsx"])
-        for x in s.all():
-            if x["name"] == GUIDE.name:
+        all = S.Skills(SHIPPED).all()
+        self.assertEqual([x["name"] for x in all if not x["apps"]], ["docx", "pdf", "pptx", "sightpilot-guide", "xlsx"])
+        for x in all:
+            if x["name"] == GUIDE.name or x["apps"]:
                 continue
             text = Path(x["file"]).read_text("utf8")
             self.assertTrue(text.startswith(f"---\nname: {x['name']}\n") and 10 < len(x["description"]) < 200, x)
@@ -124,12 +156,29 @@ class ShippedTest(unittest.TestCase):
                 compile(code, x["name"], "exec")
                 self.assertNotIn('"', code)   # lost on the way to python -c
 
+    def test_guides_of_the_app(self):
+        s = S.Skills(SHIPPED)
+        guides = {x["name"]: x for x in s.all() if x["apps"]}
+        self.assertEqual([*guides], ["documents", "messages", "shapes", "sheets", "webpages"])
+        for name, x in guides.items():
+            text = "\n".join(f.read_text("utf8") for f in Path(x["folder"]).glob("*.md"))
+            self.assertTrue(10 < len(x["description"]) < 200, name)
+            self.assertNotIn("\r", text)
+            whole = "".join(s.guides(x["apps"][0].partition(":")[0], x["apps"][0].partition(":")[2]).values())
+            self.assertLess(len(whole), 3000, name)   # told whole, each time such a window comes up
+            own = {f.stem for f in Path(x["folder"]).glob("*.md")} - {"SKILL"}
+            self.assertLessEqual(own, {a.partition(":")[0] for a in x["apps"]}, name)   # else never told
+        for app, title, want in (("excel", "", "sheets"), ("winword", "", "documents"), ("powerpnt", "", "shapes"), ("wps", "a.pptx - WPS Office", "shapes"),
+                                 ("wps", "a.docx - WPS Office", "documents"), ("wps", "a.xlsx - WPS Office", "sheets"), ("weixin", "微信", "messages"), ("chrome", "", "webpages")):
+            self.assertEqual([k for k in s.guides(app, title) if "/" not in k], [want], (app, title))
+
 
 class GuideTest(unittest.TestCase):
     """The guide to SightPilot itself must not fall behind what the user sees."""
     texts = {f.name: f.read_text("utf8") for f in GUIDE.iterdir()}
     code = "\n".join(f.read_text("utf-8-sig") for kind in ("web/src/**/*.tsx", "web/src/**/*.ts", "src/Shell/*.cs", "src/Core/*.cs")
                      for f in APP.glob(kind) if "dev" not in f.parts and not f.name.startswith("Fake"))
+    code += (APP.parent/"experiments/host/executor.py").read_text("utf8")   # the popups about messages
 
     def test_the_index_names_every_file(self):
         self.assertEqual({*re.findall(r"^\| (\S+\.md) \|", self.texts["SKILL.md"], re.M), "SKILL.md"}, {*self.texts})

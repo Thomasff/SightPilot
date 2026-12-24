@@ -9,6 +9,7 @@ import re
 import shutil
 import sys
 import tempfile
+import types
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -16,6 +17,7 @@ from unittest import mock
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import crew as C  # noqa: E402
+import executor as X  # noqa: E402
 import models  # noqa: E402
 import worker as W  # noqa: E402
 
@@ -97,7 +99,7 @@ class Kit:
 class Hooks:
     def __init__(self, model):
         self.brain, self.acts, self.done, self.said, self.states, self.trails = model, {}, [], [], [], []
-        self.full = lambda: False
+        self.full, self.most = (lambda: False), None
 
     def model(self):
         return self.brain
@@ -113,6 +115,9 @@ class Hooks:
 
     def spend(self, crew, usage):
         return self.full()
+
+    def context(self):
+        return self.most
 
     def about(self):
         return "今天是 2026-12-24"
@@ -433,6 +438,43 @@ class CrewTest(unittest.IsolatedAsyncioTestCase):
         c.drop_then("a1")
         self.assertIsNone(w.then)
 
+    async def test_what_follows_is_told_once(self):
+        c = self.crew(say("汇总好了"), say("支出也列了"), say("又改了"))
+        w = c.dispatch("汇总", [], "把合计写进 F1", [])
+        await self.state(w, "done")
+        self.assertIn("把合计写进 F1", c.roster())   # not told yet
+        self.assertEqual(c.take()[0].then, "把合计写进 F1")
+        self.assertNotIn("把合计写进 F1", c.roster())
+        self.assertIsNone(C.Crew(self.folder, self.hooks).get("a1").then)
+        c.tell("a1", "把支出也按月列出来")
+        await self.state(w, "done")
+        c.tell("a1", "再改一处", then="看效果")   # while the result before is still to be told
+        await self.state(w, "done")
+        self.assertEqual([m.then for m in c.take()], [None, "看效果"])
+
+    async def test_what_follows_stays_while_it_is_not_done(self):
+        c = self.crew("http-400", say("好了"), say("改完了"))
+        w = c.dispatch("汇总", [], "写 F1", [])
+        await self.state(w, "failed")
+        c.take()
+        self.assertEqual(w.then, "写 F1")
+        c.tell("a1", "再试一次")
+        await self.state(w, "done")
+        c.tell("a1", "少了一行")   # at work again when the first result is told: that is not the last one
+        self.assertEqual((w.state, c.take()[0].then, w.then), ("working", "写 F1", "写 F1"))
+        await self.state(w, "done")
+
+    async def test_the_main_agent_can_drop_what_follows(self):
+        c = self.crew(say("好了"))
+        main = types.SimpleNamespace(crew=c)
+        await X.LiveEx.agent(main, dict(task="汇总", then="写 F1"), [], [])
+        w = c.get("a1")
+        await X.LiveEx.agent(main, dict(to="a1", tell="金额不带单位"), [], [])
+        self.assertEqual(w.then, "写 F1")
+        await X.LiveEx.agent(main, dict(to="a1", tell="F1 用户自己填", then=""), [], [])
+        self.assertIsNone(w.then)
+        await self.state(w, "done")
+
     async def test_ten_rounds_without_the_user(self):
         c = self.crew()
         c.dispatch("改", [], None, [])
@@ -539,6 +581,13 @@ class CrewTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(w.question, None)
         again = C.Crew(self.folder, self.hooks).get("a1")
         self.assertEqual((again.messages, again.skills, again.size), (w.messages, w.skills, w.size))
+
+    async def test_a_summary_keeps_the_commands_still_running(self):
+        c = self.crew(say("", READ, tokens=200_000), say("总结"), say("好了"))
+        with mock.patch.object(Kit, "under_way", lambda self: "后台命令 r1（转换）：还在跑", create=True):
+            w = c.dispatch("改", [], None, [])
+            await self.state(w, "done")
+        self.assertIn("后台命令 r1（转换）", self.model.asked[2][1]["content"])
 
     async def test_a_summary_that_fails(self):
         c = self.crew(say("", READ, tokens=200_000), "http-503", say("", READ, tokens=201_000), say("好了"))
@@ -711,6 +760,15 @@ class CrewTest(unittest.IsolatedAsyncioTestCase):
         self.assertIn("还有 2 个", text)
 
 
+class RoomTest(unittest.TestCase):
+    def test_a_model_that_takes_less_is_summed_up_for_earlier(self):
+        for most, long in ((None, 130_000), (64_000, 38_400), (1_000_000, 130_000)):
+            hooks = Hooks(None)
+            hooks.most = most
+            worker = W.Worker(type("Crew", (), dict(hooks=hooks))(), "a1", "做", [], "", [], "做")
+            self.assertEqual(worker.long, long)
+
+
 class ChatTest(unittest.TestCase):
     def ask(self, handler, url="https://api.deepseek.com/v1", messages=None):
         import httpx
@@ -763,6 +821,7 @@ class ChatTest(unittest.TestCase):
         for url in ("https://dashscope.aliyuncs.com/v1", "https://api.example.com"):
             self.ask(lambda r: (bodies.append(json.loads(r.content)), self.stream(dict(content="好"), finish="stop"))[1], url, old)
         self.assertEqual([("thinking" in b, b.get("enable_thinking"), "想" in json.dumps(b, ensure_ascii=False)) for b in bodies], [(False, True, False), (False, None, False)])
+        self.assertEqual([(b.get("max_tokens"), "reasoning_effort" in b, "temperature" in b) for b in bodies], [(16000, False, False), (None, False, False)])
         self.assertIn("reasoning_content", old[1])
 
     def test_failures(self):

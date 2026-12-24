@@ -1,7 +1,7 @@
 .log { overflow-y: auto; overscroll-behavior: contain; }
 .log:focus-visible { outline-offset: -2px; }
 
-.entries, .entry .body > ol { margin: 0; padding: 0; list-style: none; }
+.entries, .entry .unfolds > ol { margin: 0; padding: 0; list-style: none; }
 .entries { display: flex; flex-direction: column; gap: var(--gap-3); user-select: text; overflow-wrap: anywhere; }
 .entry { position: relative; display: flex; align-items: start; gap: var(--gap-2); }
 .entry .body { flex: 1; min-width: 0; white-space: pre-wrap; }
@@ -33,12 +33,12 @@
 .entry .fold .failed { margin-left: -6px; color: var(--danger); }
 .entry .turn { transition: transform var(--quick) var(--ease); }
 .entry .fold[aria-expanded="true"] .turn { transform: rotate(90deg); }
-.entry .body > ol { margin: 2px 0 0 7px; padding-left: 14px; border-left: 1px solid var(--line); }
-.entry .body > ol li { position: relative; display: flex; align-items: start; gap: 6px; padding: 2px 0; color: var(--ink-2); white-space: normal; }
-.entry .body > ol svg { flex: none; margin-top: 3px; color: var(--ink-3); }
-.entry .body > ol li.failed, .entry .body > ol li.failed > svg { color: var(--danger); }
-.entry .body > ol .what { flex: 1; min-width: 0; }
-.entry .body > ol .app { flex: none; font-size: var(--text-xs); line-height: 20px; color: var(--ink-3); }
+.entry .unfolds > ol { margin: 2px 0 0 7px; padding-left: 14px; border-left: 1px solid var(--line); }
+.entry .unfolds > ol li { position: relative; display: flex; align-items: start; gap: 6px; padding: 2px 0; color: var(--ink-2); white-space: normal; }
+.entry .unfolds > ol svg { flex: none; margin-top: 3px; color: var(--ink-3); }
+.entry .unfolds > ol li.failed, .entry .unfolds > ol li.failed > svg { color: var(--danger); }
+.entry .unfolds > ol .what { flex: 1; min-width: 0; }
+.entry .unfolds > ol .app { flex: none; font-size: var(--text-xs); line-height: 20px; color: var(--ink-3); }
 
 .delete.button { min-height: 26px; flex: none; }
 .delete.icon.button { width: 26px; color: var(--ink-3); }
@@ -47,4 +47,4 @@
 .entry .delete { margin: -3px 0; }
 .entry .delete svg { margin: 0; }
 .delete.hidden { opacity: 0; }
-.entry:hover > .delete.hidden, .entry .body > ol li:hover > .delete.hidden, .delete.hidden:focus-visible { opacity: 1; }
+.entry:hover > .delete.hidden, .entry .unfolds > ol li:hover > .delete.hidden, .delete.hidden:focus-visible { opacity: 1; }

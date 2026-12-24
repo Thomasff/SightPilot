@@ -10,6 +10,7 @@
     <AssemblyTitle>SightPilot</AssemblyTitle>
   </PropertyGroup>
   <ItemGroup>
+    <EmbeddedResource Include="app.ico" LogicalName="app.ico" />
     <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.4402.50" />
     <ProjectReference Include="..\Core\Core.csproj" />
   </ItemGroup>

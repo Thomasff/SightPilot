@@ -72,7 +72,7 @@ public class ModelMemoryAi(Func<ModelAt?> model, Action<JsonObject> note) : IMem
             if (answer.Text != "") talk.Messages.Add(message);
             if (!answer.Full) throw new UserError("回答太长，没有说完");
             if (answer.Text == "") throw new UserError("模型没有给出回答");
-            if (answer.Input >= talk.SumFrom) SumUp(at, talk, answer.Input.Value);
+            if (answer.Input >= Math.Min(talk.SumFrom, at.Context / 2 ?? long.MaxValue)) SumUp(at, talk, answer.Input.Value);
             return;
         }
         throw new UserError("这次的步骤太多，先停在这里");

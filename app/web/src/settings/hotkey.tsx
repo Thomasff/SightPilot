@@ -3,7 +3,7 @@ import { holdProblem, hotkeyProblem, settings } from "../link";
 import type { HoldKey, Settings } from "../protocol";
 import { Segments } from "../ui";
 import { hotkeyText } from "../ui/keys";
-import { Group, Row } from "./parts";
+import { Aside, Group, Row } from "./parts";
 import { save } from "./save";
 
 type Hotkey = Settings["hotkey"];
@@ -91,10 +91,9 @@ function HoldGroup() {
         )}
       </Group>
       {holdProblem.value && <p class="warn" role="alert">{holdProblem.value}</p>}
-      <p class="aside">
-        {hold.kind === "key" && "按住右 Ctrl 约 0.4 秒后开始。这期间按了别的键就不算，所以右 Ctrl + C 这类组合照常能用。"}
-        也可以在状态条上按住输入框或麦克风图标说话。
-      </p>
+      {hold.kind === "key" ? (
+        <Aside more={<p>这期间按了别的键就不算，所以右 Ctrl + C 这类组合照常能用。也可以在状态条上按住输入框或麦克风图标说话。</p>}>按住右 Ctrl 约 0.4 秒后开始。</Aside>
+      ) : <p class="aside">也可以在状态条上按住输入框或麦克风图标说话。</p>}
     </>
   );
 }
@@ -106,7 +105,7 @@ export function HotkeySection() {
   const warn = combo === (hotkey.kind === "combo") ? warning(hotkey) : null;
   return (
     <>
-      <p class="lead">在任何软件里按快捷键，都会打开状态条的输入框，输入框开着时再按一次就收起。助手正在工作时，它会先暂停，等你说完再继续。</p>
+      <p class="lead">在任何软件里按一下就打开输入框，再按一次收起。助手正在工作时会先暂停，等你说完再继续。</p>
       <Group>
         <Row title="现在的快捷键"><strong>{hotkeyText(hotkey)}</strong></Row>
         <Row title="方式">
@@ -133,7 +132,7 @@ export function HotkeySection() {
       {warn && <p class="warn">{warn}</p>}
       <HoldGroup />
       <p class="aside">停止任务用状态条上的停止键，或双击 Esc。这两个不能改。</p>
-      <p class="aside">在以管理员身份运行的软件里，双击和按住单个键可能没有反应，这是 Windows 的限制。可以点任务栏右下角的 SightPilot 图标打开输入框。</p>
+      <Aside more={<p>在以管理员身份运行的软件里，双击和按住单个键可能没有反应，这是 Windows 的限制。可以右键任务栏右下角的 SightPilot 图标，选“打开状态条”。</p>}>有的软件里按了没反应？</Aside>
     </>
   );
 }

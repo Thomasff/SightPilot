@@ -186,7 +186,12 @@ public partial class SettingsStore : IService {
     static bool Each(JsonNode? v, Func<JsonNode?, bool> test) =>
         v is JsonArray a && a.All(test) && a.Select(k => Text(k!["id"])).Distinct().Count() == a.Count;
 
-    static bool Key(JsonNode? v) => v is JsonObject { Count: 3 } o && Named(o, "model");
+    /// <summary>Those from before there could be other services have no name, address and context; KeyStore adds them.</summary>
+    static bool Key(JsonNode? v) => v is JsonObject o && Named(o, "model")
+        && (o.Count == 3 || o.Count == 6 && Asked(o) && Text(o["url"]) != "" && o.ContainsKey("context") && IsContext(o["context"]));
+
+    /// <summary>Tokens a model takes, null for unknown. With fewer, what a task needs at the least would not fit.</summary>
+    public static bool IsContext(JsonNode? v) => v is null || Within(v, 64_000, 100_000_000) && long.TryParse(v.ToJsonString(), out _);
 
     static bool Quick(JsonNode? v) => v is JsonObject { Count: 5 } o && Named(o, "quick") && Asked(o);
 

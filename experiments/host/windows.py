@@ -33,6 +33,11 @@ _adv.OpenProcessToken.argtypes = [wintypes.HANDLE, wintypes.DWORD, ctypes.POINTE
 _adv.GetTokenInformation.argtypes = [wintypes.HANDLE, ctypes.c_int, ctypes.c_void_p, wintypes.DWORD, ctypes.POINTER(wintypes.DWORD)]
 _adv.GetSidSubAuthorityCount.restype, _adv.GetSidSubAuthorityCount.argtypes = ctypes.POINTER(ctypes.c_ubyte), [ctypes.c_void_p]
 _adv.GetSidSubAuthority.restype, _adv.GetSidSubAuthority.argtypes = ctypes.POINTER(wintypes.DWORD), [ctypes.c_void_p, wintypes.DWORD]
+_k32.CreateToolhelp32Snapshot.restype, _k32.CreateToolhelp32Snapshot.argtypes = wintypes.HANDLE, [wintypes.DWORD, wintypes.DWORD]
+for _f in (_k32.Process32FirstW, _k32.Process32NextW):
+    _f.argtypes = [wintypes.HANDLE, ctypes.c_void_p]
+_u32.OpenInputDesktop.restype, _u32.OpenInputDesktop.argtypes = wintypes.HANDLE, [wintypes.DWORD, wintypes.BOOL, wintypes.DWORD]
+_u32.CloseDesktop.argtypes = [wintypes.HANDLE]
 ACCESS_DENIED = 5
 SHELL = {"Progman", "WorkerW", "Shell_TrayWnd", "Shell_SecondaryTrayWnd", "Windows.UI.Core.CoreWindow"}
 OPEN_S = 15        # an app gets this long to show a window
@@ -157,6 +162,42 @@ def integrity(pid):
                 _k32.CloseHandle(h)
 
 
+class ProcessEntry(ctypes.Structure):
+    _fields_ = [("dwSize", wintypes.DWORD), ("cntUsage", wintypes.DWORD), ("pid", wintypes.DWORD), ("heap", ctypes.c_size_t),
+                ("module", wintypes.DWORD), ("threads", wintypes.DWORD), ("parent", wintypes.DWORD), ("pri", wintypes.LONG),
+                ("flags", wintypes.DWORD), ("exe", wintypes.WCHAR*260)]
+
+
+def pids(exe):
+    """The processes of that name, also those of other accounts."""
+    out, entry = set(), ProcessEntry(ctypes.sizeof(ProcessEntry))
+    snap = _k32.CreateToolhelp32Snapshot(2, 0)   # TH32CS_SNAPPROCESS
+    more = _k32.Process32FirstW(snap, ctypes.byref(entry))
+    while more:
+        if entry.exe.lower() == exe:
+            out.add(entry.pid)
+        more = _k32.Process32NextW(snap, ctypes.byref(entry))
+    _k32.CloseHandle(snap)
+    return out
+
+
+def shut_out():
+    """Whether the user is at a desktop of Windows' own that is kept from us: a permission prompt or the lock screen."""
+    h = _u32.OpenInputDesktop(0, False, 1)   # DESKTOP_READOBJECTS
+    if h:
+        _u32.CloseDesktop(h)
+    return not h
+
+
+def asking_permission():
+    """Whether Windows' permission prompt (UAC) is up: on its own desktop, or in front on ours when set so. The lock screen
+    is none."""
+    if shut_out():
+        return bool(pids("consent.exe"))
+    h = _u32.GetForegroundWindow()
+    return bool(h) and desk.process(h) in ("", "consent") and desk.pid_of(h) in pids("consent.exe")   # listing them takes longer
+
+
 def elevated(h):
     """Whether Windows keeps our input from the window: its process runs at a higher level than ours."""
     level = integrity(desk.pid_of(h))
@@ -183,7 +224,7 @@ class Window(desk.Desk):
 
     def __init__(self, base, hwnd):
         super().__init__()
-        self.uia, self.req, self.hwnd, self.me = base.uia, base.req, hwnd, base.me
+        self.uia, self.req, self.hwnd, self.me, self.secrets = base.uia, base.req, hwnd, base.me, base.secrets
 
     def tops(self):
         """The window and its own popups. Apps such as Excel or a browser show several documents in one process, and
@@ -217,6 +258,28 @@ class Window(desk.Desk):
         raise ValueError("没能把这个窗口切到前面，未执行")
 
 
+def hung(h):
+    """Whether the program of the window does not answer: reading it would wait for that."""
+    return bool(_u32.IsHungAppWindow(wintypes.HWND(h)))
+
+
+def password_fields(base, rect, mine):
+    """Where password fields are to be seen on that part of the screen, in any window. mine: see is_mine; our own windows are
+    not in a screenshot, so what is under them is in sight there."""
+    out = []
+    for h in desk.windows(None):
+        w = Window(base, h)
+        l, t, r, b = w.frame_rect()
+        if desk.pid_of(h) in mine or max(l, rect[0]) >= min(r, rect[2]) or max(t, rect[1]) >= min(b, rect[3]) or cloaked(h) or hung(h):
+            continue
+        w.tops = lambda h=h: [h]
+        for l, t, r, b in (n.rect for n in w.read() if n.secret):
+            spots = [(x, y) for x in (l+1, (l+r)//2, r-2) for y in (t+1, (t+b)//2, b-2)]
+            if any((top := at(p)) == h or top and desk.pid_of(top) in mine for p in spots):
+                out.append((l, t, r, b))
+    return out
+
+
 def default_browser():
     """The process name of the browser that opens links; "" if it cannot be told."""
     try:
@@ -231,7 +294,7 @@ def default_browser():
 
 
 def browse(url):
-    """Open a page in the default browser."""
+    """Open a page in the default browser, or one of the Windows settings."""
     os.startfile(url)
 
 

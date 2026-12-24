@@ -1,0 +1,164 @@
+using System.Globalization;
+using System.Text;
+
+namespace SightPilot.Agent;
+
+/// <summary>
+/// Text as Python sees it: lengths and places count characters, not UTF-16 units, and a few more characters are blank or
+/// end a line. The limits, cuts and comparisons of the core were all measured that way.
+/// </summary>
+public static class PyText {
+    /// <summary>The characters by number. Half of a surrogate pair by itself stays one.</summary>
+    public static int[] Chars(string s) {
+        var all = new int[s.Length];
+        int n = 0;
+        for (int i = 0; i < s.Length; i++)
+            all[n++] = char.IsHighSurrogate(s[i]) && i + 1 < s.Length && char.IsLowSurrogate(s[i + 1]) ? char.ConvertToUtf32(s[i], s[++i]) : s[i];
+        return n == all.Length ? all : all[..n];
+    }
+
+    public static int Len(string s) {
+        int n = s.Length;
+        for (int i = 1; i < s.Length; i++)
+            if (char.IsLowSurrogate(s[i]) && char.IsHighSurrogate(s[i - 1])) n--;
+        return n;
+    }
+
+    /// <summary>s[from:to], negative places counting from the end.</summary>
+    public static string Slice(string s, int from, int? to = null) {
+        int n = Len(s);
+        int a = Math.Clamp(from < 0 ? from + n : from, 0, n), b = to is not int t ? n : Math.Clamp(t < 0 ? t + n : t, 0, n);
+        if (a >= b) return "";
+        if (n == s.Length) return s[a..b];
+        int start = Unit(s, 0, a);
+        return s[start..Unit(s, start, b - a)];
+    }
+
+    static int Unit(string s, int from, int chars) {
+        for (; chars > 0; chars--)
+            from += char.IsHighSurrogate(s[from]) && from + 1 < s.Length && char.IsLowSurrogate(s[from + 1]) ? 2 : 1;
+        return from;
+    }
+
+    /// <summary>The order Python sorts text in.</summary>
+    public static int Compare(string a, string b) => Chars(a).AsSpan().SequenceCompareTo(Chars(b));
+
+    /// <summary>s.lower(): .NET leaves İ as it is, and gives Σ the same small letter also at the end of a word.</summary>
+    public static string Lower(string s) {
+        string low = s.ToLowerInvariant();
+        if (!s.AsSpan().ContainsAny('\u0130', '\u03a3')) return low;
+        var text = new StringBuilder(low);
+        for (int i = 0; i < s.Length; i++)
+            if (s[i] == '\u03a3' && Cased(s, i, -1) && !Cased(s, i, 1)) text[i] = '\u03c2';
+        return text.Replace("\u0130", "i\u0307").ToString();
+    }
+
+    /// <summary>Whether the next letter that counts on this side is one with upper and lower case.</summary>
+    static bool Cased(string s, int at, int step) {
+        for (int i = at + step; i >= 0 && i < s.Length; i += step) {
+            if (step < 0 && i > 0 && char.IsLowSurrogate(s[i])) i--;
+            if (!Rune.TryGetRuneAt(s, i, out var c)) return false;
+            if (step > 0 && c.Utf16SequenceLength == 2) i++;
+            bool skipped = c.Value is '\'' or '.' or ':' or 0xb7 or 0x387 or 0x55f or 0x5f4 or 0x2018 or 0x2019 or 0x2024 or 0x2027 or 0xfe13 or 0xfe52 or 0xfe55 or 0xff07 or 0xff0e or 0xff1a
+                || Rune.GetUnicodeCategory(c) is UnicodeCategory.NonSpacingMark or UnicodeCategory.EnclosingMark or UnicodeCategory.Format or UnicodeCategory.ModifierLetter or UnicodeCategory.ModifierSymbol;
+            if (skipped) continue;
+            return Rune.GetUnicodeCategory(c) is UnicodeCategory.UppercaseLetter or UnicodeCategory.LowercaseLetter or UnicodeCategory.TitlecaseLetter;
+        }
+        return false;
+    }
+
+    public static bool IsSpace(char c) => char.IsWhiteSpace(c) || c is >= '\x1c' and <= '\x1f';
+
+    /// <summary>What \w matches there: letters, every kind of number, and the underscore.</summary>
+    public static bool IsWord(Rune c) => c.Value == '_' || Rune.IsLetter(c)
+        || Rune.GetUnicodeCategory(c) is UnicodeCategory.DecimalDigitNumber or UnicodeCategory.LetterNumber or UnicodeCategory.OtherNumber;
+
+    /// <summary>re.sub(r"\W", "", s)</summary>
+    public static string WordsOnly(string s) {
+        var kept = new StringBuilder(s.Length);
+        foreach (var c in s.EnumerateRunes())
+            if (c != Rune.ReplacementChar && IsWord(c)) kept.Append(c);
+        return kept.ToString();
+    }
+
+    /// <summary>re.sub(r"\s+", "", s)</summary>
+    public static string NoSpaces(string s) => string.Concat(s.Where(c => !IsSpace(c)));
+
+    public static string Strip(string s) => LeftStrip(RightStrip(s));
+
+    public static string LeftStrip(string s) {
+        int i = 0;
+        while (i < s.Length && IsSpace(s[i])) i++;
+        return s[i..];
+    }
+
+    public static string RightStrip(string s) {
+        int i = s.Length;
+        while (i > 0 && IsSpace(s[i - 1])) i--;
+        return s[..i];
+    }
+
+    /// <summary>s.split()</summary>
+    public static List<string> Split(string s) {
+        var parts = new List<string>();
+        for (int i = 0; i < s.Length;) {
+            if (IsSpace(s[i])) {
+                i++;
+                continue;
+            }
+            int from = i;
+            while (i < s.Length && !IsSpace(s[i])) i++;
+            parts.Add(s[from..i]);
+        }
+        return parts;
+    }
+
+    /// <summary>s.splitlines()</summary>
+    public static List<string> Lines(string s) {
+        var lines = new List<string>();
+        int from = 0;
+        for (int i = 0; i < s.Length; i++) {
+            if (s[i] is not ('\n' or '\r' or '\v' or '\f' or '\x1c' or '\x1d' or '\x1e' or '\x85' or '\u2028' or '\u2029')) continue;
+            lines.Add(s[from..i]);
+            if (s[i] == '\r' && i + 1 < s.Length && s[i + 1] == '\n') i++;
+            from = i + 1;
+        }
+        if (from < s.Length) lines.Add(s[from..]);
+        return lines;
+    }
+
+    /// <summary>repr(v)</summary>
+    public static string Repr(double v) {
+        if (double.IsNaN(v)) return "nan";
+        if (double.IsInfinity(v)) return v > 0 ? "inf" : "-inf";
+        if (v == 0) return double.IsNegative(v) ? "-0.0" : "0.0";
+        // The shortest digits that read back the same are the same everywhere; where the exponent starts is not.
+        string r = Math.Abs(v).ToString("R", CultureInfo.InvariantCulture);
+        int e = r.IndexOf('E');
+        string mantissa = e < 0 ? r : r[..e];
+        int dot = mantissa.IndexOf('.');
+        string digits = mantissa.Replace(".", "");
+        int power = (dot < 0 ? mantissa.Length : dot) + (e < 0 ? 0 : int.Parse(r[(e + 1)..], NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture));
+        int zeros = digits.Length - digits.TrimStart('0').Length;
+        digits = digits.TrimStart('0').TrimEnd('0');
+        power -= zeros;   // the value is 0.digits times ten to this
+        string text = power is > 16 or < -3
+            ? digits[..1] + (digits.Length > 1 ? "." + digits[1..] : "") + $"e{(power > 0 ? '+' : '-')}{Math.Abs(power - 1):00}"
+            : power <= 0 ? "0." + new string('0', -power) + digits
+            : power >= digits.Length ? digits + new string('0', power - digits.Length) + ".0"
+            : digits[..power] + "." + digits[power..];
+        return v < 0 ? "-" + text : text;
+    }
+
+    /// <summary>f"{v:.{places}f}": a tie goes to the even digit, where .NET goes away from zero.</summary>
+    public static string Fixed(double v, int places) {
+        string near = v.ToString("F" + places, CultureInfo.InvariantCulture), all = v.ToString("F" + (places + 30), CultureInfo.InvariantCulture);
+        string rest = all[^30..];
+        if (rest[0] != '5' || rest.AsSpan(1).ContainsAnyExcept('0')) return near;
+        string down = all[..^30].TrimEnd('.');
+        return (down[^1] - '0') % 2 == 0 ? down : near;
+    }
+
+    /// <summary>round(v, places)</summary>
+    public static double Round(double v, int places) => double.IsFinite(v) ? double.Parse(Fixed(v, places), CultureInfo.InvariantCulture) : v;
+}

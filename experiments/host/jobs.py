@@ -64,6 +64,10 @@ class Hooks:
         about = dict(task=None, conversation=self.conversation)
         return host.connect(host.setup, lambda r: host.send(dict(type="usage.record", record=dict(r, **about))))
 
+    def context(self):
+        """Tokens the model takes, if the user told."""
+        return (self.jobs.host.setup.get("model") or {}).get("context")
+
     def turn(self, worker):
         """Under which its changes are kept: one per piece of work, up to its result."""
         return f"{worker.id}.{worker.at}"
@@ -459,6 +463,9 @@ class Jobs:
         crew = self.crews.get(conversation)
         if crew is None:
             return
+        from host import says_stop
+        if kind == "job.answer" and says_stop(str(m.get("text") or "")):
+            kind = "job.stop"
         try:
             if kind == "job.answer" and (text := str(m.get("text") or "").strip()):
                 self.spoke(conversation)

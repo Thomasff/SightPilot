@@ -95,6 +95,9 @@ class Desk:
     def free(self):
         self.log.append("free")
 
+    def chime(self):
+        self.log.append("chime")
+
 
 class Script:
     url = name = "x"
@@ -176,6 +179,27 @@ class HostTest(unittest.TestCase):
         self.assertIn(dict(type="toast", title="做完了", text="做事"), self.sent)
         self.assertEqual(sum(m["type"] == "usage.record" for m in self.sent), 3)
         self.assertTrue(any(m["type"] == "status" and m["status"].get("target") == dict(title="预算.xlsx - Excel", app="excel") for m in self.sent))
+
+    def test_a_permission_prompt_is_waited_for_and_told(self):
+        # It comes up while the model is asked what to do after the click.
+        h = self.play(Script(slow(click("A")), (json.dumps(click("B")), 1.5), slow(click("C")), DONE), (0, self.SAY),
+                      (1.5, lambda: self.host.session.cover(True)), (3.5, lambda: self.host.session.cover(False)))
+        self.assertEqual(self.desk.ex[0].clicks, ["A", "C"])
+        self.assertIn("chime", self.desk.log)
+        self.assertIn(("notice", "刚才 Windows 的权限确认，可能来自这一步：点击“A”"), self.items())
+        self.assertIn("等你处理 Windows 的权限确认", [m["status"].get("action") for m in self.sent if m["type"] == "status"])
+        self.assertIn("可能是这一步引起的", str(self.model.asked[2]))
+        self.assertEqual(h.status["outcome"], "ok")
+
+    def test_text_recognition_ends_with_the_task(self):
+        closed = threading.Event()
+        with mock.patch.object(Ex, "reader", types.SimpleNamespace(close=closed.set), create=True):
+            self.play(Script(slow(click("A")), DONE), (0, self.SAY), ("working", lambda: self.assertFalse(closed.is_set())))
+        self.assertTrue(closed.wait(5))
+        closed.clear()
+        with mock.patch.object(Ex, "reader", types.SimpleNamespace(close=closed.set), create=True):
+            self.play(Script(slow(click("崩"))), (0, self.SAY))
+        self.assertTrue(closed.wait(5))
 
     def test_no_key_no_task(self):
         h = self.play(Script(), (0, self.SAY), key=False)
@@ -433,6 +457,26 @@ class HostTest(unittest.TestCase):
         h = self.play(Script(), (0, self.SAY), (0.01, dict(type="stop")))
         self.assertEqual((h.status["outcome"], self.model.asked), ("stopped", []))
 
+    def test_words_that_only_say_to_stop(self):
+        for words in ("停", "停！", "停止", "停吧", "先停", "先停止", "先停一下", "停下", "停下来", "快停", "停，停，停"):
+            self.assertTrue(H.says_stop(words), words)
+        for words in ("", "别停", "不要停", "不停", "停车", "停止播放", "暂停", "停了", "停不下来", "输入停止", "停在第三行", "先", "吧", "等一下", "同意"):
+            self.assertFalse(H.says_stop(words), words)
+
+    def test_stop_in_words_is_not_told_to_a_model(self):
+        h = self.play(Script((slow(click("A")), 0.3), DONE), (0, self.SAY), (0.1, dict(type="input", focused=True, text=True)),
+                      (0.2, dict(type="say", text="先停止")), (0.22, dict(type="input", focused=False, text=False)))
+        self.assertEqual((h.status["outcome"], len(self.model.asked), self.desk.ex[0].clicks), ("stopped", 1, []))
+        self.assertEqual(self.items(), [("user", "做事"), ("notice", "已停止")])
+        h = self.play(Script(slow(click("发送")), DONE), (0, self.SAY), (0.5, dict(type="say", text="停")))   # with a question open
+        self.assertEqual((h.status["outcome"], self.desk.ex[0].clicks, [m for m in self.sent if m["type"] == "confirms"][-1]["confirms"]), ("stopped", [], []))
+        h = self.play(Script(slow(None, dict(text="红还是蓝？"))), (0, self.SAY), ("asking", dict(type="say", text="停吧。")))
+        self.assertEqual((h.status["outcome"], len(self.model.asked)), ("stopped", 1))
+
+    def test_stop_with_nothing_to_stop_is_a_wish_like_any_other(self):
+        self.play(Script(slow(click("音乐")), DONE), (0, dict(type="say", text="停")))   # it may be the music
+        self.assertEqual((self.desk.ex[0].clicks, self.items()[0]), (["音乐"], ("user", "停")))
+
     def test_an_error_without_a_task_can_be_put_away(self):
         h = self.play(Script(), (0, self.SAY), (0.1, dict(type="stop")), key=False)
         self.assertEqual((self.phases(), h.status), (["error", "idle"], dict(phase="idle")))
@@ -560,8 +604,11 @@ class HostTest(unittest.TestCase):
     def test_wording(self):
         for a, text in (({"do": "click_at", "name": "红色", "img": 1, "x": 1, "y": 2}, "点击“红色”"),
                         ({"do": "type", "text": "字"*40}, "输入“" + "字"*30 + "…”"), ({"do": "read", "path": "D:\\a\\b.txt"}, "读取 b.txt"),
-                        ({"do": "wait", "until": "text", "text": ["完成", "失败"]}, "等“完成、失败”出现"), ({"do": "look", "screen": True}, "截整个屏幕"), ({"do": "new"}, "new")):
+                        ({"do": "wait", "until": "text", "text": ["完成", "失败"]}, "等“完成、失败”出现"), ({"do": "wait", "until": "password"}, "等你输完密码"), ({"do": "look", "screen": True}, "截整个屏幕"), ({"do": "new"}, "new")):
             self.assertEqual(H.wording(a), text)
+        change = dict(do="wait", until="change")
+        for a, app, text in ((change, "", "等画面变化"), (change, "Excel", "等 Excel 画面变化"), (dict(change, img=1, box=[1, 2, 3, 4]), "Excel", "等 Excel 里选定的区域变化")):
+            self.assertEqual(H.wording(a, app), text)
 
 
 class ShellEx(X.Commands, Ex):
@@ -646,6 +693,13 @@ class CommandTest(HostTest):
         self.assertEqual((m.said, self.cards()), ([], []))
         self.assertIn("退出码 0\\n你好", self.told(1))
         self.assertIn(("step", "运行 Write-Output 你好"), self.items())
+
+    def test_the_same_failure_twice_goes_to_the_slow_layer(self):
+        bad = run("Get-Content 没有这个文件.txt -ErrorAction Stop")
+        m = Reviews(slow(bad), json.dumps(bad), slow(None, dict(text="没有这个文件"), plan=()))
+        self.go(m)
+        self.assertNotIn("都失败", self.told(1))
+        self.assertIn("同一条命令连着 2 次都失败", self.told(2))
 
     def test_reviewed_and_let_through(self):
         m = Reviews(slow(run("New-Item one.txt")), slow(run("New-Item two.txt")), DONE, quick=PASS)
@@ -808,10 +862,43 @@ class Windows:
     def opened(self, before, was, mine, stop, page=""):
         return next((h for h in self.open if h not in before), None)
 
+    def password_fields(self, base, rect, mine):
+        return self.fields
+
+    fields = ()
     under = {}   # point -> window; None: the one in front
 
     def at(self, point=None):
         return self.under.get(point) if point else self.under.get(None, next(iter(self.open), None))
+
+
+class PasswordFieldsTest(unittest.TestCase):
+    base = types.SimpleNamespace(uia=None, req=None, me="", secrets=set())
+
+    def test_password_fields_are_known_beyond_a_task(self):
+        X.W.Window(self.base, 1).secrets.add("field")
+        self.assertIn("field", X.W.Window(self.base, 1).secrets)
+
+    def test_those_on_the_whole_screen_are_of_any_window_and_in_sight(self):
+        W, node = X.W, lambda secret, *rect: types.SimpleNamespace(secret=secret, rect=rect)
+        nodes = {1: [node(True, 0, 0, 10, 10), node(False, 0, 20, 10, 30)],
+                 2: [node(True, 50, 0, 60, 10), node(True, 80, 0, 90, 10), node(True, 70, 0, 78, 10)],   # behind 1, but for the last two
+                 3: [node(True, 900, 0, 910, 10)], 4: [node(True, 0, 0, 5, 5)], 5: [node(True, 0, 0, 6, 6)]}
+
+        def at(p):
+            return 9 if 80 <= p[0] < 90 else 2 if 74 <= p[0] < 78 else 1
+
+        def read(w):
+            read.of.append(w.hwnd)
+            return nodes[w.hwnd]
+        read.of = []
+        frames = {3: (900, 0, 999, 99)}
+        with mock.patch.object(W.desk, "windows", lambda _: [1, 2, 3, 4, 5, 9]), mock.patch.object(W.desk, "pid_of", lambda h: h), \
+                mock.patch.object(W, "cloaked", lambda h: h == 4), mock.patch.object(W, "hung", lambda h: h == 5, create=True), \
+                mock.patch.object(W, "at", at), mock.patch.object(W.Window, "read", read), \
+                mock.patch.object(W.Window, "frame_rect", lambda w: frames.get(w.hwnd, (0, 0, 99, 99))):
+            self.assertEqual(W.password_fields(self.base, (0, 0, 100, 100), {9}), [(0, 0, 10, 10), (80, 0, 90, 10), (70, 0, 78, 10)])
+        self.assertEqual(read.of, [1, 2])
 
 
 class ExecutorTest(unittest.TestCase):
@@ -829,8 +916,8 @@ class ExecutorTest(unittest.TestCase):
     def window(self, base, hwnd):
         return types.SimpleNamespace(hwnd=hwnd, front=lambda: None, read=lambda: [], frame_rect=lambda: (0, 0, 10, 10), ahead=lambda h: h == hwnd)
 
-    def allow(self, kind, title, about, detail=None):
-        self.asked.append((kind, title, about, detail))
+    def allow(self, kind, title, about, detail=None, also=None):
+        self.asked.append((kind, title, about, detail) + ((also,) if also else ()))
         return self.answer
 
     def ex(self, hwnd=1, **kw):
@@ -889,6 +976,29 @@ class ExecutorTest(unittest.TestCase):
         self.w.browse = browse
         self.assertTrue(self.act(e, do="open", app="https://example.com/a?b=1")[0])
         self.assertEqual((pages, e.d.hwnd), (["https://example.com/a?b=1"], 9))
+
+    def test_open_a_page_of_the_settings(self):
+        e, pages, app = self.ex(), [], None
+        X.desk.HALT.clear()
+        def browse(url):
+            pages.append(url)
+            self.w.open[9] = ("设置", "systemsettings")
+        def opened(before, was, mine=(), stop=None, page=""):
+            nonlocal app
+            app = page
+            return 9
+        self.w.browse, self.w.opened = browse, opened
+        for url in ("ms-settings:display", "MS-Settings:network-wifi?activationSource=x"):
+            ok, note, _ = self.act(e, do="open", app=url)
+            self.assertTrue(ok and "已打开" in note, note)
+        self.assertEqual((pages, e.d.hwnd, app), (["ms-settings:display", "MS-Settings:network-wifi?activationSource=x"], 9, "systemsettings"))
+
+    def test_open_takes_no_other_address(self):
+        e, pages = self.ex(apps=types.SimpleNamespace(find=lambda n: [], near=lambda n: [])), []
+        self.w.browse = pages.append
+        for url in ("ms-settings:display & calc", "ms-store:x", "file:///C:/a.exe", "mailto:a@b.c"):
+            self.assertFalse(self.act(e, do="open", app=url)[0], url)
+        self.assertEqual(pages, [])
 
     def test_open_what_is_open_already(self):
         started = []
@@ -1003,10 +1113,23 @@ class ExecutorTest(unittest.TestCase):
         from PIL import Image
         e, order = self.ex(), []
         self.w.screen_of = lambda h: (0, 0, 1600, 800)
-        self.w.screenshot = lambda rect: order.append(rect) or Image.new("RGB", (1600, 800))
+        self.w.screenshot = lambda rect: order.append(rect) or Image.new("RGB", (1600, 800), (9, 9, 9))
         ok, note, _ = self.act(e, do="look", screen=True)
         self.assertTrue(ok and "图 1（整个屏幕，high，宽 1600 高 800）" in note, note)
         self.assertEqual((self.asked[0][:2], order, len(e.images)), (("action", "截整个屏幕（会拍到别的窗口）？"), [(0, 0, 1600, 800)], 1))
+        shown = [e.shots[-1][1].getpixel((210, 210))]
+        self.w.fields = [(200, 200, 600, 400)]
+        self.act(e, do="look", screen=True)
+        self.assertEqual([*shown, e.shots.pop()[1].getpixel((210, 210))], [(9, 9, 9), (0, 0, 0)])
+        found = iter([[(200, 200, 600, 400)], [(220, 200, 620, 400)], [(240, 200, 640, 400)], [(240, 200, 640, 400)]])   # being moved, then still
+        self.w.password_fields = lambda *a: next(found)
+        self.act(e, do="look", screen=True)
+        self.assertEqual([e.shots[-1][1].getpixel((x, 210)) for x in (210, 250)], [(9, 9, 9), (0, 0, 0)])
+        moving = iter(range(99))
+        self.w.password_fields = lambda *a: [(next(moving), 200, 600, 400)]
+        self.assertEqual(self.act(e, do="look", screen=True), (False, "截图失败：画面里有密码框，而且一直在动，等它停下来再截", False))
+        self.w.password_fields = lambda *a: []
+        del e.images[1:], e.pics[2], e.pics[3], order[1:]
         self.answer = False
         self.assertEqual(self.act(e, do="look", screen=True), (False, "已拦截：用户没有同意截整个屏幕（会拍到别的窗口）", False))
         self.assertEqual((len(e.images), len(e.pics)), (1, 1))
@@ -1115,6 +1238,32 @@ class ExecutorTest(unittest.TestCase):
         self.assertIsNone(e.ask("记住（写入 M\\偏好.md）：用中文"))
         self.assertEqual(self.asked, [("memory", "记住这条？", "写入 M\\偏好.md", "用中文")])
 
+    def test_a_message_is_shown_whole_with_whom_it_goes_to(self):
+        e = self.ex()
+        m = dict(sends=True, to=["张三"], text="1. 先看 *第一点*\n    <b>再说</b>", files=["合同.pdf", "a_b_.xlsx"], cut=False)
+        self.answer = "also"
+        self.assertIsNone(e.ask("发给“张三”", m))
+        self.assertEqual(e.asks[-1]["ok"], "also")
+        (kind, title, about, detail, also), = self.asked
+        self.assertEqual((kind, title, about, also), ("action", "发给“张三”？", "预算.xlsx - Excel", X.SEND_ALSO))
+        self.assertIn("1\\. 先看 \\*第一点\\*\n\u3000\u3000\\<b\\>再说\\<\\/b\\>", detail)   # what was typed is no Markdown
+        self.assertIn("**附件**：合同\\.pdf、a\\_b\\_\\.xlsx", detail)
+        self.assertIn(X.SEND_ALSO, detail)
+        self.assertNotIn("可能不全", detail)
+        e.ask("发给“张三”", dict(m, text="", files=[], cut=True))
+        self.assertIn("没看清内容", self.asked[-1][3])
+        self.assertIn("可能不全", self.asked[-1][3])
+        e.ask("发给“张三”", dict(m, text="字"*200))
+        self.assertIn("可能不全", self.asked[-1][3])
+
+    def test_a_message_nobody_could_read(self):
+        e = self.ex()
+        self.answer = False
+        self.assertEqual(e.ask("按 enter（发送）", {}), "已拦截：用户没有同意按 enter（发送）")
+        (_, title, _, detail), = self.asked   # without a third button: nobody knows who it would hold for
+        self.assertEqual(title, "按 enter（发送）？")
+        self.assertIn("没看清会发给谁", detail)
+
     def test_label_outlives_the_title(self):
         e = self.ex(2)
         self.assertEqual(e.where(), "notepad 1")
@@ -1197,6 +1346,17 @@ class TraceTest(unittest.TestCase):
         self.assertEqual([x["at"] for x in lines if x["kind"] == "cut"], [3])
 
 
+    def test_half_an_emoji_does_not_end_it(self):
+        with tempfile.TemporaryDirectory() as home:
+            Path(home, "history").mkdir()
+            trace = H.Trace(dict(home=str(Path(home, "memory"))), "c1", "t1")
+            trace.write(dict(kind="act", act=dict(do="type", text="好\ud83d")))
+            trace.write(dict(kind="acted"))
+            lines = [json.loads(x) for x in Path(home, "history", "c1", "trace.jsonl").read_text("utf8").splitlines()]
+        self.assertEqual([x["kind"] for x in lines], ["act", "acted"])
+        self.assertEqual(lines[0]["act"]["text"], "好?")
+
+
 class AsideTest(unittest.TestCase):
     """From Desk to the messages and back, with the input itself replaced by a list."""
 
@@ -1231,7 +1391,7 @@ class AsideTest(unittest.TestCase):
                     loop.call_later(0.02, self.host.handle, dict(type="way.clear", id=m["id"], ok=ok))
             h = self.host = H.Host(send, Desk(), None)
             h.early, h.over, h.status = [], asyncio.Event(), dict(phase="working")   # as if a task ran
-            w = X.LiveEx(None, types.SimpleNamespace(uia=None, req=None, me=""), 1, H.Ui(h, h.over)).d
+            w = X.LiveEx(None, types.SimpleNamespace(uia=None, req=None, me="", secrets=set()), 1, H.Ui(h, h.over)).d
             out = []
             for do in does:
                 try:
@@ -1288,6 +1448,24 @@ class AsideTest(unittest.TestCase):
         self.play(do)
         self.assertEqual([m["on"] for m in self.sent if m["type"] == "mark.hold"], [True, False])
 
+    def test_guides_are_told_with_the_windows(self):
+        async def main(home):
+            h = H.Host(self.sent.append, Desk(), mock.MagicMock())
+            h.handle(dict(type="setup", home=str(Path(home, "memory"))))
+            ui, any = H.Ui(h, asyncio.Event()), mock.MagicMock
+            self.assertIn("- sheets：说明", ui.skills())   # which the window of a website may need too
+            self.assertNotIn("xlsx", ui.skills())   # that is for the background, and there is none
+            self.assertEqual(ui.guides("excel", ""), {"sheets": "【操作引导 sheets】\n做法"})
+            d = H.Desktop.__new__(H.Desktop)
+            d.desk, d.executor, d.office, d.windows, d.pool, d.base, d.apps, d.primed = any(), any(), any(), any(), any(), any(), None, ("", "")
+            await d.open(ui, 1, dict(home=str(Path(home, "memory"))), types.SimpleNamespace(url="", name=""))
+            self.assertEqual(d.executor.LiveEx.call_args.args[-1], ui.guides)
+        with tempfile.TemporaryDirectory() as home:
+            for name, about in (("sheets", "metadata:\n  apps: excel\n"), ("xlsx", "")):
+                Path(home, "skills", name).mkdir(parents=True)
+                Path(home, "skills", name, "SKILL.md").write_text(f"---\nname: {name}\ndescription: 说明\n{about}---\n做法\n", "utf8")
+            asyncio.run(main(home))
+
     def test_refused(self):
         self.answers = [False]
         err, = self.play(lambda w: w.click_at(1, 2))
@@ -1326,7 +1504,7 @@ class AsideTest(unittest.TestCase):
         self.play(lambda w: w.click_at(1, 2))
         self.assertEqual(self.sent, [])
         self.log = []
-        w = X.W.Window(types.SimpleNamespace(uia=None, req=None, me=""), 1)
+        w = X.W.Window(types.SimpleNamespace(uia=None, req=None, me="", secrets=set()), 1)
         w.click_at(1, 2)
         w.hover(1, 2)
         self.assertEqual(self.log, ["front", "input"]*2)
@@ -1363,7 +1541,7 @@ class RealWindows(unittest.TestCase):
         now = W.main_windows()
         for h in now:
             self.assertTrue(W.alive(h) and W.title(h))
-            self.assertIn(h, W.Window(types.SimpleNamespace(uia=None, req=None, me=""), h).tops())
+            self.assertIn(h, W.Window(types.SimpleNamespace(uia=None, req=None, me="", secrets=set()), h).tops())
         front = W.front_window()
         self.assertTrue(front is None or front in now)
         self.assertFalse(W.alive(None) or W.alive(1))
@@ -1435,6 +1613,39 @@ class ModelTest(unittest.TestCase):
         self.assertEqual((n["purpose"], n["host"], n["input"], n["cached"], n["output"], n["reasoning"], n["result"]),
                          ("fast", "api.example.com", 10, 4, 3, None, "ok"))
         self.assertNotIn("k", [str(v) for v in n.values()])
+
+    def test_half_an_emoji_is_no_failure(self):
+        import httpx
+        got = []
+
+        def handler(req):
+            got.append((req.headers["content-type"], json.loads(req.content)["messages"][0]["content"]))
+            return httpx.Response(200, text='data: {"choices":[{"delta":{"content":"1"},"finish_reason":"stop"}]}\n\n')
+
+        async def main():
+            async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+                m, messages = models.Model(client, "https://api.example.com/v1", "k", "m1"), [dict(role="user", content="好\ud83d😀")]
+                return (await m.ask(messages, "off"))["finish"], (await m.chat(messages, None))["finish"]
+        self.assertEqual(asyncio.run(main()), ("stop", "stop"))
+        self.assertEqual(got, [("application/json", "好?😀")]*2)
+
+    def test_every_service_is_asked_in_its_own_words(self):
+        import httpx
+        got = {}
+
+        async def main():
+            def handler(req):
+                got.setdefault(req.url.host, []).append({k: v for k, v in json.loads(req.content).items() if k not in ("model", "messages", "stream", "stream_options")})
+                return httpx.Response(200, text='data: {"choices":[{"delta":{"content":"1"},"finish_reason":"stop"}]}\n\n')
+            async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+                for host in ("api.deepseek.com", "dashscope.aliyuncs.com", "api.example.com"):
+                    for think in ("off", "low"):
+                        await models.Model(client, f"https://{host}/v1", "k", "m1").ask([dict(role="user", content="【快层】")], think)
+        asyncio.run(main())
+        self.assertEqual(got, {
+            "api.deepseek.com": [dict(thinking=dict(type="disabled"), max_tokens=4000, temperature=0), dict(thinking=dict(type="enabled"), reasoning_effort="low", max_tokens=4000)],
+            "dashscope.aliyuncs.com": [dict(enable_thinking=False, max_tokens=4000, temperature=0), dict(enable_thinking=True, max_tokens=4000)],
+            "api.example.com": [{}, {}]})
 
     def test_failures(self):
         import httpx
@@ -1721,6 +1932,37 @@ class MicTest(HostTest):
     def test_answered_by_voice_from_the_empty_box(self):
         got = self.answer((1.1, self.BOX(True)), (1.2, self.ONSET), (1.3, self.words("同意")), (1.35, self.BOX(False)), yes=True)
         self.assertEqual((got, self.taken()), (([("点击“发送”？（邮件）", True)], ["发送"]), 1))
+
+    def stopped(self, *timed, asked=1):
+        """What was heard ended the task before its first click, and no model was asked about it."""
+        m = Script((slow(click("A")), 0.6), DONE)
+        h = self.play(m, (0, self.SAY), (0, self.READY), *timed)
+        self.assertEqual((h.status.get("outcome"), len(m.asked), self.desk.ex[0].clicks), ("stopped", asked, []))
+        self.assertEqual(self.items(), [("user", "做事"), ("notice", "已停止")])
+
+    def test_stopped_by_voice(self):
+        self.stopped((0.1, self.ONSET), (0.3, self.words("停。")))
+        self.assertIn(dict(state="listening", heard="停。"), self.mics())
+        self.stopped((0.1, self.ONSET), (0.2, dict(type="unclear")), (0.3, self.ONSET), (0.4, self.words("停止")))   # not made out at first
+        self.stopped((0.05, self.BOX(True)), (0.1, self.ONSET), (0.3, self.words("停吧")), (0.35, self.BOX(False)))
+        self.assertEqual(self.taken(), 1)
+
+    def test_stopped_by_holding_to_talk(self):
+        talk = lambda on: dict(type="mic.talk", on=on)  # noqa: E731
+        held = [(0.05, talk(True)), (0.06, self.BOX(True)), (0.1, dict(type="level", level=0.5)), (0.2, talk(False))]
+        self.stopped(*held, (0.3, dict(type="text", text="停。")), (0.32, self.BOX(False)))   # at once, without Enter
+        self.assertEqual((self.taken(), [m for m in self.sent if m["type"] == "mic.text"], self.mics()[-1]["state"]), (1, [], "listening"))
+        # into words already there it goes like any other
+        got = []
+        self.play(Script((slow(click("A")), 0.6), DONE), (0, self.SAY), (0, self.READY), (0.03, self.BOX(True, True)), *held[:1], *held[2:],
+                  (0.3, dict(type="text", text="停")), (0.4, lambda: got.append(self.host.busy())), (0.5, self.BOX(False)))
+        self.assertEqual((got, [m["text"] for m in self.sent if m["type"] == "mic.text"]), ([True], ["停"]))
+
+    def test_stop_heard_with_nothing_to_stop(self):
+        self.play(Script("否"), (0, self.READY), (0.05, self.ONSET), (0.1, self.words("停")))
+        self.assertEqual((self.mics()[-1], self.items()), (dict(state="listening", ignored=True), []))
+        self.play(Script(), (0, self.READY), (0.05, dict(type="mic.talk", on=True)), (0.1, dict(type="mic.talk", on=False)), (0.15, dict(type="text", text="停")))
+        self.assertEqual([m["text"] for m in self.sent if m["type"] == "mic.text"], ["停"])
 
     def test_the_names_on_screen_help_only_during_the_task(self):
         self.play(Script((slow(click("A")), 0.3), DONE), (0, self.SAY),

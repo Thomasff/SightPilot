@@ -14,7 +14,7 @@ from ctypes import wintypes
 import desk
 import pixels
 
-KINDS = {"change", "text", "gone", "ask"}
+KINDS = {"change", "text", "gone", "ask", "password"}
 MAX_S, DEFAULT_S = 1800, 300
 STILL_S = 0.5        # unchanged this long: the change is over; the model may ask for longer
 ASK_STILL_S = 1.0    # the same before a question: one asked too early costs a call and ASK_GAP_S
@@ -49,7 +49,7 @@ def problem(a):
     """What is wrong with the action, or None. Its box is checked by the executor, which has the pictures."""
     kind = a.get("until")
     if kind not in KINDS:
-        return 'until 只能是 "change"、"text"、"gone" 或 "ask"'
+        return 'until 只能是 "change"、"text"、"gone"、"ask" 或 "password"'
     need = {"text": "text", "gone": "text", "ask": "ask"}.get(kind)
     if need and not (words(a) if need == "text" else isinstance(a.get(need), str) and a[need].strip()):
         return f'until 是 "{kind}" 时要写 "{need}"'
@@ -103,13 +103,15 @@ def plain(text):
 
 class Watch:
     """One wait. ex is the DeskEx; before the (image, rect) the model last saw; area the box watched, in the window's
-    own pixels; stopped() tells that the user spoke or stopped the task."""
+    own pixels; stopped() tells that the user spoke or stopped the task; title the height of a title bar in the area.
+    That changes its colors whenever the focus comes or goes, which is no change of what is watched."""
 
-    def __init__(self, ex, a, before, area, whole, stopped):
+    def __init__(self, ex, a, before, area, whole, stopped, title=0):
         self.ex, self.a, self.area, self.whole, self.stopped = ex, a, area, whole, stopped
+        self.title = title
         self.size = before[0].size
         self.before = before[0].crop(area)
-        self.base = pixels.gray(self.before)
+        self.base = self.body(self.before)
         self.kind = a["until"]
         self.still = a.get("still") or (ASK_STILL_S if self.kind == "ask" else STILL_S)
         self.frame = None      # the latest (image, rect)
@@ -121,6 +123,10 @@ class Watch:
         self.shown = False     # whether the change under way was told of
         self.at = ex.eyed.get("pointer") or pointer()   # where the pointer was in the picture compared against
         self.passed = None     # the controls it was on, once it moved
+
+    def body(self, img):
+        """A picture of the area as it is compared."""
+        return pixels.gray(img).crop((0, self.title, *img.size))
 
     def look(self):
         """One look at the window, on the desktop thread: an ending, or None with self.frame renewed (kept as it was
@@ -150,7 +156,7 @@ class Watch:
         """Returns how it ended: met, already (true from the start), moving, stalled, window, closed, resized, unclear, blind
         (text cannot be read), timeout or stopped."""
         start = self.start = self.moved = time.monotonic()   # moved: when the pixels last changed
-        check = dict(change=self.change, text=self.text, gone=self.text, ask=self.ask)[self.kind]
+        check = dict(change=self.change, text=self.text, gone=self.text, ask=self.ask, password=self.password)[self.kind]
         self.last, self.since = self.base, None
         self.read, self.next_read, self.next_tree, self.misses, self.first = None, 0.0, 0.0, 0, True
         self.was = False      # the text to go was there at some point
@@ -160,9 +166,12 @@ class Watch:
             end = "stopped" if self.stopped() else await self.ex.on(self.look)
             now = time.monotonic()
             if not end and self.frame:
-                g = pixels.gray(self.frame[0].crop(self.area))
+                now_there = self.frame[0].crop(self.area)
+                g = self.body(now_there)
                 if differ(self.last, g):
                     self.moved, self.last = now, g
+                if self.kind in ("text", "gone"):   # it may be in the title
+                    g = pixels.gray(now_there)
                 if holding():
                     self.moved = now
                 end = await check(g, now)
@@ -207,7 +216,7 @@ class Watch:
         m = pixels.mask(self.base, g)
         if m is None or pixels.count(m) > CONTROL*g.width*g.height:
             return False
-        x, y = self.frame[1][0]+self.area[0], self.frame[1][1]+self.area[1]
+        x, y = self.frame[1][0]+self.area[0], self.frame[1][1]+self.area[1]+self.title
         for l, t, r, b in self.passed or ():
             if (r-l)*(b-t) <= CONTROL*g.width*g.height:
                 m.paste(0, (l-x, t-y, r-x, b-y))
@@ -241,6 +250,14 @@ class Watch:
         # Gone: missed twice in a row, as one reading may fail.
         self.misses = 0 if found else self.misses+1
         self.was = self.was or bool(found)
+        return None if self.misses < 2 else "met" if self.was else "already"
+
+    async def password(self, g, now):
+        """Done once the focus is elsewhere in the window, twice in a row: it is nowhere for a moment on its way to the
+        next field, which may be the password again. How much was typed is not looked at."""
+        there = await self.ex.on(self.ex.d.in_password)
+        self.was = self.was or there is True
+        self.misses = self.misses+1 if there is False else 0
         return None if self.misses < 2 else "met" if self.was else "already"
 
     def among(self, text):

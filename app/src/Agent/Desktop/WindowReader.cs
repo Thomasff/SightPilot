@@ -1,0 +1,173 @@
+using System.Runtime.InteropServices;
+
+namespace SightPilot.Agent.Desktop;
+
+/// <summary>One control on screen, as the last read found it.</summary>
+public class Node {
+    public required IUIAutomationElement Element { get; init; }
+    public required Node? Parent { get; init; }
+    public required int Depth { get; init; }
+    public required string Name { get; init; }
+    /// <summary>What Windows calls its type, in the user's language, and the number of the type.</summary>
+    public required string Type { get; init; }
+    public required int Control { get; init; }
+    public required Rect Rect { get; init; }
+    public required bool HasText { get; set; }
+    /// <summary>A password field: it is to be painted over in pictures.</summary>
+    public bool Secret { get; init; }
+    public string? Value { get; set; }
+    public List<string> States { get; } = [];
+    /// <summary>For the text control with the focus: its text, and where the selection starts and ends.</summary>
+    public (string Text, int? From, int? To)? Doc { get; set; }
+}
+
+/// <summary>Reads what a window shows through UI Automation. Desk.read() of desk.py, node for node.
+/// A trial for the move to C#: of the desktop layer only this part is here.</summary>
+/// <param name="me">Nodes that show this name are left out; "" keeps them.</param>
+/// <param name="secrets">What tells the password fields seen so far, see Walk. Hand the same set to the readers of all windows
+/// and tasks, so that a field stays one; they are to run on one thread then.</param>
+public partial class WindowReader(IUIAutomation2 uia, nint window, string me, HashSet<object>? secrets = null) {
+    const int Name = 30005, LocalType = 30004, Control = 30003, Enabled = 30010, Offscreen = 30022, Focus = 30008, Value = 30045, Toggle = 30086,
+        Selected = 30079, Expand = 30070, Bounds = 30001, HasTextPattern = 30040, HasToggle = 30041, Handle = 30020, Password = 30019, Id = 30000;
+    const int TextPattern = 10014, Edit = 50004, Thumb = 50027, ScrollBar = 50014, TitleBar = 50037, ElementAndSubtree = 7;
+    const int DocChars = 20000, ValueChars = 400;
+    const string Hidden = "（密码框，内容不显示）";   // stands for whatever is in a password field, also when it is empty
+
+    readonly IUIAutomationCacheRequest request = Request(uia);
+    HashSet<(string, int, Rect)> focus = [];   // what had the focus when the window was last read in front
+    readonly HashSet<object> secrets = secrets ?? [];
+    bool there;
+    HashSet<nint> seen = [];
+    List<Node> nodes = [];
+
+    static IUIAutomationCacheRequest Request(IUIAutomation2 uia) {
+        var r = uia.CreateCacheRequest();
+        foreach (int p in (int[])[Name, LocalType, Control, Enabled, Offscreen, Focus, Value, Toggle, Selected, Expand, Bounds, HasTextPattern, HasToggle, Handle, Password, Id]) r.AddProperty(p);
+        r.SetTreeScope(ElementAndSubtree);
+        r.SetTreeFilter(uia.ControlViewCondition());
+        return r;
+    }
+
+    /// <summary>All controls on screen in document order, those of the window's menus and dialogs included.</summary>
+    public List<Node> Read() {
+        (nodes, seen) = ([], []);
+        nint front = GetForegroundWindow();
+        there = front == window || Pid(front) == Pid(window);
+        if (there) focus = [];
+        foreach (nint h in Tops()) {
+            if (seen.Contains(h)) continue;   // walked already as part of an earlier window
+            IUIAutomationElement root;
+            try {
+                root = uia.ElementFromHandleBuildCache(h, request);
+            } catch (COMException) {
+                continue;
+            }
+            Walk(root, null, 0);
+        }
+        return nodes;
+    }
+
+    internal virtual List<nint> Tops() {
+        var all = new List<nint> { window };
+        uint pid = Pid(window);
+        EnumWindows((h, _) => {
+            if (h != window && IsWindowVisible(h) && Pid(h) == pid) all.Add(h);
+            return true;
+        }, 0);
+        return all;
+    }
+
+    /// <summary>Within the bounds of a parent that has the focus: an open drop-down list.</summary>
+    static bool Inside(Rect r, Node? parent) => parent is { Rect: var p } && parent.States.Contains("焦点")
+        && r.Left < r.Right && r.Top < r.Bottom && p.Left <= r.Left && p.Top <= r.Top && r.Right <= p.Right && r.Bottom <= p.Bottom;
+
+    void Walk(IUIAutomationElement el, Node? parent, int depth) {
+        var rect = el.CachedBoundingRectangle();
+        // Office flags the items of an open drop-down list offscreen; trust them inside a focused list.
+        if (depth > 0 && el.GetCachedPropertyValue(Offscreen) is true && !Inside(rect, parent)) return;
+        int control = (int)el.GetCachedPropertyValue(Control)!;
+        if (control is Thumb or ScrollBar or TitleBar) return;
+        string name = PyText.Strip(el.GetCachedPropertyValue(Name) as string ?? "").Trim('\u202a', '\u202c');
+        // A password field whose text is shown says it is a plain one, and may be another control with the same name.
+        object? said = el.GetCachedPropertyValue(Password);
+        List<object> tells = [name != "" ? (window, control, name) : (window, control, rect)];
+        if (el.GetCachedPropertyValue(Id) is int[] { Length: > 0 } id) tells.Add(string.Join('.', id));
+        bool known = said is true || tells.Exists(secrets.Contains);
+        if (known) secrets.UnionWith(tells);
+        bool secret = known || said is not false;   // one that does not say is taken for a password field too
+        var n = new Node {
+            Element = el, Parent = parent, Depth = depth, Rect = rect, Control = control,
+            Name = name, Secret = secret,
+            Type = el.GetCachedPropertyValue(LocalType) as string ?? "",
+            HasText = !secret && el.GetCachedPropertyValue(HasTextPattern) is true,
+        };
+        if ((secret ? Hidden : el.GetCachedPropertyValue(Value)) is string v && PyText.Strip(v) is { Length: > 0 } value) {
+            // Whether the last line is ended decides how to add another.
+            string end = v[PyText.RightStrip(v).Length..].Replace("\r\n", "\n").Replace('\r', '\n');
+            n.Value = control == Edit ? value + new string('\n', end.Count(c => c == '\n')) : value;
+        }
+        if (n.Value is null && n.HasText) n.Value = Text(el);
+        if (el.GetCachedPropertyValue(Enabled) is false) n.States.Add("不可用");
+        var at = (n.Name, control, rect);
+        // Behind another window nothing has the focus, but what had it gets it back with the window.
+        if (el.GetCachedPropertyValue(Focus) is true || !there && focus.Contains(at)) {
+            n.States.Add("焦点");
+            if (there) focus.Add(at);
+            if (n.HasText) n.Doc = ReadDoc(el);
+        }
+        // The toggle state reads 0 on controls without one too.
+        if (el.GetCachedPropertyValue(Toggle) is int and (0 or 1) and var on && el.GetCachedPropertyValue(HasToggle) is true) n.States.Add(on == 1 ? "开" : "关");
+        if (el.GetCachedPropertyValue(Selected) is true) n.States.Add("已选");
+        if (el.GetCachedPropertyValue(Handle) is int h and not 0) seen.Add(h);
+        if (Mine(n.Name)) return;   // the account name in a title bar: never part of a view
+        if (Mine(n.Value)) n.Value = null;
+        if (Mine(n.Doc?.Text)) n.Doc = null;
+        nodes.Add(n);
+        if (secret) {   // what is inside may be named after the text, and the text of a page around it has it too
+            for (var up = parent; up is not null; up = up.Parent) (up.Doc, up.HasText) = (null, false);
+            return;
+        }
+        if (el.GetCachedChildren() is not { } kids) return;
+        for (int i = 0, all = kids.Length(); i < all; i++) Walk(kids.GetElement(i), n, depth + 1);
+    }
+
+    bool Mine(string? text) => me != "" && text is not null && text.Contains(me, StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>Text boxes without a value (PowerPoint placeholders) tell their content as a range of text.</summary>
+    static string? Text(IUIAutomationElement el) {
+        try {
+            return el.GetCurrentPattern(TextPattern) is IUIAutomationTextPattern p && PyText.Strip(p.DocumentRange().GetText(ValueChars)) is { Length: > 0 } text ? text : null;
+        } catch (COMException) {
+            return null;
+        }
+    }
+
+    static (string, int?, int?)? ReadDoc(IUIAutomationElement el) {
+        try {
+            if (el.GetCurrentPattern(TextPattern) is not IUIAutomationTextPattern p) return null;
+            var all = p.DocumentRange();
+            string text = all.GetText(DocChars);
+            if (p.GetSelection() is not { } picked || picked.Length() == 0) return (text, null, null);
+            var range = picked.GetElement(0);
+            int Offset(int end) {
+                var before = all.Clone();
+                before.MoveEndpointByRange(1, range, end);
+                return PyText.Len(before.GetText(-1));
+            }
+            return (text, Offset(0), Offset(1));
+        } catch (COMException) {
+            return null;
+        }
+    }
+
+    static uint Pid(nint h) {
+        _ = GetWindowThreadProcessId(h, out uint pid);
+        return pid;
+    }
+
+    delegate bool Each(nint h, nint _);
+    [LibraryImport("user32")] private static partial nint GetForegroundWindow();
+    [LibraryImport("user32")] private static partial uint GetWindowThreadProcessId(nint h, out uint pid);
+    [LibraryImport("user32")] [return: MarshalAs(UnmanagedType.Bool)] private static partial bool IsWindowVisible(nint h);
+    [DllImport("user32")] static extern bool EnumWindows(Each each, nint _);
+}

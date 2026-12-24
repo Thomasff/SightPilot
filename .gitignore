@@ -24,6 +24,7 @@
 !/experiments/tools/
 !/experiments/vision/
 !/experiments/voice/
+!/experiments/run_tests.py
 /experiments/*/*
 !/experiments/*/*.py
 !/experiments/correction/flags.json

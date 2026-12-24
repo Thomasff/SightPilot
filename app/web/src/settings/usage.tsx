@@ -152,7 +152,7 @@ function Figures({ from, to, report }: { from: Day; to: Day; report: Report }) {
         </div>
       </dl>
       {lost.length > 0 && <p class="faint">其中 {lost.join("、")}，用量未知，没有算进去</p>}
-      {from !== to && <Chart from={from} to={to} days={report.days} />}
+      {from !== to && <Chart key={`${from} ${to}`} from={from} to={to} days={report.days} />}
       <div class="by">
         <Segments label="怎么分" value={by.value} onChange={(v) => (by.value = v)}
           options={[{ value: "purpose", text: "按用处" }, { value: "model", text: "按模型" }, { value: "conversation", text: "按对话" }]} />

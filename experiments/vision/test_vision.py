@@ -439,6 +439,166 @@ class Rules(unittest.TestCase):
         self.assertFalse(e._act({"do": "click", "target": "G1"}, "")[0])
 
 
+class Send(unittest.TestCase):
+    """Whom a message goes to and what it says is read off the window before the user is asked."""
+    def setUp(self):
+        self.patched = O.title, O.desk.exe_of, O.DRAWN_S
+        self.window = ("微信", "weixin")
+        O.title, O.desk.exe_of, O.DRAWN_S = lambda h: self.window[0], lambda h: self.window[1], 0
+        self.asked, self.said, self.answers, self.meanwhile = [], [], [], None
+
+    def tearDown(self):
+        O.title, O.desk.exe_of, O.DRAWN_S = self.patched
+
+    @staticmethod
+    def note(to="张三", text="我晚点到", sends=True, **more):
+        return json.dumps(dict(sends=sends, to=[to] if to else [], text=text, files=[], cut=False, **more), ensure_ascii=False)
+
+    def make(self, *reads, answers=(), home=None):
+        """reads: what the model says of each picture in turn. answers: the user's to each popup, True without any."""
+        reads, answers = list(reads), list(answers)
+
+        async def judge(messages, think):
+            self.asked.append(messages[0]["content"])
+            return dict(raw=reads.pop(0), usage={})
+
+        def confirm(what):
+            self.said.append(what)
+            if self.meanwhile:
+                self.meanwhile()
+            return answers.pop(0) if answers else True
+        return O.DeskEx(None, FakeDesk(), None, home=home, confirm=confirm, judge=judge)
+
+    def do(self, e, *steps):
+        async def main():
+            return [(await e.act(a, []))[:2] for a in steps]
+        return asyncio.run(main())
+
+    ENTER = dict(do="key", keys="enter")
+
+    def test_enter_in_a_chat_asks_whom_and_what(self):
+        e = self.make(self.note())
+        self.assertEqual(self.do(e, self.ENTER), [(True, "已按键")])
+        self.assertEqual((self.said, e.d.typed), (["发给“张三”"], ["enter"]))
+        self.assertEqual((e.asks[0]["message"]["to"], e.asks[0]["message"]["text"]), (["张三"], "我晚点到"))
+        self.assertIn("按 enter", self.asked[0][-1]["text"])
+        self.assertTrue(self.asked[0][1]["image_url"]["url"].startswith("data:image/png"))
+
+    def test_no_means_it_is_not_sent(self):
+        e = self.make(self.note(), answers=[False])
+        (ok, said), = self.do(e, self.ENTER)
+        self.assertEqual((ok, e.d.typed), (False, []))
+        self.assertTrue(said.startswith("已拦截：用户没有同意发给“张三”"), said)
+
+    def test_enter_that_sends_nothing_is_not_asked_about(self):
+        e = self.make(self.note(None, "", sends=False))
+        self.do(e, dict(do="type", text="王芳"), self.ENTER)
+        self.assertEqual((self.said, e.d.typed), ([], ["王芳", "enter"]))
+        self.assertIn("前一步刚输入了“王芳”", self.asked[0][-1]["text"])
+
+    def test_only_where_messages_are_written(self):
+        for window, there in ((("预算.xlsx - Excel", "excel"), False), (("天气 - Microsoft Edge", "msedge"), False), (("WhatsApp - Google Chrome", "chrome"), True),
+                              (("收件箱 - QQ邮箱", "msedge"), True), (("微信账单.xlsx - Excel", "excel"), False)):
+            self.window, self.asked = window, []
+            self.do(self.make(self.note()), self.ENTER)
+            self.assertEqual(bool(self.asked), there, window)
+
+    def test_other_keys_that_send(self):
+        for keys, there in (("ctrl+enter", True), ("alt+s", True), ("shift+enter", False), ("ctrl+v", False)):
+            self.asked = []
+            self.do(self.make(self.note()), dict(do="key", keys=keys))
+            self.assertEqual(bool(self.asked), there, keys)
+
+    def test_not_again_for_the_same_one(self):
+        e = self.make(self.note(), self.note(text="到了"), self.note("李四"), self.note(), answers=["also", False])
+        got = self.do(e, self.ENTER, self.ENTER, self.ENTER, self.ENTER)
+        self.assertEqual(self.said, ["发给“张三”", "发给“李四”"])
+        self.assertEqual([ok for ok, _ in got], [True, True, False, True])
+        self.window = ("QQ", "qq")   # someone of that name elsewhere is someone else
+        self.asked = []
+        e.judge = self.make(self.note()).judge
+        self.do(e, self.ENTER)
+        self.assertEqual(self.said[2:], ["发给“张三”"])
+
+    def test_a_group_is_the_same_with_another_member(self):
+        e = self.make(self.note("爬山 (23)"), self.note("爬山（24）"), answers=["also"])
+        self.do(e, self.ENTER, self.ENTER)
+        self.assertEqual(self.said, ["发给“爬山”"])
+
+    def test_what_cannot_be_read_is_asked_about_all_the_same(self):
+        for raw in ("不知道", "{}", self.note(None), json.dumps(dict(sends="yes", to=["张三"]))):
+            self.said = []
+            e = self.make(raw)
+            self.do(e, self.ENTER)
+            self.assertEqual((self.said, e.asks[0]["message"]), (["按 enter（发送）"], {}), raw)
+
+    def test_the_button_asks_the_same(self):
+        e = self.make(self.note(), self.note(None, "", sends=False))
+        e._view()
+        e.nodes = [Node("发送", (110, 60, 150, 80)), Node("提交", (110, 90, 150, 110))]
+        self.do(e, dict(do="click", target="发送"), dict(do="click", target="提交"))
+        self.assertEqual(self.said, ["发给“张三”", "点击“提交”（发送）"])   # a form goes to nobody one could name
+
+    def test_by_picture_too(self):
+        O_AIM, O.AIM = O.AIM, False
+        try:
+            e = self.make(self.note())
+            self.do(e, dict(do="look"), dict(do="click_at", img=1, x=100, y=100, name="发送按钮"))
+        finally:
+            O.AIM = O_AIM
+        self.assertEqual((self.said, len(e.d.clicks)), (["发给“张三”"], 1))
+
+    def test_another_chat_came_up_while_the_user_was_asked(self):
+        plain = FakeDesk.capture
+
+        def switched():
+            e.d.capture = lambda: (Image.new("RGB", (2000, 1000), "gray"), plain(e.d)[1])
+        self.meanwhile = switched
+        for now, ok in ((self.note("李四"), False), ("看不清", False), (self.note(text="改过的字"), True)):
+            e = self.make(self.note(), now)
+            (got, said), = self.do(e, self.ENTER)
+            self.assertEqual((got, bool(e.d.typed)), (ok, ok), now)
+            self.assertFalse(said.startswith("已拦截"), said)   # the user did not say no
+
+    def test_a_line_end_in_what_is_typed(self):
+        e = self.make(self.note())
+        self.do(e, dict(do="type", text="我晚点到\n"))
+        self.assertEqual((self.said, e.d.typed), (["发给“张三”"], ["我晚点到", "\n"]))
+        e = self.make(self.note(), answers=[False])
+        (ok, said), = self.do(e, dict(do="type", text="我晚点到\n"))
+        self.assertEqual((ok, e.d.typed), (False, ["我晚点到"]))
+        self.assertIn("已经在输入框里", said)
+
+    def test_half_a_message_is_not_sent(self):
+        e = self.make(self.note())
+        (ok, said), = self.do(e, dict(do="type", text="第一行\n第二行"))
+        self.assertEqual((ok, self.said, e.d.typed), (False, [], ["第一行"]))
+        self.assertIn("剪贴板", said)
+        e = self.make(self.note(None, "", sends=False))   # the body of a mail
+        self.assertEqual(self.do(e, dict(do="type", text="你好：\n第一行\n第二行")), [(True, "已输入")])
+        self.assertEqual((self.said, e.d.typed, len(self.asked)), ([], ["你好：", "\n第一行\n第二行"], 2))
+
+    def test_the_users_own_rules(self):
+        with tempfile.TemporaryDirectory() as t:
+            home = Path(t)
+            (home/"rules").mkdir()
+            write = lambda name, x: (home/name).write_text(json.dumps(x, ensure_ascii=False), "utf8")
+            write(O.RULE_FILE, [dict(what="不许发消息", names=["发送"], keys=["enter"], then="block")])
+            e = self.make(home=home)
+            self.assertIn("不许发消息", self.do(e, self.ENTER)[0][1])
+            self.assertIn("不许发消息", self.do(e, dict(do="type", text="好\n"))[0][1])
+            self.assertEqual((self.asked, e.d.typed), ([], []))
+            write(O.RULE_FILE, [dict(what="发消息先问", names=["发送"], keys=["enter"], then="ask")])
+            self.do(self.make(self.note(), home=home), self.ENTER)
+            self.assertEqual(self.said, ["发给“张三”"])
+            write(O.RULE_FILE, [])
+            write(O.OFF_FILE, dict(off=["send"]))
+            self.asked, self.said = [], []
+            e = self.make(home=home)
+            self.do(e, self.ENTER, dict(do="type", text="好\n好"))
+            self.assertEqual((self.asked, self.said, e.d.typed), ([], [], ["enter", "好\n好"]))
+
+
 class Memory(unittest.TestCase):
     def setUp(self):
         self.patched = O.title, O.desk.exe_of
@@ -733,7 +893,7 @@ class Pixels(unittest.TestCase):
             async def motion(self):
                 return self.moves.pop(0) if self.moves else False
         s = Session.__new__(Session)
-        s.ex, s.inbox = Ex(), []
+        s.ex, s.inbox, s.covered = Ex(), [], False
         asyncio.run(s.settle())
         self.assertLessEqual(len(s.ex.moves), 1)   # it kept polling until the pixels stopped for SETTLE_MS
 
@@ -750,7 +910,7 @@ class Pixels(unittest.TestCase):
         took = {}
         for case, moves in (("still", []), ("changed", [True])):
             s = Session.__new__(Session)
-            s.ex, s.inbox = Ex(moves), []
+            s.ex, s.inbox, s.covered = Ex(moves), [], False
             start = time.monotonic()
             asyncio.run(s.settle())
             took[case] = time.monotonic()-start

@@ -79,7 +79,7 @@ public class Desk : ApplicationContext {
         bar.SystemChanged += () => {
             marks.ScreensChanged();
             tray.Show();
-            manager.SetLook(Dark, FirstPages);
+            manager.SetLook(Dark);
         };
         marks.Closed += id => Send(new() { ["type"] = "mark.closed", ["id"] = id });
         hotkeys.Called += () => Call(toggle: true);
@@ -96,6 +96,7 @@ public class Desk : ApplicationContext {
         hotkeys.TalkEnded += cancel => bar.Page.Send(new() { ["type"] = "host.talk", ["on"] = false, ["cancel"] = cancel });
         hotkeys.Stopped += () => Send(new() { ["type"] = "stop" });
         hotkeys.Pressed += OnPress;
+        tray.Clicked += () => manager.Open(null, quiet: false);
         tray.Called += () => Call();
         tray.Noticed += ShowBar;
         tray.Opened += tab => manager.Open(new JsonObject { ["tab"] = tab }, quiet: false);
@@ -130,9 +131,6 @@ public class Desk : ApplicationContext {
     }
 
     bool Dark => theme == "system" ? Theme.AppsDark : theme == "dark";
-
-    /// <summary>Whether the manager shows those, as in main.tsx.</summary>
-    bool FirstPages => !welcomed || touring;
 
     bool Busy => phase is "working" or "paused" or "asking" or "error";
 
@@ -245,7 +243,7 @@ public class Desk : ApplicationContext {
         var (toured, did) = (touring, doing);
         touring = tour is not (null or "off");
         doing = tour == "do";
-        manager.SetLook(Dark, FirstPages);
+        manager.SetLook(Dark);
         // Also as the task begins: the user's window has just come before it, with the keyboard back from the bar.
         if (touring && !toured || doing && !did) manager.Open(null, quiet: true);
         manager.Pin(doing);

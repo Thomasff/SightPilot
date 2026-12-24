@@ -39,6 +39,7 @@ import json
 import os
 import queue
 import socket
+import struct
 import subprocess
 import sys
 import threading
@@ -49,6 +50,7 @@ from pathlib import Path
 import numpy as np
 
 from names import fit
+from others import ALL, CAPTURE, ENUMERATOR, I_ENUMERATOR, Com, guid, ole
 
 RATE = 16000
 BLOCK = 512           # what the voice detector takes at a time, 32 ms
@@ -70,6 +72,8 @@ LEVEL_BLOCKS = 3      # one level for this many blocks, 0.1 s
 LOOK_BLOCKS = 3       # and one look at who else records
 FAINT_DB, FULL_DB = -50, -15   # shown as 0 and 1
 CHARS_PER_S = 12      # nobody talks faster: a longer text is not what was said
+POLL_S = 0.01         # how often new sound is asked for
+LOOK_S = 1            # and whether the microphone is still the default one, and any sound came
 
 
 class Ears:
@@ -536,6 +540,15 @@ def end_together():
 
 
 def microphone(put):
+    """The default microphone, without what this computer plays itself where Windows can take that out."""
+    try:
+        return Cleaned(put)
+    except Exception as err:
+        print("no echo cancellation:", err, file=sys.stderr, flush=True)
+        return plain(put)
+
+
+def plain(put):
     import sounddevice
     # The first device of MME is no device but whatever Windows has as the default now, also after a headset was plugged in.
     api = sounddevice.query_hostapis(0)
@@ -547,6 +560,125 @@ def microphone(put):
         stream.close()
         raise
     return stream
+
+
+I_CLIENT, I_SOUND = guid("726778CD-F60A-4EDA-82DE-E47610CD78AA"), guid("C8ADBD64-E71E-48A0-A4DE-185C395CD317")
+I_EFFECTS, I_DUCKING = guid("4460B3AE-4B44-4527-8676-7548A8ACD260"), guid("C789D381-A28C-4168-B28F-D3A837924DC3")
+ECHO = guid("6F64ADBE-8211-11E2-8C70-2C27D7F001FA")   # AUDIO_EFFECT_TYPE_ACOUSTIC_ECHO_CANCELLATION
+
+
+def done(com, n, *args):
+    """Like Com.call(), but an error is raised."""
+    if (error := com.call(n, *args)) < 0:
+        raise OSError(f"COM {error & 0xffffffff:08x}")
+
+
+def cancels(effects):
+    """Whether the echo is among what Windows takes out of this stream now."""
+    at, n = ctypes.c_void_p(), wintypes.UINT()
+    done(effects, 5, ctypes.byref(at), ctypes.byref(n))
+    found = ctypes.string_at(at.value, 24*n.value) if n.value else b""   # AUDIO_EFFECT: which, can it be switched, is it on
+    ole.CoTaskMemFree(at)
+    return any(which == ECHO.raw and on for which, _, on in struct.iter_unpack("<16sIi", found))
+
+
+class Call:
+    """The default microphone opened as for a call: only then does Windows take out what this computer plays, whatever
+    program plays it. OSError if it does not do so here. Everything on one thread."""
+
+    def __init__(self):
+        ole.CoInitializeEx(None, 0)
+        at = ctypes.c_void_p()
+        ole.CoCreateInstance(ENUMERATOR, None, ALL, I_ENUMERATOR, ctypes.byref(at))
+        self.devices = Com(at.value)
+        device = self._default()
+        self.id, self.client = self._id(device), device.get(3, I_CLIENT, ALL, None)
+        done(self.client, 16, struct.pack("<IIii", 16, 0, 3, 0))   # AudioCategory_Communications
+        # Windows converts it to float, mono, at our rate; it keeps up to a second for us.
+        done(self.client, 3, 0, 0x88000000, 10_000_000, 0, struct.pack("<HHIIHHH", 3, 1, RATE, 4*RATE, 4, 32, 0), None)
+        if not cancels(self.client.get(14, I_EFFECTS)):
+            raise OSError("not offered for this microphone")
+        done(self.client.get(14, I_DUCKING), 3, 1)   # a call turns down everything else that plays; this one is not to
+        self.sound = self.client.get(14, I_SOUND)
+
+    def _default(self):
+        return self.devices.get(4, CAPTURE, 0)   # what the user chose for everything, not the one for calls
+
+    def _id(self, device):
+        at = device.number(5, out=ctypes.c_void_p)
+        try:
+            return ctypes.wstring_at(at)
+        finally:
+            ole.CoTaskMemFree(ctypes.c_void_p(at))
+
+    def current(self):
+        return self._id(self._default()) == self.id
+
+    def start(self):
+        done(self.client, 10)
+
+    def read(self):
+        """What was recorded since. OSError once the microphone is gone."""
+        out = [np.zeros(0, np.float32)]
+        while self.sound.number(5):
+            at, n, flags = ctypes.c_void_p(), wintypes.UINT(), wintypes.DWORD()
+            done(self.sound, 3, ctypes.byref(at), ctypes.byref(n), ctypes.byref(flags), None, None)
+            silent = flags.value & 2 or not n.value
+            out.append(np.zeros(n.value, np.float32) if silent else np.frombuffer(ctypes.string_at(at.value, 4*n.value), np.float32))
+            done(self.sound, 4, n.value)
+        return np.concatenate(out)
+
+    def close(self):
+        self.client.call(11)
+
+
+class Cleaned:
+    """The stream of a Call. When another microphone has become the default one, or this one is gone or gives no sound, it goes
+    on with what is opened then: a Call stays with its microphone."""
+
+    def __init__(self, put):
+        self.put, self.over, self.next = put, threading.Event(), None
+        opened = queue.SimpleQueue()
+        self.thread = threading.Thread(target=self._run, args=(opened.put,), daemon=True)
+        self.thread.start()
+        if err := opened.get():
+            raise err
+
+    def _run(self, opened):
+        mic = None
+        try:
+            mic = Call()
+            mic.start()
+        except Exception as err:
+            if mic:
+                mic.close()
+            return opened(err)
+        opened(None)
+        rest, heard, looked = np.zeros(0, np.float32), False, time.monotonic()
+        try:
+            while not self.over.wait(POLL_S):
+                rest = np.concatenate([rest, mic.read()])
+                while len(rest) >= BLOCK:
+                    self.put(rest[:BLOCK].copy())
+                    rest, heard = rest[BLOCK:], True
+                if time.monotonic()-looked >= LOOK_S:
+                    if not heard or not mic.current():
+                        break
+                    looked = time.monotonic()
+        except Exception as err:   # it was unplugged, mostly
+            print("microphone lost:", err, file=sys.stderr, flush=True)
+        mic.close()
+        if not self.over.is_set():
+            try:
+                self.next = (microphone if heard else plain)(self.put)
+            except Exception as err:   # no sound comes then, and Microphone tells
+                print("no microphone:", err, file=sys.stderr, flush=True)
+
+    def close(self):
+        self.over.set()
+        self.thread.join()   # nothing is put after this
+        if self.next:
+            self.next.close()
 
 
 class Player:

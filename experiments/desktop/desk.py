@@ -39,13 +39,15 @@ P = dict(name=UIA.UIA_NamePropertyId, type=UIA.UIA_LocalizedControlTypePropertyI
          offscreen=UIA.UIA_IsOffscreenPropertyId, focus=UIA.UIA_HasKeyboardFocusPropertyId,
          value=UIA.UIA_ValueValuePropertyId, toggle=UIA.UIA_ToggleToggleStatePropertyId,
          selected=UIA.UIA_SelectionItemIsSelectedPropertyId,
-         expand=UIA.UIA_ExpandCollapseExpandCollapseStatePropertyId)
+         expand=UIA.UIA_ExpandCollapseExpandCollapseStatePropertyId, password=UIA.UIA_IsPasswordPropertyId,
+         id=UIA.UIA_RuntimeIdPropertyId)
 SKIP_TYPES = {UIA.UIA_ThumbControlTypeId, UIA.UIA_ScrollBarControlTypeId, UIA.UIA_TitleBarControlTypeId}
 CELL = UIA.UIA_DataItemControlTypeId
 CLASS = {"excel": "XLMAIN", "ppt": "PPTFrameClass"}
 PROGID = {"excel": "Excel.Application", "ppt": "PowerPoint.Application"}
 ME = getpass.getuser().lower()
 DOC_CHARS = 20000   # the focused text control is read whole up to this
+HIDDEN = "（密码框，内容不显示）"   # stands for whatever is in a password field, also when it is empty
 # Takeover (see hands.py): our input carries OURS in dwExtraInfo so the hooks can tell it from the user's. HALT is set
 # the moment the user touches a key, a button or the wheel; input not yet sent is then dropped (Halted) until the
 # session carries on and clears it.
@@ -92,7 +94,7 @@ def check_halt(note=None):
 
 
 class Node:
-    __slots__ = ("el", "name", "type", "ctype", "value", "states", "rect", "parent", "depth", "doc", "texty")
+    __slots__ = ("el", "name", "type", "ctype", "value", "states", "rect", "parent", "depth", "doc", "texty", "secret")
 
 
 class FocusSink(COMObject):
@@ -112,6 +114,7 @@ class Desk:
         self.hwnd = None
         self.nodes = []
         self.focus = set()   # what had the focus when the window was last read in front, see _walk
+        self.secrets = set()   # what tells the password fields seen so far, see _walk
         self.me = ME   # nodes that show the account name are left out; "" keeps them
 
     def start(self):
@@ -247,6 +250,26 @@ class Desk:
             self._walk(root, None, 0)
         return self.nodes
 
+    def _tells(self, ctype, name, rect, ident):
+        """What a password field is known by later on, see _walk."""
+        return {(self.hwnd, ctype, (name or "").strip().strip("‪‬") or rect), tuple(ident or ())} - {()}
+
+    def in_password(self):
+        """Whether the next key goes into a password field, asked fresh. None if another window has the focus, or it
+        cannot be read: some apps never tell, and typing must go on there."""
+        h = foreground()
+        if not self.ahead(h):
+            return None
+        try:
+            el = self.uia.GetFocusedElement()
+            r = el.CurrentBoundingRectangle
+            tells = self._tells(el.CurrentControlType, el.CurrentName, (r.left, r.top, r.right, r.bottom), el.GetRuntimeId())
+            if el.CurrentIsPassword or not self.secrets.isdisjoint(tells):
+                return True
+            return False if h == self.hwnd else None   # another window of the app: they may have gone to copy the password
+        except (comtypes.COMError, ValueError):   # ValueError: a null pointer, nothing has the focus
+            return None
+
     def _walk(self, el, parent, depth):
         g = el.GetCachedPropertyValue
         r = el.CachedBoundingRectangle
@@ -259,11 +282,17 @@ class Desk:
         n.el, n.parent, n.depth = el, parent, depth
         n.name = (g(P["name"]) or "").strip().strip("‪‬")
         n.type, n.ctype = g(P["type"]) or "", g(P["ctype"])
-        v = g(P["value"])
+        # A password field whose text is shown says it is a plain one, and may be another control with the same name.
+        said, tells = g(P["password"]), self._tells(n.ctype, n.name, rect, g(P["id"]))
+        known = said is True or not self.secrets.isdisjoint(tells)
+        if known:
+            self.secrets |= tells
+        n.secret = secret = known or said is not False   # one that does not say is taken for a password field too
+        v = HIDDEN if secret else g(P["value"])
         n.value = v.strip() if isinstance(v, str) and v.strip() else None
         if n.value and n.ctype == 50004:   # Edit: whether the last line is ended decides how to add another
             n.value += "\n"*(v[len(v.rstrip()):].replace("\r\n", "\n").replace("\r", "\n").count("\n"))
-        n.texty = bool(g(UIA.UIA_IsTextPatternAvailablePropertyId))
+        n.texty = not secret and bool(g(UIA.UIA_IsTextPatternAvailablePropertyId))
         if n.value is None and n.texty:
             n.value = self._text(el)
         st = []
@@ -276,7 +305,7 @@ class Desk:
             st.append("焦点")
             if self.there:
                 self.focus.add(at)
-            if g(UIA.UIA_IsTextPatternAvailablePropertyId):
+            if n.texty:
                 n.doc = self._doc(el)
         tog = g(P["toggle"])
         if isinstance(tog, int) and not isinstance(tog, bool) and tog in (0, 1) and self._has(el, "toggle"):
@@ -295,6 +324,10 @@ class Desk:
         if self.me and n.doc and n.doc[0] and self.me in n.doc[0].lower():
             n.doc = None
         self.nodes.append(n)
+        if secret:   # what is inside may be named after the text, and the text of a page around it has it too
+            while parent:
+                parent.doc, parent.texty, parent = None, False, parent.parent
+            return
         kids = el.GetCachedChildren()
         if kids:   # comtypes returns a NULL pointer, not None, for no children
             for i in range(kids.Length):
@@ -350,15 +383,54 @@ class Desk:
                 return self.window_rect()
         return r.left, r.top, r.right, r.bottom
 
+    def title_height(self):
+        """How much of the top of the window's picture is its title bar, 0 without one. Many apps draw their own: then it is
+        as high as the buttons Windows puts there, or as a plain one."""
+        if user32.GetWindowLongW(self.hwnd, -16) & 0xC00000 != 0xC00000:   # GWL_STYLE, WS_CAPTION
+            return 0
+        top, window = self.frame_rect()[1], self.window_rect()[1]
+        dpi, metric = _u32.GetDpiForWindow(wintypes.HWND(self.hwnd)), ctypes.windll.user32.GetSystemMetricsForDpi
+        plain = metric(4, dpi)+metric(33, dpi)+metric(92, dpi)   # SM_CYCAPTION, SM_CYSIZEFRAME, SM_CXPADDEDBORDER
+        corner, r = wintypes.POINT(0, 0), wintypes.RECT()
+        user32.ClientToScreen(self.hwnd, ctypes.byref(corner))
+        if ctypes.windll.dwmapi.DwmGetWindowAttribute(wintypes.HWND(self.hwnd), 5, ctypes.byref(r), ctypes.sizeof(r)):
+            r.bottom = 0   # DWMWA_CAPTION_BUTTON_BOUNDS unavailable
+        return max(corner.y, window+plain, window+r.bottom)-top
+
     def capture(self, hwnd=None):
         """The window's own pixels through PrintWindow, so a window on top of it never leaks into the picture.
         Returns (PIL image, its screen rect). Popups of the app are separate windows and are not included; hwnd picks
         one of them (see tops) instead of the main window."""
-        main, self.hwnd = self.hwnd, hwnd or self.hwnd
-        try:
-            return self._capture()
-        finally:
-            self.hwnd = main
+        main, shown = self.hwnd, hwnd or self.hwnd
+        for _ in range(3):
+            frame, there = self.frame_rect(hwnd), self.password_fields()
+            self.hwnd = shown
+            try:
+                img, rect = self._capture()
+            finally:
+                self.hwnd = main
+            boxes = [box for top, box in there | self.password_fields() if top == shown]
+            if not boxes or frame == rect == self.frame_rect(hwnd):
+                break
+        else:   # being moved: where the fields are said to be comes late, so nothing is shown
+            boxes = [rect]
+        cover(img, boxes, rect)
+        return img, rect
+
+    def password_fields(self):
+        """{(window, rect)} of the password fields of the last read, as they are now. The windows are those of tops()."""
+        def now(n):
+            try:
+                r, (l, t, right, b) = n.el.CurrentBoundingRectangle, n.rect
+            except comtypes.COMError:
+                return None
+            return (r.left, r.top, r.right, r.bottom) if (r.right-r.left, r.bottom-r.top) == (right-l, b-t) else None
+        found = [(n, now(n)) for n in self.nodes if n.secret]
+        if not all(rect for _, rect in found):   # partly scrolled out, or another control took its place
+            self.read()
+            found = [(n, n.rect) for n in self.nodes if n.secret]
+        tops = self.tops() if found else []
+        return {(top if (top := root_of(n)) in tops else self.hwnd, rect) for n, rect in found}
 
     def _capture(self):
         from PIL import Image
@@ -522,10 +594,12 @@ class Desk:
         self.front()
         for i, ch in enumerate(text):
             check_halt(f"输入了前 {i} 个字时用户开始自己操作，余下的没有输入" if i else None)
+            if (not i or text[i-1] == "\n") and self.in_password():
+                raise ValueError(PASSWORD + (f"（前 {i} 个字已经输入在别处）" if i else ""))
             if ch == "\n":
                 key(0x0D)
             else:
-                send([_kb(0, ord(ch), 4), _kb(0, ord(ch), 4 | 2)])
+                send(_char(ch))
 
     def focused(self):
         """(control type, names) of what the next key acts on: asked fresh, since the view's focus state is stale
@@ -557,8 +631,10 @@ class Desk:
         if system_key(combo):
             raise ValueError(SYSTEM_REFUSED)
         self.front()
-        vks = []
-        for part in canon(combo).split("+"):
+        vks, parts = [], canon(combo).split("+")
+        if (len(parts[-1]) == 1 or parts[-1] in TYPES) and parts[:-1] in ([], ["shift"]) and self.in_password():
+            raise ValueError(PASSWORD)
+        for part in parts:
             if part in VK:
                 vks.append(VK[part])
             elif len(part) == 1:
@@ -573,6 +649,9 @@ VK = {"ctrl": 0x11, "shift": 0x10, "alt": 0x12, "enter": 0x0D, "tab": 0x09, "esc
       "backspace": 0x08, "up": 0x26, "down": 0x28, "left": 0x25, "right": 0x27, "home": 0x24, "end": 0x23,
       "pageup": 0x21, "pagedown": 0x22, "space": 0x20, "insert": 0x2D, "win": 0x5B,
       "minus": 0xBD, "equal": 0xBB, "grave": 0xC0, **{f"f{i}": 0x6F + i for i in range(1, 13)}}
+TYPES = {"space", "minus", "equal", "grave"}   # keys with a name that put a character into a text
+PASSWORD = ('焦点在密码框，密码由用户自己输，未输入。用 mark 请用户输，不要问密码是什么，也不要写出密码；同一次的 act 写 {"do":"wait","until":"password"}，'
+            '用户输完、焦点离开密码框就叫你')
 # Navigation keys must be sent as extended keys; otherwise, with NumLock on, Shift+arrow acts as the
 # keypad key and Windows drops the Shift, so selections do not extend.
 EXTENDED = {0x21, 0x22, 0x23, 0x24, 0x25, 0x26, 0x27, 0x28, 0x2D, 0x2E, 0x5B}
@@ -640,6 +719,12 @@ def _kb(vk, scan, flags, extra=OURS):
     i = INPUT(type=1)
     i.u.ki = KEYBDINPUT(vk, scan, flags, 0, extra)
     return i
+
+
+def _char(ch):
+    """Types a character by its code. An emoji takes two of them, which must not come apart."""
+    raw = ch.encode("utf-16-le", "surrogatepass")
+    return [_kb(0, int.from_bytes(raw[i:i+2], "little"), 4 | up) for i in range(0, len(raw), 2) for up in (0, 2)]
 
 
 def _mouse(flags, dx=0, dy=0, extra=OURS, data=0):
@@ -793,6 +878,27 @@ def inside(rect, parent):
     l, t, r, b = rect
     pl, pt, pr, pb = parent.rect
     return l < r and t < b and pl <= l and pt <= t and r <= pr and b <= pb
+
+
+def root_of(n):
+    """The top-level window a node is in, or 0. Dialogs may be nested under the window that owns them."""
+    while n is not None:
+        if h := hwnd_of(n):
+            return user32.GetAncestor(h, 2)   # GA_ROOT
+        n = n.parent
+    return 0
+
+
+def cover(img, boxes, rect):
+    """Paint over the password fields in a picture that shows screen rect. boxes: where they are on screen."""
+    from PIL import ImageDraw, ImageFont
+    g = ImageDraw.Draw(img)
+    for l, t, r, b in boxes:
+        if l < r and t < b:
+            l, t, r, b = l-rect[0], t-rect[1], r-rect[0], b-rect[1]
+            g.rectangle((l, t, r-1, b-1), fill="black")
+            if (size := min((b-t)*3//5, (r-l)//4)) >= 8:   # else a model takes it for a black bar
+                g.text(((l+r)/2, (t+b)/2), "密码框", "white", ImageFont.truetype("msyh.ttc", size), "mm")
 
 
 def hwnd_of(n):

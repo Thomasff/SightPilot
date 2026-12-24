@@ -81,7 +81,7 @@ class Worker:
         self.mail, self.heard = [], 0       # what came after the task: dict(text, note, words, keep); so many are in the context
         self.asked = None        # id of the tell_main call whose result is the answer to come
         self.skills = []         # SKILL.md files it read
-        self.long, self.limit, self.odd, self.same = LONG, False, 0, (None, 0)
+        self.long, self.limit, self.odd, self.same = self.room(), False, 0, (None, 0)
         self.kit = self.job = self.file = None
         self.cut = asyncio.Event()
 
@@ -397,6 +397,11 @@ class Worker:
 
     # ---------- context ----------
 
+    def room(self):
+        """Tokens from which to sum up, with a model that may take less than ours."""
+        most = self.crew.hooks and self.crew.hooks.context()   # none where it is only read from the disk
+        return min(LONG, most*6//10) if most else LONG
+
     def order(self):
         """What it was sent out with."""
         parts = [f"你的编号是 {self.id}。主 Agent 派给你的任务：\n{self.task}"]
@@ -424,11 +429,12 @@ class Worker:
         parts += [f"你问过、还没有得到回答的：\n{self.question}"] if self.question else []
         parts += ["你改过的文件（程序记录）：\n" + "\n".join(self.changed)] if self.changed else []
         parts += [f"已读过的 skill：\n{skills}"] if skills else []
+        parts += [runs] if hasattr(self.kit, "under_way") and (runs := self.kit.under_way()) else []
         parts += [f"到最近几步为止的总结：\n{text}", "要改的文件先重新读，不要凭总结改。"]
         head = [self.messages[0], dict(role="user", content="\n\n".join(parts))]
         keep = self.tail()
         self.messages = head + self.messages[len(self.messages)-keep:]
-        self.size, self.long = sum(map(weigh, self.messages)), LONG
+        self.size, self.long = sum(map(weigh, self.messages)), self.room()
         self.write(dict(kind="compact", head=head, keep=keep))
         self.crew.hooks.trail(self, dict(kind="compact", text=text, tokens=round(self.size)))
 

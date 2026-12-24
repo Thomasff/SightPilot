@@ -1,7 +1,7 @@
 import { Check, ChevronRight, CircleHelp, FileCheck, ListChecks, MapPin, Mic, ShieldCheck, ShieldX, Trash2, X } from "lucide-preact";
 import { useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import type { Item } from "../protocol";
-import { Button, Dot, Markdown } from "../ui";
+import { Button, Dot, Fold, Markdown } from "../ui";
 import { Changes } from "./Changes";
 import "./entries.css";
 
@@ -92,7 +92,7 @@ function Steps({ steps, onDelete }: { steps: Step[]; onDelete?: (id: string) => 
           做了 {steps.length} 步{failed > 0 && <span class="failed">，{failed} 步没成功</span>}
           <ChevronRight size={14} class="turn" aria-hidden="true" />
         </button>
-        {open && (
+        <Fold open={open}>
           <ol>
             {steps.map((s, i) => (
               <li key={s.id} class={s.ok ? undefined : "failed"} data-hint={when(s.at)}>
@@ -104,7 +104,7 @@ function Steps({ steps, onDelete }: { steps: Step[]; onDelete?: (id: string) => 
               </li>
             ))}
           </ol>
-        )}
+        </Fold>
       </div>
       {onDelete && !open && (
         <Delete what={steps.length > 1 ? `这 ${steps.length} 步` : "这一步"} onDelete={() => steps.forEach((s) => onDelete(s.id))} />

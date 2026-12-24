@@ -1,0 +1,76 @@
+using System.Text.Json.Nodes;
+using SightPilot.Agent;
+
+// Not on all processors: some tests time programs they start.
+[assembly: Parallelize(Scope = ExecutionScope.MethodLevel, Workers = 8)]
+
+namespace SightPilot.AgentTests;
+
+/// <summary>A folder of its own for one test.</summary>
+/// <param name="deep">Folders to put it in, where paths with .. must not come out among other programs' files.</param>
+public sealed class TempFolder(string deep = "") : IDisposable {
+    readonly string top = Directory.CreateTempSubdirectory("sightpilot-").FullName;
+
+    public string Path => System.IO.Path.Join(top, deep);
+
+    public string At(string name) => System.IO.Path.Combine(Path, name.Replace('/', '\\'));
+
+    /// <summary>Writes a file, with its folders, and returns its path.</summary>
+    public string Put(string name, string text = "") => Put(name, new System.Text.UTF8Encoding(false).GetBytes(text));
+
+    public string Put(string name, byte[] data) {
+        string path = At(name);
+        Directory.CreateDirectory(System.IO.Path.GetDirectoryName(path)!);
+        File.WriteAllBytes(path, data);
+        return path;
+    }
+
+    public void Dispose() {
+        for (int left = 1; left >= 0; left--)   // the first time it stops short of the folder itself if there was a junction in it
+            try {
+                Directory.Delete(top, true);
+                return;
+            } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }   // something still has it open
+    }
+}
+
+public static class Golden {
+    /// <summary>Has C# answer what the Python core was asked. Each line of golden\[name].jsonl is [question, answer].</summary>
+    /// <param name="threads">More than one if the answers do not depend on each other.</param>
+    public static void Check(string name, Func<JsonNode?, JsonNode?> ask, int threads = 1) {
+        string file = Path.Combine(AppContext.BaseDirectory, "golden", name + ".jsonl");
+        if (!File.Exists(file)) Assert.Inconclusive($"no {name}.jsonl: record it first, see docs/csharp-port.md");
+        int all = 0, off = 0;
+        var shown = new List<string>();
+        (JsonNode? Asked, string Wanted, string Got) Answer(string line) {
+            var pair = PyJson.Parse(line)!.AsArray();
+            string wanted = PyJson.Write(pair[1], ascii: true);
+            try {
+                return (pair[0], wanted, PyJson.Write(ask(pair[0]), ascii: true));
+            } catch (Exception e) {
+                return (pair[0], wanted, e.ToString());
+            }
+        }
+        var lines = File.ReadLines(file);
+        foreach (var (asked, wanted, got) in threads == 1 ? lines.Select(Answer) : lines.AsParallel().AsOrdered().WithDegreeOfParallelism(threads).Select(Answer)) {
+            all++;
+            if (got == wanted || off++ >= 5) continue;
+            shown.Add($"asked  {PyJson.Write(asked, ascii: true)}\nwanted {wanted}\ngot    {got}");
+        }
+        Assert.IsTrue(all > 0, "nothing recorded");
+        Assert.IsTrue(off == 0, $"{off} of {all} differ\n{string.Join("\n\n", shown)}");
+    }
+}
+
+public static class TestEnv {
+    /// <summary>The project's folder, found from where the tests were built to.</summary>
+    public static string Repo { get; } = Up(AppContext.BaseDirectory);
+    /// <summary>The Python the core still runs on.</summary>
+    public static string Python => Path.Combine(Repo, @".lab\env\office\Scripts\python.exe");
+
+    static string Up(string from) {
+        for (var d = new DirectoryInfo(from); d is not null; d = d.Parent)
+            if (Directory.Exists(Path.Combine(d.FullName, "experiments"))) return d.FullName;
+        throw new DirectoryNotFoundException("experiments not found above " + from);
+    }
+}

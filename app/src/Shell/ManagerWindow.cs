@@ -18,7 +18,7 @@ public class ManagerWindow : Form {
     readonly System.Windows.Forms.Timer resized = new() { Interval = 800 }, held = new() { Interval = 500 };
     bool quietly, pinned;
     JsonNode? page;       // for the page, once it says hello
-    bool ready, dark, stage;
+    bool ready, dark;
     (Rectangle bounds, bool maximized)? before;   // where it was, while it keeps clear of another window
     bool moved;                                   // by the user since then
     Size least;                                   // instead of MinimumSize: setting that takes the keyboard
@@ -35,8 +35,8 @@ public class ManagerWindow : Form {
         Text = "SightPilot";
         AutoScaleMode = AutoScaleMode.None;
         StartPosition = FormStartPosition.Manual;
-        Icon = AppIcon.Make(SystemInformation.IconSize.Width, AppIcon.Look.App);
-        Page = new(host, "manager.html", dark ? Color.FromArgb(0x1b, 0x1c, 0x1f) : Color.FromArgb(0xf6, 0xf7, 0xf8));
+        Icon = new(GetType().Assembly.GetManifestResourceStream("app.ico")!, SystemInformation.IconSize);   // it holds the small one as well
+        Page = new(host, "manager.html", Ground);
         Controls.Add(Page);
         resized.Tick += (_, _) => Save();
         held.Tick += (_, _) => {
@@ -126,15 +126,17 @@ public class ManagerWindow : Form {
         Shut?.Invoke();
     }
 
-    /// <param name="stage">The first pages are shown, whose ground goes on into the title bar.</param>
-    public void SetLook(bool dark, bool stage) {
-        (this.dark, this.stage) = (dark, stage);
+    /// <summary>What the page stands on, which goes on into the title bar: --stage in tokens.css.</summary>
+    Color Ground => dark ? Color.FromArgb(0x0b, 0x0b, 0x0e) : Color.FromArgb(0xfb, 0xfb, 0xfd);
+
+    public void SetLook(bool dark) {
+        this.dark = dark;
         if (IsHandleCreated) ColourTitle();
     }
 
     void ColourTitle() {
         DarkTitle(Handle, dark);
-        TitleColour(Handle, !stage ? null : dark ? Color.FromArgb(0x0b, 0x0b, 0x0e) : Color.FromArgb(0xfb, 0xfb, 0xfd));   // --stage
+        TitleColour(Handle, Ground);
     }
 
     /// <summary>Whether it is on screen, or would be if it had not stepped aside.</summary>

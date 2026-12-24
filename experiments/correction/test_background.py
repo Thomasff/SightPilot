@@ -95,6 +95,32 @@ class Background(unittest.TestCase):
         self.assertEqual((ex.done, self.m.layers), (["重启"], ["slow", "slow", "fast"]))
         self.assertNotIn("waiting", [e.get("status") for e in self.s.log])
 
+    def test_a_command_that_fails_again_just_as_it_was(self):
+        def runs(*codes):
+            codes = list(codes)
+
+            async def run(a, words, may_start, stopped, leave=lambda: False):
+                code = codes.pop(0)
+                return True, f"退出码 {code}", dict(code=code)
+            ex = BackEx()
+            ex.run, ex.long_verbs = run, {"run"}
+            return ex
+        cmd, other = json.dumps(dict(do="run", command="a", cwd="C:/")), json.dumps(dict(do="run", command="b", cwd="C:/"))
+        first = slow(json.loads(cmd))
+        self.assertEqual(self.go(runs(1, 1), first, cmd, slow(click("A")), DONE), "done")
+        self.assertEqual(self.m.layers, ["slow", "fast", "slow", "fast"])
+        self.assertIn("同一条命令连着 2 次都失败", self.told(2))
+        # a third time, and the user is asked
+        self.go(runs(1, 1, 1), first, cmd, first, reply(mark=dict(text="这条命令跑不通，怎么办？")), timed=[(1, lambda s: s.stop())])
+        self.assertIn("先停下", self.told(3))
+        # not the same: another command, one that worked, or something done in between
+        self.go(runs(1, 1), first, other, DONE)
+        self.assertEqual(self.m.layers, ["slow", "fast", "fast"])
+        self.go(runs(0, 0), first, cmd, DONE)
+        self.assertEqual(self.m.layers, ["slow", "fast", "fast"])
+        self.go(runs(1, 1), first, json.dumps(click("A")), cmd, DONE)
+        self.assertEqual(self.m.layers, ["slow", "fast", "fast", "fast"])
+
     def test_only_words_for_the_background_keep_the_plan(self):
         ex = BackEx()
         self.go(ex, slow(click("A")), '{"report":"要告诉它"}', '{"agent":{"to":"a1","tell":"端口 8081"}}')
@@ -118,6 +144,20 @@ class Background(unittest.TestCase):
                 timed=[(0.2, lambda s: ex.post(s, "a1 做完了"))])
         self.assertEqual(next(e["act"] for e in self.s.log if e["kind"] == "watching"), dict(do="wait", agent="a1"))
         self.assertIn("a1 做完了", self.told(1))
+
+    def test_the_wait_written_alone_is_no_work_to_hand_over(self):
+        """Its agent names whom to wait for. Told that way it is the shortest reply, so both layers write it."""
+        wait = json.dumps(dict(do="wait", agent="a1"))
+        ex = BackEx()
+        self.go(ex, slow(click("A")), wait, slow(click("B")), DONE, timed=[(0.3, lambda s: ex.post(s, "a1 做完了"))])
+        self.assertEqual(self.m.layers, ["slow", "fast", "slow", "fast"])   # the third because of the message
+        self.assertIn("a1 做完了", self.told(2))
+        ex = BackEx()
+        ex.fail = {"A"}
+        self.go(ex, slow(click("A")), wait, slow(click("B")), DONE, timed=[(0.3, lambda s: ex.post(s, "a1 做完了"))])
+        self.assertEqual((self.m.layers[:3], ex.sent, ex.done), (["slow"]*3, [], ["B"]))
+        self.assertNotIn("未执行", str(self.m.requests[2][-3:]))
+        self.assertIn("a1 做完了", self.told(2))
 
     def test_a_message_goes_along_with_the_next_call(self):
         """A reply being written is not cut off, its action is done, and only then the slow layer sees the message."""
@@ -217,7 +257,7 @@ class Background(unittest.TestCase):
         ex = BackEx()
         self.go(ex, slow(click("重启")), DONE, opening="后台工作 a1 做完了（不是用户的话）", words=["改配置"], touched=0.0)
         first = self.s.trunk[1]["content"]
-        self.assertTrue(first.startswith("后台工作 a1 做完了") and "用户：" not in first)
+        self.assertTrue(first.split("\n", 1)[1].startswith("后台工作 a1 做完了") and "用户：" not in first)   # after the time
         self.assertEqual((self.s.words, ex.done, self.s.said), (["改配置"], ["重启"], []))
 
     def test_leaving_while_it_only_waits(self):

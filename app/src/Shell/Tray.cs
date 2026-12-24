@@ -8,6 +8,8 @@ public sealed class Tray : IDisposable {
     JsonArray demos = [];
     string phase = "idle";
 
+    /// <summary>The user wants the window with everything in it.</summary>
+    public event Action? Clicked;
     /// <summary>The user wants the bar.</summary>
     public event Action? Called;
     /// <summary>The user clicked a notification.</summary>
@@ -22,7 +24,7 @@ public sealed class Tray : IDisposable {
 
     public Tray(Popup menus, Func<bool> dark) {
         icon.MouseClick += (_, e) => {
-            if (e.Button == MouseButtons.Left) Called?.Invoke();
+            if (e.Button == MouseButtons.Left) Clicked?.Invoke();
         };
         icon.MouseUp += (_, e) => {
             if (e.Button != MouseButtons.Right) return;

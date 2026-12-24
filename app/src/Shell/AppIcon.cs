@@ -2,13 +2,12 @@ using System.Drawing.Drawing2D;
 
 namespace SightPilot.Shell;
 
-/// <summary>The app's icon, drawn: a pointer in flight. In the tray it is one colour, with a dot when there is news.</summary>
+/// <summary>The icon in the tray, drawn: a hollow pointer in flight in one colour, with a dot when there is news. That of the
+/// app and its window is app.ico, the same pointer on a dark tile.</summary>
 public static class AppIcon {
-    public enum Look { App, Idle, Working, Needed }
+    public enum Look { Idle, Working, Needed }
 
-    static readonly PointF[] Pointer = [new(0.95f, 0.05f), new(0.63f, 0.95f), new(0.44f, 0.56f), new(0.05f, 0.37f)];
-
-    public static Icon Make(int size, Look look, bool darkTaskbar = true) {
+    public static Icon Make(int size, Look look, bool darkTaskbar) {
         using var picture = Draw(size, look, darkTaskbar);
         IntPtr h = picture.GetHicon();
         using var borrowed = Icon.FromHandle(h);
@@ -33,21 +32,9 @@ public static class AppIcon {
         using var g = Graphics.FromImage(picture);
         g.SmoothingMode = SmoothingMode.AntiAlias;
         g.PixelOffsetMode = PixelOffsetMode.HighQuality;
-        if (look == Look.App) {
-            using var tile = new GraphicsPath();
-            float d = s * 0.44f;
-            tile.AddArc(0, 0, d, d, 180, 90);
-            tile.AddArc(s - d, 0, d, d, 270, 90);
-            tile.AddArc(s - d, s - d, d, d, 0, 90);
-            tile.AddArc(0, s - d, d, d, 90, 90);
-            tile.CloseFigure();
-            using var blue = new LinearGradientBrush(new RectangleF(0, 0, s, s), Color.FromArgb(0x3d, 0x8b, 0xff), Color.FromArgb(0x14, 0x57, 0xc8), 90f);
-            g.FillPath(blue, tile);
-            Point(g, Brushes.White, s * 0.23f, s * 0.54f);
-            return picture;
-        }
-        using var ink = new SolidBrush(darkTaskbar ? Color.White : Color.FromArgb(0x1b, 0x1d, 0x21));
-        Point(g, ink, s * 0.06f, s * 0.86f);
+        using var ink = new SolidBrush(darkTaskbar ? Color.FromArgb(0xf7, 0xf8, 0xfa) : Color.FromArgb(0x18, 0x1d, 0x26));
+        using var pointer = Pointer(s);
+        g.FillPath(ink, pointer);
         if (look == Look.Idle) return picture;
         float dot = s * 0.46f;
         var at = new RectangleF(s - dot, s - dot, dot, dot);
@@ -62,6 +49,24 @@ public static class AppIcon {
         return picture;
     }
 
-    static void Point(Graphics g, Brush brush, float offset, float size) =>
-        g.FillPolygon(brush, Pointer.Select(p => new PointF(offset + p.X * size, offset + p.Y * size)).ToArray());
+    /// <summary>The finished drawing, which has a box of 100 by 100.</summary>
+    static GraphicsPath Pointer(float size) {
+        var path = new GraphicsPath(FillMode.Alternate);
+        path.AddPolygon([new PointF(0, 0), new(100, 11.8f), new(14.1f, 65), new(28, 41.3f)]);
+        // Hollow, with the corner at the notch rounded.
+        path.StartFigure();
+        PointF from = new(41.01638f, 35.905705f), corner = new(32.7f, 39.6f), to = new(28.395761f, 31.582299f);
+        path.AddLines([new PointF(17.4f, 11.1f), new(82, 17.7f), from]);
+        path.AddBezier(from, Toward(from), Toward(to), to);
+        path.CloseFigure();
+        using var place = new Matrix();
+        place.Scale(size / 100, size / 100);
+        place.Translate(8.5f, 23.27f);
+        place.Scale(0.83f, 0.83f);
+        place.RotateAt(7.270218f, new(50, 38));
+        path.Transform(place);
+        return path;
+
+        PointF Toward(PointF p) => new(p.X + (corner.X - p.X) * 2 / 3, p.Y + (corner.Y - p.Y) * 2 / 3);
+    }
 }

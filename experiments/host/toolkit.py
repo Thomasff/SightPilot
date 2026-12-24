@@ -101,8 +101,11 @@ class Commands:
             else:   # the host did the same, but maybe before this one had started
                 await self.let_go()
             info["left"] = not a.get("bg")
-        elif noted:
-            await noted
+        else:
+            if noted:
+                await noted
+            if not run.ended_by:
+                info["code"] = run.code
         return True, self.result(run), info
 
     async def permit(self, command, cwd, words, may_start, stopped):

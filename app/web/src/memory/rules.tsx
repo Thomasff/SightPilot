@@ -1,7 +1,7 @@
 import { signal, useSignal } from "@preact/signals";
 import { ChevronRight, Keyboard, Pencil, Plus, Trash2, X } from "lucide-preact";
 import { useEffect, useRef } from "preact/hooks";
-import { Button, Segments, Switch } from "../ui";
+import { Button, Fold, Segments, Switch } from "../ui";
 import { ChangeRow } from "./changes";
 import { change, changes, data, type Draft, drafts, draftsOn, notice, type PageData, type Rule, type RuleForm, select, setDraft } from "./data";
 import { Empty, onSave, refocus, Row, Section, spaced, Sure } from "./parts";
@@ -57,12 +57,10 @@ export function Rules({ data: d }: { data: PageData }) {
                 <ChevronRight size={14} class="m-chevron" aria-hidden="true" />
                 另有 {others.filter((r) => r.on).length} 条对所有软件生效的规则
               </button>
-              {more.value && (
-                <>
-                  <ul>{others.map((r) => <li key={r.id ?? r.index} class={r.on ? "" : "dim"}>{r.what}{!r.on && "（已关闭）"}</li>)}</ul>
-                  <Button onClick={() => select("prefs")}>到“通用偏好”里修改</Button>
-                </>
-              )}
+              <Fold open={more.value}>
+                <ul>{others.map((r) => <li key={r.id ?? r.index} class={r.on ? "" : "dim"}>{r.what}{!r.on && "（已关闭）"}</li>)}</ul>
+                <Button onClick={() => select("prefs")}>到“通用偏好”里修改</Button>
+              </Fold>
             </div>
           )}
         </>
@@ -89,7 +87,6 @@ function RuleRow({ rule: r, data: d }: { rule: Rule; data: PageData }) {
   return (
     <Row open={open} onToggle={toggle} title={r.what} id={key} dim={!r.on}
       sub={r.on ? undefined : r.then === "ask" ? "已关闭，助手不会先问你" : "已关闭，助手不会拦下"}
-      tags={r.id && <span class="tag">内置</span>}
       side={<Switch on={r.on} label={r.what} onChange={turn} />}>
       <p>{!r.on && "打开后，"}助手要{sayWhen(r)}，{sayThen[r.then]}。{r.also && `${r.also}。`}</p>
       {r.id ? <p class="m-meta">内置规则可以关闭，不能修改或删除。</p>

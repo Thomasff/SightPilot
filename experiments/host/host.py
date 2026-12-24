@@ -30,6 +30,7 @@ from skills import MAIN_HEAD  # noqa: E402
 IDLE_S = 3        # after "done" a correction still reaches the same task
 SPEEDS = 5        # requests the shown speed is taken over
 ARM_S = 0.6      # a question must have been there this long before an answer counts, as ARM_MS in app/web/src/ui/armed.ts
+PROMPT_S = 0.2    # between two looks whether Windows asks for permission
 STAY_S = 5        # our windows stay away this long after a hover, unless the next click comes sooner
 TRACES = 20       # conversations whose trace is kept
 TEXT_CHARS = 30   # of typed text or a name, in the wording of a step
@@ -60,8 +61,8 @@ def short(text):
     return text if len(text) <= TEXT_CHARS else text[:TEXT_CHARS] + "…"
 
 
-def wording(a):
-    """An action as the user reads it."""
+def wording(a, app=""):
+    """An action as the user reads it. app: whose window is watched while waiting."""
     do, at = a.get("do"), short(a.get("target") or a.get("name") or "")
     held = f"按住 {a['with']} " if isinstance(a.get("with"), str) else ""
     at = f"“{at}”" if at else "图上的位置"
@@ -72,9 +73,11 @@ def wording(a):
         return "等命令跑完"
     if do == "wait" and "agent" in a:
         return "等后台做完"
+    if do == "wait" and a.get("until") == "password":
+        return "等你输完密码"
     if do == "wait":
         return f"等 {a.get('s')} 秒" if "until" not in a else {
-            "change": "等画面变化", "ask": f"等：{short(a.get('ask'))}"}.get(a["until"]) or (
+            "change": f"等 {short(app)} " + ("里选定的区域变化" if a.get("box") else "画面变化") if app else "等画面变化", "ask": f"等：{short(a.get('ask'))}"}.get(a["until"]) or (
             f"等“{short('、'.join(map(str, t)) if isinstance(t := a.get('text'), list) else t)}”" + ("消失" if a["until"] == "gone" else "出现"))
     if do == "look" and a.get("screen"):
         return "截整个屏幕"
@@ -91,6 +94,14 @@ def wanted(act, title):
     """What the assistant needs the user to leave to it, by a name they know: the window title mostly ends with the app's."""
     a = act[0] if isinstance(act, list) else act
     return short(a.get("window") or a.get("app") or re.split(r" [-–—] ", title)[-1])
+
+
+STOP = re.compile(r"(?:你|先|快|请|马上|立刻|赶紧)*(?:停(?:止|下来|下|手)?(?:一下)?)+[吧啊呀]?")
+
+
+def says_stop(text):
+    """Whether words only say to stop, and nothing of what, when or whether: 别停 and 停止播放 are for the model."""
+    return bool(STOP.fullmatch(re.sub(r"\W", "", text)))
 
 
 def past_line(item):
@@ -165,7 +176,7 @@ class Trace:
         if self.file is None:
             return
         try:
-            with open(self.file, "a", encoding="utf8", newline="\n") as f:
+            with open(self.file, "a", encoding="utf8", errors="replace", newline="\n") as f:   # it may hold half an emoji
                 f.write(json.dumps({"time": round(1000*time.time()), "task": self.task, **e}, ensure_ascii=False, default=str)+"\n")
                 if e["kind"] == "act":   # whatever happens to the computer while it is done, that it was begun is known
                     f.flush()
@@ -232,7 +243,12 @@ class Ui:
     def skills(self):
         found = self.host.jobs.skills()
         index = found.index(MAIN_HEAD) if found and self.owner else ""   # without a conversation there is no background
-        return "\n\n".join(filter(None, [keys(self.host.setup), index]))
+        return "\n\n".join(filter(None, [keys(self.host.setup), index, found.guide_index() if found else ""]))
+
+    def guides(self, app, title):
+        """What to tell of a window, see skills.Skills.guides. Asked anew each time: the user may have switched one off."""
+        found = self.host.jobs.skills()
+        return found.guides(app, title) if found else {}
 
     def notice(self, text):
         self._later(lambda: self.host.patch(notice=text))
@@ -296,6 +312,7 @@ class Host:
         self.heard_at = None                # the status before that
         self.held_voice = False             # whether all of status["held"] was heard
         self.wanted = ""                    # what the task waits for the user to leave to it
+        self.uncovered_to = None            # the action shown before Windows asked for permission
         self.speeds = deque(maxlen=SPEEDS)
         self.last_id = 0
         self.unread = False                 # the user said something the assistant has not understood yet
@@ -379,6 +396,8 @@ class Host:
                 self.quiet()
                 self.proceed()
                 return answer()
+        if self.stops(text):
+            return self.stop()
         self.mic.forget()
         self.jobs.spoke()
         self.unread = True
@@ -394,6 +413,12 @@ class Host:
             self.held_voice = voice and (self.held_voice or not held)
         else:
             self.session.say(text, voice)
+
+    def stops(self, text):
+        """Whether words are to do what the button for stopping does. Without anything it would stop they are a wish like any
+        other: it may be the music."""
+        crew = self.jobs.here()
+        return says_stop(text) and (self.status["phase"] not in ("idle", "done") or bool(crew and crew.live()))
 
     def proceed(self):
         """The user answered from the box: the task need not wait for them to have left it."""
@@ -703,7 +728,7 @@ class Host:
         run.add_done_callback(self.runs.discard)
 
     async def run(self, text, voice, past, model, before, over, task, at, left, opening="", words=(), accepted=None, tour=False):
-        s = None
+        s = ex = None
         try:
             await before.wait()   # the task before this one may still be ending its last action
             if not self.live(over):
@@ -735,6 +760,7 @@ class Host:
                         past=past, patient=True, opening=opening, words=words,
                         touched=self.desktop.touched() if opening and hasattr(self.desktop, "touched") else None)
             s.accepted, s.reviews = accepted, not tour
+            s.room = (self.setup.get("model") or {}).get("context")
             if left:   # the user wants it, as if they had just asked for it
                 s.shared, s.need_slow, s.said = False, "程序中断过，接着做", [dict(msg=None, text=text) for text, _ in left.said]
             if tools := getattr(ex, "tools", None):
@@ -756,12 +782,14 @@ class Host:
                 self.finish("failed")
         finally:
             over.set()
+            if reader := getattr(ex, "reader", None):   # it waits for what is being read
+                threading.Thread(target=reader.close, daemon=True).start()
 
     def on(self, s, kind, e):
         """Everything the session logs, turned into what the user sees."""
         if s is not self.session:
             return
-        if kind not in ("held", "onset", "misheard"):
+        if kind not in ("held", "onset", "misheard", "covered", "uncovered"):
             self.flush(question=kind == "idle" and e["status"] == "waiting")
         if kind in ("call", "stale", "preempted", "kept", "held", "idle"):
             self.undraft()
@@ -780,7 +808,9 @@ class Host:
             self.look()
             self.patch(action=wording(e["act"]))
         elif kind == "watching":
-            self.patch(action=wording(e["act"]), waiting="agent" in e["act"] or None)
+            title = self.ex.name(self.ex.d.hwnd)
+            app = "" if title.startswith("（") else wanted(e["act"], title)   # a private one, see executor.name()
+            self.patch(action=wording(e["act"], app), waiting="agent" in e["act"] or None)
             self.waited = self.status.get("action")
         elif kind == "noticed":
             self.patch(action="看到变化了，等它停下来" if e["on"] else self.waited)
@@ -791,6 +821,17 @@ class Host:
         elif kind in ("offer", "offered"):
             self.jobs.offer(kind == "offer")
             self.patch(waiting=kind == "offer" or None)
+        elif kind == "covered":
+            self.uncovered_to = self.status.get("action")
+            self.patch(action="等你处理 Windows 的权限确认")
+            if e["act"] and (self.setup.get("notify") or {}).get("needed"):   # the bar cannot be seen now, only heard
+                self.desktop.chime()
+        elif kind == "uncovered":
+            self.patch(action=self.uncovered_to)
+            if e["act"]:
+                text = f"刚才 Windows 的权限确认，可能来自这一步：{wording(e['act'])}"
+                self.patch(notice=text)
+                self.tell(dict(kind="notice", text=text, id=self.next_id("i"), at=self.now()))
         elif kind == "away":
             self.wanted = wanted(e["act"], self.ex.name(self.ex.d.hwnd))
             self.patch(phase="paused", pause=self.why())
@@ -1053,7 +1094,7 @@ class Desktop:
         import office
         import windows
         self.desk, self.hands, self.executor, self.office, self.windows = desk, hands, executor, office, windows
-        self.pool = self.base = self.watching = None
+        self.pool = self.base = self.watching = self.guard = None
         self.apps, self.primed, self.let_go = windows.Apps(), None, 0.0
         self.apps.warm()
 
@@ -1079,7 +1120,7 @@ class Desktop:
         async def judge(messages, think):
             return await model.ask(messages, think, purpose="aim")
         ex = self.executor.LiveEx(self.pool, self.base, target, ui, tools, home, judge, self.apps, mine, private,
-                                  ui.shell(tools) if tools else None, ui.crew() if tools else None, ui.skills())
+                                  ui.shell(tools) if tools else None, ui.crew() if tools else None, ui.skills(), ui.guides)
         if self.primed != (model.url, model.name):
             self.primed = (model.url, model.name)
             asyncio.ensure_future(self.office.prime(judge))
@@ -1099,6 +1140,21 @@ class Desktop:
                 self.free()
         self.watching = self.hands.Hands(asyncio.get_running_loop(), touched, session.stop, None,
                                          lambda point: self.windows.is_mine(point, self.windows_of)).start()
+        self.guard = asyncio.ensure_future(self.prompts(session))
+
+    async def prompts(self, session):
+        """Have the session know of Windows' permission prompts."""
+        while True:
+            session.cover(self.windows.asking_permission())
+            await asyncio.sleep(PROMPT_S)
+
+    @staticmethod
+    def chime():
+        import winsound
+        try:
+            winsound.PlaySound("SystemExclamation", winsound.SND_ALIAS | winsound.SND_ASYNC)
+        except RuntimeError:   # no sound device
+            pass
 
     def touched(self):
         """When the user last used the computer (monotonic), None if the last input was that of the task before."""
@@ -1109,6 +1165,9 @@ class Desktop:
         if self.watching:
             self.watching.close()
             self.watching = None
+        if self.guard:
+            self.guard.cancel()
+            self.guard = None
         self.halt()   # nothing of the ended task may still be typed; the next one lifts this
         self.let_go = time.monotonic()
 
@@ -1139,7 +1198,7 @@ async def main():
 
     def send(m):
         with lock:
-            out.write((json.dumps(m, ensure_ascii=False)+"\n").encode("utf8"))
+            out.write((json.dumps(m, ensure_ascii=False)+"\n").encode("utf8", "replace"))
             out.flush()
     loop, lines = asyncio.get_running_loop(), asyncio.Queue()
 

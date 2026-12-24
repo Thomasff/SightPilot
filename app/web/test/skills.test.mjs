@@ -10,7 +10,7 @@ import { serve } from "./port.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const shipped = join(here, "../../fixtures/skills");
-const OURS = ["docx", "pdf", "pptx", "sightpilot-guide", "xlsx"];
+const OURS = ["documents", "docx", "messages", "pdf", "pptx", "shapes", "sheets", "sightpilot-guide", "webpages", "xlsx"];
 
 /** A data folder, a user's folder and a stand-in for the recycle bin, all of them made up. */
 function places(t, bin = true) {
@@ -83,7 +83,8 @@ describe("skills", { concurrency: true }, () => {
     rmSync(p.own("docx"), { recursive: true });
     c = await core(t, p);
     const all = await c.list();
-    assert.deepEqual(all.map((s) => [s.name, s.changed, s.missing]), [["pdf", true, false], ["pptx", false, false], ["sightpilot-guide", false, false], ["xlsx", true, false], ["docx", false, true]]);
+    assert.deepEqual(all.filter((s) => s.changed || s.missing).map((s) => [s.name, s.changed, s.missing]), [["pdf", true, false], ["xlsx", true, false], ["docx", false, true]]);
+    assert.equal(all.length, OURS.length);
     assert.ok(readFileSync(p.own("pdf", "SKILL.md"), "utf8").endsWith("我加的\n"));
     assert.ok(!existsSync(p.own("docx")));
 

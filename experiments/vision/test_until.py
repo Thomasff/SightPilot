@@ -140,6 +140,21 @@ class Until(unittest.TestCase):
     def test_what_comes_back_is_no_change(self):
         self.assertEqual(self.wait((0.05, self.dot()), (0.1, self.dot(color=(255, 255, 255))), until="change", max=0.4)[2], "timeout")
 
+    def test_a_title_bar_is_not_watched_with_the_window(self):
+        self.d.title_height = lambda: 30
+        title = lambda: self.d.paint("gray", (0, 0, 800, 30))
+        self.assertEqual(self.wait((0.05, title), until="change", max=0.4)[2], "timeout")
+        self.assertFalse(asyncio.run(self.e.drifted()))
+        self.assertEqual(self.wait((0.05, self.dot(100, 28)), until="change")[2], "met")   # from the bar into the window
+        self.e._look()
+        self.assertEqual(self.wait((0.05, self.dot(100, 0, n=20)), until="change", img=len(self.e.pics), box=[0, 0, 400, 30])[2], "met")
+
+    def test_a_title_bar_asks_no_judge(self):
+        self.d.title_height = lambda: 30
+        self.replies("否", "否", "否")
+        self.assertEqual(self.wait((0.05, lambda: self.d.paint("gray", (0, 0, 800, 30))), until="ask", ask="好了吗", max=0.5)[2], "timeout")
+        self.assertEqual(len(self.asked), 1)
+
     def test_half_a_drag_is_not_done(self):
         def hold(v):
             self.held = v
@@ -209,6 +224,21 @@ class Until(unittest.TestCase):
     def test_the_user_cuts_it(self):
         self.assertEqual(self.wait(until="change", stop=0.1)[2], "stopped")
         self.assertLess(self.took, 0.25)
+
+    # ---------- password ----------
+    def test_a_password_is_done_once_the_focus_leaves_it(self):
+        at = {"in": True}
+        self.d.in_password = lambda: at["in"]
+        go = lambda v: lambda: at.update({"in": v})
+        _, note, end = self.wait((0.05, self.dot()), (0.2, go(False)), until="password")   # what else changes does not count
+        self.assertEqual(end, "met")
+        self.assertGreater(self.took, 0.19)
+        self.assertIn("已经离开密码框", note)
+        at["in"] = True
+        _, _, end = self.wait((0.05, go(None)), (0.2, go(True)), until="password", max=0.4)   # to a password manager and back
+        self.assertEqual(end, "timeout")
+        at["in"] = False
+        self.assertEqual(self.wait(until="password")[2], "already")
 
     # ---------- text ----------
     def test_text_comes_and_goes(self):

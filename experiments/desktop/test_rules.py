@@ -46,10 +46,10 @@ class Base(unittest.TestCase):
     def saved(self):
         return json.loads((self.home/O.RULE_FILE).read_text("utf8"))
 
-    def make(self, home=True, tools=False):
+    def make(self, home=True, tools=False, guides=None):
         tools = types.SimpleNamespace(shown_roots=[self.home], shown_protected=[]) if tools else None
         return O.DeskEx(None, types.SimpleNamespace(hwnd=1), None, tools, self.home if home else None, vision=False,
-                        confirm=self.confirm)
+                        confirm=self.confirm, guides=guides)
 
     def add(self, e, what="不许打印", names=("打印",)):
         return e._rule(dict(do="rule", what=what, names=list(names)))
@@ -229,6 +229,25 @@ class Memory(Base):
         self.assertIn("- 空单元格(Excel)必读.md：点空单元格\n- 空单元格(Excel)必读-自记.md（补充上一个文件）：新经验",
                       O.app_memory(self.home, "excel"))
 
+    def test_guides_come_with_the_window_and_only_once(self):
+        def guides(app, title):   # one process may have windows of several kinds, and one kind several apps
+            kind = {"excel": "sheets", "et": "sheets", "wps": "shapes" if ".ppt" in title else "sheets"}.get(app)
+            return {kind: f"{kind} 的做法", f"{kind}/{app}": f"{app} 的特点"} if kind else {}
+        e = self.make(tools=True, guides=guides)
+        self.assertTrue(e.actions_doc.split("软件：excel。它的记忆：")[1].endswith("\n\nsheets 的做法\n\nexcel 的特点"))
+        def switch(title, app):
+            self.window = title, app
+            return e.recall(e.d)
+        self.assertEqual(switch("a.xlsx - Excel", "excel"), "")
+        self.assertTrue(switch("a.xls - WPS Office", "wps").endswith("\n\nwps 的特点"))
+        self.assertEqual(switch("b.ppt - WPS Office", "wps"), "shapes 的做法\n\nwps 的特点")
+        self.assertEqual(switch("b.ppt - WPS Office", "wps"), "")
+        self.assertNotIn("做法", switch("c.txt", "notepad"))
+        self.assertNotIn("shapes 的做法", e.review_doc)   # what is reviewed are the notes on the apps
+
+    def test_no_guides_without_the_tools_they_need(self):
+        self.assertNotIn("做法", self.make(guides=lambda app, title: {"sheets": "做法"}).actions_doc)
+
     def test_notes_are_filed_by_process_name_and_listed_one_by_one(self):
         e = self.make(tools=True)
         self.assertEqual(self.review(e, "apps/PowerPoint/经验.md", "# 移动形状：填坐标\n- 细节\n（模型自记，2026-12-30 画图时）"),
@@ -253,14 +272,14 @@ class Reading(unittest.TestCase):
     """A window is walked with elements of our own in place of its real ones."""
     def element(self, name, rect, kids=(), offscreen=False, focus=False):
         P = O.desk.P
-        have = {P["name"]: name, P["ctype"]: 50007, P["offscreen"]: offscreen, P["focus"]: focus}
+        have = {P["name"]: name, P["ctype"]: 50007, P["offscreen"]: offscreen, P["focus"]: focus, P["password"]: False}
         return types.SimpleNamespace(
             GetCachedPropertyValue=have.get, CachedBoundingRectangle=types.SimpleNamespace(**dict(zip(("left", "top", "right", "bottom"), rect))),
             GetCachedChildren=lambda: types.SimpleNamespace(Length=len(kids), GetElement=lambda i: kids[i]))
 
     def test_what_is_offscreen_shows_only_in_an_open_list(self):
         d = O.desk.Desk.__new__(O.desk.Desk)
-        d.nodes, d.seen, d.there, d.focus, d.me = [], set(), False, set(), ""
+        d.nodes, d.seen, d.there, d.focus, d.me, d.hwnd, d.secrets = [], set(), False, set(), "", 1, set()
         item, away = self.element("宋体", (10, 20, 90, 40), offscreen=True), self.element("楷体", (10, 220, 90, 240), offscreen=True)
         opened = self.element("字体", (0, 0, 100, 200), (item, away), focus=True)
         shut = self.element("字号", (100, 0, 200, 200), (self.element("五号", (110, 20, 190, 40), offscreen=True),))

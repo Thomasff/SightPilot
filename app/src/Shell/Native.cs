@@ -130,8 +130,8 @@ public static class Native {
 
     public static void DarkTitle(IntPtr h, bool on) => Attribute(h, 20, on ? 1 : 0);
 
-    /// <summary>The colour of the title bar, null for the system's own. Only since Windows 11.</summary>
-    public static void TitleColour(IntPtr h, Color? c) => Attribute(h, 35, c is { } own ? ColorTranslator.ToWin32(own) : -1);
+    /// <summary>The colour of the title bar. Only since Windows 11.</summary>
+    public static void TitleColour(IntPtr h, Color c) => Attribute(h, 35, ColorTranslator.ToWin32(c));
 
     /// <summary>Whether the system rounds the corners of windows: since Windows 11.</summary>
     public static readonly bool Rounds = OperatingSystem.IsWindowsVersionAtLeast(10, 0, 22000);

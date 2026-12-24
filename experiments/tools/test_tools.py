@@ -335,6 +335,18 @@ assert t.read(p) == "1| 中文"; t.edit(p, "中文", "汉字"); assert "汉字" 
         with mock.patch.object(tools, "SEARCH_S", -1):
             self.assertIn("没找完", self.t.search(str(self.root), "zz"))
 
+    def test_search_tells_of_documents_it_cannot_read(self):
+        """Else “not found” reads as if they had been looked into."""
+        for name in ("合同.docx", "报价.XLSX", "~$合同.docx", "图.bin"):
+            self.f(name, b"PK\0\1")
+        self.f("旧表.xls", "违约金 5%\n".encode())   # text in truth, as some programs export it: that is searched
+        said = "（有 2 个 Word、Excel、PPT 或 PDF 文件没有找，search 看不到里面的内容）"
+        self.assertEqual(self.t.search(str(self.root), "没有的字"), "（没有找到）\n" + said)
+        for regex in (False, True):
+            got = self.t.search(str(self.root), "违约金", regex).split("\n")
+            self.assertEqual((got[1:], len(got)), (["1| 违约金 5%", said], 3))
+        self.assertNotIn("PDF", self.t.search(str(self.root/"旧表.xls"), "违约金"))
+
     def test_a_regex_that_takes_forever(self):
         self.f("a.txt", b"a"*40 + b"!\n")
         self.f("b.txt", "中文 abc\n".encode("gbk"))

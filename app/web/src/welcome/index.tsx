@@ -2,7 +2,8 @@ import { HardDrive, MonitorOff, MonitorUp } from "lucide-preact";
 import type { ComponentChildren } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { request, settings } from "../link";
-import { KeyInput, sendKey } from "../settings/key";
+import { GetKey, KeyInput, sendKey } from "../settings/key";
+import { deepSeek, isOf, mainInUse, type Tested, verdict } from "../settings/services";
 import { Button } from "../ui";
 import { press } from "../ui/keys";
 import { Ball } from "./Ball";
@@ -30,6 +31,9 @@ function Welcome() {
   const [typed, setTyped] = useState(false);   // whether there is anything in the box, never what
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState("");
+  const saved = mainInUse(model);
+  const [service, setService] = useState(saved && !isOf(deepSeek, saved) ? { name: saved.name, url: saved.url } : null);   // null: the recommended one
+  const [warned, setWarned] = useState(false);   // it works, but not well, and the user knows
   useEffect(() => {
     if (at === "key") box.current!.focus();
   }, [at]);
@@ -41,8 +45,15 @@ function Welcome() {
     setProblem("");
     try {
       if (test) {
-        if (box.current?.value) await sendKey(box.current, model.key);
-        await request("settings.test", { quick: false });
+        if (box.current?.value) await sendKey(box.current, model.key, service ?? deepSeek);
+        else if (service && saved && (service.name !== saved.name || service.url !== saved.url)) await request("settings.key", { id: saved.id, ...service });
+        if (!warned) {
+          const { bad, text } = verdict(await request<Tested>("settings.test", { quick: false }));
+          if (bad) {
+            setWarned(true);
+            throw new Error(text);
+          }
+        }
       }
       await request("settings.set", { patch: { welcomed: true, tour: test ? "try" : "off" } });
     } catch (e) {
@@ -70,7 +81,7 @@ function Welcome() {
         <h1>屏幕和你说的话会发到云端</h1>
         <ul>
           <Point icon={<MonitorUp size={26} />} title="做任务时会发送">
-            屏幕截图、窗口里的文字和你说的话会发给云端模型（DeepSeek），用来判断该怎么操作。不想发送的内容，请先关掉或最小化。
+            屏幕截图、窗口里的文字和你说的话会发给你选的云端模型，用来判断该怎么操作。不想发送的内容，请先关掉或最小化。
           </Point>
           <Point icon={<MonitorOff size={26} />} title="没有任务时不截图">后台没有工作、也没有打开“一直听”时，什么都不发送。</Point>
           <Point icon={<HardDrive size={26} />} title="记录只存在这台电脑上">截图不保存，对话文字可以随时删除。</Point>
@@ -86,14 +97,28 @@ function Welcome() {
     <>
       <div class="words" key="key">
         <h1>填写模型密钥</h1>
-        <p class="sub">用你自己的 DeepSeek API 密钥，费用由 DeepSeek 向你收取。<br />密钥加密后只存在这台电脑上。</p>
-        <div class="key" onInput={() => setTyped(!!box.current!.value.trim())}>
+        <p class="sub">{service ? "要兼容 OpenAI 格式，还要能看图。没有测过的可能点不准。" : "推荐用 DeepSeek，看图和操作电脑都用它测过。费用由它向你收取。"}<br />密钥加密后只存在这台电脑上。</p>
+        <div class="key" onInput={() => (setTyped(!!box.current!.value.trim()), setWarned(false), setProblem(""))}>
+          {service && (
+            <>
+              <input class="field" aria-label="接口地址" placeholder="接口地址，https://…/v1" value={service.url} spellcheck={false}
+                onInput={(e) => setService({ ...service, url: e.currentTarget.value })} />
+              <input class="field" aria-label="模型名称" placeholder="模型名称" value={service.name} spellcheck={false}
+                onInput={(e) => setService({ ...service, name: e.currentTarget.value })} />
+            </>
+          )}
           <KeyInput box={box} onEnter={() => ready && void finish(true)} />
           <p role="status" class={problem ? "bad" : ""}>
             {problem || (busy ? "正在测试密钥…" : ready ? "" : `没有密钥不能开始任务。以后也可以在设置里填，填好后${press(hotkey)} 叫我。`)}
           </p>
+          <div class="ways">
+            {!service && <GetKey of={deepSeek} say={(text) => setProblem(text ?? "")} />}
+            <Button look="quiet" disabled={busy} onClick={() => (setService(service ? null : { name: "", url: "" }), setProblem(""), setWarned(false))}>
+              {service ? "改用推荐的 DeepSeek" : "用其他模型"}
+            </Button>
+          </div>
         </div>
-        <Button look="primary" class="next" disabled={busy || !ready} onClick={() => void finish(true)}>{problem ? "重试" : "开始使用"}</Button>
+        <Button look="primary" class="next" disabled={busy || !ready} onClick={() => void finish(true)}>{warned ? "仍然使用" : problem ? "重试" : "开始使用"}</Button>
       </div>
       <Skip key="skip" disabled={busy} onClick={() => void finish(false)} />
     </>

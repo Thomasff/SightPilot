@@ -138,6 +138,10 @@ class Crew:
 
     def take(self):
         out, self.waiting = self.waiting, []
+        for m in out:   # told once: what followed is done by the time that worker is called for something else
+            if m.then and m.state == m.worker.state == "done":
+                m.worker.then = None
+                m.worker.save()
         return out
 
     @property

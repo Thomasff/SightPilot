@@ -1,8 +1,8 @@
 import { signal } from "@preact/signals";
 import { useState } from "preact/hooks";
 import { request, settings, updates } from "../link";
-import { Button, Markdown } from "../ui";
-import { Group, Row, Toggle } from "./parts";
+import { Button, Markdown, Marble } from "../ui";
+import { Aside, Group, Row, Toggle } from "./parts";
 import { notice, save } from "./save";
 
 const AUTHOR = "https://github.com/Thomasff";
@@ -40,8 +40,13 @@ export function AboutSection() {
   const filled = (names: [string, string]) => `?${names[0]}=${encodeURIComponent(subject)}&${names[1]}=${encodeURIComponent(start)}`;
   return (
     <>
+      <header class="me">
+        <Marble size={84} />
+        <h2>SightPilot</h2>
+        <p class="faint">版本 {version}</p>
+      </header>
       <Group>
-        <Row title={`SightPilot ${version}`} about={
+        <Row title="更新" about={
           <span role="status">
             {busy ? "正在检查…" : problem ? <span class="bad">{problem}</span>
               : checkedAt === null ? "还没有检查过更新" : `${latest ? "有新版本" : "已是最新版本"} · ${day(checkedAt)}检查过`}
@@ -69,12 +74,13 @@ export function AboutSection() {
           <Copy text={MAIL} label="复制邮箱" />
           <Button onClick={() => void open(`mailto:${MAIL}${filled(["subject", "body"])}`)}>写邮件</Button>
         </Row>
-        <Row title="版本信息" about={<span class="path">SightPilot {version} · {system}</span>}>
-          <Copy text={start} label="复制反馈开头" />
-        </Row>
       </Group>
-      <p class="aside">点“写邮件”或“去反馈”时，软件和系统的版本已经写好，发送前可以改。用网页邮箱的话，复制邮箱和反馈开头，再贴过去。</p>
-      <p class="aside">SightPilot 的窗口拍不进截图。界面上的问题请用文字说明，或者用手机拍一张。</p>
+      <Aside more={
+        <>
+          <p>点“写邮件”或“去反馈”时，软件和系统的版本（{system}）已经写好，发送前可以改。用网页邮箱的话，复制邮箱和反馈开头，再贴过去。</p>
+          <Copy text={start} label="复制反馈开头" />
+        </>
+      }>SightPilot 的窗口拍不进截图，界面上的问题请用文字说明，或者用手机拍一张。</Aside>
 
       <Group title="作者">
         <div class="row">

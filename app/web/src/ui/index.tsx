@@ -1,6 +1,7 @@
 import { effect, signal } from "@preact/signals";
 import MarkdownIt from "markdown-it";
 import type { ComponentChildren, JSX } from "preact";
+import { useLayoutEffect, useRef, useState } from "preact/hooks";
 import { settings } from "../link";
 import { fileLinks } from "./files";
 import "./hint";
@@ -61,6 +62,37 @@ export function Segments<T extends string>(p: {
 
 export function Dot({ phase }: { phase: Phase }) {
   return <span class={`dot ${phase}`} aria-hidden="true" />;
+}
+
+/** Unfolds what it holds, and folds it away again; what is open from the start just stands there. `onStep` goes with
+ * every frame of it, to keep it in view. */
+export function Fold({ open, onStep, children }: { open: boolean; onStep?: () => void; children: ComponentChildren }) {
+  const box = useRef<HTMLDivElement>(null);
+  const [there, setThere] = useState(open);
+  const still = useRef(open);
+  const held = useRef(children);   // still shown while it folds away
+  if (open) held.current = children;
+  useLayoutEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    if (open) setThere(true);
+    else still.current = false;
+    let frame = 0;
+    const step = () => {
+      if (open) onStep?.();
+      if (el.getAnimations().length > 0) frame = requestAnimationFrame(step);
+      else if (!open) setThere(false);
+    };
+    step();
+    return () => cancelAnimationFrame(frame);
+  }, [open]);
+  if (!open && !there) return null;
+  return <div ref={box} class={`unfolds${open ? "" : " away"}${still.current ? " still" : ""}`} inert={!open}>{held.current}</div>;
+}
+
+/** The ball of light of the first pages, where a page has nothing else to show. */
+export function Marble({ size }: { size: number }) {
+  return <div class="marble" style={{ "--size": `${size}px` }} aria-hidden="true"><i /></div>;
 }
 
 // Raw HTML stays text and only links to files work: what is shown may come from a model or a file.

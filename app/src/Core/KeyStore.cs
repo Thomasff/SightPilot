@@ -10,9 +10,10 @@ namespace SightPilot.Core;
 /// the user's, and one of them is in use. A key is encrypted by Windows for the current user, then base64, in a file
 /// called after its id: model.key, model-2.key, quick.key. Pages only learn whether there is one, and no message here
 /// may quote it.
-///   "settings.key" { id?, label?, key }                changes the one with this id, or adds one and uses it
+///   "settings.key" { id?, label?, name?, url?, context?, key }   changes the one with this id, or adds one and uses it.
+///                                                      What is left out stays, or is as in Models for a new one.
 ///   "settings.quick" { id?, label?, name, url, key }   the same for the quick model, which does small jobs such as titles.
-///                                                      Without a url it is at the main one's address.
+///                                                      Without a url and a key it is where the main one is.
 ///   "settings.use" { quick, id }                       uses another one. With null the main model does the small jobs.
 ///   "settings.forget" { quick, id }                    deletes one. After the main one in use comes the next, after the
 ///                                                      quick one none: words must not go to another service unasked.
@@ -32,8 +33,12 @@ public partial class KeyStore : IService {
         foreach (var id in Directory.GetFiles(home, "model*.key").Select(f => Path.GetFileNameWithoutExtension(f)).Where(f => IsId(f, Main)).Order())
             if (Find(Keys(false), id) is null && Load(id) is not null)
                 Keys(false).Add(new JsonObject { ["id"] = id, ["label"] = Free(Keys(false), "默认") });
+        foreach (var k in Keys(false).Where(k => k!["name"] is null))
+            (k!["name"], k["url"], k["context"]) = (Models.MainName, Models.Url, null);
         if (model["quick"] is JsonObject old && old["id"] is null)
             Keys(true).Add(new JsonObject { ["id"] = Quick, ["label"] = "默认", ["name"] = (string?)old["name"], ["url"] = (string?)old["url"] });
+        // Its key was for the only address there was then.
+        foreach (var k in Keys(true).Where(k => (string?)k!["url"] == "" && Load((string)k["id"]!) is not null)) k!["url"] = Models.Url;
         string? main = (string?)model["key"], quick = model["quick"] is { } q ? (string?)q["id"] ?? Quick : null;
         Settle(model, Find(Keys(false), main) is null ? First() : main, quick);
     }
@@ -63,27 +68,36 @@ public partial class KeyStore : IService {
     }
 
     void Put(bool quick, string id, JsonObject message) {
-        string label = Text(message, "label").Trim(), key = Checked(Text(message, "key")), name = "", url = "";
+        string label = Text(message, "label").Trim(), key = Checked(Text(message, "key"));
         if (label.Length > 40) throw new UserError("名字太长了，最多 40 个字");
-        if (quick) {
-            (name, url) = (Text(message, "name").Trim(), Text(message, "url").Trim().TrimEnd('/'));
-            if (name.Length == 0) throw new UserError("还没有填模型名称");
-            if (!SettingsStore.IsAddress(url)) throw new UserError("接口地址不对。要以 https:// 开头，只有本机的地址可以用 http://");
-        } else if (key.Length == 0 && id.Length == 0) throw new UserError("还没有填密钥");
-
         var all = Keys(quick).DeepClone().AsArray();
+        string Field(string field, string usual) =>
+            quick || message.ContainsKey(field) ? Text(message, field).Trim() : (string?)Find(all, id)?[field] ?? usual;
+        string name = Field("name", Models.MainName), url = Field("url", Models.Url).TrimEnd('/');
+        if (name.Length == 0) throw new UserError("还没有填模型名称");
+        if (!quick && url.Length == 0) throw new UserError("还没有填接口地址");
+        if (!SettingsStore.IsAddress(url)) throw new UserError("接口地址不对。要以 https:// 开头，只有本机的地址可以用 http://");
+        if (!SettingsStore.IsContext(message["context"])) throw new UserError("上下文长度不对。要填整数，至少 64000，不清楚就留空");
+        if (!quick && key.Length == 0) {
+            if (id.Length == 0) throw new UserError("还没有填密钥");
+            if ((string?)Find(all, id)!["url"] != url) throw new UserError("换了接口地址，密钥要重新填");
+        }
+        // A key goes to one address only, also after the main model moved to another.
+        if (quick && url.Length == 0 && key.Length > 0) url = MainUrl;
+
         var others = new JsonArray([.. all.Where(k => (string?)k!["id"] != id).Select(k => k!.DeepClone())]);
         if (label.Length > 0 && Has(others, label)) throw new UserError($"已经有一个叫“{label}”的了，换个名字");
         var entry = Find(all, id);
         bool moved = entry is null || quick && (string?)entry["url"] != url;
-        if (label.Length == 0) label = (string?)entry?["label"] ?? Free(others, quick ? name : "默认");
+        if (label.Length == 0) label = (string?)entry?["label"] ?? Free(others, quick || url != Models.Url ? name[..Math.Min(name.Length, 40)] : "默认");
         if (entry is null) {
             string kind = quick ? Quick : Main;
             id = Enumerable.Range(1, int.MaxValue).Select(n => n == 1 ? kind : $"{kind}-{n}").First(i => Find(all, i) is null);
             all.Add(entry = new JsonObject { ["id"] = id });
         }
         entry["label"] = label;
-        if (quick) (entry["name"], entry["url"]) = (name, url);
+        (entry["name"], entry["url"]) = (name, url);
+        if (!quick && (message.ContainsKey("context") || !entry.ContainsKey("context"))) entry["context"] = message["context"]?.DeepClone();
         if (key.Length > 0) Files.Write(PathOf(id), Convert.ToBase64String(ProtectedData.Protect(Encoding.UTF8.GetBytes(key), null, DataProtectionScope.CurrentUser)));
         else if (moved) File.Delete(PathOf(id));
         Save(quick, all, Find(Keys(quick), id) is null ? id : InUse(quick));
@@ -138,6 +152,11 @@ public partial class KeyStore : IService {
         if (key.Any(c => c is <= ' ' or > '~')) throw new UserError("密钥里不会有空格、换行或中文，请重新复制一次");
         return key;
     }
+
+    /// <summary>The main model in use as it is in the settings.</summary>
+    public JsonObject? InUse() => Find(Keys(false), InUse(false));
+
+    public string MainUrl => (string?)InUse()?["url"] ?? Models.Url;
 
     /// <summary>The key of the main model in use, or null if there is none this user can decrypt.</summary>
     public string? Read() => InUse(false) is { } id ? Load(id) : null;

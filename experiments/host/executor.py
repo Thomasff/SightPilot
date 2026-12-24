@@ -21,10 +21,11 @@ LIVE_DOC = """
 窗口：界面第一行是现在操作的窗口，界面、截图和点击都对着它。
 {"do":"windows"} 列出用户现在打开的窗口（标题和软件）
 {"do":"use","window":"标题或软件名里的文字","nth":2} 切换到另一个打开的窗口。nth 可选，有几个都符合时填清单里的第几个
-{"do":"open","app":"计算器"} 打开软件，窗口出来后自动切换过去；已经开着的会直接切换过去，所以要用哪个软件时直接 open，不用先看清单。确实要另开一个时加 "new":true。app 写完整网址（https:// 开头）就用默认浏览器打开这个网页，比先开浏览器再输网址快
+{"do":"open","app":"计算器"} 打开软件，窗口出来后自动切换过去；已经开着的会直接切换过去，所以要用哪个软件时直接 open，不用先看清单。确实要另开一个时加 "new":true。app 写完整网址（https:// 开头）就用默认浏览器打开这个网页，比先开浏览器再输网址快。写 ms-settings: 开头的地址，就直接打开 Windows 设置里的那一页，如 ms-settings:display；地址记不准就写 ms-settings: ，打开后再点
 用户说的文件、内容或软件不在当前窗口的界面里时，多半在别的窗口：先用 windows 看一眼，不要在当前窗口里翻找。
 动作之后前面弹出了新窗口（包括别的软件的，如截图选区、登录框），会自动切换过去并附图，结果里会写明；和任务无关就用 use 切回去。
 这三个都要单独用，不放进动作列表：换了窗口，先看到它的界面再做下一步。
+Windows 的权限确认弹窗（问是否允许应用对设备进行更改）你看不到也点不了，只能用户自己选。预计某一步会弹时（安装或卸载软件、增减系统功能、以管理员身份运行等），先用 mark 告诉用户马上会弹、是哪一步引起的，请用户核对后自己选，wait 3 秒让用户看到，再做那一步。弹窗期间任务会自动暂停。用户选了“否”就不要再试，用 mark 问怎么办。
 {"do":"unmark"} 清掉你用 mark 画在屏幕上的圈和字，用户说批注、标注挡着或要清掉时用
 用 mark 告诉用户时，text 里提到的文件或文件夹，只要知道完整路径，都写成 [文件名](E:/目录/文件名.docx)，用户点名字就能打开，不要把路径直接写出来；路径照实写全，用 / 分隔，不要猜"""
 NONE = "（现在没有可以操作的窗口。用 windows 看有哪些，或用 open 打开软件）"
@@ -54,16 +55,24 @@ IN_THE_WAY = "目标被助手自己的窗口挡住，现在移不开，未执行
 FOLLOW_S = 5      # a window that comes to the front this soon after an action of ours is taken to come from it
 WAY_S = 2         # the shell gets this long to take our windows away
 POLL_S = 0.05
+SEND_LONG = 150
+SEND_ALSO = "同意，不再问"   # the third button about a message. It can be said aloud, so no "TA" in it
+
+
+def plainly(text):
+    """Text that someone wrote, for where Markdown is shown: as it is, none of it taken for that."""
+    text = re.sub(r"([!-/:-@\[-`{-~])", r"\\\1", text)
+    return re.sub(r"(?m)^[ \t]+", lambda m: "\u3000"*((len(m[0])+1)//2), text)
 
 
 class LiveEx(Commands, O.DeskEx):
     """ui: what the interface offers, see host.Ui: allow(kind, title, about, detail) -> bool asks the user and waits, on
     a worker thread; notice(text); mark(rect, text, many); way(points) -> Future of whether our windows are off the points,
     back(way, stay) once done with it; hold_marks(on): our own action is under way. mine: the process ids of the assistant itself.
-    crew: the jobs of this conversation in the background, see crew.Crew. skills: their index, for the prompt."""
+    crew: the jobs of this conversation in the background, see crew.Crew. skills: their index, for the prompt. guides: see office.DeskEx."""
     free_verbs, where_doc = FREE_VERBS, WHERE_DOC
 
-    def __init__(self, pool, base, hwnd, ui, tools=None, home=None, judge=None, apps=None, mine=(), private=(), shell=None, crew=None, skills=""):
+    def __init__(self, pool, base, hwnd, ui, tools=None, home=None, judge=None, apps=None, mine=(), private=(), shell=None, crew=None, skills="", guides=None):
         self.shell, self.crew = shell, crew
         if shell:
             self.run_doc, self.long_verbs = RUN_DOC, {"run"}
@@ -71,7 +80,7 @@ class LiveEx(Commands, O.DeskEx):
         self.windows, self.labels, self.above = {}, {}, {}   # by handle
         self.since = None   # (when, the main windows then) of the latest input of ours, see follow()
         self.late = ""   # what is to be told of a window that took the place of one that closed
-        super().__init__(pool, self.window(hwnd), self, tools, home, judge=judge)
+        super().__init__(pool, self.window(hwnd), self, tools, home, judge=judge, guides=guides)
         self.private = private
         self.actions_doc += LIVE_DOC + (AGENT_DOC if crew else "") + ("\n\n" + skills if skills else "")
         self.tell()
@@ -102,13 +111,26 @@ class LiveEx(Commands, O.DeskEx):
 
     # ---------- the interface ----------
 
-    def ask(self, what):
-        if what.startswith("记住（") and "）：" in what:
+    def ask(self, what, m=None):
+        if m is not None:
+            ok = self.ui_.allow("action", what + "？", self.name(self.d.hwnd), *self.message_card(what, m))
+        elif what.startswith("记住（") and "）：" in what:
             ok = self.ui_.allow(*self.memory_card(what))
         else:
             ok = self.ui_.allow("rule" if what.startswith("删除规则") else "action", what + "？", self.name(self.d.hwnd))
         self.asks.append(dict(what=what, ok=ok))
         return None if ok else f"已拦截：用户没有同意{what}"
+
+    @staticmethod
+    def message_card(what, m):
+        """What is shown of a message before it goes out, see office.DeskEx.put()."""
+        if not m:
+            return "没看清会发给谁、发什么。先看一眼窗口，再决定。",
+        text = plainly(m["text"]) or ("" if m["files"] else "没看清内容，先看一眼窗口。")
+        more = ["**附件**：" + "、".join(plainly(x) for x in m["files"])] if m["files"] else []
+        if m["cut"] or len(m["text"]) > SEND_LONG:   # of what is scrolled out of the box the picture may show no sign
+            more.append("内容较长，这里可能不全，全文看窗口。")
+        return "\n\n".join([*([text] if text else []), *more, "---", f"选“{SEND_ALSO}”，这次任务里再{plainly(what)}就不问了。"]), SEND_ALSO
 
     @staticmethod
     def memory_card(what):
@@ -160,7 +182,15 @@ class LiveEx(Commands, O.DeskEx):
     def _screen(self, detail):
         """The whole screen the window is on, taken before the user is asked: a menu closes once they click the answer."""
         rect = W.screen_of(self.d.hwnd)
-        img = W.screenshot(rect)
+        fields = W.password_fields(self.base, rect, self.mine)
+        for _ in range(3):
+            img, before = W.screenshot(rect), fields
+            fields = W.password_fields(self.base, rect, self.mine)
+            if fields == before:
+                break
+        else:
+            return False, "截图失败：画面里有密码框，而且一直在动，等它停下来再截"
+        desk.cover(img, fields, rect)
         if refusal := self.ask("截整个屏幕（会拍到别的窗口）"):
             return False, refusal
         n, (w, h) = self._keep(img, rect, detail)
@@ -286,6 +316,8 @@ class LiveEx(Commands, O.DeskEx):
     def _open(self, name, new=False):
         if re.match(r"https?://\S+$", name.strip(), re.I):
             return self._started(name.strip(), lambda: W.browse(name.strip()), W.default_browser())
+        if re.match(r"ms-settings:[\w\-:?=]*$", name.strip(), re.I):   # a page of Windows' own settings
+            return self._started(name.strip(), lambda: W.browse(name.strip()), "systemsettings")
         hits = self.apps.find(name)
         if not hits:
             near = self.apps.near(name)
@@ -307,7 +339,7 @@ class LiveEx(Commands, O.DeskEx):
         return self._started(app, lambda: self.apps.start(ident))
 
     def _started(self, app, start, page=""):
-        """Start an app, or the default browser (page: its process name) on a page, and go on with its window."""
+        """Start an app, or what shows a page (page: the process name of the browser or the settings), and go on with its window."""
         desk.check_halt()
         before, was = set(W.main_windows(self.mine)), W.front_window(self.mine)
         start()
@@ -341,6 +373,7 @@ class LiveEx(Commands, O.DeskEx):
         """The agent field of a slow reply: (ok, note, the id of the job it went to)."""
         texts = {k: a[k].strip() for k in ("title", "task", "to", "tell", "then") if isinstance(a, dict) and isinstance(a.get(k), str) and a[k].strip()}
         files = a.get("files") or [] if isinstance(a, dict) else None
+        then = a["then"].strip() if isinstance(a, dict) and isinstance(a.get("then"), str) else None   # "": nothing any more
         if not self.crew or not isinstance(files, list) or not all(isinstance(f, str) for f in files):
             return False, "agent 格式不对，没有送到", None
         try:
@@ -348,7 +381,7 @@ class LiveEx(Commands, O.DeskEx):
                 self.crew.stop(texts["to"])
                 return True, f"已叫停子 Agent {texts['to']}，它的上下文留着，以后还能接着做", texts["to"]
             if "to" in texts and "tell" in texts:
-                self.crew.tell(texts["to"], texts["tell"], latest, then=texts.get("then"))
+                self.crew.tell(texts["to"], texts["tell"], latest, then=then)
                 return True, f"已告诉子 Agent {texts['to']}", texts["to"]
             if "task" in texts and "to" not in texts:
                 w = self.crew.dispatch(texts["task"], files, texts.get("then"), words, texts.get("title", ""))

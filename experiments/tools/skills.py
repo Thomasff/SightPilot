@@ -17,6 +17,9 @@ MAIN_HEAD = """可用的 skill，是做某类事的说明。要做的事对得�
 只有讲怎么操作界面的，和说明里写了自己读的，才自己用 read 读了照做。说明不能放宽读写范围和命令审查。"""
 
 
+GUIDE_HEAD = """操作引导，讲某一类软件怎么操作。这类软件的窗口出现时会自动附上，不用读。浏览器里打开的属于哪一类（如网页版的表格、邮箱），动手前先用 read 读那一份："""
+
+
 class Skills:
     def __init__(self, folder, shared=None, off=()):
         """folder: SightPilot's own, shared: those used by other assistants too. off: names the user switched off."""
@@ -50,15 +53,36 @@ class Skills:
                 if name.lower() in out or not os.path.isfile(file) or os.path.normcase(os.path.realpath(file)) != os.path.normcase(file):
                     continue
                 try:
-                    about = description(_split(_text(file))[0])
+                    head = _split(_text(file))[0]
                 except OSError:
                     continue
-                out[name.lower()] = dict(name=name, description=about, folder=folder, file=file, shared=shared, on=name.lower() not in self.off)
+                out[name.lower()] = dict(name=name, description=description(head), folder=folder, file=file, shared=shared, on=name.lower() not in self.off,
+                                         apps=[] if shared else apps(head))   # what others put there is not told unasked
         return list(out.values())
 
     def index(self, head=HEAD):
-        rows = [f"- {s['name']}：{_cut(s['description'], ABOUT_CHARS)} {s['file']}" for s in self.all() if s["on"]]
+        return self._rows(head, False)
+
+    def guide_index(self):
+        """The guides to operating a kind of app, for the one who sees the windows."""
+        return self._rows(GUIDE_HEAD, True)
+
+    def _rows(self, head, guides):
+        rows = [f"- {s['name']}：{_cut(s['description'], ABOUT_CHARS)} {s['file']}" for s in self.all() if s["on"] and bool(s["apps"]) == guides]
         return "\n".join([head, *rows]) if rows else ""
+
+    def guides(self, app, title=""):
+        """What to tell of a window, by the process it is of: the guides to its kind of app, and what they have in a file
+        <process>.md for this one alone. {what it is: text}, so that each is told once."""
+        out, app = {}, app.lower()
+        for s in self.all():
+            if s["on"] and any(a == app and word in title.lower() for a, _, word in (x.partition(":") for x in s["apps"])):
+                try:
+                    out[s["name"]] = f"【操作引导 {s['name']}】\n{_split(_text(s['file']))[1].strip()}"
+                    out[f"{s['name']}/{app}"] = f"【{app} 特有的】\n{_text(os.path.join(s['folder'], app + '.md')).strip()}"
+                except OSError:   # most apps have nothing of their own
+                    pass
+        return out
 
     def folders(self):
         return [s["folder"] for s in self.all() if s["on"]]
@@ -87,6 +111,13 @@ def _split(text):
     """(what stands between the two lines of ---, the rest)."""
     m = re.match(r"---[ \t]*\n(.*?\n)?---[ \t]*(?:\n|$)", text, re.S)
     return (m[1] or "", text[m.end():]) if m else ("", text)
+
+
+def apps(head):
+    """The processes a guide is for, from "apps" under metadata: "excel wps:.xls" is any window of excel, and those of wps
+    with .xls in their title."""
+    m = re.search(r"^metadata:[ \t]*\n(?:[ \t]+.*\n)*?[ \t]+apps:[ \t]*(.*)", head, re.M)
+    return m[1].lower().split() if m else []
 
 
 def description(head):

@@ -83,6 +83,13 @@ function Bar() {
     <div ref={root} class={`bar ${opens}`} data-workspace={conversation.value?.workspace}
       style={{ zoom: scale, left: `${left}px`, width: `${width}px`, "--width": `${width}px`, "--row": held.value === null ? `${width}px` : "0px", maxHeight: `${maxHeight / scale}px`, "--bar-alpha": bar.opacity }}
       onPointerEnter={enter} onPointerLeave={leave}
+      onTransitionRun={(e) => {
+        const grown = e.target as Element;
+        if (e.propertyName === "height" && !grown.matches(".away")) moving.value = Math.ceil(root.current!.getBoundingClientRect().height + grown.scrollHeight * scale);
+      }}
+      onTransitionEnd={(e) => {
+        if (e.propertyName === "height") moving.value = 0;
+      }}
       onMouseDown={(e) => {
         // Pressing a button or the bar itself leaves the focus, and with it a pause, where it is.
         const on = e.target as Element;

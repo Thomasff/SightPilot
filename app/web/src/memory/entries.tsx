@@ -10,7 +10,6 @@ import { Empty, onSave, refocus, Row, Section, Sure } from "./parts";
 type EntryDraft = Extract<Draft, { kind: "entry" }>;
 
 const opened = signal<ReadonlySet<string>>(new Set());
-const FROM = { preinstalled: "预装", self: "自记", user: "你写的" };
 // The model is told this much of each at first: the first line of an entry, the whole of the preferences.
 const LINE_CHARS = 60;
 const PREFS_CHARS = 1500;
@@ -94,7 +93,6 @@ function EntryRow({ page, entry: e, group }: { page: string; entry: Entry; group
         {e.fresh && <span class="tag new">新</span>}
         {e.changed === "outdated" && <span class="tag warn">有新版</span>}
         {e.changed === "edited" && <span class="tag">已改过</span>}
-        <span class="tag">{FROM[e.from]}</span>
       </>
     }>
       {body.trim() && <Markdown text={body} />}

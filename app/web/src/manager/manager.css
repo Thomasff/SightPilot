@@ -1,16 +1,39 @@
-.manager { height: 100%; display: flex; flex-direction: column; }
-.tabs { flex: none; display: flex; gap: var(--gap-1); padding: 0 var(--gap-3); border-bottom: 1px solid var(--line); }
+/* Loaded last, after the styles of the pages. */
+.manager { position: relative; isolation: isolate; height: 100%; background: var(--bg); }
+/* The light keeps still and leaves the text a plain ground. It ends before the title bar, which has a single colour. */
+.manager::before {
+  content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none; mask-image: linear-gradient(transparent, #000 140px);
+  background:
+    radial-gradient(52% 56% at 0% 14%, color-mix(in srgb, var(--orb-sky) var(--sky), transparent), transparent 72%),
+    radial-gradient(40% 50% at 24% 6%, color-mix(in srgb, var(--orb-violet) var(--sky-violet), transparent), transparent 72%),
+    radial-gradient(38% 60% at 0% 82%, color-mix(in srgb, var(--orb-green) var(--sky-green), transparent), transparent 74%),
+    radial-gradient(34% 34% at 60% 4%, color-mix(in srgb, var(--orb-rose) var(--sky-rose), transparent), transparent 74%);
+}
+.manager > main { height: 100%; }
+
+/* What floats over a page. */
+.glass { background: var(--glass); box-shadow: var(--glass-edge); backdrop-filter: var(--blur); }
+
+.tabs { position: absolute; z-index: 2; top: 10px; left: 50%; translate: -50%; display: flex; padding: var(--gap-1); border-radius: var(--round-full); }
 .tabs button {
-  display: flex; align-items: center; gap: 6px; height: 42px; padding: 0 var(--gap-3);
-  border: 0; border-bottom: 2px solid transparent; margin-bottom: -1px;
-  background: none; color: var(--ink-2); cursor: default;
+  display: flex; align-items: center; gap: 6px; height: 30px; padding: 0 var(--gap-4);
+  border: 0; border-radius: var(--round-full); background: none; color: var(--ink-2); white-space: nowrap; cursor: default;
+  transition: background var(--calm), color var(--calm);
 }
 .tabs button:hover { color: var(--ink); }
-.tabs button:focus-visible { outline-offset: -3px; }
-.tabs button[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--accent); }
+.tabs button[aria-selected="true"] { background: var(--picked); box-shadow: var(--picked-edge); color: var(--ink); }
 .tabs .count {
   min-width: 18px; padding: 0 5px; border-radius: 9px;
   background: var(--warn-soft); color: var(--warn-ink); font-size: var(--text-xs); line-height: 18px; text-align: center;
 }
 .tabs .new { width: 7px; height: 7px; border-radius: 50%; background: var(--accent); }
-.manager > main { flex: 1; min-height: 0; }
+
+/* Pages pass under the tabs, and fade beside them. */
+.settings > .scroll, .memory .m-scroll { mask-image: linear-gradient(transparent, rgb(0 0 0 / 0.2) 34px, #000 var(--top)); scrollbar-gutter: stable; scroll-padding: var(--top) 0 var(--gap-4); }
+:is(.settings > .scroll, .memory .m-scroll)::-webkit-scrollbar-track { margin-top: var(--top); }
+
+.settings .body, .memory .m-page, .history .log { animation: enter var(--calm) ease-out; }
+@keyframes enter { from { opacity: 0; transform: translateY(6px); } }
+
+.manager .tag { padding: 0 var(--gap-2); border-radius: var(--round-full); }
+.manager .entry .said { background: var(--surface); box-shadow: var(--card); }

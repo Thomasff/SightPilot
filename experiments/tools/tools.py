@@ -275,10 +275,10 @@ class Tools:
         if regex:
             files = list(files)
             late = time.monotonic() > until
-            out, found, left, more, short = _apart(files, text, self.read_chars, end)
+            out, found, left, shut, more, short = _apart(files, text, self.read_chars, end)
             late = late or short
         else:
-            out, found, left, more, late = _hits(files, re.compile(re.escape(text), re.I), False, self.read_chars, end)
+            out, found, left, shut, more, late = _hits(files, re.compile(re.escape(text), re.I), False, self.read_chars, end)
         if more:
             out.append(f"…（还有，只显示前 {found} 处，把范围或文字写具体些）")
         elif late:
@@ -287,6 +287,8 @@ class Tools:
             out.insert(0, "（没有找到）")
         if left:
             out.append(f"（{left} 个文件太大或只在云端，没有找）")
+        if shut:
+            out.append(f"（有 {shut} 个 Word、Excel、PPT 或 PDF 文件没有找，search 看不到里面的内容）")
         return "\n".join(out)
 
     def _entries(self, d, once=()):
@@ -685,8 +687,9 @@ def _replace(text, ends, old, new):
 
 
 def _hits(files, want, regex, room, end):
-    """(rows for the model, lines found, files left out, whether there is more, whether time ran out)."""
-    out, size, found, left = [], 0, 0, 0
+    """(rows for the model, lines found, files left out, documents that are no text, whether there is more, whether time
+    ran out)."""
+    out, size, found, left, shut = [], 0, 0, 0, 0
     for f in files:
         if time.monotonic() > end:
             break
@@ -699,6 +702,8 @@ def _hits(files, want, regex, room, end):
                 continue
             body = _load(f)[0]
         except (OSError, ValueError):   # in use, or not text
+            name = os.path.basename(f).lower()
+            shut += name.endswith(DOCUMENTS) and not name.startswith("~$")   # that is Office's note of who has it open
             continue
         if not regex and not want.search(body):
             continue
@@ -710,10 +715,10 @@ def _hits(files, want, regex, room, end):
             rows = ([] if named else [f]) + [f"{i}| {_clip(line, hit.start())}"]
             size += sum(len(r) + 1 for r in rows)
             if found == SEARCH_MAX or size > room and out:
-                return out, found, left, True, False
+                return out, found, left, shut, True, False
             out += rows
             found, named = found + 1, True
-    return out, found, left, False, time.monotonic() > end
+    return out, found, left, shut, False, time.monotonic() > end
 
 
 def _apart(files, text, room, end):

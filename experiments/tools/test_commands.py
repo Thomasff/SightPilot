@@ -115,6 +115,15 @@ class CommandsTest(unittest.TestCase):
         self.assertEqual(look(f"Remove-Item '{script}'").danger, "delete")
         self.assertEqual(C.look(self.parse, "python scripts\\x.py", home+r"\skills\pdf", lambda p: False, own=[home]).danger, "own")
 
+    def test_commands_within_commands(self):
+        for n in (1, 2, 3):   # each is looked at once
+            got = self.look("powershell "*n+"Get-Date")
+            self.assertEqual((got.danger, got.reads, len(got.commands)), (None, True, n+1))
+            self.assertEqual(self.look("powershell "*n+"del a.txt").danger, "delete")
+        for x in ("Get-Date", "del a.txt"):   # too deep to see what it does
+            got = self.look("powershell "*12+x)
+            self.assertEqual((got.danger, got.reads, len(got.commands)), ("opaque", False, 4))
+
     def test_broken(self):
         for x in BROKEN:
             with self.subTest(x):

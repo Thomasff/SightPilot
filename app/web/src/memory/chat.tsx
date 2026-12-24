@@ -3,7 +3,7 @@ import { ArrowUp, PanelRightClose, Square, SquarePen } from "lucide-preact";
 import { useEffect, useRef } from "preact/hooks";
 import { Log } from "../history";
 import { request } from "../link";
-import { Button } from "../ui";
+import { Button, Marble } from "../ui";
 import { changes, chatOn, chatOpen, notice, type PageId } from "./data";
 import { refocus, Sure } from "./parts";
 
@@ -55,6 +55,7 @@ export function Chat({ at }: { at: PageId }) {
       {sure.value === at && <Sure text={`开始新对话会放弃这个对话里没保存的 ${made} 处改动。`} yes="放弃并开始" no="取消" onYes={startOver} onNo={() => (sure.value = null)} />}
       {items.length > 0 ? <Log key={at} items={items} follow doing={busy && items.at(-1)!.kind !== "reply" ? "思考中…" : undefined} /> : (
         <div class="m-hello">
+          <Marble size={44} />
           <p>可以问某个做法是从哪来的，商量该怎么定，或直接让它改。改动会先标在左边，你保存后才生效。</p>
           {(IDEAS[at] ?? APP_IDEAS).map((i) => <button type="button" key={i} onClick={() => say(i)}>{i}</button>)}
         </div>
@@ -66,13 +67,16 @@ export function Chat({ at }: { at: PageId }) {
         </div>
       )}
       <form onSubmit={(e) => (e.preventDefault(), say(text))}>
-        <textarea class="field" rows={1} value={text} aria-label="对助手说" placeholder={items.length > 0 ? "继续说…" : "问一问，或说说想怎么改…"}
-          onInput={(e) => write(at, e.currentTarget.value)}
-          onKeyDown={(e) => {
-            if (e.key !== "Enter" || e.shiftKey || e.isComposing) return;
-            e.preventDefault();
-            say(text);
-          }} />
+        <div class={busy ? "m-say busy" : "m-say"}>
+          <i /><i />
+          <textarea class="field" rows={1} value={text} aria-label="对助手说" placeholder={items.length > 0 ? "继续说…" : "问一问，或说说想怎么改…"}
+            onInput={(e) => write(at, e.currentTarget.value)}
+            onKeyDown={(e) => {
+              if (e.key !== "Enter" || e.shiftKey || e.isComposing) return;
+              e.preventDefault();
+              say(text);
+            }} />
+        </div>
         {busy ? <Button icon={<Square size={13} />} label="停下" onClick={() => void request("memory.stop", { page: at })} />
           : <Button type="submit" look="primary" icon={<ArrowUp size={16} />} label="发送" disabled={!text.trim()} />}
       </form>

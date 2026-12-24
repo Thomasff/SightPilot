@@ -1,0 +1,15 @@
+- 单位是磅，1 厘米 = 28.35 磅。页面大小看 `$p.PageSetup.SlideWidth`、`SlideHeight`，不要假定。
+- 颜色的数值按蓝、绿、红排，和网页色号正好反过来：深蓝 #1F3864 写成 0x64381F。照抄成 0x1F3864 会变成棕色。
+- 新画的图形先 `$图形.Fill.Solid()` 再设颜色，不然会和主题自带的渐变混在一起。
+- 位置、大小赋值时都写明类型：`$图形.Left=[single]$x`。不写的话，循环里先后遇到整数和小数，会报“指定的转换无效”。
+- 文字在 `$图形.TextFrame.TextRange` 里，标题也是 `$s.Shapes.Title.TextFrame.TextRange`。少写 TextFrame 不报错，只会读出空的。
+- `AddShape(类型,左,上,宽,高)`：1 矩形，5 圆角矩形，9 椭圆，33 右箭头。
+- 连线要接在图形上，以后挪图形线会跟着走，位置也不用算：`$c=$s.Shapes.AddConnector(1,0,0,9,9)`（1 直线，2 折线），`$c.ConnectorFormat.BeginConnect($a,4); $c.ConnectorFormat.EndConnect($b,2); $c.Line.EndArrowheadStyle=2`。矩形的连接点：1 上，2 左，3 下，4 右。往回走的线用折线，两头都接 3，就从下面绕。
+- 新建页照已有页的版式：`$p.Slides.AddSlide($p.Slides.Count+1,$p.Slides.Item(2).CustomLayout)`。
+- 标题框用 `$s.Shapes.Title`，正文框用 `$s.Shapes.Placeholders.Item(2)`。不要按英文名找，中文版叫“标题 1”。
+- 分段用 `('第一段','第二段') -join "`r"`，单引号里的 `r 不起作用。
+- 换字体要设两处：`Font.Name` 管西文，`Font.NameFarEast` 管中文，只设前一个中文不变。
+- 单独给一页设背景，先 `$s.FollowMasterBackground=0`。
+- 文字溢出：`$图形.TextFrame.TextRange.BoundHeight` 比图形的 Height 大。文本框会随文字变高，填完字再读一次高度。
+- 改动的前面和后面各写一句 `$pp.StartNewUndoEntry()`，这条命令做的，用户按一次 ctrl+z 就能全部撤回。做完告诉他，分了几条命令就要按几次。
+- 做完用 `$pp.ActiveWindow.View.GotoSlide(页码)` 翻到改过的页。

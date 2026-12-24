@@ -1,5 +1,6 @@
+import { Ellipsis } from "lucide-preact";
 import type { ComponentChildren } from "preact";
-import { useLayoutEffect, useRef } from "preact/hooks";
+import { useLayoutEffect, useRef, useState } from "preact/hooks";
 import { Button } from "../ui";
 
 export interface Choice {
@@ -43,7 +44,7 @@ export function Menu({ label, at, choices, onClose }: { label: string; at: { x: 
     else pick(choice!);
   };
   return (
-    <div ref={box} popover="auto" role="menu" class="menu" aria-label={label} tabIndex={-1} onKeyDown={press}
+    <div ref={box} popover="auto" role="menu" class="menu glass" aria-label={label} tabIndex={-1} onKeyDown={press}
       onContextMenu={(e) => e.preventDefault()} onToggle={(e) => e.newState === "closed" && onClose()}>
       {choices.map((c) => (
         <button key={c.name} type="button" role="menuitem" class={c.danger ? "danger" : undefined} tabIndex={-1} aria-disabled={c.not !== undefined} onClick={() => pick(c)}>
@@ -51,6 +52,25 @@ export function Menu({ label, at, choices, onClose }: { label: string; at: { x: 
         </button>
       ))}
     </div>
+  );
+}
+
+/** A button that opens the less used choices for what it stands beside. */
+export function More({ label, choices }: { label: string; choices: Choice[] }) {
+  const [at, setAt] = useState<{ x: number; y: number }>();
+  const wasOpen = useRef(false);
+  return (
+    <>
+      {/* A press here while the menu is open has already closed it. */}
+      <Button look="quiet" icon={<Ellipsis size={16} />} label="更多" aria-label={label} aria-haspopup="menu" aria-expanded={!!at}
+        onPointerDown={() => (wasOpen.current = !!at)}
+        onClick={(e: MouseEvent) => {
+          const r = (e.currentTarget as Element).getBoundingClientRect();
+          if (!wasOpen.current) setAt({ x: r.left, y: r.bottom + 2 });
+          wasOpen.current = false;
+        }} />
+      {at && <Menu label={label} at={at} choices={choices} onClose={() => setAt(undefined)} />}
+    </>
   );
 }
 

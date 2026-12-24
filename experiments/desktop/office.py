@@ -8,7 +8,7 @@ Raw output goes to .lab/runs/office-*/.
 """
 import argparse
 import asyncio
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import ThreadPoolExecutor, wait
 from datetime import datetime
 import json
 import os
@@ -43,7 +43,7 @@ ACTIONS_DOC = """{"do":"click","target":"名称","in":"所在区域","nth":2} �
 {"do":"type","text":"..."} 在当前焦点处输入文字；选中单元格后输入会替换原内容，"\\n" 表示回车
 {"do":"key","keys":"down","times":3} 按键或快捷键，如 enter、esc、delete、ctrl+a、ctrl+z；times 可选，连按几次（最多 20）
 有焦点的文本控件按行显示，“3| ”是行号，▌是光标，【】是已选中的文字；行号、▌、【】都不是文字内容。名称必须逐字取自界面。能直接填数值的就填数值，不要拖动，也不要用方向键一格格挪。nth 从上到下数同名项：写了 in 就只数这个区域里的，没写就数整个界面的。
-发送、删除、关闭、关机、运行、安装，以及在终端里回车执行命令，执行前会弹窗请用户确认；任务用不到就不要做。
+发送、删除、关闭、关机、运行、安装，以及在终端里回车执行命令，执行前会弹窗请用户确认；聊天和邮件软件里按回车发出去也会弹窗，写明发给谁和全文。任务用不到就不要做。
 {"do":"rule","what":"不许发送消息","names":["发送"],"keys":["enter"],"app":"微信","then":"block"} 用户说今后不许做或要先问的事时，记成规则，由执行器照办。names 是控件名里的词，keys 是快捷键，至少写一个；按键的含义要你列全，例如聊天软件里回车也会发送。app 可选，只对标题含它的窗口生效。then 为 "block"（拦下，默认）或 "ask"（弹窗问用户）
 {"do":"rule","drop":2} 删掉第 2 条规则，会弹窗请用户确认"""
 VERBS = {"click": ("target",), "double": ("target",), "select": ("target", "text"), "type": ("text",), "key": ("keys",)}
@@ -77,6 +77,7 @@ RUN_DOC = """{"do":"run","command":"PowerShell 语句","cwd":"工作目录"} 执
 REVIEW_DOC = r"""【复盘】任务已结束，不再操作界面。回顾这次任务，找出以后用得上、但还没记下的东西，只输出一个 JSON 对象：
 {"items":[{"kind":"经验|偏好|流程|软件","path":"相对 M 的文件路径","text":"要写的内容","why":"从这次的哪件事得出"}]}，没有就 {"items":[]}。
 - 经验：操作某个软件时试错才找到的做法。只记换一个新会话从头来还会再犯、能给下次操作带来有用信息的，比如某功能藏在哪个菜单、某步之前要先做什么。一次就顺利做成的、只和这次数据有关的不记。经验直接写入，不问用户，path 在 apps\<软件名>\ 下。
+- 这两样不记，哪怕是试错才知道的：被安全限制、规则或用户拦下的事，以及换个写法或走别的路绕过去的办法；这台电脑装没装某个软件、某个命令能不能用，这些以后会变，由此才用的替代办法也不记。
 - 偏好、流程、软件（某个软件的偏好、规则说明、称呼、联系人）：用户没说要记、但从这次看得出以后用得上的，比如用户改口纠正了同一类做法。这些写成提案，等用户确认；path 是确认后要放的位置。
 - 用户已让你记住并且已经写好的，不要重复。拿不准值不值得记的，不记。
 - 一条只讲一件事，几件事分成几条。text 的首行是标题，30 字以内，点明讲什么、何时用；做法和细节从第二行起写，不要挤进标题。例如 "text":"筛选后粘贴：隐藏的行也会被改\n- 先按 alt+; 只选可见单元格，再粘贴。\n- 拿不准就先清除筛选，做完再恢复。"
@@ -107,7 +108,8 @@ UNTIL_DOC = """
 {"do":"wait","until":"change","max":600} 等画面变了并停住，等用户或对方走一步用它就够。和你上次看到的画面比，所以你看完之后马上发生的变化也算。进度条、计时这类中途一直在变的不要用它，每变一下都会叫醒你，用下面两种
 {"do":"wait","until":"text","text":"安装完成","max":600} 等这段文字出现；"until":"gone" 是等它消失。只写你有把握的短字词。结局不止一种时 text 写成列表，出现任一个就叫你，如等安装写 ["完成","失败","错误"]，别只等成功那一种
 {"do":"wait","until":"ask","ask":"轮到黑方走了吗","max":600} 画面变了就另请一个模型看之前和现在两张图回答，“是”才叫你。它不知道任务，问题要单看图就能答是或否。每问一次都花用量，前两种能判断就不用它
-都可以加 "img":2,"box":[x1,y1,x2,y2] 只盯图 2 上的这块区域，避开时钟、广告、动画；要把可能变的地方都框进去，不写就盯整个窗口。"still":3 是停住多少秒才算变完（默认 0.5，ask 是 1），中途会停顿的动画写长些。max 是最多等的秒数（默认 300，最多 1800）
+{"do":"wait","until":"password"} 等用户输完密码。密码都由用户自己输，你不输、不问，用户说过的也不在 mark 里写出来：先点到密码框，用 mark 请用户输，同一次的 act 写它。焦点离开密码框就叫你，接着做后面的
+前三种可以加 "img":2,"box":[x1,y1,x2,y2] 只盯图 2 上的这块区域，避开时钟、广告、动画；要把可能变的地方都框进去，不写就盯整个窗口。"still":3 是停住多少秒才算变完（默认 0.5，ask 是 1），中途会停顿的动画写长些。max 是最多等的秒数（默认 300，最多 1800）
 - 要单独用，不放进动作列表：先做完你的动作，看到结果再等。对方可能已经回应了，先看结果里的画面。
 - 等的时候用户可以随便用电脑，不算接管。用户没说要等、也没有要等的事，就不要等。
 - 等到以后由慢层接着做；计划照旧时可以只写下一个动作。
@@ -156,6 +158,21 @@ AIM_DRAG_ASK = """下面图 1 是一个软件窗口，图 2 是它的一部分�
 AIM_DRAG_NAME = "准备做的拖动是：“{name}”。"
 
 
+# Before a message goes out the user is told whom it goes to and what it says. The task's model cannot be asked for that:
+# in the wrong chat it would still name the one it meant. So another one reads it off the window, without the task. On
+# drawn chats at the high level 52 of 54 names were read to the letter, at mid 44: look-alikes such as 陈浩 and 陈洁.
+SEND_ASK = """下面是一个软件窗口的截图，接下来准备在这个窗口里做一步操作。判断做了这一步，会不会把内容发给别人，比如发出聊天消息、评论或邮件。在搜索框里按回车、打开一个会话、在邮件正文里换行，都没有发出去。输入框空着，也发不出去。
+会发出去的，照图写清楚发给谁、发什么：
+- to 是收到的人或群。聊天看聊天区最上面的名字，逐字照抄，不看左边的会话列表；邮件和转发把每个收件人都写上。
+- text 是这一步要发出的文字，从输入框里逐字抄全，原来就在里面的也算，不要抄已经发出的消息。邮件先写主题。超过 500 字只抄开头，并把 cut 写成 true；输入框里没显示全的，cut 也写 true。
+- files 是一起发出的文件、图片的名称。
+看不清的写 null，不要猜。
+只输出一个 JSON：{"sends":true 或 false,"to":["名字"],"text":"文字","files":["名称"],"cut":true 或 false}"""
+SEND_STEP = "{before}准备做的操作是：{step}。"
+SEND_READ_S = 15   # it takes less than a second as a rule
+DRAWN_S = 0.2      # until text just typed can be seen
+
+
 async def prime(model):
     """Send the judge's fixed words once as text: requests with pictures are read from the cache but do not write their
     text to it (measured on DeepSeek), so without this no judge call ever hits."""
@@ -202,6 +219,13 @@ DEFAULT_RULES = [
     # A key means this only in one app: in Excel Ctrl+- deletes cells or rows, elsewhere it zooms out.
     dict(id="excel-delete", what="删除", keys=["ctrl+minus"], app="excel"),
 ]
+# Enter or one of these may send what is written, to someone else, in chat and mail: known by the process, in a browser by
+# a word of the page's title. Whether it does, and to whom, is read off the window, see DeskEx.message().
+SEND_KEYS = {"enter", "ctrl+enter", "alt+s"}
+CHATS = {"weixin", "wechat", "qq", "wxwork", "dingtalk", "feishu", "whatsapp.root", "whatsapp", "telegram", "discord", "slack",
+         "ms-teams", "outlook", "olk", "foxmail"}
+BROWSERS = {"msedge", "chrome", "firefox", "brave", "opera", "vivaldi", "qqbrowser", "360se", "360chromex"}
+CHAT_PAGES = re.compile(r"whatsapp|telegram|discord|slack|teams|messenger|outlook|gmail|\bmail\b|微信|飞书|钉钉|邮箱|邮件", re.I)
 DELETE_KEYS = {"delete", "backspace", "shift+delete"}   # spelled as desk.canon gives them
 # UIA ListItem, TreeItem. Cells and text are not items: there Delete clears content, which undo brings back.
 ITEM_TYPES = {50007, 50024}
@@ -525,10 +549,11 @@ class DeskEx:
     run_doc, where_doc = RUN_DOC, WHERE_DOC
 
     def __init__(self, pool, d, overlay=None, tools=None, home=None, vision=True, others=(), confirm=None,
-                 judge=None):
+                 judge=None, guides=None):
         """others: Desks of further windows the task may switch to with use; d is the one it starts in.
         confirm(what) -> bool stands for the product's popup: yes allows that one action. None refuses all.
-        The user's rules are kept under home if given, else only for this executor's life."""
+        The user's rules are kept under home if given, else only for this executor's life.
+        guides(app, title) -> {what it is: text} on how to work in such a window, see skills.Skills.guides."""
         self.pool, self.d, self.overlay = pool, d, overlay
         self.confirm, self.asks = confirm, []   # asks: what the user was asked and the answer, for the trial record
         self.desks = [d, *others]
@@ -548,6 +573,7 @@ class DeskEx:
         # Memory told so far, by app, in the order told. Compaction keeps it where it was told (it folds only views and
         # pictures); a model summary, if ever needed, rebuilds from these.
         self.recalled = {}
+        self.guides, self.guided = guides, {}   # the guides told so far, kept in the same way
         self.remembered = []    # what the review wrote, for the trial record
         # Every picture sent gets a number; coordinates name the picture they were read off, so a newer picture
         # never silently changes what they mean (the model kept using a zoom's coordinates after a new picture).
@@ -559,6 +585,8 @@ class DeskEx:
         self.aimed = []         # (name, x, y, frame, pixels there) of points the judge passed: not judged twice
         self.batch = False      # inside a list of steps (see begin)
         self.ready = {}         # id(step) -> dict(c, shot, task, first): steps being judged ahead of their turn
+        self.typed = ""         # what the last action typed, if it did
+        self.agreed = set()     # (app, to whom) of messages the user need not be asked about again
         self.asking = set()     # judge calls under way; those of steps cut off are left to end, for their token count
         self.known = set()      # windows there when the list began
         self.images = []        # data URIs waiting to go to the model with the next action result
@@ -596,7 +624,8 @@ class DeskEx:
             self.actions_doc += f"\n{self.rules_bad()}。先把这件事告诉用户"
 
     async def on(self, fn, *args):
-        return await asyncio.get_running_loop().run_in_executor(self.pool, fn, *args)
+        self.loop = asyncio.get_running_loop()
+        return await self.loop.run_in_executor(self.pool, fn, *args)
 
     def _view(self):
         self.nodes = self.d.read()
@@ -668,6 +697,8 @@ class DeskEx:
         submits = "\n" in a["text"] if a["do"] == "type" else combo == "enter"
         where = ["运行"] if submits and self.in_shell() else []   # Enter in a shell runs the command
         if a["do"] == "type":
+            if submits and not where and self.judge and self.in_chat():
+                return self.type_lines(a["text"])
             doing = ("在终端里运行" if where else "输入") + f"“{a['text'][:30]}”"
             if refusal := self.gate(doing, where, ["enter"] if submits else []):
                 return False, refusal
@@ -683,6 +714,27 @@ class DeskEx:
         for _ in range(a.get("times") or 1):
             self.d.keys(combo)
         return True, "已按键"
+
+    def type_lines(self, text):
+        """Type into a chat or a mail, where the first line end may send what stands there by then."""
+        about = self.gate(f"输入“{text[:30]}”", keys=["enter"], dry=True)
+        if isinstance(about, str):
+            return False, about
+        if about is None:
+            self.d.type(text)
+            return True, "已输入"
+        first, _, rest = text.partition("\n")
+        self.d.type(first)
+        self.typed = first
+        time.sleep(DRAWN_S)
+        img = self.snap(True)[0]
+        m = self.message("按 enter", img)
+        if rest and (not m or m["sends"]):
+            return False, "没有输完：第一行已经在输入框里，这里再按回车就会发出去。先清掉它，多行的内容放进剪贴板粘贴"
+        if refusal := self.put("按 enter（发送）", "按 enter", about[3], (img, m)):
+            return False, refusal + "。文字已经在输入框里"
+        self.d.type("\n" + rest)
+        return True, "已输入"
 
     # ---------- rules ----------
 
@@ -715,10 +767,15 @@ class DeskEx:
 
     def gate(self, doing, names=(), keys=(), node=None, dry=False):
         """None to go ahead, else the refusal note. The user's own rules come before the defaults.
-        dry: do not ask the user yet; where a rule would, return ("ask", what) instead."""
-        ask = (lambda what: ("ask", what)) if dry else self.ask
+        dry: do not ask the user yet; where a rule would, return ("ask", *what put() is to be given) instead."""
         self.fresh()
         keys = {desk.canon(k) for k in keys}
+        named = any(re.search(DEFAULT_RULES[0]["names"], x, re.I) for x in names if x)
+        sends = named or bool(keys & SEND_KEYS) and self.in_chat()
+
+        def ask(what, sure=True):
+            about = what, doing if sends else "", sure
+            return ("ask", *about) if dry else self.put(*about)
         for r in self.rules:
             if r.get("off") is True or not self.concerns(r):
                 continue
@@ -730,17 +787,83 @@ class DeskEx:
         for r in DEFAULT_RULES:
             if r["id"] in self.off or not self.concerns(r):
                 continue
+            if r["id"] == "send":
+                if sends:
+                    return ask(f"{doing}（{r['what']}）", named)
+                continue
             if (((r.get("names") and any(re.search(r["names"], x, re.I) for x in names if x))
                     or keys & set(r.get("keys", ())))
                     and not (r.get("dialogs") is False and node is not None and self.in_popup(node))):
                 return ask(f"{doing}（{r['what']}）")
         return None
 
-    def ask(self, what):
-        """Product: a popup that says what is about to happen; yes allows this one action."""
-        ok = bool(self.confirm and self.confirm(what))
-        self.asks.append(dict(what=what, ok=ok))
+    def ask(self, what, m=None):
+        """Product: a popup that says what is about to happen; yes allows this one action, "also" the next messages to
+        the same one as well. m: the message it would send, see message(); {} where that could not be read."""
+        ok = self.confirm and self.confirm(what) or False
+        self.asks.append(dict(what=what, ok=ok, **(dict(message=m) if m is not None else {})))
         return None if ok else f"已拦截：用户没有同意{what}"
+
+    def in_chat(self):
+        """Whether the window is for writing to others."""
+        exe = desk.exe_of(self.d.hwnd)
+        return exe in CHATS or exe in BROWSERS and bool(CHAT_PAGES.search(title(self.d.hwnd)))
+
+    def put(self, what, step="", sure=True, read=None):
+        """Ask the user about what: None to go ahead, else the refusal note. step: the action in words where it may send
+        something; then they are asked about that message. sure: ask also about a step that turns out to send nothing.
+        read: (picture, message) where it was read already."""
+        if not step:
+            return self.ask(what)
+        if not self.judge:
+            return self.ask(what, {})
+        img, m = read or (img := self.snap(True)[0], self.message(step, img))
+        if not m:
+            return self.ask(what, {})
+        if not m["sends"]:
+            return self.ask(what) if sure else None
+        to = "、".join(m["to"])
+        whom = desk.exe_of(self.d.hwnd), to
+        if whom in self.agreed:
+            return None
+        if refusal := self.ask(f"发给“{to}”", m):
+            return refusal
+        # They may look around before they decide, and leave another chat open.
+        now = self.snap(True)[0]
+        same = pixels.mask(pixels.gray(img), pixels.gray(now))
+        if same is None or pixels.count(same) > pixels.STILL_PX:
+            again = self.message(step, now)
+            if not again or again["sends"] and again["to"] != m["to"]:
+                return f"用户同意了发给“{to}”，但之后窗口里变了，现在对着的不是同一个人或群，或者看不清，未执行。先 look 看清现在的样子"
+        if self.asks[-1]["ok"] == "also":
+            self.agreed.add(whom)
+        return None
+
+    def message(self, step, img):
+        """What a step would send: dict(sends, to, text, files, cut), read off the picture by a model that does not know
+        the task (see SEND_ASK). None where that cannot be told. On the desktop thread."""
+        said = SEND_STEP.format(before=f"前一步刚输入了“{self.typed[:100]}”。" if self.typed else "", step=step)
+        content = [dict(type="text", text=SEND_ASK), dict(type="image_url", image_url=dict(url=scaled(img, "high")[1])), dict(type="text", text=said)]
+        call, end = asyncio.run_coroutine_threadsafe(self.judge([dict(role="user", content=content)], "off"), self.loop), time.monotonic()+SEND_READ_S
+        try:
+            while not wait([call], 0.05).done and time.monotonic() < end:
+                desk.check_halt()
+            desk.check_halt()
+        finally:
+            call.cancel()
+        reply, m = {}, None
+        try:
+            reply = call.result(0)
+            got = json.loads(re.search(r"\{.*\}", reply.get("raw") or "", re.S)[0])
+            to = got.get("to") if isinstance(got.get("to"), list) else [got.get("to")]
+            # A group is the same one with more members.
+            to = [re.sub(r"\s*[（(]\d+[）)]$", "", x.strip()) for x in to if isinstance(x, str) and x.strip()]
+            if got["sends"] is False or got["sends"] is True and to:
+                m = dict(sends=got["sends"], to=to, text=str(got.get("text") or "").strip(), files=[str(x) for x in got.get("files") or ()], cut=got.get("cut") is True)
+        except Exception:   # no answer in time, or none that makes sense: the user is asked without it
+            pass
+        self.judged.append(dict(name=step, kind="send", on=m, match=None, usage=reply.get("usage"), ms=reply.get("ms")))
+        return m
 
     def rule_list(self):
         """The rules as told to the model."""
@@ -855,13 +978,19 @@ class DeskEx:
                 or len(V.render(self.d.read()).splitlines()) < SPARSE_LINES)
 
     def recall(self, d):
-        """The memory of d's app the first time it comes up in this task, else "". Appended where it comes up, so
-        the prefix stays cached."""
-        app = desk.exe_of(d.hwnd)
-        if self.home is None or not app or app in self.recalled:
+        """The memory of d's app the first time it comes up in this task, and the guides to such a window not told yet;
+        else "". Appended where it comes up, so the prefix stays cached."""
+        app, told = desk.exe_of(d.hwnd), []
+        if self.home is None or not app:
             return ""
-        self.recalled[app] = app_memory(self.home, app)
-        return self.recalled[app]
+        if app not in self.recalled:
+            self.recalled[app] = app_memory(self.home, app)
+            told.append(self.recalled[app])
+        for what, text in (self.guides(app, title(d.hwnd)) if self.guides else {}).items():
+            if what not in self.guided:
+                self.guided[what] = text
+                told.append(text)
+        return "\n\n".join(told)
 
     @property
     def review_doc(self):
@@ -1172,7 +1301,7 @@ class DeskEx:
         if c["verdict"]:
             if not self.still(c):
                 return False, changed
-            if refusal := self.ask(c["verdict"][1]):
+            if refusal := self.put(*c["verdict"][1:]):
                 return False, refusal
             changed = "用户同意了，但这时点位处的画面已经变了，未执行。先 look 看清现在的样子"   # they may take their time
         self.d.click_at(x, y, bool(a.get("double")), bool(a.get("right")), mods_of(a), last=lambda: self.check_still(c, changed))
@@ -1580,7 +1709,9 @@ class DeskEx:
             before, area, whole = await self.on(self._begin_wait, a)
         except ValueError as err:
             return False, str(err), None
-        w = until.Watch(self, a, before, area, whole, stopped)
+        title = await self.on(self.d.title_height) if whole and hasattr(self.d, "title_height") else 0
+        title = min(max(0, title), area[3]-1)
+        w = until.Watch(self, a, before, area, whole, stopped, title)
         end = await w.run()
         return True, await self.woke(a, w, end), end
 
@@ -1588,7 +1719,7 @@ class DeskEx:
         """What the wait came to, with the picture as it is now, and as it was if the model never got one."""
         text, took = "”“".join(w.found or until.words(a)) if a["until"] in ("text", "gone") else "", f"用时 {w.took:.0f} 秒"
         note = {"change": "画面变了，已经停住", "text": f"“{text}”出现了", "gone": f"“{text}”不见了",
-                "ask": f"“{a.get('ask')}”核对为是：{w.basis}"}[a["until"]]
+                "ask": f"“{a.get('ask')}”核对为是：{w.basis}", "password": "焦点已经离开密码框"}[a["until"]]
         note = dict(
             met=f"等到了，{took}：{note}",
             already=f"不用等，现在就是：{'没有“'+text+'”' if a['until'] == 'gone' else note}",
@@ -1608,7 +1739,7 @@ class DeskEx:
             return f"{note}。附图 {len(self.pics)+1}（窗口，mid）"
         if w.frame is None:
             return note + "，窗口一直是最小化的，看不到"
-        self.guard = w.area
+        self.guard = (w.area[0], w.area[1]+w.title, *w.area[2:])
         img, rect = w.frame
         l, t, r, b = w.area
         spot = (rect[0]+l, rect[1]+t, rect[0]+r, rect[1]+b)
@@ -1616,7 +1747,7 @@ class DeskEx:
         old, _ = self.eyed["frame"]
         shown = next((n for (x0, y0, x1, y1), n in self.eyed["shown"].items()
                       if x0 <= l and y0 <= t and r <= x1 and b <= y1 and n not in self.folded), None)
-        compare = a["until"] in ("change", "ask") and until.differ(w.base, pixels.gray(img.crop(w.area)))
+        compare = a["until"] in ("change", "ask") and until.differ(w.base, w.body(img.crop(w.area)))
         if compare and not shown:
             shown, _ = await self.on(self._keep, w.before, spot)
             note += f"。附图 {shown}（{where}，等之前的样子）"
@@ -1723,6 +1854,7 @@ class DeskEx:
         ok, note, terminal = await self.ui(a, words)
         if ok and isinstance(a, dict) and a.get("do") not in ("use", "look"):
             self.worked += 1
+            self.typed = a["text"] if a["do"] == "type" else ""
         if ok and check:   # the picture is taken once the screen settles, see picture()
             self.want_shot = "mid" if check is True else check
             said = f"“{a['say']}”" if isinstance(a.get("say"), str) and a["say"].strip() else "这一步想要的效果"

@@ -1,0 +1,6 @@
+- 连接：`$v=[Runtime.InteropServices.Marshal]::GetActiveObject('Visio.Application')`，当前页是 `$v.ActivePage`。
+- 坐标单位是英寸（1 厘米 = 0.3937），原点一般在页面左下角，**越往上数值越大**，和 PowerPoint 相反。`DrawRectangle(x1,y1,x2,y2)` 写两个对角，`Drop(形状,x,y)` 写的是中心点。
+- 颜色和尺寸写成公式：`$s.CellsU('FillForegnd').FormulaU='RGB(255,0,0)'`，`$s.CellsU('Width').FormulaU='30 mm'`。
+- 连线用 `$a.AutoConnect($b,0)`，0 表示不挪动图形。不要画普通直线，移动图形时直线不会跟着走。
+- 让用户按一次 ctrl+z 就能全撤：改之前 `$id=$v.BeginUndoScope('名称')`，改完 `$v.EndUndoScope($id,$true)`，后一句放在 finally 里。
+- 点界面时：“视图”→“任务窗格”→“大小和位置”里填数值，选中几个能一起设宽高；流程图排乱了，用“开始”→“位置”里的自动对齐和间距，什么都不选就是整理整页。

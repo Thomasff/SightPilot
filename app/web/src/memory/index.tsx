@@ -1,7 +1,8 @@
 import { signal, useSignal } from "@preact/signals";
-import { AppWindow, Inbox, MessageCircle, Route, RotateCcw, SlidersHorizontal, X } from "lucide-preact";
+import { AppWindow, CheckCheck, Inbox, MessageCircle, Route, RotateCcw, SlidersHorizontal, X } from "lucide-preact";
 import type { ComponentChildren } from "preact";
 import { useEffect } from "preact/hooks";
+import { type Choice, More } from "../history/Menu";
 import { connected, onEvent, proposals, request } from "../link";
 import type { Page } from "../protocol";
 import { Button } from "../ui";
@@ -114,15 +115,17 @@ const NAMES: Record<PageId, string> = { proposals: "待确认", prefs: "通用�
 function Main({ at }: { at: PageId }) {
   const d = data.value?.page === at ? data.value : null;
   const offered = reviews.value[at];
-  const fresh = d ? freshOn() : 0;
+  const more: Choice[] = [
+    ...(d && freshOn() > 0 ? [{ name: "全部标为看过", icon: <CheckCheck size={15} />, key: "a", go: () => void change("memory.seen", { page: at }) }] : []),
+    ...(d?.restorable ? [{ name: "恢复预装内容", icon: <RotateCcw size={15} />, key: "r", go: () => void restore(at) }] : []),
+  ];
   return (
     <div class="m-main">
       <div class="m-scroll" key={`${at}${offered ? ":review" : ""}`}>
         <div class="m-page">
           <header class="m-top">
             <h1 tabIndex={-1}>{NAMES[at] ?? d?.name ?? ""}</h1>
-            {!offered && fresh > 1 && <Button look="quiet" onClick={() => void change("memory.seen", { page: at })}>全部标为看过</Button>}
-            {!offered && d?.restorable && <Button icon={<RotateCcw size={14} />} onClick={() => void restore(at)}>恢复预装内容</Button>}
+            {!offered && more.length > 0 && <More label="这一页的更多操作" choices={more} />}
             {!chatOpen.value && <Button icon={<MessageCircle size={14} />} onClick={() => (chatOpen.value = true)}>和助手讨论</Button>}
           </header>
           {failure.value ? <Failure /> : offered ? <Review offer={offered} /> : at === "proposals" ? <Proposals /> : d && (

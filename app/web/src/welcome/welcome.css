@@ -158,6 +158,8 @@
   .key { width: min(420px, 100%); margin: var(--gap-5) auto 0; }
   .key .field { min-height: 44px; padding: 0 var(--gap-4); border-radius: var(--round-m); font-size: var(--text-l); }
   .key p { min-height: 2lh; margin-top: var(--gap-2); font: var(--text-m)/1.5 var(--font); color: var(--ink-2); }
+  .key .field + .field { margin-top: var(--gap-2); }
+  .key .ways { display: flex; justify-content: center; gap: var(--gap-2); }
   .key p.bad { color: var(--danger); }
   .words > .key + .next { margin-top: var(--gap-3); }
 

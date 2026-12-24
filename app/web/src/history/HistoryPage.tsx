@@ -1,9 +1,9 @@
-import { ArrowRight, Ellipsis, FileX, Folder, GitFork, MessagesSquare, Pencil, Pin, PinOff, Search, Trash2 } from "lucide-preact";
+import { ArrowRight, Ellipsis, FileX, Folder, GitFork, Pencil, Pin, PinOff, Search, Trash2 } from "lucide-preact";
 import type { ComponentProps } from "preact";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { conversation, jobs, onEvent, request, send, status } from "../link";
 import type { Conversation } from "../protocol";
-import { Button, Dot } from "../ui";
+import { Button, Dot, Marble } from "../ui";
 import { Log } from "./Entries";
 import { type Choice, Menu, Sure } from "./Menu";
 import "./history.css";
@@ -33,6 +33,8 @@ export function HistoryPage({ first }: { first?: string }) {
   const [other, setOther] = useState<Conversation>();
   const [search, setSearch] = useState("");
   const [error, setError] = useState("");
+  /** The one the user was just told how to go on with. */
+  const [told, setTold] = useState<string>();
   const [menu, setMenu] = useState<{ of: Listed; x: number; y: number }>();
   const [naming, setNaming] = useState<string>();
   const [asking, setAsking] = useState<Omit<ComponentProps<typeof Sure>, "onClose">>();
@@ -78,6 +80,7 @@ export function HistoryPage({ first }: { first?: string }) {
     );
     return () => void (late = true);
   }, [id, current, !broken]);
+  useEffect(() => setTold(undefined), [id, working]);
   const shown = current ? now! : other?.id === id && !broken ? other : undefined;
 
   const change = async (type: string, args: object) => {
@@ -142,7 +145,7 @@ export function HistoryPage({ first }: { first?: string }) {
         return setError((e as Error).message);
       }
     }
-    send({ type: "host.close" });
+    setTold(id);
   };
   const move = (e: KeyboardEvent) => {
     const step = e.key === "ArrowDown" ? 1 : e.key === "ArrowUp" ? -1 : 0;
@@ -214,11 +217,15 @@ export function HistoryPage({ first }: { first?: string }) {
                 <h1 data-hint={shown.title}>{shown.title}</h1>
                 {shown.workspace && <p data-hint={`工作区：${shown.workspace}`}><Folder size={13} aria-hidden="true" /><span>{shown.workspace}</span></p>}
               </div>
-              <Button look="quiet" icon={<Trash2 size={14} />} disabled={current && busy} data-hint={current && busy ? BUSY : undefined} onClick={() => askDelete(shown)}>删除</Button>
-              <Button icon={<ArrowRight size={15} />} disabled={busy && !current} data-hint={busy && !current ? BUSY : "回到状态条接着说"} onClick={goOn}>继续这个对话</Button>
             </header>
             <Log key={shown.id} items={shown.items} conversation={shown.id} follow={current && working} onDelete={current && busy ? undefined : remove}
               doing={current && status.value.phase === "working" ? status.value.action : undefined} />
+            {!(current && busy) && (
+              <div class="go-on">
+                {current && told === id ? <p role="status">现在与助手对话即可继续</p>
+                  : <Button look="primary" icon={<ArrowRight size={16} />} disabled={busy} data-hint={busy ? BUSY : undefined} onClick={goOn}>继续这个对话</Button>}
+              </div>
+            )}
           </>
         )}
         {broken && (
@@ -231,7 +238,7 @@ export function HistoryPage({ first }: { first?: string }) {
         )}
         {all.length === 0 && (
           <div class="nothing">
-            <MessagesSquare size={28} strokeWidth={1.5} aria-hidden="true" />
+            <Marble size={72} />
             <p>还没有对话</p>
             <p>在状态条里说要做什么，说过的话和做过的步骤会记在这里。</p>
           </div>

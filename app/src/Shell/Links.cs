@@ -6,9 +6,12 @@ namespace SightPilot.Shell;
 
 /// <summary>Opens the few addresses our pages may lead to, in the user's own browser or mail program.</summary>
 static class Links {
-    /// <summary>GitHub, and mail to the author. A page shows text from models and files, so it does not get to open just anything.</summary>
+    /// <summary>Where the services we recommend give out keys, see web/src/settings/services.ts.</summary>
+    static readonly string[] Keys = ["https://platform.deepseek.com/api_keys", "https://bailian.console.aliyun.com/cn-beijing/model/settings/api-key"];
+
+    /// <summary>GitHub, those, and mail to the author. A page shows text from models and files, so it does not get to open just anything.</summary>
     public static bool Allowed(string url) =>
-        Uri.TryCreate(url, UriKind.Absolute, out var u) && (u.Scheme == "https" && u.IsDefaultPort && u.UserInfo.Length == 0
+        Keys.Contains(url) || Uri.TryCreate(url, UriKind.Absolute, out var u) && (u.Scheme == "https" && u.IsDefaultPort && u.UserInfo.Length == 0
             ? u.Host == "github.com" : url.Split('?')[0] == "mailto:thomasstt@163.com");
 
     public static void Open(string url) {

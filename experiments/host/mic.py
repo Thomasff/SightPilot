@@ -240,6 +240,10 @@ class Mic(Link):
         elif kind == "text":
             if self.held == "recognizing":
                 missing = self.missing(e, self.since)
+                if not self.host.words and self.host.stops(e["text"]):   # not one to wait for Enter
+                    self.talked()
+                    self.taken()
+                    return self.host.stop()
                 if e["text"] and not missing:
                     self.spoken = self.since
                     self.host.send(dict(type="mic.text", text=e["text"]))
@@ -260,6 +264,13 @@ class Mic(Link):
                 answer()
             if not self.running():
                 self._ask()   # what was heard before it
+        elif kind == "words" and self.host.stops(e["text"]):
+            self.shown(e)
+            self._drop()
+            self.heard = []   # what was heard before it is not wanted any more, either
+            self.taken()
+            self.host.stop()
+            self.host.understood()
         elif kind == "words" and (self.trying or self.tried) and not self.host.busy():
             self.shown(e)
             self.host.understood()

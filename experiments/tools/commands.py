@@ -469,7 +469,7 @@ def look(parse, text, cwd, trusted, own=(), deep=0):
     out.reads = not (r["files"] or r["odd"]) and all(m.lower() in METHODS for m in r["calls"]) and all(kind_ok(t) for t in r["types"]) \
         and all("var" in s or ENCODING.fullmatch(s["raw"]) for s in r["sets"])
     out.inside = (out.cwd == cwd or out.cwd is not None and trusted(out.cwd)) and all(ok(d) for d in r["drives"]) and all(ok(s) for s in r["strings"] if DRIVE.search(s) or DOTS.search(s))
-    for c in out.commands:
+    for c in list(out.commands):   # not those added on the way, which were looked at
         if c is None:   # its name is only known when it runs
             kinds.append("opaque")
             out.reads = False
@@ -484,9 +484,9 @@ def look(parse, text, cwd, trusted, own=(), deep=0):
             kinds.append(text_danger(" ".join(w for w in c.words if w and not w.startswith("-") or w and len(w) > 2 and w[1] == "-")))
         elif c.name in ("powershell", "pwsh"):
             said, hidden = ps_text(c)
-            if hidden:
+            if hidden or said and deep >= DEEP:
                 kinds.append("opaque")
-            elif said and deep < DEEP:
+            elif said:
                 x = look(parse, said, out.cwd or cwd, trusted, own, deep+1)
                 kinds.append(x.danger)
                 reads, inside = c.plain and x.reads, inside and x.inside and out.cwd is not None

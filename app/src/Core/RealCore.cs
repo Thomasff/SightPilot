@@ -240,7 +240,7 @@ public sealed class RealCore : IService, IDisposable {
     }
 
     JsonObject Setup() {
-        static JsonNode? At(ModelAt? m) => m is null ? null : new JsonObject { ["url"] = m.Url, ["name"] = m.Name, ["key"] = m.Key };
+        static JsonNode? At(ModelAt? m) => m is null ? null : new JsonObject { ["url"] = m.Url, ["name"] = m.Name, ["key"] = m.Key, ["context"] = m.Context };
         string? tour = (string?)settings.Current["tour"];
         return new() {
             ["type"] = "setup", ["home"] = memory, ["guard"] = guard,

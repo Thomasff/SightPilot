@@ -190,7 +190,7 @@ export interface Settings {
     hasKey: boolean;
     /** The id of the one in use. */
     key: string | null;
-    keys: SavedKey[];
+    keys: MainModel[];
     /** The one of `quicks` in use, for small jobs such as titles; the main model does them when null. */
     quick: QuickModel | null;
     quicks: QuickModel[];
@@ -215,7 +215,9 @@ export interface Settings {
 
 /** `label` is the name the user gave it, which no other in its list has. */
 export interface SavedKey { id: string; label: string; hasKey: boolean }
-/** An empty `url` is the main model's address, where the main key does when this has none. */
+/** `context` is how many tokens it takes, null when the user did not say. */
+export interface MainModel extends SavedKey { name: string; url: string; context: number | null }
+/** An empty `url` is the main model's address, with the main key. */
 export interface QuickModel extends SavedKey { name: string; url: string }
 
 /** This version, and what is known of a newer one. */

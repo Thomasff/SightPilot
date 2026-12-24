@@ -1,6 +1,7 @@
 import asyncio
 import json
 import unittest
+from unittest import mock
 
 import core
 from core import Session, parse_json
@@ -13,8 +14,8 @@ core.POLL_MS = 100
 class FakeEx:
     actions_doc = '{"do":"click","target":"名称"}'
 
-    def __init__(self, fail=(), block=()):
-        self.done, self.marks, self.fail, self.block = [], [], set(fail), set(block)
+    def __init__(self, fail=(), block=(), deny=()):
+        self.done, self.marks, self.fail, self.block, self.deny = [], [], set(fail), set(block), set(deny)
 
     async def view(self):
         return f"界面 {len(self.done)}"
@@ -25,6 +26,8 @@ class FakeEx:
             return False, "没有唯一的可点击项", False
         if a.get("target") in self.block:
             return False, "已拦截：需用户明确要求", False
+        if a.get("target") in self.deny:
+            return False, f"已拦截：用户没有同意点击“{a['target']}”", False
         self.done.append(a.get("target") or a["do"])
         return True, "已点击", False
 
@@ -129,6 +132,19 @@ class CoreTest(unittest.TestCase):
             run(Session("做事", FakeEx(), m, idle_s=0.05))
             self.assertEqual(m.layers[:4], ["slow", "fast", "fast", "slow"])
 
+    def test_a_mark_that_found_nothing_is_said_so(self):
+        class Ex(FakeEx):
+            async def mark(self, m):
+                await super().mark(m)
+                return None if m["target"] == "标准 计算器" else "“标准”没有圈出来"
+        wrong, right = {"do": "mark", "target": "标准", "text": "点这里"}, {"do": "mark", "target": "标准 计算器", "text": "点这里"}
+        for says, layers in (((slow(wrong), right), ["slow", "fast", "fast"]), ((slow(wrong), wrong, slow(right)), ["slow", "fast", "slow", "fast"])):
+            m = Model(*((x if isinstance(x, str) else json.dumps(x), 0) for x in says), ('{"do":"done"}', 0))
+            s = Session("教我", Ex(), m, idle_s=0.01)
+            self.assertEqual((drive(s), m.layers), ("done", layers))
+            self.assertIn("“标准”没有圈出来", str(m.requests[1]))
+            self.assertEqual(kinds(s).count("missed"), len(says)-1)
+
     def test_what_is_circled_may_be_waited_for_in_the_same_reply(self):
         mark, wait = {"do": "mark", "target": "菜单", "text": "点这里"}, {"do": "wait", "until": "change"}
         for act, more in (([mark, wait], {}), ([mark, wait], dict(mark=dict(target="菜单", text="先点这里"))), (wait, dict(mark=dict(target="菜单", text="点这里")))):
@@ -150,19 +166,6 @@ class CoreTest(unittest.TestCase):
             s = Session("教我", ex, m, idle_s=0.01)
             self.assertEqual((drive(s), len(m.requests), len(ex.marks)), ("done", 3, 2), act)
             self.assertLess(kinds(s).index("missed"), kinds(s).index("watched"))
-
-    def test_a_mark_that_found_nothing_is_said_so(self):
-        class Ex(FakeEx):
-            async def mark(self, m):
-                await super().mark(m)
-                return None if m["target"] == "标准 计算器" else "“标准”没有圈出来"
-        wrong, right = {"do": "mark", "target": "标准", "text": "点这里"}, {"do": "mark", "target": "标准 计算器", "text": "点这里"}
-        for says, layers in (((slow(wrong), right), ["slow", "fast", "fast"]), ((slow(wrong), wrong, slow(right)), ["slow", "fast", "slow", "fast"])):
-            m = Model(*((x if isinstance(x, str) else json.dumps(x), 0) for x in says), ('{"do":"done"}', 0))
-            s = Session("教我", Ex(), m, idle_s=0.01)
-            self.assertEqual((drive(s), m.layers), ("done", layers))
-            self.assertIn("“标准”没有圈出来", str(m.requests[1]))
-            self.assertEqual(kinds(s).count("missed"), len(says)-1)
 
     def test_mark_written_as_words_alone_is_shown(self):
         m = Model((slow(None, mark="好的，停下了", plan=()), 0))
@@ -238,8 +241,45 @@ class CoreTest(unittest.TestCase):
         self.assertIn("held", kinds(s))
         self.assertIn("先停下", m.requests[1][-1]["content"])
 
+    def test_after_a_refusal_the_rest_goes_on(self):
+        m = Model((slow(click("T")), 0), (slow(click("A")), 0), ('{"do":"done"}', 0))
+        ex = FakeEx(deny={"T"})
+        s = Session("做事", ex, m, idle_s=0.05)
+        self.assertEqual(run(s), "done")
+        self.assertEqual((ex.done, s.stuck), (["A"], False))
+        self.assertIn("不要再试", m.requests[1][-1]["content"])
+        self.assertNotIn("先停下", m.requests[1][-1]["content"])
+
+    def test_a_second_refusal_stops_until_the_user_answers(self):
+        ask = slow(None, mark={"text": "接下来怎么办？"})
+        m = Model((slow(click("T")), 0), (slow(click("U")), 0), (ask, 0), (slow(click("T")), 0), (slow(click("A")), 0), ('{"do":"done"}', 0))
+        ex = FakeEx(deny={"T", "U"})
+        s = Session("做事", ex, m, idle_s=1.5)
+        self.assertEqual(run(s, (1.8, "再试一次")), "done")
+        self.assertIn("先停下", m.requests[2][-1]["content"])
+        self.assertNotIn("先停下", m.requests[4][-1]["content"])   # counted anew once the user spoke
+        self.assertEqual(ex.done, ["A"])
+
+    def test_a_step_held_back_without_a_word_is_asked_for_again(self):
+        ask = slow(None, mark={"text": "可以点 T 吗？"})
+        ex = FakeEx(block={"T"})
+        m = Model((slow(click("T")), 0), (slow(click("R")), 0), (ask, 0))
+        s = Session("做事", ex, m, idle_s=0.05)
+        self.assertEqual((run(s), ex.done, len(ex.marks)), ("waiting", [], 1))
+        self.assertIn("先停下", m.requests[2][-1]["content"])
+        ex = FakeEx(block={"T"})
+        m = Model((slow(click("T")), 0), (slow(click("R")), 0), (slow(click("R")), 0))   # once only
+        self.assertEqual((run(Session("做事", ex, m, idle_s=0.05)), ex.done), ("waiting", []))
+
+    def test_a_rewrite_is_told_again_why_to_stop(self):
+        m = Model((slow(click("T")), 0), ('{"do":"mark","text":"可以点 T 吗？"}', 0), (slow(None, mark={"text": "可以点 T 吗？"}), 0))
+        s = Session("做事", FakeEx(block={"T"}), m, idle_s=0.05)
+        self.assertEqual(run(s), "waiting")
+        self.assertIn("重写", m.requests[2][-1]["content"])
+        self.assertIn("先停下", m.requests[2][-1]["content"])
+
     def test_repeated_failures_stop_and_ask(self):
-        m = Model(*[(slow(click("X")), 0)]*3, (slow(click("A")), 0))
+        m = Model(*[(slow(click("X")), 0)]*3, (slow(click("A"), mark={"text": "X 点不了，怎么办？"}), 0))
         ex = FakeEx(fail={"X"})
         s = Session("做事", ex, m, idle_s=0.05)
         self.assertEqual(run(s), "waiting")
@@ -477,7 +517,7 @@ class Lists(unittest.TestCase):
         self.assertEqual((s.stuck, s.looks), (True, core.MAX_LOOKS))
 
     def test_a_blocked_step_still_stops_until_the_user_answers(self):
-        s, _, _ = self.go(ListEx(block=["B"]), [click("A"), click("B"), click("C")], (slow([click("X"), click("Y")]), 0))
+        s, _, _ = self.go(ListEx(block=["B"]), [click("A"), click("B"), click("C")], (slow([click("X"), click("Y")], mark={"text": "可以点 B 吗？"}), 0))
         self.assertTrue(s.stuck)
         self.assertEqual(s.ex.done, ["A"])
 
@@ -800,9 +840,17 @@ class SummingUp(unittest.TestCase):
             s.add("assistant", json.dumps(click(f"旧{i}"), ensure_ascii=False))
             s.add("user", f"已执行{i}" + "长"*size)
 
+    def test_a_model_that_takes_less_is_summed_up_for_earlier(self):
+        s = self.session()
+        self.assertEqual(s.sums(), (core.SUM_TOKENS, core.SUM_HARD))
+        for room, sums in ((64000, (32000, 38400)), (1_000_000, (core.SUM_TOKENS, core.SUM_HARD))):
+            s.room = room
+            self.assertEqual(s.sums(), sums)
+
     def test_splice_keeps_what_must_stay_word_for_word(self):
         ex = FakeEx()
         ex.recalled = {"excel": "", "powerpnt": "PPT 的记忆", "code": "刚说的记忆"}
+        ex.guided = {"shapes": "摆图形的做法"}
         folded = []
         ex.fold, ex.where = folded.append, lambda: "甲"
         s = self.session(ex=ex)
@@ -831,7 +879,7 @@ class SummingUp(unittest.TestCase):
         self.assertEqual(len(s.trunk), 5)   # system, summary, the last two before it, one since
         self.assertIs(s.trunk[0], system)
         text = s.trunk[1]["content"][0]["text"]
-        for part in ("PPT 的记忆", "「改标题」", "做过的事", '"intent": "目标"', "界面 1（“甲”，最近几步之前）\n" + tree, "附图是图 2"):
+        for part in ("PPT 的记忆", "摆图形的做法", "「改标题」", "做过的事", '"intent": "目标"', "界面 1（“甲”，最近几步之前）\n" + tree, "附图是图 2"):
             self.assertIn(part, text)
         self.assertNotIn("刚说的记忆", text)
         self.assertNotIn("乙的界面", text)
@@ -846,6 +894,30 @@ class SummingUp(unittest.TestCase):
         self.assertIn("「改标题」", text)
         self.assertIn("PPT 的记忆", text)
         self.assertNotIn("做过的事", text)
+
+    def test_a_summary_leaves_what_only_the_program_can_tell(self):
+        ex = FakeEx()
+        ex.under_way = lambda: "后台命令 r1（转换）：还在跑"
+        s = Session("也写上", ex, None, idle_s=0.05, past=["用户：先建一个 销售-备份.xlsx"])
+        s.add("user", core.past_text(s.past) + "用户：「也写上」\n" + s.screen("界面"))
+        s.said.append(dict(msg=s.trunk[-1], text="「也写上」"))
+        self.fill(s, 10)
+        with mock.patch.object(core, "clock", lambda: "现在是 2026-12-25 周五 00:10。"):
+            for text in ("做过的事", "合成一份"):   # the second time from the summary before
+                self.assertTrue(s.splice(text, len(s.trunk)))
+                head = s.trunk[1]["content"]
+                for part in ("销售-备份.xlsx", "后台命令 r1（转换）", "现在是 2026-12-25 周五 00:10。"):
+                    self.assertEqual(head.count(part), 1, part)
+                self.assertLess(head.index("销售-备份.xlsx"), head.index("「也写上」"))
+                self.fill(s, 10)
+
+    def test_a_summary_does_not_tell_twice_what_is_still_there(self):
+        s = Session("也写上", FakeEx(), None, idle_s=0.05, past=["用户：先建一个 销售-备份.xlsx"])
+        s.add("user", core.past_text(s.past) + "用户：「也写上」")
+        self.fill(s, 1)
+        with mock.patch.object(core, "SUM_KEEP", 3), mock.patch.object(core, "SUM_GAIN", 9):
+            self.assertTrue(s.splice("短", len(s.trunk)))
+        self.assertEqual(str(s.trunk).count("销售-备份.xlsx"), 1)
 
     def test_a_splice_that_frees_little_is_not_made(self):
         s = self.session()
@@ -1368,6 +1440,12 @@ class VoiceTest(unittest.TestCase):
         self.assertEqual((status, ex.done, s.stuck), ("waiting", [], True))
         self.assertEqual(len(m.layers), 3)
 
+    def test_noise_does_not_undo_a_refusal(self):
+        m = Model((slow(click("T")), 0), (slow(click("A")), 0.5), (json.dumps({"ignored": True, "act": click("U")}), 0),
+                  (slow(None, mark={"text": "接下来怎么办？"}), 0))
+        s, ex, status = self.go(m, (0.6, lambda s: s.say("嗯嗯", voice=True)), ex=FakeEx(deny={"T", "U"}))
+        self.assertEqual((status, ex.done, s.stuck), ("waiting", [], True))
+
     def test_words_before_there_is_a_plan_leave_the_plan_to_be_made(self):
         m = Model((slow(click("A")), 0.5), (json.dumps({"ignored": True, "act": None}), 0), (slow(click("A")), 0),
                   ('{"do":"done"}', 0))
@@ -1540,6 +1618,17 @@ class Patient(unittest.TestCase):
         self.assertEqual(self.go(s, (0.3, lambda: s.compose(True)), (0.5, s.retry), (1.5, s.go_on)), "done")
         self.assertGreater(next(e["t"] for e in s.log if e["kind"] == "act"), 1450)
 
+    def test_a_task_begins_with_the_time(self):
+        with mock.patch.object(core, "clock", lambda: "现在是 2026-12-24 周四 20:16。"):
+            for more in ({}, dict(opening="子 Agent a1 做完了")):
+                s = Session("填今天的日期", FakeEx(), self.model(slow(None, plan=())), idle_s=0.05, patient=True, **more)
+                self.go(s)
+                self.assertTrue(s.trunk[1]["content"].startswith("现在是 2026-12-24 周四 20:16。\n"))
+                self.assertNotIn("现在是", s.trunk[0]["content"])   # there it would cost the cache of every task
+
+    def test_the_time_as_told(self):
+        self.assertRegex(core.clock(), r"^现在是 \d{4}-\d\d-\d\d 周[一二三四五六日] \d\d:\d\d。$")
+
     def test_past_comes_before_the_goal(self):
         s = Session("改成蓝色", FakeEx(), self.model(slow(None, plan=())), idle_s=0.05, patient=True,
                     past=["用户：把标题改成红色", "助手：改好了"])
@@ -1550,6 +1639,53 @@ class Patient(unittest.TestCase):
         self.assertTrue("（更早的省略）" in long and "19字" in long and "0字字" not in long.split("19字")[0][:30])
         self.assertLess(len(long), core.PAST_CHARS+200)
         self.assertEqual(core.past_text([]), "")
+
+
+class PermissionPromptTest(unittest.TestCase):
+    """Windows asks the user for permission, see Session.cover()."""
+
+    def play(self, model, *timed, ex=None):
+        async def go():
+            self.ex = ex or FakeEx()
+            s = self.s = Session("做事", self.ex, model, idle_s=0.2)
+            loop = asyncio.get_running_loop()
+            for at, do, *a in timed:
+                loop.call_later(at, getattr(s, do), *a)
+            return await s.run()
+        return asyncio.run(go())
+
+    def test_nothing_is_done_while_it_is_there(self):
+        m = Model((slow(click("A")), 0), (json.dumps(click("B")), 0), ('{"do":"done"}', 0))
+        self.play(m, (0.1, "cover", True), (1.5, "cover", False))
+        self.assertEqual(self.ex.done, ["A", "B"])
+        at = {e["kind"]: e["t"] for e in self.s.log if e["kind"] in ("uncovered",)}
+        self.assertGreaterEqual([e["t"] for e in self.s.log if e["kind"] == "call"][1], at["uncovered"])
+        self.assertEqual(m.layers[1], "slow")
+        self.assertIn("可能是这一步引起的：" + json.dumps(click("A"), ensure_ascii=False), str(m.requests[1]))
+
+    def test_an_answer_that_came_meanwhile_is_not_done(self):
+        m = Model((slow(click("A")), 0), (json.dumps(click("B")), 1), (slow(click("C")), 0), ('{"do":"done"}', 0))
+        self.play(m, (0.8, "cover", True), (2.2, "cover", False))
+        self.assertEqual(self.ex.done, ["A", "C"])
+        self.assertIn("你刚才的回复没有执行", str(m.requests[2]))
+
+    def test_a_step_it_kept_from_being_done_is_no_failure(self):
+        class Ex(FakeEx):
+            async def act(ex, a, words):
+                self.s.cover(True)
+                asyncio.get_running_loop().call_later(0.5, self.s.cover, False)
+                return False, "没能把这个窗口切到前面，未执行", False
+        m = Model((slow(click("A")), 0), ('{"do":"done"}', 0), ('{"do":"done"}', 0), ('{"do":"done"}', 0))
+        self.play(m, (2.5, "stop"), ex=Ex())
+        self.assertEqual((self.s.fails, self.s.tries), (0, []))
+
+    def test_the_users_own_is_not_blamed_on_the_task(self):
+        m = Model((slow(click("A")), 0), ('{"do":"wait","s":1}', 0), (slow(click("B")), 0), ('{"do":"done"}', 0))
+        self.play(m, (0.7, "grab", "单击", True), (0.9, "cover", True), (1.4, "cover", False), (1.5, "go_on"), (5, "stop"))
+        self.assertIsNone(next(e for e in self.s.log if e["kind"] == "covered")["act"])
+
+    def test_it_can_be_stopped(self):
+        self.assertEqual(self.play(Model((slow(click("A")), 0)), (0.1, "cover", True), (0.6, "stop")), "stopped")
 
 
 if __name__ == "__main__":

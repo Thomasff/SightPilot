@@ -4,7 +4,7 @@ import { WIDTH } from "../bar/width";
 import { request, settings } from "../link";
 import type { BarField, BarPosition, Settings } from "../protocol";
 import { Button, Dot, phaseNames, Segments } from "../ui";
-import { Group, Row, Toggle } from "./parts";
+import { Aside, Group, Row, Toggle } from "./parts";
 import { change, save } from "./save";
 
 type Bar = Settings["bar"];
@@ -145,9 +145,9 @@ export function BarSection() {
 
   return (
     <>
-      <div class="stage">
+      <div class="showing">
         <Preview bar={bar} phase={phase} />
-        <div class="stage-foot">
+        <div class="showing-foot">
           <span class="faint">预览</span>
           <Segments label="预览哪种状态" value={phase} onChange={setPhase} options={COLORED.map((p) => ({ value: p, text: phaseNames[p] }))} />
         </div>
@@ -161,7 +161,7 @@ export function BarSection() {
           ))}
         </Group>
       ))}
-      <p class="aside">运行状态、停止、继续、麦克风和出错提示总会显示，不能关掉。否则你看不出它在不在操作，也不好叫停。</p>
+      <Aside more={<p>运行状态、停止、继续、麦克风和出错提示不能关掉，否则你看不出它在不在操作，也不好叫停。</p>}>有几样总会显示。</Aside>
 
       <Group title="样式">
         <Row title="深浅色" about="管理窗口也一起变">

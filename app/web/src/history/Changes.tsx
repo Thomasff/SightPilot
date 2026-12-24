@@ -2,7 +2,7 @@ import { ChevronRight, FileMinus, FilePen, FilePlus } from "lucide-preact";
 import { useEffect, useState } from "preact/hooks";
 import { request } from "../link";
 import type { DiffLine, FileChange } from "../protocol";
-import { Button, Diff } from "../ui";
+import { Button, Diff, Fold } from "../ui";
 import { useArmed } from "../ui/armed";
 import "./changes.css";
 
@@ -24,7 +24,7 @@ export function Changes({ conversation, files }: { conversation: string; files: 
           <FilePen size={15} aria-hidden="true" />改了 {files.length} 个文件<ChevronRight size={14} class="turn" aria-hidden="true" />
         </button>
       )}
-      {open && <ul>{files.map((f) => <Change key={f.id} conversation={conversation} file={f} name={shortest(f.path, files)} />)}</ul>}
+      <Fold open={open}><ul>{files.map((f) => <Change key={f.id} conversation={conversation} file={f} name={shortest(f.path, files)} />)}</ul></Fold>
     </div>
   );
 }
@@ -105,7 +105,7 @@ function Change({ conversation, file, name }: { conversation: string; file: File
       )}
       {touched === "redo" && <p class="problem">撤回后这个文件又改过，没有恢复。</p>}
       {problem && <p class="problem" role="alert">{problem}</p>}
-      {shown && (shown.lines.length > 0 ? <Diff lines={shown.lines} /> : <p class="none">没有区别</p>)}
+      <Fold open={!!shown}>{shown && (shown.lines.length > 0 ? <Diff lines={shown.lines} /> : <p class="none">没有区别</p>)}</Fold>
     </li>
   );
 }

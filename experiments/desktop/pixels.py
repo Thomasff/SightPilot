@@ -112,9 +112,12 @@ class Reader:
             return reply.get("lines", [])
 
     def close(self):
-        if self.p is not None:
-            try:
-                self.p.stdin.close()
-                self.p.wait(5)
-            except (OSError, subprocess.TimeoutExpired):
-                self.p.kill()
+        """For good: it reads nothing from then on."""
+        with self.lock:
+            self.broken = self.broken or "closed"
+            if self.p is not None:
+                try:
+                    self.p.stdin.close()
+                    self.p.wait(5)
+                except (OSError, subprocess.TimeoutExpired):
+                    self.p.kill()

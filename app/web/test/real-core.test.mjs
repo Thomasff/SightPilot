@@ -115,6 +115,37 @@ describe("the real core", { concurrency: true }, () => {
     assert.deepEqual(purposes.map((p) => [p.purpose, p.requests]), [["test", 2]]);
   });
 
+  test("a main model of the user's is told of, and asked to point at something", async (t) => {
+    const c = await app(t);
+    let answer;
+    const seen = [];
+    const server = createServer((req, res) => {
+      let body = "";
+      req.on("data", (d) => (body += d)).on("end", () => {
+        const b = JSON.parse(body);
+        seen.push(b);
+        const { status = 200, delta = { content: "好" } } = b.tools ? answer : {};
+        res.writeHead(status, { "content-type": "text/event-stream" });
+        res.end(status === 200 ? `data: ${JSON.stringify({ choices: [{ delta, finish_reason: "stop" }] })}\n\ndata: [DONE]\n\n` : "{}");
+      });
+    });
+    await new Promise((done) => server.listen(0, "127.0.0.1", done));
+    t.after(() => server.close());
+    const url = `http://127.0.0.1:${server.address().port}/v1`;
+    await c.ask({ type: "settings.key", name: "own", url, context: 64000, key: "sk-own" });
+    const click = (args) => ({ delta: { tool_calls: [{ index: 0, id: "1", function: { name: "click", arguments: JSON.stringify(args) } }] } });
+    for (const [a, sees, tools] of [
+      [click({ x: 765, y: 410 }), "yes", true], [click({ x: 742, y: 729 }), "off", true], [{ delta: { content: "在 (760, 420)" } }, "yes", false],
+      [{ delta: { content: "看不到图片" } }, "no", false], [{ status: 400 }, "no", false],
+    ]) {
+      answer = a;
+      const { data, error } = await c.ask({ type: "settings.test", quick: false });
+      assert.deepEqual([data?.sees, data?.tools, error], [sees, tools, undefined], JSON.stringify(a));
+    }
+    assert.ok(seen.every((b) => !("thinking" in b) && !("enable_thinking" in b) && !("max_tokens" in b)), "it may not know these");
+    assert.deepEqual((await c.echo("setup")).model, { url, name: "own", key: "sk-own", context: 64000 });
+  });
+
   test("a title is made once, and never in place of the user's", async (t) => {
     const c = await app(t);
     const about = (text) => asked.filter((x) => x.includes(text)).length;
@@ -128,6 +159,26 @@ describe("the real core", { concurrency: true }, () => {
     await c.phase("done");
     await new Promise((done) => setTimeout(done, 500));
     assert.deepEqual([about("第一件"), about("第二件"), about("第三件"), c.conversation.title], [1, 0, 0, "我的"]);
+  });
+
+  test("the assistant is told what each page is for, after what is the same on all of them", async (t) => {
+    const c = await app(t, { key: "" });
+    await c.ask({ type: "settings.key", name: "main", url: `http://127.0.0.1:${titles.address().port}`, key: "sk-main" });
+    const [prefs, flows, proposals, excel, word] = await Promise.all(["prefs", "flows", "proposals", "app:excel", "app:winword"].map(async (page) => {
+      const words = `这一页放什么 ${page} ${c.home.slice(-6)}`;
+      await c.ask({ type: "memory.say", page, text: words });
+      for (let n = 0; n < 100 && !asked.some((x) => x.includes(words)); n++) await new Promise((done) => setTimeout(done, 50));
+      const { messages, tools } = JSON.parse(asked.find((x) => x.includes(words)));
+      assert.equal(messages[0].role, "system");
+      return { told: messages[0].content, tools };
+    }));
+    assert.equal(excel.told, word.told);
+    const all = [prefs, flows, proposals, excel].map((p) => p.told);
+    assert.equal(new Set(all).size, 4);
+    let same = 0;
+    while (all.every((told) => told[same] === all[0][same])) same++;
+    assert.ok(all.every((told) => same > told.length * 0.7), `only the first ${same} letters are the same`);
+    for (const p of [flows, proposals, excel]) assert.deepEqual(p.tools, prefs.tools);
   });
 
   test("it is told of the key, the folders and the conversation, also after they changed", async (t) => {

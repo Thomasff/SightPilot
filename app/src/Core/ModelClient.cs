@@ -9,7 +9,8 @@ namespace SightPilot.Core;
 /// <summary>A model at an address compatible with OpenAI's, and the key for it. The key belongs in no message and no log.</summary>
 /// <param name="Url">With or without /chat/completions.</param>
 /// <param name="Quick">The one for small jobs, for the usage record.</param>
-public record ModelAt(string Url, string Name, string Key, bool Quick) {
+/// <param name="Context">Tokens it takes, if the user told.</param>
+public record ModelAt(string Url, string Name, string Key, bool Quick, long? Context = null) {
     public Uri Address => new(Url.TrimEnd('/') is var u && u.EndsWith("/chat/completions") ? u : u + "/chat/completions");
 
     // The usual one of a record would show the key.
@@ -120,7 +121,7 @@ public static class ModelClient {
                 ["input"] = got.Count("prompt_tokens"),
                 ["cached"] = got.Count("prompt_cache_hit_tokens") ?? got.Count("prompt_tokens_details", "cached_tokens"),
                 ["output"] = got.Count("completion_tokens"), ["reasoning"] = got.Count("completion_tokens_details", "reasoning_tokens"),
-                ["images"] = 0L, ["firstMs"] = first, ["ms"] = Ms(), ["result"] = result, ["error"] = result == "error" ? error : null,
+                ["images"] = Images(request.Messages), ["firstMs"] = first, ["ms"] = Ms(), ["result"] = result, ["error"] = result == "error" ? error : null,
             });
         }
 
@@ -129,6 +130,9 @@ public static class ModelClient {
             return new(code, text, passing);
         }
     }
+
+    static long Images(JsonArray messages) =>
+        messages.Sum(m => m!["content"] is JsonArray parts ? parts.LongCount(p => (string?)p!["type"] == "image_url") : 0);
 
     static ModelError Refused(int status) => new(status.ToString(), status switch {
         >= 300 and < 400 => "模型的接口地址转到了别处，请在设置里改成最终的地址",

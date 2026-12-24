@@ -1,5 +1,4 @@
 import { signal } from "@preact/signals";
-import { BookOpen, GraduationCap, MessagesSquare, Settings2 } from "lucide-preact";
 import { render } from "preact";
 import { HistoryPage } from "../history";
 import { onEvent, proposals, settings, updates } from "../link";
@@ -12,10 +11,10 @@ import { First } from "../welcome";
 import "./manager.css";
 
 const TABS = [
-  { tab: "history", name: "对话", Icon: MessagesSquare },
-  { tab: "memory", name: "记忆与规则", Icon: BookOpen },
-  { tab: "skills", name: "Skill", Icon: GraduationCap },
-  { tab: "settings", name: "设置", Icon: Settings2 },
+  { tab: "history", name: "对话" },
+  { tab: "memory", name: "记忆与规则" },
+  { tab: "skills", name: "Skill" },
+  { tab: "settings", name: "设置" },
 ] as const;
 
 const hash = location.hash.slice(1);
@@ -30,10 +29,9 @@ function Manager() {
   const tab = { proposals: "memory", key: "settings" }[page.value.tab as string] ?? page.value.tab;
   return (
     <div class="manager">
-      <nav class="tabs" role="tablist">
+      <nav class="tabs glass" role="tablist">
         {TABS.map((t) => (
           <button key={t.tab} type="button" role="tab" aria-selected={t.tab === tab} onClick={() => (page.value = { tab: t.tab })}>
-            <t.Icon size={16} />
             {t.name}
             {t.tab === "memory" && proposals.value > 0 && <span class="count" data-hint={`${proposals.value} 条待确认`}>{proposals.value}</span>}
             {t.tab === "settings" && updates.value?.latest && <span class="new" role="img" aria-label="有新版本" data-hint="有新版本" />}

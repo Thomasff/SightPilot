@@ -1,0 +1,139 @@
+using System.Collections.Frozen;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
+
+namespace SightPilot.Agent;
+
+/// <summary>Reading what the model wrote, and the small texts told to it. The functions of the same names in core.py.</summary>
+public static partial class Replies {
+    const double JumpKeep = 0.5, SameName = 0.6;
+    const int PastChars = 6000, TouchChars = 200;
+    /// <summary>These get nothing done, so they are no progress either.</summary>
+    public static readonly FrozenSet<string> Reading = ["look", "windows", "view", "read", "list", "search"];
+
+    [GeneratedRegex("""<[^<>]*DSML[^<>]*invoke name="([^"]+)"[^<>]*>(.*?)</[^<>]*DSML[^<>]*invoke>""", RegexOptions.Singleline)]
+    private static partial Regex Invoke();
+    [GeneratedRegex("""<[^<>]*DSML[^<>]*parameter name="([^"]+)" string="(true|false)">(.*?)</[^<>]*DSML[^<>]*parameter>""", RegexOptions.Singleline)]
+    private static partial Regex Parameter();
+    [GeneratedRegex(""" "do"\s*:\s*"check"\s*: """, RegexOptions.IgnorePatternWhitespace)]
+    private static partial Regex CheckSlip();
+
+    /// <summary>The lines that went (- ) and came (+ ), in order; null when that is no shorter than the text after, or
+    /// when that keeps too few of its lines: a new page reads better whole.</summary>
+    public static string? ViewDelta(string before, string after) {
+        List<string> old = PyText.Lines(before), now = PyText.Lines(after);
+        var left = old.CountBy(x => x).ToDictionary();
+        // Comparing pages with little in common is slow, and the lines they share bound what can be kept.
+        if (now.CountBy(x => x).Sum(x => Math.Min(x.Value, left.GetValueOrDefault(x.Key))) < JumpKeep * now.Count) return null;
+        var diff = Difflib.Ndiff(old, now);
+        int kept = diff.Count(x => x.StartsWith("  ", StringComparison.Ordinal));
+        string text = string.Join('\n', diff.Where(x => x[..2] is "+ " or "- "));
+        return PyText.Len(text) >= PyText.Len(after) || kept < JumpKeep * now.Count ? null : text;
+    }
+
+    /// <summary>What was said and done earlier in the conversation, the latest that fits; "" for nothing.</summary>
+    public static string PastText(IReadOnlyList<string> lines) {
+        var kept = new List<string>();
+        int size = 0;
+        foreach (string line in lines.Reverse()) {
+            size += PyText.Len(line) + 1;
+            if (size > PastChars) {
+                kept.Add("（更早的省略）");
+                break;
+            }
+            kept.Add(line);
+        }
+        if (kept.Count == 0) return "";
+        kept.Reverse();
+        return "这个对话里之前的记录，用来理解用户说的“刚才”“那个”。里面的事已经结束，不要重做；界面可能变了，以当前界面为准：\n"
+            + string.Join('\n', kept) + "\n（记录结束）\n";
+    }
+
+    /// <summary>What the user did during a takeover, repeats merged ("打字×12"); "" for nothing.</summary>
+    public static string TouchSummary(IReadOnlyList<string> touches) {
+        var runs = new List<(string What, int Times)>();
+        foreach (string t in touches) {
+            if (runs.Count > 0 && runs[^1].What == t) runs[^1] = (t, runs[^1].Times + 1);
+            else runs.Add((t, 1));
+        }
+        string text = string.Join('，', runs.Select(r => r.Times == 1 ? r.What : $"{r.What}×{r.Times}"));
+        return PyText.Len(text) > TouchChars ? $"（{touches.Count} 下键鼠操作，太多不列）" : text == "" ? "" : "：" + text;
+    }
+
+    /// <summary>The action in a reply written in DeepSeek's own tool-call markup instead of JSON. Several make a list.</summary>
+    static JsonObject? ToolCall(string raw) {
+        var acts = new List<JsonObject>();
+        foreach (Match call in Invoke().Matches(raw)) {
+            var a = new JsonObject { ["do"] = call.Groups[1].Value };
+            foreach (Match p in Parameter().Matches(call.Groups[2].Value))
+                try {
+                    a[p.Groups[1].Value] = p.Groups[2].Value == "true" ? p.Groups[3].Value : PyJson.Parse(p.Groups[3].Value);
+                } catch (JsonException) {
+                    return null;
+                }
+            acts.Add(a);
+        }
+        return acts.Count switch { 0 => null, 1 => acts[0], _ => new() { ["act"] = new JsonArray([.. acts]) } };
+    }
+
+    /// <summary>The first JSON object in the reply, and the text it was read from.</summary>
+    static (JsonObject? Read, string Text) First(string? reply) {
+        string raw = CheckSlip().Replace(reply ?? "", "\"check\":");   // a slip seen at the end of long lists, see FoldCheck()
+        int i = raw.IndexOf('{');
+        if ((i < 0 ? raw : raw[..i]).Contains("DSML")) return ToolCall(raw) is { } call ? (call, PyJson.Write(call)) : (null, "");
+        if (i < 0) return (null, "");
+        try {
+            var read = (JsonObject)PyJson.ParseFirst(raw[i..], out int end)!;
+            return (read, raw[i..(i + end)]);
+        } catch (JsonException) {
+            return (null, "");
+        }
+    }
+
+    /// <summary>The first JSON object in the reply; anything after it, even a repeat, is ignored.</summary>
+    public static JsonObject? Parse(string? raw) => First(raw).Read;
+
+    /// <summary>What goes back into the history for a reply: only its JSON object. Text after it once held a made-up user
+    /// turn that the next call took as real; a reply without valid JSON is kept whole so a rewrite can see it.</summary>
+    public static string OwnWords(string? raw) => First(raw).Text is { Length: > 0 } text ? text : raw ?? "";
+
+    static string? Said(JsonNode? o) => o?.GetValueKind() == JsonValueKind.String ? o.GetValue<string>() : null;
+
+    /// <summary>What an action is on, to tell a second try at the same thing: its target as the model words it.</summary>
+    public static string Subject(JsonObject a) {
+        foreach (string key in (string[])["target", "name", "window", "app", "path", "command", "keys", "text"])
+            if (Said(a[key]) is { } s && PyText.Strip(s) is { Length: > 0 } text) return text;
+        return a["do"] is { } verb ? Said(verb) ?? PyJson.Write(verb) : "None";
+    }
+
+    /// <summary>Whether two wordings mean the same target: the model rewords it when it tries again.</summary>
+    public static bool Alike(string one, string two) => one == two
+        || Math.Min(PyText.Len(one), PyText.Len(two)) > 1 && (one.Contains(two) || two.Contains(one)) || Difflib.Ratio(one, two, false) >= SameName;
+
+    /// <summary>The steps of an "act" that is one action or a list of them; null when it is neither.</summary>
+    public static List<JsonObject>? StepsOf(JsonNode? act) =>
+        act is JsonObject one ? [one] : act is JsonArray all && all.All(a => a is JsonObject) ? [.. all.Cast<JsonObject>()] : null;
+
+    /// <summary>bool(o)</summary>
+    internal static bool Truthy(JsonNode? o) => o switch {
+        null => false,
+        JsonObject x => x.Count > 0,
+        JsonArray x => x.Count > 0,
+        _ => o.GetValueKind() switch { JsonValueKind.True => true, JsonValueKind.String => o.GetValue<string>() != "", JsonValueKind.Number => o.GetValue<double>() != 0, _ => false },
+    };
+
+    /// <summary>A check written as a last step of its own belongs to the step before it.</summary>
+    public static void FoldCheck(JsonObject reply) {
+        if (reply["act"] is not JsonArray { Count: >= 2 } acts || StepsOf(acts) is not { } steps) return;
+        var last = steps[^1];
+        if (Said(last["do"]) != "check" && (last.ContainsKey("do") || !last.ContainsKey("check"))) return;
+        acts.RemoveAt(acts.Count - 1);
+        if (!steps[^2].ContainsKey("check"))
+            steps[^2]["check"] = Truthy(last["check"]) ? last["check"]!.DeepClone() : Truthy(last["detail"]) ? last["detail"]!.DeepClone() : true;
+    }
+
+    /// <summary>Whether a reply of the slow layer has all it must: intent and plan, and nothing of the wrong kind.</summary>
+    public static bool ValidSlow(JsonObject? o) => o is not null && Said(o["intent"]) is { } intent && PyText.Strip(intent) != ""
+        && o["plan"] is JsonArray && (o["act"] is null || StepsOf(o["act"]) is not null) && o["mark"] is null or JsonObject;
+}

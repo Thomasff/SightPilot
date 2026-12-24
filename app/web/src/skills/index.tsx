@@ -1,9 +1,10 @@
 import { signal } from "@preact/signals";
-import { FolderOpen, X } from "lucide-preact";
+import { FolderOpen, RotateCcw, Trash2, X } from "lucide-preact";
 import { useEffect, useState } from "preact/hooks";
+import { type Choice, More } from "../history/Menu";
 import { connected, onEvent, request } from "../link";
 import type { Event } from "../protocol";
-import { Group, Row } from "../settings/parts";
+import { Aside, Brief, Group, Row } from "../settings/parts";
 import "../settings/settings.css";
 import { Button, Switch } from "../ui";
 import "./skills.css";
@@ -90,14 +91,14 @@ export function SkillsPage() {
                   <p class="aside">放在你的用户文件夹里的 .agents\skills，别的助手也在用，所以这里只能开关。</p>
                 </>
               )}
-              <p class="aside">也可以让助手帮你下载安装，照旧会先问你。只装你信得过的：助手会照着里面的说明做，不过能读写哪些文件夹、哪些命令要问你，都不会因此放宽。</p>
+              <Aside more={<p>也可以让助手帮你下载安装，照旧会先问你。助手会照着 skill 里的说明做，不过能读写哪些文件夹、哪些命令要问你，都不会因此放宽。</p>}>只装你信得过的 skill。</Aside>
             </>
           )}
         </div>
       </div>
       <div class="notice" role="status">
         {n && (
-          <div class={n.bad ? "bad" : ""}>
+          <div class={n.bad ? "glass bad" : "glass"}>
             <span>{n.text}</span>
             <Button look="quiet" icon={<X size={14} />} label="关闭提示" onClick={() => (notice.value = null)} />
           </div>
@@ -134,10 +135,13 @@ function Line({ skill: s }: { skill: Skill }) {
       </Row>
     );
   }
+  const choices: Choice[] = [
+    ...(s.changed ? [{ name: "恢复预装的样子", icon: <RotateCcw size={15} />, key: "r", go: () => setAsking({ what: "restore", forever: false }) }] : []),
+    { name: "删除", icon: <Trash2 size={15} />, key: "Backspace", danger: true, go: () => setAsking({ what: "delete", forever: false }) },
+  ];
   return (
-    <Row title={<>{s.name} {s.changed && <span class="tag">改过</span>}</>} about={s.description || "没有写说明"}>
-      {s.changed && <Button aria-label={`恢复“${s.name}”`} onClick={() => setAsking({ what: "restore", forever: false })}>恢复</Button>}
-      {s.source !== "shared" && <Button look="danger" aria-label={`删除“${s.name}”`} onClick={() => setAsking({ what: "delete", forever: false })}>删除</Button>}
+    <Row title={<>{s.name} {s.changed && <span class="tag">改过</span>}</>} about={s.description ? <Brief text={s.description} /> : "没有写说明"}>
+      {s.source !== "shared" && <More label={`“${s.name}”的更多操作`} choices={choices} />}
       <Switch on={s.on} label={`使用“${s.name}”`} onChange={(on) => void act("skills.set", { name: s.name, on })} />
     </Row>
   );

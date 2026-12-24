@@ -1,7 +1,7 @@
 import { ChevronRight } from "lucide-preact";
 import type { ComponentChildren } from "preact";
 import { useEffect, useRef } from "preact/hooks";
-import { Button } from "../ui";
+import { Button, Fold } from "../ui";
 
 /** One line of a list that opens to show more. */
 export function Row(p: {
@@ -10,9 +10,6 @@ export function Row(p: {
   side?: ComponentChildren; dim?: boolean; id?: string; children: ComponentChildren;
 }) {
   const row = useRef<HTMLLIElement>(null);
-  useEffect(() => {
-    if (p.open) row.current!.scrollIntoView({ block: "nearest" });
-  }, [p.open]);
   return (
     <li ref={row} class={`m-row${p.open ? " open" : ""}${p.dim ? " dim" : ""}`}>
       <div class="m-head">
@@ -26,7 +23,7 @@ export function Row(p: {
         </button>
         {p.side}
       </div>
-      {p.open && <div class="m-more">{p.children}</div>}
+      <Fold open={p.open} onStep={() => row.current!.scrollIntoView({ block: "nearest" })}><div class="m-more">{p.children}</div></Fold>
     </li>
   );
 }

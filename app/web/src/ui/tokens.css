@@ -26,6 +26,18 @@
   --round-l: 14px;
   --round-full: 999px;
 
+  /* What controls are drawn with, softer in the manager's window (at the end). */
+  --button-round: var(--round-s);
+  --button-face: var(--surface);
+  --button-line: var(--line);
+  --button-pad: var(--gap-3);
+  --field-round: var(--round-s);
+  --field-face: var(--surface);
+  --field-line: var(--line-strong);
+  --switch-on: #35b271;
+  --switch-off: #d5d7de;
+  --knob: #ffffff;
+
   --quick: 120ms;
   --calm: 200ms;
   --ease: cubic-bezier(0.2, 0, 0, 1);
@@ -150,9 +162,62 @@
   --key-up: inset 0 1px 0 rgb(255 255 255 / 0.16), 0 0 0 1px rgb(255 255 255 / 0.1), 0 3px 0 -1px #101114, 0 8px 14px -6px rgb(0 0 0 / 0.7);
   --key-down: inset 0 1px 0 rgb(255 255 255 / 0.16), 0 0 0 1px rgb(255 255 255 / 0.1), 0 0 0 -1px #101114, 0 3px 6px -4px rgb(0 0 0 / 0.7);
 
+  --switch-on: #30a869;
+  --switch-off: #474a52;
+
   --voice: #35c274;
   --voice-rgb: 53 194 116;
   --on-voice: #06280f;
+}
+
+/* The manager's window stands on the ground of the first pages. Space and shadows part things there instead of lines,
+   one light falls in from the side, and only what floats is glass. */
+.manager {
+  --bg: var(--stage);
+  --line: #ececf0;
+  --round-s: 10px;
+  --round-m: 14px;
+  --round-l: 18px;
+  --text-page: 30px;
+  --top: 60px;   /* the room of the tabs */
+
+  --button-round: var(--round-full);
+  --button-face: rgb(0 0 0 / 0.05);
+  --button-line: transparent;
+  --button-pad: 14px;
+  --field-round: var(--round-s);
+  --field-face: rgb(0 0 0 / 0.045);
+  --field-line: transparent;
+
+  --card: 0 0 0 1px rgb(40 50 90 / 0.04), 0 1px 2px rgb(40 50 90 / 0.03), 0 8px 24px -12px rgb(52 60 100 / 0.12);
+  --picked: rgb(255 255 255 / 0.75);
+  --picked-edge: inset 0 1px 0 #fff, 0 0 0 1px rgb(40 50 90 / 0.03), 0 1px 5px rgb(40 50 90 / 0.09);
+  --panel: rgb(255 255 255 / 0.6);
+  --panel-edge: inset 0 1px 0 #fff, 0 0 0 1px rgb(40 50 90 / 0.05), 0 14px 40px -14px rgb(52 60 100 / 0.26);
+  --glass: rgb(255 255 255 / 0.6);
+  --glass-edge: inset 0 1px 0 #fff, inset 0 0 0 1px rgb(255 255 255 / 0.45), 0 0 0 1px rgb(40 50 90 / 0.06), 0 10px 30px -10px rgb(52 60 100 / 0.28);
+  --blur: blur(22px) saturate(1.7);
+  --sky: 32%;
+  --sky-violet: 26%;
+  --sky-green: 22%;
+  --sky-rose: 19%;
+}
+:root[data-theme="dark"] .manager {
+  --surface: #1a1a1f;
+  --line: #26272d;
+  --button-face: rgb(255 255 255 / 0.09);
+  --field-face: rgb(255 255 255 / 0.07);
+  --card: 0 0 0 1px rgb(255 255 255 / 0.05);
+  --picked: rgb(255 255 255 / 0.12);
+  --picked-edge: inset 0 1px 0 rgb(255 255 255 / 0.12);
+  --panel: rgb(50 51 60 / 0.38);
+  --panel-edge: inset 0 1px 0 rgb(255 255 255 / 0.13), 0 14px 40px -14px rgb(0 0 0 / 0.7);
+  --glass: rgb(50 51 60 / 0.55);
+  --glass-edge: inset 0 1px 0 rgb(255 255 255 / 0.16), inset 0 0 0 1px rgb(255 255 255 / 0.06), 0 10px 30px -10px rgb(0 0 0 / 0.7);
+  --sky: 26%;
+  --sky-violet: 24%;
+  --sky-green: 18%;
+  --sky-rose: 0%;
 }
 
 @media (prefers-reduced-motion: reduce) {

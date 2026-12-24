@@ -9,7 +9,7 @@ export function Proposals() {
   if (!all) return null;
   return (
     <>
-      <p class="m-lead">任务结束后，助手把觉得以后用得上的内容列在这里。你同意了才会记住，不处理就一直留着。</p>
+      <p class="m-lead">助手觉得以后用得上的内容。你同意了才会记住，不处理就一直留着。</p>
       {all.length === 0 ? <Empty>没有等你确认的内容。</Empty>
         : <ul class="m-list">{all.map((p) => <Item key={p.name} proposal={p} />)}</ul>}
     </>
@@ -44,7 +44,7 @@ function Item({ proposal: p }: { proposal: Proposal }) {
       <div class="m-actions">
         {p.where && <Button look="primary" disabled={editing?.trim() === ""} onClick={() => void decide(true)}>记住</Button>}
         {p.where && (editing === undefined
-          ? <Button onClick={() => setDraft(key, { page: "proposals", kind: "proposal", text: p.text })}>编辑</Button>
+          ? <Button look="quiet" onClick={() => setDraft(key, { page: "proposals", kind: "proposal", text: p.text })}>编辑</Button>
           : <Button onClick={() => setDraft(key, null)}>取消</Button>)}
         {(editing === undefined || !p.where) && <Button look="quiet" onClick={() => void decide(false)}>不记</Button>}
       </div>

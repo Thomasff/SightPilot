@@ -15,7 +15,7 @@ public class Rules(MemoryFiles files) {
 
     // The same as DEFAULT_RULES of the executor.
     public static readonly DefaultRule[] Defaults = [
-        new("send", "发送、提交、发布前先问我", ["发送", "提交", "发布"], []),
+        new("send", "发送、提交、发布前先问我", ["发送", "提交", "发布"], [], null, "在聊天和邮件软件里按回车发出去也算"),
         new("delete", "删除前先问我", ["删除"], [], null, "在列表里选中文件、邮件、幻灯片等按 Delete 也算；清空单元格或文字不算"),
         new("close", "关闭、重启、重置或关机前先问我", ["关闭", "重启", "重置", "关机"], ["alt+f4", "ctrl+w", "ctrl+f4"], null, "关掉弹出的小对话框不算"),
         new("run", "运行或安装程序前先问我", ["运行", "调试", "安装"], ["win+r"], null, "在终端里按回车执行命令也算"),

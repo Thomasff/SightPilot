@@ -13,6 +13,7 @@ summary then takes the place of what it covers, all at once.
 """
 import asyncio
 from collections import Counter
+from datetime import datetime
 import difflib
 import json
 import re
@@ -23,13 +24,13 @@ SYSTEM = """你是 Windows 桌面助手，在用户身边操作当前应用。�
 任务很长时，较早的内容会换成一份总结，旧界面和旧截图就看不到了，要看就看最新界面或重新截图。读到以后还要用的内容（比如某格的数值）在 say 里写一句，总结时会留着。
 
 【慢层】有新情况时调用：任务开始、用户插话、用户自己操作过、快层上报、动作失败、等待结束，或上次你要求自己看结果。重新理解用户此刻要什么，只输出一个 JSON 对象：
-{"intent":"完整的当前目标，合并用户先后说过的话和限制","done_when":"怎样算完成","plan":["粗步骤", ...],"act":动作对象或null,"mark":{"target":"界面上的名称","text":"对用户说的话"}或null}
+{"intent":"完整的当前目标，合并用户先后说过的话和限制","done_when":"怎样算完成","plan":["粗步骤", ...],"act":动作对象或null,"mark":{"target":"要圈出的名称，不圈就不写","text":"对用户说的话"}或null}
 - 以用户原话为准，不要加入用户没要求的操作。之前做过的事保留、撤回还是不管，按用户此刻的意思决定，撤回也写成普通步骤。
 - 只是上一步没做成、等到了要等的事，或接着看上一步的结果，intent 和 plan 都照旧时，可以不重写它们，只输出下一个动作对象。任务开始、用户插话或自己操作过之后，以及计划要改时，写完整格式。
 - plan 只写看得清的前几步，后面看不清时最后一步写“上报”。
 - 做完 act，默认由快层看结果、接着往下做，又快又省：计划清楚了就放心交给它。只有下一步全看这次的结果、判断又难时，才在 JSON 里加 "think":true，结果还由你来看，比如出了错要先截图弄清原因、同一件事反复出错、试一个没把握的办法。看明白了就不再加，交回快层。
-- act 是第一步动作。需要用户回答或确认时，用 mark 说话并让 act 为 null。用户要停止时 act 为 null、plan 为 []。
-- 用户只是提问时，用 mark 回答，act 照常继续任务。
+- act 是第一步动作。act 为 null 有两种：要等用户（回答、确认，或用户说先等等），plan 留着没做的步骤；已经做完、答完，或用户要停止，plan 写 []。这次在 mark 里说的话不算步骤。
+- 用户只是提问时，用 mark 回答；手上有任务就照常继续。
 - “用户开始说话”记的是用户开口的时刻。用户说的“这里”“刚才”“这个”按开口时的界面和动作理解。用户说话期间你给出的回复都没有执行，照做、修改还是放弃，按用户的话决定。
 - 用户可能自己动手操作一段再交还给你，按界面变化判断用户做了什么：替你做完的步骤跳过，用户改过的不要改回，看不出用户的用意就用 mark 问。
 - 标了“（语音）”的话来自常开麦克风的自动识别，用户没有检查过：
@@ -49,7 +50,7 @@ SYSTEM = """你是 Windows 桌面助手，在用户身边操作当前应用。�
 不要自行改变目标。某步用户已手动完成就跳过，并在 say 里说明。
 
 通用动作：
-{"do":"mark","target":"可见名称","text":"..."} 在屏幕上圈出该项并写字给用户，不改变界面
+{"do":"mark","target":"可见名称","text":"..."} 对用户说话，不改变界面。写 target 就圈出该项、字写在旁边，画面一变就消失；回答问题、报告结果这类不是指给用户看某一项的，不写 target，字留在状态条上。问什么答什么，一般两三句
 {"do":"view"} 取当前窗口的完整界面，不改变界面。改动看乱了、拼不出现在的界面时用
 应用动作：
 """
@@ -67,6 +68,9 @@ BATCH_DOC = f"""
 - 只能放界面操作（点击、双击、拖动、滚动、悬停、选中文字、输入、按键）和 wait，一次最多 {MAX_BATCH} 步。发送、删除、关闭这类难撤销的放在最后。"check" 只写在最后一步。
 - 哪一步没做成、用户说话或动手，或者弹出了新窗口，从那里起都不执行，结果里写明做到第几步。做完的保留，不要重做。
 {{"do":"wait","s":0.5}} 至少等这么多秒（最多 {MAX_WAIT_S}），可以放在列表里，也可以单独用。等完本地程序还会等画面停住再告诉你结果。打开窗口、切换页面后等约 0.5 秒，打开链接、加载、上传可能要几秒；点颜色、勾选、输入这类马上有反应的不用写。"""
+
+COVERED = "Windows 弹出了权限确认"
+CAUSE_S = 15          # a permission prompt this soon after an action is taken to come from it
 
 SLOW_TAIL = "【慢层】{why}。按慢层格式输出。"
 FAST_TAIL = "【快层】输出下一步。"
@@ -103,6 +107,7 @@ READING = {"look", "windows", "view", "read", "list", "search"}   # these get no
 SAME_NAME = 0.6   # how alike two wordings of one target are (difflib ratio): the model rewords it when it tries again
 MOVED = "（上次之后你没有动作，界面变了）"   # a fact; who changed it (the user, the app itself) is the model's call
 BLOCKED = "已拦截"   # executors start a refusal note with this: the step needs the user's permission
+SAID_NO = "用户没有同意"   # in such a note: the user was asked and has decided
 # Settled: unchanged for SETTLE_MS once anything changed; while nothing has, wait up to FIRST_MS for a change to start
 # (an app that thinks before redrawing would otherwise look as if the action did nothing).
 SETTLE_MS, FIRST_MS, SETTLE_CAP_MS, POLL_MS = 150, 400, 3000, 50
@@ -192,6 +197,12 @@ def past_text(lines):
             + "\n".join(reversed(kept)) + "\n（记录结束）\n")
 
 
+def clock():
+    """For the model, which has no clock."""
+    t = datetime.now()
+    return f"现在是 {t:%Y-%m-%d} 周{'一二三四五六日'[t.weekday()]} {t:%H:%M}。"
+
+
 def touch_summary(touches):
     """What the user did during a takeover, repeats merged ("打字×12"); "" for nothing."""
     runs = []
@@ -266,6 +277,11 @@ def steps_of(act):
     return acts if all(isinstance(a, dict) for a in acts) else None
 
 
+def awaits(obj):
+    """Whether the agent field says whom a wait is for, instead of handing work over."""
+    return obj.get("do") == "wait" and isinstance(obj.get("agent"), str)
+
+
 def fold_check(obj):
     """A check written as a last step of its own belongs to the step before it."""
     acts = obj.get("act")
@@ -305,6 +321,7 @@ class Session:
         self.max_actions, self.max_calls = (PATIENT_ACTIONS, PATIENT_CALLS) if patient else (MAX_ACTIONS, MAX_CALLS)
         self.broken, self.busy_for, self.troubles, self.again = None, None, 0, False   # a model call that failed, see trouble()
         self.typing = False    # the user is in the assistant's own input box, see compose()
+        self.room = None       # tokens the model takes, if the user told; see sums()
         self.reviews = True    # what to remember of the task is asked once it is over
         self.voice = voice     # the goal came from the open microphone; see say()
         self.listen = listen   # keep the call running while the user talks; see hear()
@@ -347,6 +364,10 @@ class Session:
         self.log = []
         self.calls = self.actions = self.invalid = 0
         self.fails, self.stuck = 0, False
+        self.flop = None   # (command and folder, times) of the last command where it failed and nothing was done since
+        self.halted = ""   # what the slow layer was told when it had to stop, see halt()
+        self.need_words = False   # already told that it stopped without telling the user why
+        self.refused = 0   # steps the user said no to since they last spoke
         self.tries = []   # [what an action was on, times it failed] since the user last spoke, see failed()
         self.looks = 0    # looks in a row with nothing done in between
         self.spent = 0   # tokens since the user last spoke
@@ -375,6 +396,10 @@ class Session:
         # How things stood before words from the open microphone, to go back to if they were not meant for us (see
         # ignore()); idle: what the task was resting on when they came.
         self.before, self.idle = None, None
+        # Windows asks the user for permission, where we neither see nor reach anything, see cover(). uncovered: it did
+        # since the model was last told. lately: the latest action and when it was, which may be what Windows asks about.
+        self.covered = self.uncovered = False
+        self.lately, self.blame = (None, 0.0), None
         self.t0 = time.monotonic()
 
     # ---------- user side ----------
@@ -464,6 +489,42 @@ class Session:
         the window to the assistant."""
         self.typing = self.left = False
         self.go = self.paused
+
+    def cover(self, on):
+        """Windows' permission prompt came up or went. Nothing is done and no model asked while it is there; only what is
+        being waited for goes on."""
+        if on == self.covered:
+            return
+        self.covered = on
+        if self.status is not None:
+            return
+        if on and not self.resting:
+            act, at = self.lately
+            doing = self.doing if self.doing and self.doing.get("do") not in READING else None
+            ours = doing or (act if time.monotonic()-at < CAUSE_S and self.touched < at else None)
+            self.uncovered, self.blame = True, ours
+            self.emit("covered", act=ours)
+        elif not on and self.uncovered:
+            self.emit("uncovered", act=self.blame)
+
+    async def clear(self):
+        """Wait until the prompt is gone. Whether there was one."""
+        was = self.covered
+        while self.covered and self.status is None:
+            await asyncio.sleep(POLL_MS/1000)
+        return was and not self.covered
+
+    async def uncover(self, reply=None):
+        """Tell the model of the prompt once it is gone. reply: what it answered meanwhile, not done."""
+        await self.clear()
+        if self.status is not None or not self.uncovered:
+            return
+        self.uncovered, by = False, self.blame
+        meant = f"你刚才的回复没有执行：{own_words(reply.get('raw'))}\n" if reply else ""
+        cause = f"可能是这一步引起的：{json.dumps(by, ensure_ascii=False)}" if by else "不确定是什么引起的，也可能是用户自己的操作"
+        self.add("user", f"{meant}Windows 刚才弹出了权限确认，{cause}。用户已经处理完，但不知道选了“是”还是“否”，按现在的界面判断。")
+        self.fresh = False   # the view may have changed: see ask()
+        self.need_slow = self.need_slow or "Windows 刚弹过权限确认"
 
     def retry(self):
         """The user says to try again after an error."""
@@ -614,6 +675,10 @@ class Session:
             return self.sized[0] + self.written - self.sized[1]
         return sum(self.tokens(m) for m in self.trunk)
 
+    def sums(self):
+        """SUM_TOKENS and SUM_HARD, or less with a model that takes less."""
+        return (min(SUM_TOKENS, self.room//2), min(SUM_HARD, self.room*6//10)) if self.room else (SUM_TOKENS, SUM_HARD)
+
     def summarize(self, least=0):
         """Have the model sum up the trunk as it is now, in the background, if it has reached this size. The task goes
         on with the trunk as it was; tidy() puts the summary in place between two calls."""
@@ -646,12 +711,12 @@ class Session:
                       ms=reply["took"], usage=reply.get("usage"), finish=reply.get("finish"))
             self.sum_failed = not done
             self.sum_after = 0 if done else before + SUM_RETRY
-        self.summarize(SUM_TOKENS if self.stage_over else SUM_HARD)
+        self.summarize(self.sums()[not self.stage_over])
         self.stage_over = False
 
     def remind(self):
         """What to add to a call's tail: now and then, the question whether a stage is over."""
-        if self.summary or self.size() < max(SUM_TOKENS, self.sum_after):
+        if self.summary or self.size() < max(self.sums()[0], self.sum_after):
             self.unasked = REMIND_EVERY   # so the first call past the limit asks
             return ""
         self.unasked += 1
@@ -679,13 +744,15 @@ class Session:
         if not any(o["kind"] == "pic" and o["window"] == here for o in new):
             stay += [o for o in old if o["kind"] == "pic" and o["window"] == here and not o["folded"]][-1:]
         texts = [m["content"] if isinstance(m["content"], str) else m["content"][0]["text"] for m in (self.trunk[0], *kept)]
-        parts = ["（更早的内容已换成总结）"]
-        parts += [x for x in (getattr(self.ex, "recalled", None) or {}).values() if x and not any(x in t for t in texts)]
+        parts = ["（更早的内容已换成总结）", clock()]
+        if id(self.trunk[1]) not in ids and (past := past_text(self.past)):
+            parts.append(past.rstrip())
+        parts += [x for told in ("recalled", "guided") for x in (getattr(self.ex, told, None) or {}).values() if x and not any(x in t for t in texts)]
         words = [s for s in self.said if id(s["msg"]) not in ids]
         if words:
             parts.append("用户说过的话，原文，按先后：\n" + "\n".join(s["text"] for s in words))
-        if hasattr(self.ex, "roster") and (roster := self.ex.roster()):   # else those that are over could not be named again
-            parts.append(roster)
+        if going := self.under_way():   # else neither the commands nor the jobs could be named again, even those that are over
+            parts.append(going.rstrip())
         parts.append("到最近几步为止的总结：\n" + text)
         planned = self.planned if self.planned and id(self.planned["msg"]) not in ids else None
         if planned:
@@ -726,7 +793,7 @@ class Session:
     async def run(self):
         view = await self.ex.view()
         said = self.opening or f"用户{'（语音）' if self.voice else ''}：「{self.goal}」"
-        self.add("user", f"{past_text(self.past)}{said}\n{self.under_way()}当前界面：{self.screen(view)}")
+        self.add("user", f"{clock()}\n{past_text(self.past)}{said}\n{self.under_way()}当前界面：{self.screen(view)}")
         if not self.opening:
             self.said.append(dict(msg=self.trunk[-1], text=f"{'（语音）' if self.voice else ''}「{self.goal}」"))
         self.fresh = True
@@ -760,12 +827,13 @@ class Session:
                     break
                 if not self.stuck:
                     self.emit("limit", calls=self.calls, actions=self.actions)
-                    self.stuck = True
-                    self.need_slow = "已经做了很多步还没做完。先停下：用 mark 告诉用户做到哪里、问要不要继续，act 为 null"
+                    self.halt("已经做了很多步还没做完", "告诉用户做到哪里、问要不要继续")
             if self.spent >= MAX_TOKENS and not self.stuck:
                 self.emit("spent", tokens=self.spent)
-                self.stuck = True
-                self.need_slow = "这个任务的用量到了上限。先停下：用 mark 告诉用户做到哪里、问要不要继续，act 为 null"
+                self.halt("这个任务的用量到了上限", "告诉用户做到哪里、问要不要继续")
+            if self.covered or self.uncovered:
+                await self.uncover()
+                continue
             layer = "slow" if self.need_slow else "fast"
             got = await self.ask(layer)
             if got is None:
@@ -774,6 +842,9 @@ class Session:
                 self.held = (layer, *got)
                 continue
             reply, v = got
+            if self.covered or self.uncovered:
+                await self.uncover(reply)
+                continue
             await self.handle(layer, reply, v)
         if self.summary:
             self.summary[0].cancel()
@@ -908,8 +979,7 @@ class Session:
         self.fails += 1
         self.need_slow = "给后台的话没有送到"
         if self.fails >= MAX_FAILS:
-            self.stuck = True
-            self.need_slow += "。先停下：用 mark 向用户说明卡在哪里并询问，act 为 null"
+            self.halt(self.need_slow, "向用户说明卡在哪里并询问")
         return None
 
     async def offer(self, act, v):
@@ -952,12 +1022,13 @@ class Session:
         if not all(voice for _, voice in texts):
             self.before = None
         elif self.before is None:   # else the words before these are still unanswered: go back to before them all
-            self.before = {k: getattr(self, k) for k in ("calls", "actions", "invalid", "fails", "tries", "looks", "stuck", "spent", "shared", "left",
+            self.before = {k: getattr(self, k) for k in ("calls", "actions", "invalid", "fails", "tries", "flop", "looks", "stuck", "halted", "refused", "spent", "shared", "left",
                                                          "need_slow", "replan", "idle", "asked", "accepted")}
             self.before["words"], self.before["said"] = self.words[:-len(texts)], list(self.said)
         self.unheard, self.held, self.undone, self.idle = False, None, None, None
         self.calls = self.actions = self.invalid = 0   # budgets count per instruction: a new request gets a fresh one
-        self.fails, self.stuck, self.spent, self.shared, self.left = 0, False, 0, False, False
+        self.fails, self.stuck, self.refused, self.spent, self.shared, self.left = 0, False, 0, 0, False, False
+        self.flop = None
         self.latest, self.asked, self.accepted, self.freed = self.latest+[t for t, _ in texts], False, None, time.monotonic()
         self.tries, self.looks = [], 0
         self.broken, self.troubles = None, 0   # a call follows anyway
@@ -1084,13 +1155,14 @@ class Session:
         if layer == "slow" and not valid_slow(obj):
             if not self.keeps_plan(obj):
                 self.overthought = reply.get("finish") == "length" and not raw
-                return self.bad("上次想得太久，没写出答案，这次直接写" if self.overthought else "慢层输出格式不对，重写")
+                why = "上次想得太久，没写出答案，这次直接写" if self.overthought else "慢层输出格式不对，重写"
+                return self.bad(f"{why}。{self.halted}" if self.stuck else why)
             self.need_slow = None
             self.emit("same_plan")
             layer = "fast"   # from here on it is the next step of the plan there is
         hired = None
         if by == "slow":
-            hers = obj.pop("agent", None) if hasattr(self.ex, "agent") else None
+            hers = obj.pop("agent", None) if hasattr(self.ex, "agent") and not awaits(obj) else None
             if layer == "slow":
                 self.need_slow = None
             hired = await self.hire(hers) if hers else None
@@ -1124,13 +1196,17 @@ class Session:
             steps = steps_of(obj["act"])
             if self.stuck and any(a.get("do") != "mark" for a in steps):   # only talking to the user, until they answer
                 self.emit("held", act=obj["act"])
+                if not obj.get("mark") and not self.need_words:   # the user would be waited for and not know why
+                    self.need_words = True
+                    self.need_slow = "刚才的动作没有执行。" + self.halted
+                    return
                 return await self.rest("waiting")
         else:
             # A report may come with an action, written before the fast layer saw it needed thinking: it is not done.
             steps = steps_of(obj["act"]) if isinstance(obj, dict) and "do" not in obj and obj.get("act") else None
             # Written into one of several steps, it holds for all of them.
             report = isinstance(obj, dict) and (obj.get("report") or next((a["report"] for a in steps or () if a.get("report")), None)
-                                                or obj.get("agent") and "要给后台派活或传话")
+                                                or obj.get("agent") and not awaits(obj) and "要给后台派活或传话")
             if report:
                 why = report if isinstance(report, str) else ""
                 drafted = bool(steps) or "do" in obj and obj["do"] not in ("report", "stop")
@@ -1260,7 +1336,7 @@ class Session:
         if status == "done" and not mail:
             self.mail.clear()   # nothing has to be done about what came
         if status == "waiting":
-            self.summarize(SUM_TOKENS)
+            self.summarize(self.sums()[0])
         if not self.inbox:
             self.resting = True
             try:
@@ -1292,6 +1368,9 @@ class Session:
         elif self.paused:   # the user took over after this reply was handled (during a mark)
             self.emit("dropped", act=act, v=v)
             self.add("user", f"未执行 {json.dumps(act, ensure_ascii=False)}：用户开始自己操作")
+        elif self.covered or self.uncovered:
+            self.emit("dropped", act=act, v=v)
+            self.add("user", f"未执行 {json.dumps(act, ensure_ascii=False)}：{COVERED}")
         else:
             return False
         return True
@@ -1302,6 +1381,8 @@ class Session:
         self.doing = a
         ok, note, terminal = await self.ex.act(a, self.words)
         self.doing = None
+        if a.get("do") not in READING:
+            self.lately = a, time.monotonic()
         self.actions += ok
         self.looks = self.looks+1 if ok and a.get("do") == "look" else self.looks if a.get("do") in READING else 0
         self.emit("acted", ok=ok, note=note)
@@ -1407,6 +1488,8 @@ class Session:
             return "用户停止了任务"
         if self.paused:
             return "用户开始自己操作"
+        if onset and (self.covered or self.uncovered):
+            return COVERED
         return "用户开始说话" if onset and self.speaking or self.version != v else None
 
     async def wait(self, a, v):
@@ -1434,7 +1517,7 @@ class Session:
             self.emit("watching", act=a)
             self.ex.noticed = lambda on: self.emit("noticed", on=on)
             self.ex.handled = lambda: self.touched > self.told
-            self.summarize(SUM_TOKENS)
+            self.summarize(self.sums()[0])
             self.shared = "agent" if "agent" in a or self.shared == "agent" else "view" if "run" in a else "pixels"
             self.touches = []
             start = time.monotonic()
@@ -1469,7 +1552,7 @@ class Session:
         more = dict(leave=self.overdue) if hasattr(self.ex, "mail_since") else {}
         ok, note, info = await self.ex.run(a, self.words, lambda words=True: self.may_start(v, words),
                                            lambda: self.interrupted(v, onset=False), **more)
-        self.doing, self.looks = None, 0
+        self.doing, self.looks, self.lately = None, 0, (a, time.monotonic())
         self.actions += ok
         self.emit("acted", ok=ok, note=note, **info)
         touches, self.touches = await self.named(self.touches), []
@@ -1480,7 +1563,17 @@ class Session:
             return
         if ok and info.get("left"):
             self.need_slow = "命令还没跑完，转到了后台。看情况等它，或者先做别的"
+        flop = self.flop
         await self.after(ok, note, False, a)
+        if ok and info.get("code"):   # it ran, so that is no failed action; the fast layer once ran one like that six times
+            which = a.get("command"), a.get("cwd")
+            n = flop[1]+1 if flop and flop[0] == which else 1
+            self.flop = which, n
+            again = f"同一条命令连着 {n} 次都失败，再跑也一样"
+            if n >= MAX_FAILS:
+                self.halt(again, "向用户说明卡在哪里并询问")
+            elif n > 1:
+                self.need_slow = f"{again}。看清报错的原因，改命令，或换别的办法" + THINK_HINT
 
     async def may_start(self, v, words=True):
         """Whether what was decided for version v may begin now. words: what the user said since counts against it, so
@@ -1507,6 +1600,11 @@ class Session:
                  if pictures else text)
         self.fresh = True
 
+    def halt(self, why, say):
+        """Nothing more is done until the user answers. say: what they are to be told."""
+        self.stuck, self.need_words = True, False
+        self.need_slow = self.halted = f"{why}。先停下：照完整格式写，在 mark 里{say}，act 为 null"
+
     def failed(self, a):
         """Counts a failed action. How often the same thing failed since the user last spoke."""
         self.fails += 1
@@ -1519,23 +1617,30 @@ class Session:
 
     async def after(self, ok, note, terminal, a):
         """What the outcome of the last action a means for the next call."""
-        if not ok and self.paused:   # cut short by the user's takeover: not the model's failure (see hold())
+        if not ok and (self.paused or self.covered or self.uncovered):   # cut short by the user's takeover (see hold()) or by Windows: not the model's failure
             return
         if not ok:
             times = self.failed(a)
             self.need_slow = "动作未执行：" + str(note)
-            if str(note).startswith(BLOCKED) or times >= MAX_FAILS or self.fails >= MAX_ROW:
-                self.stuck = True
-                self.need_slow += "。先停下：用 mark 向用户说明卡在哪里并询问，act 为 null"
+            blocked = str(note).startswith(BLOCKED)
+            said_no = blocked and SAID_NO in str(note)
+            self.refused += said_no
+            if said_no and self.refused > 1:   # so that it does not try one way after another
+                self.halt(self.need_slow, "说明哪些做了、哪些没有做，问用户接下来怎么办")
+            elif said_no:
+                self.need_slow += ("。用户刚拒绝了这一步：不要再试，不要换别的办法做成它，也不要再问。不受影响的部分接着做，要靠这一步的不做；"
+                                   "没有别的可做，就在 mark 里说一句什么没有做，act 为 null、plan 写 []")
+            elif blocked or times >= MAX_FAILS or self.fails >= MAX_ROW:
+                self.halt(self.need_slow, "向用户说明卡在哪里并询问")
             elif times == 2:
                 self.need_slow += "。同一个目标已经两次没做成，不要再用同样的办法试：换一条路，比如菜单、右键菜单、快捷键、输入框" + THINK_HINT
             return
         if a.get("do") not in READING:
+            self.flop = None
             self.fails, what = 0, subject(a)
             self.tries = [t for t in self.tries if not alike(t[0], what)]
         elif self.looks >= MAX_LOOKS:
-            self.stuck = True
-            self.need_slow = f"连续看了 {self.looks} 次图，什么都没做。先停下：用 mark 向用户说明卡在哪里并询问，act 为 null"
+            self.halt(f"连续看了 {self.looks} 次图，什么都没做", "向用户说明卡在哪里并询问")
         elif self.looks >= LOOKS:
             self.need_slow = (f"连续看了 {self.looks} 次图，还没有动手。看不准的地方再看也一样：照现有的图做下一步，做完看结果再改，"
                               "或换一个不用在图上量位置的办法。只有还有没看过的内容要读时才接着看")
@@ -1547,6 +1652,7 @@ class Session:
         """Wait until the view stays unchanged for SETTLE_MS, or FIRST_MS while nothing changed (capped); an utterance
         cuts the wait short. An executor that sees pixels also tells whether they moved since its last look (motion()),
         for windows the view says little of."""
+        await self.clear()
         start = last = time.monotonic()
         changed = False
         prev = await self.ex.view()
@@ -1554,6 +1660,8 @@ class Session:
             return prev
         while 1000*(time.monotonic()-start) < SETTLE_CAP_MS and not self.inbox:
             await asyncio.sleep(POLL_MS/1000)
+            if await self.clear():
+                start = last = time.monotonic()
             cur = await self.ex.view()
             moved = await self.ex.motion() if hasattr(self.ex, "motion") else False
             now = time.monotonic()
