@@ -324,6 +324,7 @@ public sealed partial class Host {
         Jobs.Closed = true;
         Stop();
         desktop.Halt();
+        await Task.Yield();   // what the stop set going comes first, as with asyncio.gather()
         await Jobs.Close();
         await Task.WhenAll(Mic.Close(), Commands.Close());   // the shell asked the user before, if any run
         Parser.Close();

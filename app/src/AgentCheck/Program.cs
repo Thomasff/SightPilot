@@ -7,8 +7,12 @@ using SightPilot.Agent;
 // Asks the C# helpers what experiments/correction/golden.py asked the Python ones, and shows where the answers differ.
 // SightPilot.AgentCheck [folder of answers]
 // SightPilot.AgentCheck --live PID,PID... FOLDER is the core for a live test instead, see Live.
+// SightPilot.AgentCheck --twin FOLDER, --broken and --command COMMAND FOLDER are the core over a made-up desktop, see Twin.cs.
 
 if (args is ["--live", var pids, var room]) return SightPilot.AgentCheck.Live.Run(pids, room);
+if (args is ["--twin", var home]) return SightPilot.AgentCheck.Twin.Run(home);
+if (args is ["--broken"]) return SightPilot.AgentCheck.Broken.Run();
+if (args is ["--command", var command, var cwd]) return SightPilot.AgentCheck.OneCommand.Run(command, cwd);
 
 static string Text(JsonNode? o) => o!.GetValue<string>();
 static int Int(JsonNode? o) => o!.GetValue<int>();

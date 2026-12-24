@@ -9,6 +9,7 @@
   </PropertyGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="SightPilot.AgentTests" />
+    <InternalsVisibleTo Include="SightPilot.AgentCheck" />
     <Content Include="Work\parse.ps1" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
   <!-- The library behind Voice/Silero.cs. Its C# package is not needed, and would bring the libraries for eight other systems along. -->

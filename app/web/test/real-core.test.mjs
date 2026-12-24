@@ -1,7 +1,7 @@
 // Checks the side of the real core that is in C#: starting the process, passing messages, keeping the conversation and the
 // usage. The process is stub-core.mjs; the last tests start experiments\host itself and the one
 // in C#, which do nothing without a key.
-// Run: npm test   (build first: dotnet build app\src\Serve, and app\src\Agent for the core in C#)
+// Run: npm test   (build first: dotnet build app\src\Serve, app\src\Agent for the core in C# and app\src\AgentCheck for one that dies)
 import assert from "node:assert/strict";
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
@@ -516,8 +516,9 @@ describe("the real core", { concurrency: true }, () => {
     assert.ok(!c.log.includes("ended by itself") && !c.log.includes("Traceback") && !c.log.includes("Exception"), c.log);
   });
 
-  test("a task the program died in is gone on with, also from another conversation", { skip: !existsSync(python) }, async (t) => {
-    const c = await app(t, { core: [python, join(here, "broken-core.py")] });
+  const broken = join(artifacts, "bin/AgentCheck/debug/SightPilot.AgentCheck.exe");
+  for (const core of [[python, join(here, "broken-core.py")], [broken, "--broken"]]) test(`a task the program died in is gone on with, also from another conversation: ${basename(core[0])}`, { skip: !existsSync(core[0]) }, async (t) => {
+    const c = await app(t, { core });
     await c.say("做事");
     const first = c.conversation.id;
     assert.equal(c.status.outcome, "failed");
