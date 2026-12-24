@@ -253,11 +253,12 @@ unsafe struct WaveHeader {
 /// this, does the same: it opens no device but whatever Windows has as the default now, also after a headset was plugged in, takes
 /// 16 bits and makes them floats.</summary>
 sealed unsafe class PlainStream : IDisposable {
-    const int Buffers = 32;   // a second, as long as a Raw keeps it for us
+    internal const int Buffers = 32;   // a second, as long as a Raw keeps it for us
     const uint Mapper = 0xffffffff, ByEvent = 0x50000, Done = 1;   // WAVE_MAPPER, CALLBACK_EVENT, WHDR_DONE
 
     readonly WaveIn api;
     readonly Action<float[]> put;
+    static readonly List<AutoResetEvent> kept = [];   // those Windows may still set
     readonly AutoResetEvent filled = new(false);
     readonly WaveHeader* headers;
     readonly Thread thread;
@@ -317,8 +318,13 @@ sealed unsafe class PlainStream : IDisposable {
 
     void Close() {
         api.Reset(device);   // gives back the buffers
-        for (int i = 0; i < Buffers; i++) api.Unprepare(device, headers + i);
-        api.Close(device);
+        bool done = true;
+        for (int i = 0; i < Buffers; i++) done &= api.Unprepare(device, headers + i) == 0;
+        done &= api.Close(device) == 0;
+        if (!done) {   // it was unplugged, and Windows may still write there
+            lock (kept) kept.Add(filled);
+            return;
+        }
         NativeMemory.Free(headers);
         filled.Dispose();
     }

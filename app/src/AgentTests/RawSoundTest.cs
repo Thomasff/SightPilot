@@ -211,11 +211,30 @@ public class RawSoundTest {
         Assert.AreEqual(0, lost.Prepared);
     }
 
+    [TestMethod]
+    public unsafe void Nothing_is_freed_that_Windows_still_holds() {
+        foreach (string at in new[] { "unprepare", "close" }) {
+            var windows = new FakeWaveIn();
+            var stream = new PlainStream(_ => { }, windows);
+            windows.Fails = at;
+            stream.Dispose();
+            GC.Collect();
+            GC.WaitForPendingFinalizers();
+            Assert.AreEqual(PlainStream.Buffers, windows.Unprepared.Count, at);   // each was tried
+            foreach (nint h in windows.Unprepared) {
+                Assert.AreEqual((nint)(((WaveHeader*)windows.Unprepared[0]) + PlainStream.Buffers) + windows.Unprepared.IndexOf(h) * Ears.Block * sizeof(short), (nint)((WaveHeader*)h)->Data, at);
+                windows.Write((WaveHeader*)h, 1);
+            }
+            Assert.IsTrue(windows.Set(), at);
+        }
+    }
+
     /// <summary>waveIn, whose sound is what Fill() gives.</summary>
     sealed unsafe class FakeWaveIn : WaveIn {
         public readonly List<string> Asked = [];
         public string? Fails;
         public int Prepared;
+        public readonly List<nint> Unprepared = [];
         readonly Queue<nint> waiting = new();
         nint filled;
 
@@ -249,12 +268,17 @@ public class RawSoundTest {
             Until.True(() => {
                 lock (waiting) return waiting.TryDequeue(out next);
             });
-            var h = (WaveHeader*)next;
+            Write((WaveHeader*)next, value);
+            Set();
+        }
+
+        public void Write(WaveHeader* h, short value) {
             new Span<short>(h->Data, (int)h->Size / 2).Fill(value);
             h->Recorded = h->Size;
             Volatile.Write(ref h->Flags, h->Flags | 1);
-            SetEvent(filled);
         }
+
+        public bool Set() => SetEvent(filled) != 0;
 
         public override int Start(nint device) {
             Asked.Add("start");
@@ -268,12 +292,13 @@ public class RawSoundTest {
 
         public override int Unprepare(nint device, WaveHeader* h) {
             if ((h->Flags & 2) != 0) Prepared--;
-            return 0;
+            Unprepared.Add((nint)h);
+            return Done("unprepare", 33);   // WAVERR_STILLPLAYING
         }
 
         public override int Close(nint device) {
             Asked.Add("close");
-            return 0;
+            return Done("close", 33);
         }
 
         [DllImport("kernel32")] static extern int SetEvent(nint h);
