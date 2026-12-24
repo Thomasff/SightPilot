@@ -22,6 +22,16 @@ public partial class DeskEx {
     static Regex Any(string pattern) => PyRegex.Make(pattern, anyCase: true);
     static bool Hits(Regex r, string text) => r.IsMatch(PyRegex.Flat(text));
 
+    static readonly Regex Invisible = new("[\u00ad\u200b-\u200f\u202a-\u202e\u2060-\u2064\u2066-\u2069\ufeff]");
+    static readonly Regex Blank = PyRegex.Make(@"\s+");
+    static readonly Regex Amid = new("(?<=[\u3400-\u9fff]) (?=[\u3400-\u9fff])");   // a space between two Chinese characters
+
+    /// <summary>A name as the rules compare it: some pages put a space into a button of two characters, "删 除", or invisible ones.</summary>
+    static string Plain(string name) => Amid.Replace(Blank.Replace(Invisible.Replace(name, ""), " "), "");
+
+    /// <summary>One kind of line end, since any of them is typed as Enter.</summary>
+    static string Ends(string text) => text.Replace("\r\n", "\n").Replace('\r', '\n');
+
     // Actions that cannot be undone or reach past the window ask the user first, whatever the task said: a user names a
     // goal, not its steps, so the words of the task neither allow nor forbid a step. The user can switch each off by its id
     // (OffPath); app/src/Core/Memory/Rules.cs lists the same ones.
@@ -91,13 +101,13 @@ public partial class DeskEx {
     /// <summary>gate(dry=True): null to go ahead, else a refusal or what Put() is to be given.</summary>
     protected internal Weighed? Weigh(string doing, IReadOnlyList<string>? names = null, IReadOnlyList<string>? keys = null, Node? node = null) {
         Fresh();
-        List<string> said = [.. (names ?? []).Where(x => x != "")];
+        List<string> said = [.. (names ?? []).Select(Plain).Where(x => x != "")];
         HashSet<string> pressed = [.. (keys ?? []).Select(Input.Canon)];
         bool named = said.Any(x => Hits(Send.Names!, x)), sends = named || pressed.Overlaps(SendKeys) && InChat();
         Weighed AskFirst(string what, bool sure = true) => new(null, what, sends ? doing : "", sure);
         foreach (var r in Rules) {
             if (r["off"]?.GetValueKind() == JsonValueKind.True || !Concerns(Str(r["app"]))) continue;
-            if (!(r["names"] as JsonArray ?? []).Any(w => PyText.Lower(Str(w)!) is var word && said.Any(x => PyText.Lower(x).Contains(word)))
+            if (!(r["names"] as JsonArray ?? []).Any(w => PyText.Lower(Plain(Str(w)!)) is { Length: > 0 } word && said.Any(x => PyText.Lower(x).Contains(word)))
                 && !(r["keys"] as JsonArray ?? []).Any(k => pressed.Contains(Input.Canon(Str(k)!)))) continue;
             return Str(r["then"]) == "ask" ? AskFirst($"{doing}（规则：{Str(r["what"])}）") : new($"已拦截：用户定了规则“{Str(r["what"])}”");
         }

@@ -41,6 +41,7 @@ public partial class WindowReader(IUIAutomation? uia, nint window, string me, Ha
     bool there;
     HashSet<nint> seen = [];
     List<Node> nodes = [];
+    List<Node> unseen = [];   // password fields within what is left out of the view: only to be painted over
 
     static IUIAutomationCacheRequest Request(IUIAutomation uia) {
         var r = uia.CreateCacheRequest();
@@ -55,7 +56,7 @@ public partial class WindowReader(IUIAutomation? uia, nint window, string me, Ha
 
     /// <summary>All controls on screen in document order, those of the window's menus and dialogs included.</summary>
     public virtual List<Node> Read() {
-        (nodes, seen) = ([], []);
+        (nodes, unseen, seen) = ([], [], []);
         there = Ahead(Foreground());
         if (there) focus = [];
         foreach (nint h in Tops()) {
@@ -94,7 +95,7 @@ public partial class WindowReader(IUIAutomation? uia, nint window, string me, Ha
 
     /// <summary>What a password field is known by later on, see Walk.</summary>
     List<object> Tells(int control, string? name, Rect rect, int[]? id) {
-        List<object> tells = [Bare(name) is { Length: > 0 } n ? (window, control, n) : (window, control, rect)];
+        List<object> tells = [View.OneLine(Bare(name)) is { Length: > 0 } n ? (window, control, n) : (window, control, rect)];
         if (id is { Length: > 0 }) tells.Add(string.Join('.', id));
         return tells;
     }
@@ -108,26 +109,49 @@ public partial class WindowReader(IUIAutomation? uia, nint window, string me, Ha
     static bool Inside(Rect r, Node? parent) => parent is { Rect: var p } && parent.States.Contains("焦点")
         && r.Left < r.Right && r.Top < r.Bottom && p.Left <= r.Left && p.Top <= r.Top && r.Right <= p.Right && r.Bottom <= p.Bottom;
 
-    void Walk(IUIAutomationElement el, Node? parent, int depth) {
+    /// <summary>What it is and whether it is a password field; null if it is not on screen.</summary>
+    Node? Seen(IUIAutomationElement el, Node? parent, int depth) {
         RuntimeHelpers.EnsureSufficientExecutionStack();   // RecursionError there; running out ends the program here, and a page may be as deep as it likes
         var rect = el.CachedBoundingRectangle();
         // Office flags the items of an open drop-down list offscreen; trust them inside a focused list.
-        if (depth > 0 && el.GetCachedPropertyValue(Offscreen) is true && !Inside(rect, parent)) return;
+        if (depth > 0 && el.GetCachedPropertyValue(Offscreen) is true && !Inside(rect, parent)) return null;
         int control = (int)el.GetCachedPropertyValue(Control)!;
-        if (control is Thumb or ScrollBar or TitleBar) return;
-        string name = Bare(el.GetCachedPropertyValue(Name) as string);
+        if (control is Thumb or ScrollBar or TitleBar) return null;
+        string name = View.OneLine(Bare(el.GetCachedPropertyValue(Name) as string));
         // A password field whose text is shown says it is a plain one, and may be another control with the same name.
         object? said = el.GetCachedPropertyValue(Password);
         var tells = Tells(control, name, rect, el.GetCachedPropertyValue(Id) as int[]);
         bool known = said is true || tells.Exists(secrets.Contains);
         if (known) secrets.UnionWith(tells);
         bool secret = known || said is not false;   // one that does not say is taken for a password field too
-        var n = new Node {
+        return new() {
             Element = el, Parent = parent, Depth = depth, Rect = rect, Control = control,
             Name = name, Secret = secret,
             Type = el.GetCachedPropertyValue(LocalType) as string ?? "",
             HasText = !secret && el.GetCachedPropertyValue(HasTextPattern) is true,
         };
+    }
+
+    /// <summary>Nothing of it is told, but a password field in it is on the pictures all the same.</summary>
+    void LeaveOut(Node n) {
+        if (n.Secret) {
+            unseen.Add(n);
+            HideAround(n);
+            return;
+        }
+        if (n.Element.GetCachedChildren() is not { } kids) return;
+        for (int i = 0, all = kids.Length(); i < all; i++)
+            if (Seen(kids.GetElement(i), n, n.Depth + 1) is { } kid) LeaveOut(kid);
+    }
+
+    /// <summary>What is inside may be named after the text, and the text of a page around it has it too.</summary>
+    static void HideAround(Node n) {
+        for (var up = n.Parent; up is not null; up = up.Parent) (up.Doc, up.HasText) = (null, false);
+    }
+
+    void Walk(IUIAutomationElement el, Node? parent, int depth) {
+        if (Seen(el, parent, depth) is not { } n) return;
+        var (rect, control, secret) = (n.Rect, n.Control, n.Secret);
         if ((secret ? Hidden : el.GetCachedPropertyValue(Value)) is string v && PyText.Strip(v) is { Length: > 0 } value) {
             // Whether the last line is ended decides how to add another.
             string end = v[PyText.RightStrip(v).Length..].Replace("\r\n", "\n").Replace('\r', '\n');
@@ -146,17 +170,23 @@ public partial class WindowReader(IUIAutomation? uia, nint window, string me, Ha
         if (el.GetCachedPropertyValue(Toggle) is int and (0 or 1) and var on && el.GetCachedPropertyValue(HasToggle) is true) n.States.Add(on == 1 ? "开" : "关");
         if (el.GetCachedPropertyValue(Selected) is true) n.States.Add("已选");
         if (el.GetCachedPropertyValue(Handle) is int h and not 0) seen.Add(h);
-        if (Mine(n.Name)) return;   // the account name in a title bar: never part of a view
+        if (Mine(n.Name)) {   // the account name in a title bar: never part of a view
+            LeaveOut(n);
+            return;
+        }
         if (Mine(n.Value)) n.Value = null;
         if (Mine(n.Doc?.Text)) n.Doc = null;
         nodes.Add(n);
-        if (secret) {   // what is inside may be named after the text, and the text of a page around it has it too
-            for (var up = parent; up is not null; up = up.Parent) (up.Doc, up.HasText) = (null, false);
+        if (secret) {
+            HideAround(n);
             return;
         }
         if (el.GetCachedChildren() is not { } kids) return;
         for (int i = 0, all = kids.Length(); i < all; i++) Walk(kids.GetElement(i), n, depth + 1);
     }
+
+    /// <summary>All password fields of the last read, those the view leaves out included.</summary>
+    public virtual IEnumerable<Node> SecretFields() => [.. nodes.Where(n => n.Secret), .. unseen];
 
     bool Mine(string? text) => me != "" && text is not null && text.Contains(me, StringComparison.OrdinalIgnoreCase);
 

@@ -65,6 +65,8 @@ public static partial class Input {
         return c.Split('+').Contains("win") || SwitchKeys.Contains(c);
     }
 
+    internal static bool Control(int c) => c is < 0x20 or >= 0x7F and < 0xA0;
+
     const uint Up = 2, Unicode = 4;
 
     static InputEvent Key(int vk, bool up) =>

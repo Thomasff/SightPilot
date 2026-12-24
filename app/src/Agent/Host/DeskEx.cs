@@ -508,7 +508,7 @@ public partial class DeskEx : TaskExecutor {
     }
 
     string? Unplaced(JsonObject m, string target) {
-        string name = PyText.Strip(target);
+        string name = V.OneLine(PyText.Strip(target));
         if (V.Find(Nodes, target, InOf(m)).Node is not null) return null;   // there, but out of sight or the user is at it
         List<string> names = [.. Nodes.Where(n => V.Shown(n) && n.Name != "").Select(n => n.Name)];
         if (names.Count(x => x == name) is > 0 and var same)

@@ -58,7 +58,7 @@ public static partial class View {
                 continue;
             }
             if (!string.IsNullOrEmpty(n.Value) && n.Value != n.Name) {
-                string v = n.Value.Replace("\r\n", "⏎").Replace('\r', '⏎').Replace('\n', '⏎');
+                string v = OneLine(n.Value);
                 s += $" = {PyText.Slice(v, 0, MaxValue)}{(PyText.Len(v) > MaxValue ? "…" : "")}";
             }
             lines.Add(s + states);
@@ -100,11 +100,16 @@ public static partial class View {
         return false;
     }
 
+    /// <summary>Of a name: a page could write lines of its own into what the model is told.</summary>
+    public static string OneLine(string text) => text.Replace("\r\n", "⏎").Replace('\r', '⏎').Replace('\n', '⏎');
+
     /// <summary>Exact-name match among shown nodes; <paramref name="within"/> must be the name of a named ancestor.
     /// <paramref name="nth"/> (from 1) counts the same-named shown nodes from the top of the view, or of within when given: a
     /// model that writes both means "the nth inside `in`". Counted over the whole view, slide thumbnail 4 was the third
     /// slide, with no error. Either the node or the reason why not is null.</summary>
     public static (Node? Node, string? Why) Find(IEnumerable<Node> nodes, string target, string? within = null, int? nth = null) {
+        target = OneLine(target);
+        if (within is not null) within = OneLine(within);
         var every = nodes.Where(n => Shown(n) && n.Name == target).ToList();
         var inside = every.Where(n => within is null || Ancestors(n).Contains(within)).ToList();
         if (nth is int k && inside.Count > 0)

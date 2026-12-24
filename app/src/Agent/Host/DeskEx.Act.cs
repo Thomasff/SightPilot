@@ -31,7 +31,7 @@ public partial class DeskEx {
         var (ok, note, terminal) = await Ui(a, words);
         if (ok && doing is not ("use" or "look")) {
             Worked++;
-            Typed = doing == "type" ? Str(a["text"])! : "";
+            Typed = doing == "type" ? Ends(Str(a["text"])!) : "";
         }
         if (ok && Truthy(check)) {   // the picture is taken once the screen settles, see Picture()
             WantShot = Str(check) ?? "mid";
@@ -88,7 +88,8 @@ public partial class DeskEx {
             return (true, "已选中");
         }
         if (verb == "type") {
-            string text = Str(a["text"])!;
+            string text = Ends(Str(a["text"])!);
+            if (text.Any(c => Input.Control(c) && c is not ('\t' or '\n'))) return (false, "text 里有控制字符，没有输入；要按键用 key");
             bool submits = text.Contains('\n'), runs = submits && InShell();   // Enter in a shell runs the command
             if (submits && !runs && Judge is not null && InChat()) return TypeLines(text);
             if (Gate((runs ? "在终端里运行" : "输入") + $"“{PyText.Slice(text, 0, 30)}”", runs ? ["运行"] : [], submits ? ["enter"] : []) is { } refused) return (false, refused);
@@ -96,8 +97,10 @@ public partial class DeskEx {
             return (true, "已输入");
         }
         string combo = Input.Canon(Str(a["keys"])!);
-        List<string> where = combo == "enter" && InShell() ? ["运行"] : [];
-        string doing = (where.Count > 0 ? "在终端里" : "") + $"按 {combo}";
+        // In a shell Enter works with other keys held as well, and has two more names.
+        bool shell = (combo.Split('+')[^1] == "enter" || combo is "ctrl+m" or "ctrl+j") && InShell();
+        List<string> where = shell ? ["运行"] : [];
+        string doing = (shell ? "在终端里" : "") + $"按 {combo}";
         var (control, names) = DeleteKeys.Contains(combo) ? D.Focused() : (0, []);
         if (control is Controls.ListItem or Controls.TreeItem) {
             // On a list or tree item the key removes the items themselves: slides, files, messages. Cells and text are not
@@ -106,7 +109,7 @@ public partial class DeskEx {
             where.Add("删除");
             doing = $"按 {combo} 删除{said}" + (names.Count is > 1 and <= 5 ? $"（共 {names.Count} 项）" : "");
         }
-        if (Gate(doing, where, [combo]) is { } refusal) return (false, refusal);
+        if (Gate(doing, where, shell ? [combo, "enter"] : [combo]) is { } refusal) return (false, refusal);
         for (long left = a["times"] is { } times ? Int(times) : 1; left > 0; left--) D.Keys(combo);
         return (true, "已按键");
     }

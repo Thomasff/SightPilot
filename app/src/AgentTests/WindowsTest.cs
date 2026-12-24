@@ -24,6 +24,7 @@ namespace SightPilot.AgentTests;
             of.Add(Hwnd);
             return [.. nodes];
         }
+        public override IEnumerable<Node> SecretFields() => [.. nodes.Where(n => n.Secret), .. Hwnd == 1 ? (Node[])[Node(true, 0, 40, 10, 50)] : []];   // the last: within what is left out of the view
     }
 
     sealed class Sighted : Windows {
@@ -49,7 +50,7 @@ namespace SightPilot.AgentTests;
         w.Nodes[3] = [Node(true, 900, 0, 910, 10)];
         w.Nodes[4] = [Node(true, 0, 0, 5, 5)];
         w.Nodes[5] = [Node(true, 0, 0, 6, 6)];
-        CollectionAssert.AreEqual((Rect[])[new(0, 0, 10, 10), new(80, 0, 90, 10), new(70, 0, 78, 10)], w.PasswordFields(new(), new(0, 0, 100, 100), new HashSet<int> { 9 }));
+        CollectionAssert.AreEqual((Rect[])[new(0, 0, 10, 10), new(0, 40, 10, 50), new(80, 0, 90, 10), new(70, 0, 78, 10)], w.PasswordFields(new(), new(0, 0, 100, 100), new HashSet<int> { 9 }));
         CollectionAssert.AreEqual((nint[])[1, 2], w.Of);
     }
 

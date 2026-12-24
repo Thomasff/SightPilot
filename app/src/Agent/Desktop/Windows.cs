@@ -27,7 +27,7 @@ public partial class Windows(Halt halt) {
     /// <summary>Has Windows tell this process real pixels on every screen. Once, before the first window or picture.</summary>
     public static void AwareOfScaling() => SetProcessDpiAwarenessContext(-4);   // per monitor, version 2
 
-    public virtual string Title(nint h) => Told(512, (text, room) => GetWindowTextW(h, text, room));
+    public virtual string Title(nint h) => View.OneLine(Told(512, (text, room) => GetWindowTextW(h, text, room)));
     static string ClassOf(nint h) => Told(64, (text, room) => GetClassNameW(h, text, room));
 
     static string Told(int room, Func<char[], int, int> ask) {
@@ -237,7 +237,8 @@ public partial class Windows(Halt halt) {
             var f = w.FrameRect();
             if (mine.Contains(PidOf(h)) || Math.Max(f.Left, at.Left) >= Math.Min(f.Right, at.Right) || Math.Max(f.Top, at.Top) >= Math.Min(f.Bottom, at.Bottom)
                 || Cloaked(h) || Hung(h)) continue;
-            foreach (var r in w.Read().Where(n => n.Secret).Select(n => n.Rect)) {
+            w.Read();
+            foreach (var r in w.SecretFields().Select(n => n.Rect)) {
                 bool InSight(int x, int y) => At(new(x, y)) is var top && (top == h || top != 0 && mine.Contains(PidOf(top)));
                 int[] ys = [r.Top + 1, r.Top + r.Bottom >> 1, r.Bottom - 2];
                 if (((int[])[r.Left + 1, r.Left + r.Right >> 1, r.Right - 2]).Any(x => ys.Any(y => InSight(x, y)))) found.Add(r);

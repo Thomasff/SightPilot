@@ -322,6 +322,37 @@ public abstract class VisionBase {
         Assert.AreEqual(2, e.Asks.Count);
     }
 
+    [TestMethod] public void OtherWaysToPressEnterAskToo() {
+        e.Desk.Path = ["终端 1"];
+        foreach (string a in (string[])["""{"do":"key","keys":"ctrl+m"}""", """{"do":"key","keys":"ctrl+j"}""", """{"do":"key","keys":"shift+enter"}""", """{"do":"key","keys":"Ctrl+Return"}""",
+                """{"do":"type","text":"dir\r"}""", """{"do":"type","text":"dir\r\n"}"""]) {
+            Answers(false);
+            Has("在终端", Act(a).Note);
+        }
+        Assert.AreEqual((6, 0), (e.Asks.Count, e.Desk.Typed.Count));
+        e.Desk.Path = ["编辑器"];
+        Assert.IsTrue(Act("""{"do":"key","keys":"ctrl+m"}""").Ok);
+        Assert.IsTrue(Act("""{"do":"type","text":"a\r\nb\rc\t"}""").Ok);
+        Same(["ctrl+m", "a\nb\nc\t"], e.Desk.Typed);
+        foreach (string c in (string[])["0003", "0008", "001b", "007f", "0085"])
+            Assert.AreEqual((false, "text 里有控制字符，没有输入；要按键用 key"), Act($$"""{"do":"type","text":"a\u{{c}}"}"""));
+        e.Rules = [A("""{"what":"终端里不许回车","names":[],"keys":["enter"]}""")];
+        e.Desk.Path = ["终端 1"];
+        Has("用户定了规则", Act("""{"do":"key","keys":"ctrl+j"}""").Note);
+    }
+
+    [TestMethod] public void SpacesInANameHideNothing() {
+        foreach (string name in (string[])["删 除", "删\u200b除", "发\u3000 送", "de\u00adlete", "Shut\u00a0 down", "关\n闭"]) {
+            Answers(false);
+            Assert.IsNotNull(e.Gate("点击", [name]), name);
+        }
+        Assert.IsNull(e.Gate("点击", ["trun k"]));
+        Answers(false);
+        Assert.IsNotNull(e.Gate("点击", ["x run y"]));   // words stay apart
+        e.Rules = [A("""{"what":"不许加粗","names":["加 粗"]}""")];
+        foreach (string name in (string[])["加粗", "加  粗"]) Has("不许加粗", e.Gate("点击", [name])!);
+    }
+
     [TestMethod] public void Formats() {
         Assert.IsTrue(DeskEx.ValidRule(A("""{"do":"rule","what":"x","keys":["enter"]}""")));
         Assert.IsFalse(DeskEx.ValidRule(A("""{"do":"rule","what":"x"}""")));

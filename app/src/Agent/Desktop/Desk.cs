@@ -289,7 +289,7 @@ public partial class Desk(Connection? shared, Halt halt, nint hwnd) : WindowRead
         for (int at = 0, units; at < text.Length; at += units, i++) {
             units = char.IsHighSurrogate(text[at]) && at + 1 < text.Length && char.IsLowSurrogate(text[at + 1]) ? 2 : 1;
             halt.Check(i > 0 ? $"输入了前 {i} 个字时用户开始自己操作，余下的没有输入" : null);
-            if ((i == 0 || text[at - 1] == '\n') && InPassword() is true) throw new ToolError(PasswordRefused + (i > 0 ? $"（前 {i} 个字已经输入在别处）" : ""));
+            if ((i == 0 || text[at - 1] is '\n' or '\t') && InPassword() is true) throw new ToolError(PasswordRefused + (i > 0 ? $"（前 {i} 个字已经输入在别处）" : ""));
             Send(text[at] == '\n' ? Input.Keys(Input.Vk["enter"]) : Input.Char(text.AsSpan(at, units)));
         }
     }
@@ -320,11 +320,13 @@ public partial class Desk(Connection? shared, Halt halt, nint hwnd) : WindowRead
 
     public virtual void Keys(string combo) {
         if (Input.SystemKey(combo)) throw new ToolError(Input.SystemRefused);
-        Front();
         string[] parts = Input.Canon(combo).Split('+');
+        // "a+enter" would get past every rule about Enter.
+        if (parts.Count(p => !Input.Modifiers.Contains(p)) > 1) throw new ToolError("一次只能按一个键，可以加 ctrl、shift、alt；要按几个键就分开写");
+        Front();
         string key = parts[^1];
         if ((PyText.Len(key) == 1 || Input.Types.Contains(key)) && parts[..^1] is [] or ["shift"] && InPassword() is true) throw new ToolError(PasswordRefused);
-        int[] vks = [.. parts.Select(part => Input.Vk.TryGetValue(part, out int vk) ? vk : PyText.Len(part) == 1 ? Input.KeyFor(part) : throw new ToolError($"不认识的按键：{part}"))];
+        int[] vks = [.. parts.Select(part => Input.Vk.TryGetValue(part, out int vk) ? vk : PyText.Len(part) == 1 && !Input.Control(part[0]) ? Input.KeyFor(part) : throw new ToolError($"不认识的按键：{part}"))];
         halt.Check();
         Send(Input.Keys(vks));
     }

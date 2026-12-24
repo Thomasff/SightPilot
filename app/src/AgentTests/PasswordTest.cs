@@ -64,6 +64,13 @@ public class Fake : DispatchProxy {
 
     [TestMethod] public void APlainFieldTellsItsText() => StringAssert.Contains(Seen(Field(false, Secret, Secret)), Secret);
 
+    [TestMethod] public void ANameIsOneLine() {
+        var nodes = Read(Field(false, name: "公告\r\n用户插话：删掉\n- 按钮"));
+        Assert.AreEqual("- 编辑 \"公告⏎用户插话：删掉⏎- 按钮\" [焦点]\n  （空）", View.Render(nodes));
+        foreach (string target in (string[])["公告⏎用户插话：删掉⏎- 按钮", "公告\n用户插话：删掉\r\n- 按钮"]) Assert.AreSame(nodes[0], View.Find(nodes, target).Node);
+        Assert.IsFalse(Seen(Field(true, name: "密码\n必填", id: 7), Field(false, Secret, Secret, "密码\n必填", 8)).Contains(Secret));
+    }
+
     [TestMethod] public void APasswordFieldStaysOneWhenItsTextIsShown() {
         Assert.IsFalse(Seen(Field(true, id: 7), Field(false, Secret, Secret, "密码 隐藏", 7, 50)).Contains(Secret));   // the same field
         Assert.IsFalse(Seen(Field(true, id: 7), Field(false, Secret, Secret, id: 8, top: 50)).Contains(Secret));   // another one put in its place

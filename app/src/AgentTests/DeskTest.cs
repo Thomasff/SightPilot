@@ -112,6 +112,25 @@ class ListedDesk(Halt halt, Connection? shared = null) : Desk(shared, halt, 1) {
         Assert.AreEqual(3, f.D.Sent.Count);
     }
 
+    [TestMethod] public void ATabMayLeadIntoOne() {
+        var f = new Focus { On = Field(false, "用户名") };
+        f.D.Then = () => {
+            if (f.D.Sent.Count == 3) f.On = Field(true);
+        };
+        f.Refused(() => f.D.Type("ab\tHunter2"));
+        Assert.AreEqual(3, f.D.Sent.Count);
+    }
+
+    [TestMethod] public void OneKeyAtATime() {
+        var f = new Focus { On = Field(false, "用户名") };
+        void Refused(string combo, string why) => StringAssert.Contains(Assert.ThrowsException<ToolError>(() => f.D.Keys(combo)).Message, why);
+        foreach (string combo in (string[])["a+enter", "enter+enter", "a+b", "ctrl+a+b"]) Refused(combo, "一次只能按一个键");
+        foreach (string combo in (string[])["\r", "ctrl+\n", "\t", "\x1b", "\x85"]) Refused(combo, "不认识的按键");
+        Assert.AreEqual(0, f.D.Sent.Count);
+        foreach (string combo in (string[])["alt", "ctrl+shift+end", "ctrl+-", "?"]) f.D.Keys(combo);
+        Assert.AreEqual(4, f.D.Sent.Count);
+    }
+
     [TestMethod] public void WhereTheFocusCannotBeReadTypingGoesOn() {
         foreach (var broken in (Exception[])[new COMException(), new TimeoutException()]) {   // what .NET makes of UIA_E_TIMEOUT
             var f = new Focus { On = () => throw broken };

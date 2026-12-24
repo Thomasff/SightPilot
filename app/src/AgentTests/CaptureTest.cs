@@ -10,13 +10,15 @@ namespace SightPilot.AgentTests;
 
     /// <summary>A field at a place on screen.</summary>
     sealed class Placed {
-        public Placed(bool password, Rect at, nint window = 1, string name = "密码") {
+        public Placed(bool password, Rect at, nint window = 1, string name = "密码", params Placed[] kids) {
+            var inside = Fake.Of<IUIAutomationElementArray>((m, a) => m == "Length" ? kids.Length : kids[(int)a[0]!].Element);
             (At, Now, Window) = (at, at, window);
             Element = Fake.Of<IUIAutomationElement>((m, a) => {
                 if (m == "CurrentBoundingRectangle") {
                     a[0] = Now ?? default;
                     return Now is null ? unchecked((int)0x80040201) : 0;   // UIA_E_ELEMENTNOTAVAILABLE
                 }
+                if (m == "GetCachedChildren") return kids.Length > 0 ? inside : null;
                 return m == "CachedBoundingRectangle" ? At : m != "GetCachedPropertyValue" ? null : (int)a[0]! switch {
                     30005 => name, 30004 => "编辑", 30003 => 50004, 30019 => password, _ => null,
                 };
@@ -31,7 +33,7 @@ namespace SightPilot.AgentTests;
     }
 
     /// <summary>The window with these fields in it. Nothing of it is on the real screen.</summary>
-    sealed class Screen(IUIAutomation uia, HashSet<object>? secrets = null, nint window = 1) : WindowReader(uia, window, "", secrets) {
+    sealed class Screen(IUIAutomation uia, HashSet<object>? secrets = null, nint window = 1) : WindowReader(uia, window, "lihua", secrets) {
         public List<Placed> Fields = [], Ever = [];
         public int Reads;
         public Rect At = Frame;
@@ -90,6 +92,15 @@ namespace SightPilot.AgentTests;
 
     [TestMethod] public void APasswordFieldIsPaintedOver() =>
         Check(Screen.With(new Placed(true, new(120, 60, 220, 90)), new Placed(false, new(120, 100, 220, 130), name: "邮箱")), new(20, 10, 120, 40), 1);
+
+    [TestMethod] public void OneNamedAfterTheUserIsPaintedOverToo() {
+        Placed inside = new(false, new(0, 0, 9, 9), 1, "LiHua 的账户", new Placed(true, new(120, 60, 220, 90)), new Placed(false, new(120, 100, 220, 130), name: "邮箱"));
+        foreach (var field in (Placed[])[new(true, new(120, 60, 220, 90), name: "lihua 的密码"), inside]) {
+            var s = Screen.With(field);
+            Assert.AreEqual("窗口", s.Read().Single().Name);
+            Assert.AreEqual(new Rect(20, 10, 120, 40), s.Black());
+        }
+    }
 
     [TestMethod] public void OneThatMovedOrIsGoneIsLookedForAgain() {
         Placed old = new(true, new(120, 60, 220, 90)), next = new(true, new(120, 80, 220, 110)), shown = new(false, new(120, 60, 220, 90));

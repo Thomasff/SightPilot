@@ -91,10 +91,10 @@ public partial class WindowReader {
     HashSet<(nint Window, Rect At)> PasswordFields() {
         static Rect? Now(Node n) => n.Element.CurrentBoundingRectangle(out var r) >= 0
             && (r.Right - r.Left, r.Bottom - r.Top) == (n.Rect.Right - n.Rect.Left, n.Rect.Bottom - n.Rect.Top) ? r : null;
-        List<(Node Node, Rect? At)> found = [.. nodes.Where(n => n.Secret).Select(n => (n, Now(n)))];
+        List<(Node Node, Rect? At)> found = [.. SecretFields().Select(n => (n, Now(n)))];
         if (found.Exists(f => f.At is null)) {   // partly scrolled out, or another control took its place
             Read();
-            found = [.. nodes.Where(n => n.Secret).Select(n => (n, (Rect?)n.Rect))];
+            found = [.. SecretFields().Select(n => (n, (Rect?)n.Rect))];
         }
         if (found.Count == 0) return [];
         var tops = Tops();
