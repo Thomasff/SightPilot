@@ -17,7 +17,11 @@ public partial class History {
     public History(string home, string? sample) {
         (folder, traces) = (Path.Combine(home, "history"), Path.Combine(home, "trace"));
         if (Directory.Exists(folder)) return;
-        Directory.CreateDirectory(folder);   // the core notes nothing of a task without it, and may begin before the first save
+        try {
+            Directory.CreateDirectory(folder);   // the core notes nothing of a task without it, and may begin before the first save
+        } catch (Exception e) when (e is IOException or UnauthorizedAccessException) {   // told when something is to be saved
+            return;
+        }
         if (sample is null) return;
         foreach (string f in Directory.GetFiles(sample)) File.Copy(f, Path.Combine(folder, Path.GetFileName(f)));
     }

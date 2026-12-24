@@ -4,6 +4,7 @@
 // Run: npm test   (build first: dotnet build app\src\Serve, app\src\Agent for the core in C# and app\src\AgentCheck for one that dies)
 import assert from "node:assert/strict";
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { rm } from "node:fs/promises";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { basename, dirname, join } from "node:path";
@@ -31,8 +32,9 @@ const titles = createServer((request, response) => {
 await new Promise((done) => titles.listen(0, "127.0.0.1", done));
 titles.unref();
 
-async function app(t, { core = STUB, key = "sk-test" } = {}) {
+async function app(t, { core = STUB, key = "sk-test", before = () => {} } = {}) {
   const home = mkdtempSync(join(tmpdir(), "sightpilot-"));
+  before(home);
   const { child, port, log } = await serve(["--home", home, "--core", ...core]);
   const c = { home, items: [], confirms: [], log: log() };
   child.stderr.on("data", (d) => (c.log += d));
@@ -49,6 +51,7 @@ async function app(t, { core = STUB, key = "sk-test" } = {}) {
     if (m.type === "confirms") [c.confirms, c.decided] = [m.confirms, m.done];
     if (m.type === "runs") c.runs = m.runs;
     if (m.type === "jobs") c.jobs = m.jobs;
+    if (m.type === "toast") (c.toasts ??= []).push(m.title);
     if (m.type === "files") (c.files ??= []).push(m);
     if (m.type === "conversation") ((c.conversation = m.conversation), (c.items = m.conversation.items));
     if (m.type === "item") {
@@ -62,7 +65,7 @@ async function app(t, { core = STUB, key = "sk-test" } = {}) {
     socket.close();
     child.kill();
     await new Promise((done) => child.once("exit", done));
-    rmSync(home, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
+    await rm(home, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });   // rmSync() does not try again while the core still ends
   });
   let req = 0;
   c.send = (m) => socket.send(JSON.stringify(m));
@@ -99,6 +102,18 @@ describe("the real core", { concurrency: true }, () => {
     const saved = JSON.parse(readFileSync(join(c.home, "history", c.conversation.id + ".json"), "utf8"));
     assert.deepEqual(saved.items, c.items);
     assert.equal(c.items[0].text, "做点什么");
+  });
+
+  test("the folder of the conversations is there before the first one", async (t) => {
+    const c = await app(t);
+    assert.deepEqual(readdirSync(join(c.home, "history")), []);
+  });
+
+  test("that it cannot be made stops nothing, and is told as when saving fails", async (t) => {
+    const c = await app(t, { before: (home) => writeFileSync(join(home, "history"), "") });
+    await c.say("做点什么");
+    assert.equal(c.status.outcome, "ok");
+    await c.until("the toast", () => c.toasts?.includes("对话没能保存"));
   });
 
   test("the connection to a saved model can be tried", async (t) => {
@@ -326,6 +341,7 @@ describe("the real core", { concurrency: true }, () => {
     const fast = data.purposes.find((p) => p.purpose === "fast");
     assert.deepEqual([fast.requests, fast.cut, fast.input, fast.cached, fast.cachedOf], [2, 1, 100, 60, 100]);
     assert.equal(data.conversations[0].id, c.conversation.id);
+    await c.until("a title", () => c.conversation.title === "整理好的标题");   // the last that is saved
     const files = readdirSync(c.home, { recursive: true, withFileTypes: true }).filter((f) => f.isFile());
     for (const f of files) assert.ok(!readFileSync(join(f.parentPath, f.name), "utf8").includes("sk-very-secret"), f.name);
     assert.ok(!c.log.includes("sk-very-secret"));
