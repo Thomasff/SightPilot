@@ -248,6 +248,8 @@ class Window(desk.Desk):
             return
         desk.check_halt()
         if _u32.IsIconic(self.hwnd):
+            if not desk.answers(self.hwnd):
+                raise ValueError("没能把这个窗口切到前面，未执行")
             desk.user32.ShowWindow(self.hwnd, 9)   # SW_RESTORE
         for _ in range(3):
             desk.nudge()   # any input of ours lets this process set the foreground

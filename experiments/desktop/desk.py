@@ -25,13 +25,16 @@ for _f, _r, _a in ((gdi32.CreateCompatibleDC, ctypes.c_void_p, [ctypes.c_void_p]
                    (gdi32.GetDIBits, ctypes.c_int, [ctypes.c_void_p, ctypes.c_void_p, ctypes.c_uint, ctypes.c_uint,
                                                     ctypes.c_void_p, ctypes.c_void_p, ctypes.c_uint])):
     _f.restype, _f.argtypes = _r, _a
-_u32 = ctypes.WinDLL("user32")   # same reason: 64-bit DC handles must not be truncated to int
+_u32 = ctypes.WinDLL("user32", use_last_error=True)   # same reason: 64-bit DC handles must not be truncated to int
 _u32.GetDC.restype, _u32.GetDC.argtypes = ctypes.c_void_p, [ctypes.c_void_p]
 _u32.ReleaseDC.argtypes = [ctypes.c_void_p, ctypes.c_void_p]
 _u32.MonitorFromWindow.restype, _u32.MonitorFromWindow.argtypes = ctypes.c_void_p, [wintypes.HWND, wintypes.DWORD]
 _u32.PrintWindow.argtypes = [wintypes.HWND, ctypes.c_void_p, ctypes.c_uint]
+_u32.SendMessageTimeoutW.restype, _u32.SendMessageTimeoutW.argtypes = ctypes.c_ssize_t, [
+    wintypes.HWND, ctypes.c_uint, ctypes.c_size_t, ctypes.c_ssize_t, ctypes.c_uint, ctypes.c_uint, ctypes.c_void_p]
 _u32.FindWindowExW.restype, _u32.FindWindowExW.argtypes = wintypes.HWND, [wintypes.HWND, wintypes.HWND, wintypes.LPCWSTR, wintypes.LPCWSTR]
 _u32.FindWindowW.restype, _u32.FindWindowW.argtypes = wintypes.HWND, [wintypes.LPCWSTR, wintypes.LPCWSTR]
+ANSWER_MS = 60000   # a program may be busy this long, a large sheet being worked out for example, before it counts as one that hangs
 STORE_FRAME, STORE_WINDOW = "applicationframehost", "Windows.UI.Core.CoreWindow"
 
 P = dict(name=UIA.UIA_NamePropertyId, type=UIA.UIA_LocalizedControlTypePropertyId,
@@ -102,6 +105,14 @@ class FocusSink(COMObject):
 
     def HandleFocusChangedEvent(self, sender):
         return 0
+
+
+def answers(hwnd):
+    """Whether the program of a window still takes messages. To draw or restore one that hangs would hold up the desktop
+    thread, and with it every task from then on, until that program is ended."""
+    ctypes.set_last_error(0)
+    return bool(_u32.SendMessageTimeoutW(hwnd, 0, 0, 0, 0, ANSWER_MS, ctypes.byref(ctypes.c_size_t()))   # WM_NULL
+                or ctypes.get_last_error() != 1460)   # ERROR_TIMEOUT
 
 
 class Desk:
@@ -434,6 +445,8 @@ class Desk:
 
     def _capture(self):
         from PIL import Image
+        if not answers(self.hwnd):
+            raise ValueError("截图失败")
         l, t, r, b = self.window_rect()
         w, h = r-l, b-t
         screen = _u32.GetDC(None)

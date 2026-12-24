@@ -1,7 +1,11 @@
 """Offline checks for view.py with fake nodes. Run: .lab/env/office/Scripts/python.exe -m unittest experiments/desktop/test_view.py"""
+import ctypes
 import subprocess
 import sys
 import tempfile
+import threading
+import time
+from ctypes import wintypes
 from pathlib import Path
 import types
 import unittest
@@ -37,6 +41,50 @@ class ReaderTest(unittest.TestCase):
                 with mock.patch.object(subprocess, "Popen") as start:   # as when it was to warm up just then
                     self.assertEqual(unused.read(None), [])
                     start.assert_not_called()
+
+    def test_one_that_hangs_is_ended(self):
+        for first in ("", "print('{\"ready\": true}', flush=True)\n"):
+            with self.subTest(first), tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as d:
+                server = Path(d, "server.py")
+                server.write_text(f"import time\n{first}time.sleep(20)\n")
+                with mock.patch.multiple(pixels, OCR_PYTHON=Path(sys.executable), OCR_SERVER=server, ANSWER_S=1.5):
+                    r, start = pixels.Reader(), time.monotonic()
+                    self.assertEqual([r.read(mock.Mock()), r.read(mock.Mock())], [[], []])
+                    self.assertLess(time.monotonic()-start, 10)
+                    self.assertTrue(r.broken)
+                    r.close()
+
+
+class HangTest(unittest.TestCase):
+    """A window of ours, never shown, whose thread takes no messages."""
+
+    def setUp(self):
+        made, self.end, self.hwnd = threading.Event(), threading.Event(), []
+        create = ctypes.WinDLL("user32").CreateWindowExW
+        create.restype, create.argtypes = wintypes.HWND, [wintypes.DWORD, wintypes.LPCWSTR, wintypes.LPCWSTR, wintypes.DWORD,
+            *[ctypes.c_int]*4, wintypes.HWND, wintypes.HWND, wintypes.HINSTANCE, ctypes.c_void_p]
+
+        def own():
+            self.hwnd.append(create(0, "STATIC", "hang", 0, 0, 0, 50, 50, None, None, None, None))
+            made.set()
+            self.end.wait(20)
+        self.thread = threading.Thread(target=own, daemon=True)
+        self.thread.start()
+        made.wait(5)
+
+    def tearDown(self):
+        self.end.set()
+        self.thread.join(5)
+
+    def test_it_is_not_drawn(self):
+        d = desk.Desk()
+        d.hwnd, start = self.hwnd[0], time.monotonic()
+        with mock.patch.object(desk, "ANSWER_MS", 300), self.assertRaisesRegex(ValueError, "截图失败"):
+            d._capture()
+        self.assertLess(time.monotonic()-start, 5)
+
+    def test_one_that_is_gone_does_not_hang(self):
+        self.assertTrue(desk.answers(0x7ffffff0))
 
 
 class ViewTest(unittest.TestCase):

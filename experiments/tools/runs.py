@@ -123,6 +123,7 @@ class Runs:
     def __init__(self, changed=lambda: None, ended=lambda run: None):
         self.changed, self.ended = changed, ended
         self.all, self.last = [], 0
+        self.starting, self.closed = set(), False
         # Whoever is started inherits whether Ctrl+C is ignored, and some shells start their programs that way.
         ctypes.windll.kernel32.SetConsoleCtrlHandler(None, False)
 
@@ -133,7 +134,15 @@ class Runs:
         return next((r for r in self.all if r.id == ident and (owner is ... or r.owner == owner)), None)
 
     async def start(self, command, cwd, reads, owner, out=None):
-        """OSError if it cannot be started. out: the folder for output that is long."""
+        """OSError if it cannot be started, ValueError once closed. out: the folder for output that is long."""
+        if self.closed:
+            raise ValueError("软件正在退出")
+        start = asyncio.ensure_future(self._start(command, cwd, reads, owner, out))
+        self.starting.add(start)
+        start.add_done_callback(self.starting.discard)
+        return await asyncio.shield(start)   # the process may be there already, so it is kept track of in any case
+
+    async def _start(self, command, cwd, reads, owner, out):
         self.last += 1
         run = await asyncio.to_thread(Run, f"r{self.last}", command, cwd, reads, owner, out)   # takes some 0.3 s
         over = [r for r in self.all if r.over.is_set()]
@@ -189,6 +198,8 @@ class Runs:
         return asyncio.gather(*(self.end(r, "stop") for r in self.live(owner) if r.reads))
 
     async def close(self):
+        self.closed = True
+        await asyncio.gather(*self.starting, return_exceptions=True)
         await asyncio.gather(*(self.end(r, "exit") for r in self.live()))
 
 

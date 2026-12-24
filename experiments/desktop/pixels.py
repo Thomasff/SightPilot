@@ -68,6 +68,8 @@ def regions(m):
     out.sort(key=lambda r: -r[1])
     return out
 
+ANSWER_S = 60   # for one answer of the OCR process: the desktop thread may be waiting for it, and with it every task from then on
+
 
 class Reader:
     """The OCR child process (experiments/ocr/ocr_server.py), started on first use. Calls are serialised. If the
@@ -81,8 +83,17 @@ class Reader:
             raise OSError(f"missing {OCR_PYTHON}")
         self.p = subprocess.Popen([str(OCR_PYTHON), str(OCR_SERVER)], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                                   stderr=subprocess.DEVNULL, encoding="ascii", creationflags=subprocess.CREATE_NO_WINDOW)
-        if not json.loads(self.p.stdout.readline() or "{}").get("ready"):
+        if not json.loads(self._line() or "{}").get("ready"):
             raise OSError("ocr server did not start")
+
+    def _line(self):
+        """Its next line. A process that takes too long is ended; its output ends with it, and so does the wait."""
+        limit = threading.Timer(ANSWER_S, self.p.kill)
+        limit.start()
+        try:
+            return self.p.stdout.readline()
+        finally:
+            limit.cancel()
 
     def warm(self):
         """Start the process in the background so the first click does not wait for the models to load."""
@@ -105,7 +116,7 @@ class Reader:
                 img.save(buf, "PNG")
                 self.p.stdin.write(json.dumps({"png": base64.b64encode(buf.getvalue()).decode("ascii")}) + "\n")
                 self.p.stdin.flush()
-                reply = json.loads(self.p.stdout.readline() or '{"error": "ocr server ended"}')
+                reply = json.loads(self._line() or '{"error": "ocr server ended"}')
             except (OSError, ValueError) as err:
                 self.broken = str(err)
                 return []

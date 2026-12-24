@@ -5,6 +5,7 @@ from pathlib import Path
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 import unittest
 from unittest import mock
@@ -46,6 +47,30 @@ class RunsTest(unittest.IsolatedAsyncioTestCase):
                 return
             await asyncio.sleep(0.05)
         self.fail("never ready: " + run.output())
+
+    async def test_one_that_was_just_starting_is_ended_too(self):
+        real, begun, go = R.Run, threading.Event(), threading.Event()
+
+        def slow(*a):
+            begun.set()
+            go.wait(10)
+            made.append(real(*a))
+            return made[-1]
+        for cancelled in (False, True):
+            made, self.runs = [], R.Runs()
+            begun.clear(), go.clear()
+            with self.subTest(cancelled), mock.patch.object(R, "Run", slow):
+                start = asyncio.ensure_future(self.runs.start("Start-Sleep 30", str(self.dir), True, "a"))
+                await asyncio.to_thread(begun.wait, 10)
+                if cancelled:
+                    start.cancel()
+                close = asyncio.ensure_future(self.runs.close())
+                await asyncio.sleep(0.1)
+                go.set()
+                await asyncio.gather(start, close, return_exceptions=True)
+                self.assertEqual((made[0].ended_by, alive(made[0].proc.pid)), ("exit", False))
+                with self.assertRaises(ValueError):
+                    await self.runs.start("1", str(self.dir), True, "a")
 
     async def test_short(self):
         r = await self.runs.start("Write-Output 你好; exit 3", str(self.dir), False, "a")
