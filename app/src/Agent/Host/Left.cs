@@ -313,7 +313,7 @@ public sealed class Left {
     static string Char(int c) => c < 0x10000 ? ((char)c).ToString() : char.ConvertFromUtf32(c);
 
     /// <summary>json.loads(raw), which looks at the first bytes to tell how it is encoded.</summary>
-    static JsonNode? Loads(ReadOnlySpan<byte> raw) => PyJson.Parse(raw switch {
+    internal static JsonNode? Loads(ReadOnlySpan<byte> raw) => PyJson.Parse(raw switch {
         [0, 0, 0xfe, 0xff, ..] => Utf32(raw[4..], true),
         [0xff, 0xfe, 0, 0, ..] => Utf32(raw[4..], false),
         [0xfe, 0xff, ..] => Utf16(raw[2..], true),

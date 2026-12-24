@@ -259,7 +259,7 @@ public sealed partial class Runs {
     public Task Close() => Task.WhenAll(Live().Select(r => End(r, "exit")));
 
     /// <summary>Ctrl+C reaches every program on one console, so a process of its own goes there to press it (Program.cs).</summary>
-    static void Press(int pid) => Child.Run([Path.Combine(Path.GetDirectoryName(typeof(Runs).Assembly.Location)!, "SightPilot.Agent.exe"), "--press", $"{pid}"]);
+    static void Press(int pid) => Child.Run([Path.Combine(AppContext.BaseDirectory, "SightPilot.Agent.exe"), "--press", $"{pid}"]);
 
     /// <summary>The whole tree, so a child the command started cannot keep running.</summary>
     static void Kill(int pid) => Child.Run(["taskkill", "/T", "/F", "/PID", $"{pid}"]);

@@ -20,8 +20,8 @@ class LiveWindows(Halt halt) : Windows(halt) {
     public Action<string>? Page;
     public Func<string, nint>? Shown;
     public nint Focus;
-    public bool Menu, Near = false;
-    public Func<nint, Desk>? Make = null;
+    public bool Menu, Near;
+    public Func<nint, Desk>? Make;
     public double Input;
 
     nint First => Open.Count > 0 ? Open.GetAt(0).Key : 0;

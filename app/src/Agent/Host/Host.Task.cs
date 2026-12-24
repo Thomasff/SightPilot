@@ -1,0 +1,346 @@
+using System.Text.Json.Nodes;
+using SightPilot.Agent.Work;
+
+namespace SightPilot.Agent.Host;
+
+// Commands, and a task from its start to its end.
+public sealed partial class Host {
+    /// <summary>Whether commands are reviewed; else the user is asked about each.</summary>
+    public bool Reviewing() => Text(Setup["commands"]) != "ask";
+
+    /// <summary>The commands in the background, sent whole like the confirmations.</summary>
+    void ShowRuns() => Send(new() {
+        ["type"] = "runs",
+        ["runs"] = new JsonArray([.. Commands.Live().Where(r => r.Away)
+            .Select(r => new JsonObject { ["id"] = r.Id, ["command"] = Runs.Brief(r.Command), ["startedAt"] = r.At, ["reads"] = r.Reads })]),
+    });
+
+    /// <summary>One in the background came to its end. It is noted in the conversation it belongs to, open or not.</summary>
+    void RunEnded(Run run) {
+        if (run.Noted is not null) Later(Soon(() => Jobs.Noted(run)));
+        if (run.EndedBy == "exit") return;
+        string how = run.EndedBy switch { "user" => "已按你的要求结束", "model" => "助手结束了它", "stop" => "随任务停止", _ => $"跑完了，退出码 {run.Code}" };
+        var item = new JsonObject {
+            ["kind"] = "notice", ["text"] = $"后台命令{how}：{Runs.Brief(run.Command)}（用时 {Runs.Span(run.Seconds())}）", ["id"] = NextId("i"), ["at"] = Now(),
+        };
+        if (run.Owner == Conversation) Items.Add(item);
+        Send(new() { ["type"] = "item", ["item"] = item.DeepClone(), ["conversation"] = run.Owner });
+        if (string.IsNullOrEmpty(run.EndedBy) && !Busy()) Toast("done", "命令跑完了", Runs.Brief(run.Command));
+    }
+
+    /// <summary>Keeps a task from being forgotten; its error is told.</summary>
+    public void Later(Task todo) {
+        Running.Add(todo);
+        _ = Done();
+        async Task Done() {
+            try {
+                await todo;
+            } catch (OperationCanceledException) {
+            } catch (Exception e) {
+                Console.Error.WriteLine(e);
+            }
+            Running.Remove(todo);
+        }
+    }
+
+    /// <summary>create_task: does not begin at once.</summary>
+    static async Task Soon(Func<Task> act) {
+        await Task.Yield();
+        await act();
+    }
+
+    /// <summary>host.asker: for short questions, null without such a model.</summary>
+    /// <param name="which">"quick" or "model", the main one</param>
+    public AskShort? Asker(string which, string purpose, double seconds, Action<JsonObject> note) {
+        if (Connect(HostText.With(Setup, ("model", Setup[which])), r => note(HostText.With(r, ("quick", which == "quick")))) is not { } model) return null;
+        return async (messages, cancel) => {
+            using var late = CancellationTokenSource.CreateLinkedTokenSource(cancel);
+            var reply = model.Ask(messages, "off", purpose: purpose, cancel: late.Token);
+            bool there = await Task.WhenAny(reply, Task.Delay(TimeSpan.FromSeconds(seconds), late.Token)) == reply;
+            late.Cancel();
+            try {
+                string? raw = (await reply).Raw;   // also one that is too late: until then it has not been noted
+                if (there) return raw;
+            } catch (OperationCanceledException) when (!there) { }
+            cancel.ThrowIfCancellationRequested();
+            throw new TimeoutException();
+        };
+    }
+
+    /// <summary>The models that review commands, in the order to try them.</summary>
+    /// <param name="note">Hears of their requests.</param>
+    internal IReadOnlyList<(string Name, Func<JsonArray, CancellationToken, Task<string?>> Ask)> Reviewers(Action<JsonObject> note) {
+        var asks = new List<(string, Func<JsonArray, CancellationToken, Task<string?>>)>();
+        foreach (var (which, s) in ReviewS)
+            if (Asker(which, "command", s, note) is { } ask) asks.Add((which, (messages, cancel) => ask([.. messages.Select(m => m!.AsObject())], cancel)));
+        return asks;
+    }
+
+    // ---------- a task ----------
+
+    /// <param name="left">Goes on with this one. It stays the same task, so that what was changed before it broke off is listed at the end, too.</param>
+    /// <param name="opening">With one it is a job in the background that starts it, see SessionOptions.Opening. words are the user's that job had.</param>
+    public void Start(string text, bool voice = false, Left? left = null, string? opening = null, IReadOnlyList<string>? words = null, bool? accepted = null) {
+        Signal before = Over, over = new();
+        JsonNode? at = left is null ? Now() : left.At?.DeepClone();
+        string ident = left?.Task ?? NextId("t");
+        if (left is not null) (opening, words) = (left.Opening(), left.Words);
+        string? conversation = Conversation;
+        About = new() { ["task"] = ident, ["conversation"] = conversation };
+        var model = Connect(Setup, r => Note(HostText.With(r, ("task", ident), ("conversation", conversation)), over));
+        if (model is null) {
+            Understood();
+            Status = new() { ["phase"] = "error", ["task"] = text, ["error"] = new JsonObject { ["kind"] = "key", ["text"] = "还没有填模型密钥", ["canRetry"] = false } };
+            TellStatus();
+            return;
+        }
+        var past = Items.Where(i => left is null || (HostText.Number(i["at"]) ?? 0) < HostText.Number(at)).Select(HostText.PastLine).OfType<string>().ToList();
+        if (!string.IsNullOrEmpty(Workspace)) past.Add($"（这个对话的工作区：{Workspace}）");
+        if (Jobs.TakeLeft() is { } gone && left is null) past.Add(gone.Brief());
+        bool tour = opening is null && True(Setup["tour"]);
+        if (tour) past.Add(HostText.Tour);
+        (Over, Early) = (over, []);
+        (Plan, Pending) = ([], null);
+        speeds.Clear();
+        Changed = ident;
+        if (opening is null) Said(text, voice);
+        Status = new() {
+            ["phase"] = "working", ["task"] = text, ["startedAt"] = Now(),
+            ["tokens"] = new JsonObject { ["input"] = 0, ["output"] = 0, ["cached"] = 0, ["cachedOf"] = 0 },
+        };
+        TellStatus();
+        Later(Soon(() => Run(text, voice, past, model, before, over, ident, at, left, opening ?? "", words ?? [], accepted, tour)));
+    }
+
+    async Task Run(string text, bool voice, List<string> past, IModel model, Signal before, Signal over, string task, JsonNode? at, Left? left,
+                   string opening, IReadOnlyList<string> words, bool? accepted, bool tour) {
+        Session? s = null;
+        TaskExecutor? ex = null;
+        try {
+            await before.Wait();   // the task before this one may still be ending its last action
+            if (!Live(over)) return;
+            ex = await desktop.Open(new Ui(this, over), Target, Setup, model);
+            if (!Live(over)) return;   // stopped meanwhile
+            var trace = new Trace(Setup, Conversation, task);
+            if (left is not null) {
+                trace.Write(new() { ["kind"] = "again" });
+            } else {
+                var start = new JsonObject { ["kind"] = "start", ["at"] = at, ["text"] = text, ["voice"] = voice };
+                if (opening != "") {
+                    start["opening"] = opening;
+                    start["words"] = new JsonArray([.. words.Select(w => JsonValue.Create(w))]);
+                }
+                trace.Write(start);
+            }
+            void Heard(string kind, JsonObject e) {
+                if (kind == "act" && ex.Hwnd != 0) e = HostText.With(e, ("window", ex.Name(ex.Hwnd)));
+                else if (kind == "stop" && Jobs.Closed) e = HostText.With(e, ("closing", true));   // not the user's stop: it can be gone on with
+                trace.Write(e);
+                if (kind == "end") over.Set();   // the review that may follow needs no desktop
+                On(s!, kind, e);
+            }
+            async Task<Reply> Ask(IReadOnlyList<JsonObject> messages, string think, Action<string>? sink, CancellationToken cancel) {
+                if (Model.PurposeOf(messages) is not ("slow" or "fast"))   // nobody is asked about the others
+                    return await model.Ask(messages, think, sink, cancel: cancel);
+                void Hear(string raw) {
+                    if (cancel.IsCancellationRequested) return;   // there nothing goes on after that, here a piece may be on its way
+                    Drafted(over, ex, raw);
+                    Told(over, ex, raw);
+                }
+                var reply = await model.Ask(messages, think, new Sink(sink, Hear).Append, cancel: cancel);
+                Hear(reply.Raw ?? "");
+                return reply;
+            }
+            s = new Session(text, ex, Ask, new() {
+                Hook = Heard, IdleS = IdleS, Listen = true, Voice = voice, Past = past, Patient = true, Opening = opening, Words = words,
+                Touched = opening != "" ? desktop.Touched() : null,
+            }, Pace) { Accepted = accepted, Reviews = !tour, Room = (int?)HostText.Number((Setup["model"] as JsonObject)?["context"]) };
+            if (left is not null)   // the user wants it, as if they had just asked for it
+                (s.Shared, s.NeedSlow, s.Said) = (null, "程序中断过，接着做", [.. left.Said.Select(line => new Said(null, line.Text))]);
+            if (ex.Tools is { } tools) tools.Turn = $"{task}.0";
+            if (Jobs.Here() is not null) Jobs.RulesFrom(Conversation!, ex.RulesTold);
+            var early = Early!;
+            (Early, Session, Ex) = (null, s, ex);
+            foreach (var (more, spoken) in early) s.Say(more, spoken);
+            desktop.Watch(s, ex, Asking);
+            if (Typing || !string.IsNullOrEmpty(Mic.Held)) Hold();
+            await s.Run();
+        } catch (Exception e) {
+            Console.Error.WriteLine(e);
+            if (Live(over)) {
+                Jobs.FindLeft(Conversation);
+                Item(new() { ["kind"] = "notice", ["text"] = $"出错了，任务没能继续（{e.GetType().Name}）" });
+                Finish("failed");
+            }
+        } finally {
+            over.Set();
+            if (ex is not null) Voice.Daemon.Start(ex.CloseReader);   // it waits for what is being read
+        }
+    }
+
+    /// <summary>Everything the session logs, turned into what the user sees.</summary>
+    internal void On(Session s, string kind, JsonObject e) {
+        if (s != Session) return;
+        if (kind is not ("held" or "onset" or "misheard" or "covered" or "uncovered")) Flush(question: kind == "idle" && Text(e["status"]) == "waiting");
+        if (kind is "call" or "stale" or "preempted" or "kept" or "held" or "idle") Undraft();
+        if (kind is "understood" or "ignored") {
+            Understood();
+        } else if (kind == "misheard") {   // a noise, though there may be words before it that are not understood yet
+            Unread = s.Inbox.Count > 0 || s.Latest.Count > 0;
+            Quiet();
+        }
+        var ex = Ex!;
+        switch (kind) {
+            case "call":
+                Look();
+                break;
+            case "reply":
+                Read(e);
+                break;
+            case "ignored":
+                TakeBack();
+                break;
+            case "act":
+                Look();
+                Patch(("action", HostText.Wording(e["act"]!.AsObject())));
+                break;
+            case "watching":
+                var watch = e["act"]!.AsObject();
+                string title = ex.Name(ex.Hwnd), app = title.StartsWith('（') ? "" : HostText.Wanted(watch, title);   // a private one, see LiveEx.Name()
+                Patch(("action", HostText.Wording(watch, app)), ("waiting", watch.ContainsKey("agent") ? true : null));
+                Waited = Text(Status["action"]);
+                break;
+            case "noticed":
+                Patch(("action", True(e["on"]) ? "看到变化了，等它停下来" : Waited));
+                break;
+            case "mail":
+                Patch(("outcome", null), ("endedAt", null), ("phase", Text(Status["phase"]) is "done" ? "working" : Text(Status["phase"])));
+                break;
+            case "onset":
+                Listening();
+                break;
+            case "offer" or "offered":
+                Jobs.Offer(kind == "offer");
+                Patch(("waiting", kind == "offer" ? true : null));
+                break;
+            case "covered":
+                UncoveredTo = Text(Status["action"]);
+                Patch(("action", "等你处理 Windows 的权限确认"));
+                if (True(e["act"]) && True((Setup["notify"] as JsonObject)?["needed"])) desktop.Chime();   // the bar cannot be seen now, only heard
+                break;
+            case "uncovered":
+                Patch(("action", UncoveredTo));
+                if (!True(e["act"])) break;
+                string by = $"刚才 Windows 的权限确认，可能来自这一步：{HostText.Wording(e["act"]!.AsObject())}";
+                Patch(("notice", by));
+                Tell(new() { ["kind"] = "notice", ["text"] = by, ["id"] = NextId("i"), ["at"] = Now() });
+                break;
+            case "away":
+                Wanted = HostText.Wanted(e["act"], ex.Name(ex.Hwnd));
+                Patch(("phase", "paused"), ("pause", Why()));
+                break;
+            case "taking":
+                Patch(("phase", "working"), ("pause", null));
+                break;
+            case "acted":
+                Step(True(e["ok"]));
+                break;
+            case "watched":
+                bool ok = Text(e["end"]) is "met" or "already" or "moving";
+                Step(ok, Waited);
+                Patch(("waiting", null), ("action", ok ? "等到了，在想下一步" : "在想下一步"));   // it would look stuck otherwise
+                break;
+            case "mark":
+                Pending = (True(e["text"]) ? Left.Str(e["text"]) : "", ex.Marks.Count);
+                break;
+            case "grab":
+                Patch(("phase", "paused"), ("pause", new JsonObject { ["why"] = s.Typing ? "typing" : "touched" }));
+                break;
+            case "awaiting":
+                Patch(("phase", "paused"), ("pause", new JsonObject { ["why"] = "changed" }));
+                break;
+            case "resume":
+                Patch(("phase", "working"), ("pause", null));
+                if (Mic.Doubt) Mic.ShowDoubt();
+                break;
+            case "failed":
+                Patch(("notice", HostText.Number(e["after"]) is { } after && after != 0 ? $"{HostText.Asked(after)}，到时自动重试" : "模型没有回应，正在重试"));
+                break;
+            case "retry":
+                Patch(("phase", "working"), ("error", null));
+                break;
+            case "user":
+                LastTold = "";
+                Untell(new(null));   // what still comes of a reply under way is out of date
+                if (ex.Tools is { } tools) tools.Turn = $"{Changed}.{s.Version}";
+                Patch([("phase", s.Paused ? "paused" : "working"), ("question", null), ("error", null), .. Unwritten, ("outcome", null), ("endedAt", null),
+                    .. s.Paused ? [] : ((string, JsonNode?)[])[("pause", null)]]);
+                break;
+            case "idle":
+                Idle(Text(e["status"]), Text(e["why"]), HostText.Number(e["after"]));
+                break;
+            case "stop":
+                if (!True(Status["outcome"])) Item(new() { ["kind"] = "notice", ["text"] = "已停止" });
+                Jobs.Stop();
+                string? its = Conversation;
+                Later(Soon(() => Commands.Stop(its)));   // before the end: the shell may be waiting for that to quit
+                Finish("stopped");
+                break;
+            case "leave":
+                Finish(null);
+                break;
+            case "end":
+                Finish(s.Status is "done" or "proposed" ? "ok" : s.Status != "ignored" ? "failed" : null);
+                break;
+        }
+    }
+
+    void Idle(string? status, string? why, double? after) {
+        if (status == "error") {
+            Patch(("phase", "error"), ("error", !string.IsNullOrEmpty(why) ? HostText.ErrorOf(why, after) : Status["error"]), ("notice", null));
+            Toast("needed", "任务停下了", Text(Status["error"]!["text"])!);
+        } else if (status == "waiting") {
+            Patch(("phase", "asking"));
+            Toast("needed", "等你回答", HostText.Plain(Text(Status["question"]?["text"]) ?? ""));
+        } else if (status is "done" or "proposed") {
+            Ended("ok");
+        }
+    }
+
+    /// <summary>The task is over for the user; the review of what to remember may still follow.</summary>
+    void Finish(string? outcome) {
+        Flush();
+        Settle();
+        Mic.Forget();
+        Mic.OnScreen([], null);
+        (Session, Early) = (null, null);
+        if (Ex is not null) Ex.Crew = null;   // it may still be waiting, and must not take a message with it
+        EndStay();
+        desktop.Unwatch();
+        Undraft();
+        Refuse(Confirms.FindAll(c => c.Job is null));
+        Understood();
+        Report();
+        Jobs.Ended();
+        if (outcome is null && !True(Status["outcome"])) {   // the words were not meant for the assistant: as if nothing had been
+            Status = new() { ["phase"] = "idle" };
+            TellStatus();
+            return;
+        }
+        Ended(outcome);
+    }
+
+    /// <summary>The files the main agent changed since this was last done, for the user to look at and take back.</summary>
+    void Report() {
+        if (!string.IsNullOrEmpty(Changed) && Jobs.Files(Conversation, Changed) is { Count: > 0 } files) Item(new() { ["kind"] = "result", ["files"] = HostText.Free(files) });
+    }
+
+    void Ended(string? outcome) {
+        if (True(Status["outcome"])) return;
+        Report();
+        Patch([("phase", "done"), ("outcome", outcome), ("endedAt", Now()),
+            .. ((string[])["action", "target", "say", "notice", "pause", "question", "error", "held", "waiting"]).Select(k => (k, (JsonNode?)null))]);
+        if (outcome != "stopped" && !(outcome == "ok" && Jobs.Here()?.Live().Count > 0))   // what was asked for is not done yet
+            Toast("done", outcome == "ok" ? "做完了" : "没能做完", Text(Status["task"]) ?? "");
+    }
+}

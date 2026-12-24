@@ -1,0 +1,524 @@
+using System.Net;
+using System.Net.Http.Headers;
+using System.Net.Sockets;
+using System.Text;
+using System.Text.Json.Nodes;
+using SightPilot.Agent;
+using SightPilot.Agent.Host;
+
+namespace SightPilot.AgentTests;
+
+/// <summary>A service on this computer. Answers get the head and the body of a request and the connection, and tell whether it stays.</summary>
+sealed class Service : IDisposable {
+    readonly Socket listener = new(AddressFamily.InterNetwork, SocketType.Stream, ProtocolType.Tcp);
+    readonly Func<string, byte[], NetworkStream, Task<bool>> answer;
+    int opened, asked;
+
+    public int Port => ((IPEndPoint)listener.LocalEndPoint!).Port;
+    public string Url => $"http://127.0.0.1:{Port}";
+    /// <summary>Connections and requests so far.</summary>
+    public int Opened => opened;
+    public int Asked => asked;
+
+    public Service(Func<string, byte[], NetworkStream, Task<bool>> answer) {
+        this.answer = answer;
+        listener.Bind(new IPEndPoint(IPAddress.Loopback, 0));
+        listener.Listen(200);
+        _ = Accept();
+    }
+
+    /// <summary>The same for everyone.</summary>
+    public Service(string answer) : this(async (_, _, to) => {
+        await to.WriteAsync(Encoding.UTF8.GetBytes(answer));
+        return true;
+    }) { }
+
+    async Task Accept() {
+        try {
+            while (true) {
+                var c = await listener.AcceptAsync().ConfigureAwait(false);
+                Interlocked.Increment(ref opened);
+                _ = Task.Run(() => Serve(c));
+            }
+        } catch (Exception e) when (e is SocketException or ObjectDisposedException) { }   // it was closed
+    }
+
+    async Task Serve(Socket c) {
+        c.NoDelay = true;
+        using var stream = new NetworkStream(c, true);
+        var got = new List<byte>();
+        var more = new byte[65536];
+        try {
+            while (true) {
+                int end;
+                while ((end = got.ToArray().AsSpan().IndexOf("\r\n\r\n"u8)) < 0) {
+                    int n = await stream.ReadAsync(more);
+                    if (n == 0) return;
+                    got.AddRange(more.AsSpan(0, n));
+                }
+                string head = Encoding.Latin1.GetString([.. got[..end]]);
+                got.RemoveRange(0, end + 4);
+                int size = int.Parse(Header(head, "content-length") ?? "0");
+                while (got.Count < size) {
+                    int n = await stream.ReadAsync(more);
+                    if (n == 0) return;
+                    got.AddRange(more.AsSpan(0, n));
+                }
+                byte[] body = [.. got[..size]];
+                got.RemoveRange(0, size);
+                Interlocked.Increment(ref asked);
+                if (!await answer(head, body, stream)) return;
+            }
+        } catch (Exception e) when (e is IOException or ObjectDisposedException) { }   // the client is gone
+    }
+
+    public static string? Header(string head, string name) =>
+        head.Split("\r\n").Skip(1).Select(h => h.Split(':', 2)).Where(h => h[0].Equals(name, StringComparison.OrdinalIgnoreCase)).Select(h => h[1].Trim()).FirstOrDefault();
+
+    /// <summary>Until the client goes.</summary>
+    public static async Task Silent(NetworkStream c) => _ = await c.ReadAsync(new byte[1]);
+
+    public static bool Reset(NetworkStream c) {
+        c.Socket.LingerState = new(true, 0);
+        c.Socket.Close();
+        return false;
+    }
+
+    public void Dispose() => listener.Dispose();
+}
+
+[TestClass]
+public class ModelsTest {
+    const string Stop = """data: {"choices":[{"delta":{"content":"1"},"finish_reason":"stop"}]}""" + "\n\n";
+
+    static JsonObject User(string text) => new() { ["role"] = "user", ["content"] = text };
+    static string Http(string body, string status = "200 OK", string headers = "") => $"HTTP/1.1 {status}\r\n{headers}Content-Length: {Encoding.UTF8.GetByteCount(body)}\r\n\r\n{body}";
+    static string? S(JsonNode? o) => o?.GetValue<string>();
+
+    /// <summary>Whatever host is asked, the service here answers.</summary>
+    sealed class Here(HttpMessageHandler real, int port) : DelegatingHandler(real) {
+        public readonly List<Uri> Asked = [];
+
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancel) {
+            lock (Asked) Asked.Add(request.RequestUri!);
+            request.Headers.Host = request.RequestUri!.Host;
+            request.RequestUri = new UriBuilder(request.RequestUri) { Scheme = "http", Host = "127.0.0.1", Port = port }.Uri;
+            return base.SendAsync(request, cancel);
+        }
+    }
+
+    static (Reply, List<JsonObject>) Ask(Service service, string? purpose = null, string url = "https://api.example.com/v1/", double limit = 30) {
+        var notes = new List<JsonObject>();
+        Reply? reply = null;
+        using var client = Model.Client(limit, 55, real => new Here(real, service.Port));
+        Loop.Run(async () => reply = await new Model(client, url, "k", "m1", notes.Add).Ask([User("【快层】")], "off", purpose: purpose));
+        return (reply!, notes);
+    }
+
+    [TestMethod] public void ReplyAndFigures() {
+        string body = """data: {"choices":[{"delta":{"content":"{\"do\""}}]}""" + "\n\n" + """data: {"choices":[{"delta":{"content":":1}"},"finish_reason":"stop"}]}""" + "\n\n"
+            + """data: {"choices":[],"usage":{"prompt_tokens":10,"completion_tokens":3,"prompt_tokens_details":{"cached_tokens":4}}}""" + "\n\ndata: [DONE]\n\n";
+        string? line = null, key = null;
+        using var service = new Service(async (head, _, to) => {
+            (line, key) = (head.Split("\r\n")[0] + " " + Service.Header(head, "host"), Service.Header(head, "authorization"));
+            await to.WriteAsync(Encoding.UTF8.GetBytes(Http(body)));
+            return true;
+        });
+        var (reply, notes) = Ask(service);
+        Assert.AreEqual(("POST /v1/chat/completions HTTP/1.1 api.example.com", "Bearer k"), (line, key));
+        Assert.AreEqual(("""{"do":1}""", "stop"), (reply.Raw, reply.Finish));
+        var n = notes.Single();
+        Assert.AreEqual("""["fast", "api.example.com", 10, 4, 3, null, "ok"]""",
+            PyJson.Write(new JsonArray([.. ((string[])["purpose", "host", "input", "cached", "output", "reasoning", "result"]).Select(k => n[k]?.DeepClone())])));
+        Assert.IsFalse(n.Any(p => p.Value?.ToString() == "k"));
+        Assert.AreEqual("at purpose host model input cached output reasoning images firstMs ms result error", string.Join(' ', n.Select(p => p.Key)));
+        Assert.IsTrue(Math.Abs(n["at"]!.GetValue<long>() - Clock.Ms) < 60_000 && n["firstMs"]!.GetValue<long>() <= n["ms"]!.GetValue<long>());
+    }
+
+    [TestMethod] public void HalfAnEmojiIsNoFailure() {
+        var got = new List<string>();
+        using var service = new Service(async (head, body, to) => {
+            got.Add(Service.Header(head, "content-type") + " " + S(PyJson.Parse(Encoding.UTF8.GetString(body))!["messages"]![0]!["content"]));
+            await to.WriteAsync(Encoding.UTF8.GetBytes(Http(Stop)));
+            return true;
+        });
+        using var client = Model.Client(30, 55);
+        Loop.Run(async () => {
+            var m = new Model(client, service.Url, "k", "m1");
+            List<JsonObject> messages = [User("好\ud83d😀")];
+            Assert.AreEqual(("stop", "stop"), ((await m.Ask(messages, "off")).Finish, (await m.Chat(messages, null)).Finish));
+        });
+        CollectionAssert.AreEqual((string[])["application/json 好?😀", "application/json 好?😀"], got);
+    }
+
+    [TestMethod] public void EveryServiceIsAskedInItsOwnWords() {
+        var got = new List<string>();
+        using var service = new Service(async (head, body, to) => {
+            var asked = PyJson.Parse(Encoding.UTF8.GetString(body))!.AsObject();
+            foreach (string k in (string[])["model", "messages", "stream", "stream_options"]) asked.Remove(k);
+            got.Add(Service.Header(head, "host") + " " + PyJson.Write(asked));
+            await to.WriteAsync(Encoding.UTF8.GetBytes(Http(Stop)));
+            return true;
+        });
+        using var client = Model.Client(30, 55, real => new Here(real, service.Port));
+        Loop.Run(async () => {
+            foreach (string host in (string[])["api.deepseek.com", "dashscope.aliyuncs.com", "api.example.com"])
+                foreach (string think in (string[])["off", "low"])
+                    await new Model(client, $"https://{host}/v1", "k", "m1").Ask([User("【快层】")], think);
+        });
+        Assert.AreEqual("""
+            api.deepseek.com {"thinking": {"type": "disabled"}, "max_tokens": 4000, "temperature": 0}
+            api.deepseek.com {"thinking": {"type": "enabled"}, "reasoning_effort": "low", "max_tokens": 4000}
+            dashscope.aliyuncs.com {"enable_thinking": false, "max_tokens": 4000, "temperature": 0}
+            dashscope.aliyuncs.com {"enable_thinking": true, "max_tokens": 4000}
+            api.example.com {}
+            api.example.com {}
+            """.ReplaceLineEndings("\n"), string.Join('\n', got));
+    }
+
+    [TestMethod] public void Failures() {
+        using var service = new Service(Http("no money", "402 Payment Required"));
+        var (reply, notes) = Ask(service, "aim");
+        Assert.AreEqual(("", "http-402", "error", "402", "aim", null), (reply.Raw, reply.Finish, S(notes[0]["result"]), S(notes[0]["error"]), S(notes[0]["purpose"]), notes[0]["input"]));
+        int port = service.Port;
+        service.Dispose();   // nobody there
+        notes.Clear();
+        using var client = Model.Client(30, 55);
+        Loop.Run(async () => reply = await new Model(client, $"http://127.0.0.1:{port}", "k", "m1", notes.Add).Ask([User("【快层】")], "off"));
+        Assert.AreEqual(("network:ConnectError", "ConnectError"), (reply.Finish, S(notes[0]["error"])));
+    }
+
+    [TestMethod] public void AReplyCutOffIsAFailure() {
+        string half = """data: {"choices":[{"delta":{"content":"{\"do\""}}]}""" + "\n\n";
+        foreach (var (more, why) in ((string, string)[])[("", "incomplete"), ("""data: {"error":{"message":"x"}}""" + "\n\n", "stream"),
+                     ("""data: {"choices":[{"delta":{},"finish_reason":"insufficient_system_resource"}]}""" + "\n\n", "incomplete")]) {
+            using var service = new Service(Http(half + more));
+            var (reply, notes) = Ask(service);
+            Assert.AreEqual(("", "network:" + why, "error", why), (reply.Raw, reply.Finish, S(notes[0]["result"]), S(notes[0]["error"])));
+        }
+    }
+
+    [TestMethod] public void HowLongTheServiceAsksToWait() {
+        foreach (var (header, after) in ((string, int?)[])[("", null), ("Retry-After: 20\r\n", 20), ("Retry-After: Wed, 21 Oct 2026 07:28:00 GMT\r\n", null)]) {
+            using var service = new Service(Http("", "429 Too Many Requests", header));
+            Assert.AreEqual(after, Ask(service).Item1.After);
+        }
+    }
+
+    /// <summary>In Python the clock is put forward by 50 s; here the time a connection is kept is short, and that of the product looked at.</summary>
+    [TestMethod] public void APauseDoesNotCostANewConnection() {
+        using var service = new Service(Http(Stop));
+        using HttpClient kept = Model.Client(30, 55), dropped = Model.Client(30, 0.2);
+        Loop.Run(async () => {
+            async Task<int> Opened(HttpClient client) {
+                int before = service.Opened;
+                var m = new Model(client, service.Url, "k", "m");
+                Assert.AreEqual("1", (await m.Ask([User("【快层】")], "off")).Raw);
+                await Task.Delay(2500);
+                Assert.AreEqual("1", (await m.Ask([User("【快层】")], "off")).Raw);
+                return service.Opened - before;
+            }
+            Assert.AreEqual(1, await Opened(kept));
+            Assert.AreEqual(2, await Opened(dropped));
+        });
+    }
+
+    [TestMethod] public void TheModelOfTheSettings() {
+        using var service = new Service(Http(Stop));
+        Loop.Run(async () => {
+            var connect = Model.Connector();
+            JsonObject Setup(string? key) => new() { ["model"] = new JsonObject { ["url"] = service.Url, ["name"] = "m", ["key"] = key } };
+            Assert.IsNull(connect([], _ => { }));
+            Assert.IsNull(connect(new() { ["model"] = null }, _ => { }));
+            Assert.IsNull(connect(Setup(null), _ => { }));
+            Assert.IsNull(connect(Setup(""), _ => { }));
+            var notes = new List<JsonObject>();
+            var m = connect(Setup("k"), notes.Add)!;
+            Assert.AreEqual((service.Url + "/chat/completions", "m"), (m.Url, m.Name));
+            await m.Ask([User("x")], "off");
+            await connect(Setup("k2"), notes.Add)!.Ask([User("x")], "off");
+            Assert.AreEqual((2, 1), (notes.Count, service.Opened));   // all share the connections
+        });
+    }
+
+    // ---------- what .NET does by itself and must not, or the other way round ----------
+
+    [TestMethod] public void ClosedWhileNothingWasAsked() {
+        using var service = new Service(async (_, _, to) => {
+            await to.WriteAsync(Encoding.UTF8.GetBytes(Http(Stop)));
+            await Task.Delay(100);
+            return false;
+        });
+        using var client = Model.Client(30, 55);
+        Loop.Run(async () => {
+            var m = new Model(client, service.Url, "k", "m");
+            for (int i = 0; i < 4; i++) {
+                Assert.AreEqual("1", (await m.Ask([User("x")], "off")).Raw);
+                await Task.Delay(300);
+            }
+        });
+        Assert.AreEqual((4, 4), (service.Opened, service.Asked));
+    }
+
+    /// <summary>One request is sent once: the core decides about another try.</summary>
+    [TestMethod] public void GoneWithoutAnAnswer() {
+        int n = 0;
+        using var service = new Service(async (_, _, to) => {
+            if (++n == 2) return false;
+            await to.WriteAsync(Encoding.UTF8.GetBytes(Http(Stop)));
+            return true;
+        });
+        using var client = Model.Client(30, 55);
+        Loop.Run(async () => {
+            var m = new Model(client, service.Url, "k", "m");
+            Assert.AreEqual("stop", (await m.Ask([User("x")], "off")).Finish);
+            Assert.AreEqual("network:RemoteProtocolError", (await m.Ask([User("x")], "off")).Finish);
+            Assert.AreEqual("stop", (await m.Ask([User("x")], "off")).Finish);
+        });
+        Assert.AreEqual((2, 3), (service.Opened, service.Asked));
+    }
+
+    /// <summary>The time is for each step: an answer that keeps coming may take longer, also after a pause on a connection kept open.</summary>
+    [TestMethod] public void SlowIsNotSilent() {
+        const double Limit = 1.5;
+        using var service = new Service(async (head, _, to) => {
+            string way = head.Split(' ')[1].Split('/')[1];
+            if (way == "late") await Task.Delay(1000);
+            if (way == "never") await Service.Silent(to);
+            await to.WriteAsync(Encoding.ASCII.GetBytes($"HTTP/1.1 200 OK\r\nContent-Length: {5 * 14 + Stop.Length}\r\n\r\n"));
+            for (int i = 0; i < 5; i++) {
+                if (way == "slow") await Task.Delay(500);
+                await to.WriteAsync(": keep-alive\n\n"u8.ToArray());
+            }
+            if (way == "stuck") await Service.Silent(to);
+            await to.WriteAsync(Encoding.UTF8.GetBytes(Stop));
+            return true;
+        });
+        using var client = Model.Client(Limit, 55);
+        Loop.Run(async () => {
+            async Task<(string?, long)> Took(string way) {
+                var r = await new Model(client, $"{service.Url}/{way}", "k", "m").Ask([User("x")], "off");
+                return (r.Finish, r.Ms!.Value);
+            }
+            var first = Took("slow");
+            var others = (Took("never"), Took("stuck"));
+            Assert.IsTrue(await first is ("stop", >= 2400));
+            foreach (var (finish, ms) in new[] { await others.Item1, await others.Item2 })
+                Assert.IsTrue(finish == "network:ReadTimeout" && ms is >= 1450 and < 8000, $"{finish} {ms}");
+            await Task.Delay(1000);   // the wait for the next answer does not begin here
+            Assert.AreEqual("stop", (await Took("late")).Item1);
+        });
+    }
+
+    /// <summary>What was answered before all of the request was taken is read all the same.</summary>
+    [TestMethod] public void RefusedInTheMiddle() {
+        using var listener = new Socket(AddressFamily.InterNetwork, SocketType.Stream, ProtocolType.Tcp);
+        listener.Bind(new IPEndPoint(IPAddress.Loopback, 0));
+        listener.Listen();
+        var served = Task.Run(async () => {
+            var c = await listener.AcceptAsync();
+            await c.ReceiveAsync(new byte[100]);
+            await c.SendAsync(Encoding.ASCII.GetBytes("HTTP/1.1 413 Too Large\r\nContent-Length: 0\r\n\r\n"));
+            c.Shutdown(SocketShutdown.Send);
+            var rest = new byte[1 << 20];
+            while (await c.ReceiveAsync(rest) > 0) { }
+            c.Dispose();
+        });
+        using var client = Model.Client(30, 55);
+        Loop.Run(async () => {
+            var reply = await new Model(client, $"http://127.0.0.1:{((IPEndPoint)listener.LocalEndPoint!).Port}", "k", "m").Ask([User(new string('x', 20_000_000))], "off");
+            Assert.AreEqual("http-413", reply.Finish);
+        });
+        Assert.IsTrue(served.Wait(30_000));
+    }
+
+    [TestMethod] public void CancelledIsNotedOnceAsCut() {
+        using var service = new Service(async (head, _, to) => {
+            if (!head.StartsWith("POST /mute")) await to.WriteAsync(Encoding.UTF8.GetBytes("HTTP/1.1 200 OK\r\nContent-Length: 9999\r\n\r\n" + Stop));
+            await Service.Silent(to);
+            return false;
+        });
+        using var client = Model.Client(30, 55);
+        var notes = new List<JsonObject>();
+        Loop.Run(async () => {
+            foreach (string way in (string[])["mute", "half"])
+                foreach (bool chat in (bool[])[false, true]) {
+                    using var stop = new CancellationTokenSource();
+                    var m = new Model(client, $"{service.Url}/{way}", "k", "m", notes.Add);
+                    var came = new TaskCompletionSource();
+                    List<JsonObject> messages = [User("【慢层】")];
+                    Task call = chat ? m.Chat(messages, null, cancel: stop.Token) : m.Ask(messages, "off", _ => came.TrySetResult(), cancel: stop.Token);
+                    await Task.WhenAny(came.Task, Task.Delay(way == "half" && !chat ? 20_000 : 500));
+                    stop.Cancel();
+                    var e = await Assert.ThrowsExceptionAsync<OperationCanceledException>(() => call);
+                    Assert.AreEqual(stop.Token, e.CancellationToken);
+                }
+        });
+        Assert.AreEqual("slow work slow work", string.Join(' ', notes.Select(n => S(n["purpose"]))));
+        foreach (var n in notes) Assert.AreEqual(("cut", null, null), (S(n["result"]), n["error"], n["input"]));
+        Assert.AreEqual((true, true, false, false), (notes[0]["firstMs"] is null, notes[1]["firstMs"] is null, notes[2]["firstMs"] is null, notes[3]["firstMs"] is null));
+    }
+
+    [TestMethod] public void KeysAndAddressesThatCannotBeSent() {
+        using var service = new Service(Http(Stop));
+        using var client = Model.Client(30, 55);
+        string Finish(string url, string key) {
+            string? finish = null;
+            Loop.Run(async () => finish = (await new Model(client, url, key, "m").Ask([User("x")], "off")).Finish);
+            return finish!;
+        }
+        foreach (var (key, finish) in Keys) Assert.AreEqual(finish, Finish(service.Url, key), PyJson.Write(key, ascii: true));
+        foreach (string url in (string[])["api.example.com/v1", "127.0.0.1:1/v1", "ftp://127.0.0.1/v1", ""]) Assert.AreEqual("network:UnsupportedProtocol", Finish(url, "k"), url);
+    }
+
+    /// <summary>What Python made of them, tried by hand with httpx 0.29.0.</summary>
+    static readonly (string Key, string Finish)[] Keys = [("sk-1", "stop"), ("密钥", "network:UnicodeEncodeError"), ("k\n", "network:LocalProtocolError"), ("k ", "network:LocalProtocolError"),
+        ("a\nb", "network:LocalProtocolError"), ("a b", "stop"), ("a\tb", "stop"), (" k", "stop"), ("a\u0001b", "stop"), ("a\u0000b", "network:LocalProtocolError"), ("a\u001cb", "stop"), ("", "network:LocalProtocolError"), ("a\u007f", "stop")];
+
+    /// <summary>"localhost" is IPv6 first, where nobody listens.</summary>
+    [TestMethod] public void TheNextAddressIsNotWaitedForLong() {
+        using var service = new Service(Http(Stop));
+        using var client = Model.Client(30, 55);
+        Loop.Run(async () => {
+            var reply = await new Model(client, $"http://localhost:{service.Port}", "k", "m").Ask([User("x")], "off");
+            Assert.AreEqual("stop", reply.Finish);
+            Assert.IsTrue(reply.Ms < 1800, $"{reply.Ms}");   // by itself .NET takes 2 s and more
+        });
+    }
+
+    [TestMethod] public void NoSuchHost() {
+        using var client = Model.Client(30, 55);
+        Loop.Run(async () => Assert.AreEqual("network:ConnectError", (await new Model(client, "http://nobody.invalid", "k", "m").Ask([User("x")], "off")).Finish));
+    }
+
+    /// <summary>It speaks no TLS, or says nothing at all.</summary>
+    [TestMethod] public void NoTls() {
+        using var service = new Service(Http(Stop));
+        using var noise = new Socket(AddressFamily.InterNetwork, SocketType.Stream, ProtocolType.Tcp);
+        noise.Bind(new IPEndPoint(IPAddress.Loopback, 0));
+        noise.Listen();
+        _ = Task.Run(async () => {
+            using var c = await noise.AcceptAsync();
+            await c.SendAsync(Encoding.ASCII.GetBytes(Http(Stop)));
+            await c.ReceiveAsync(new byte[1000]);
+            await c.ReceiveAsync(new byte[1000]);
+        });
+        using var client = Model.Client(1, 55);
+        Loop.Run(async () => {
+            var silent = new Model(client, $"https://127.0.0.1:{service.Port}", "k", "m").Ask([User("x")], "off");
+            var talks = new Model(client, $"https://127.0.0.1:{((IPEndPoint)noise.LocalEndPoint!).Port}", "k", "m").Ask([User("x")], "off");
+            Assert.AreEqual(("network:ConnectTimeout", "network:ConnectError"), ((await silent).Finish, (await talks).Finish));
+        });
+    }
+
+    // ---------- the same as in Python ----------
+
+    [TestMethod] public void TheSameAsPython() => Golden.Check("models", q => {
+        var a = q!.AsArray();
+        switch (S(a[0])) {
+            case "host":
+                return Model.HostOf(S(a[1])!);
+            case "after":
+                using (var r = new HttpResponseMessage()) {
+                    if (S(a[1]) != "") r.Headers.TryAddWithoutValidation("Retry-After", S(a[1]));
+                    return Model.After(r.Headers);
+                }
+            case "asked":
+                return Model.Asked(S(a[1])!, a[2]!.GetValue<bool>(), a[3]!.GetValue<int>(), S(a[4]));
+            case "counts":
+                return Model.Counts(a[1]);
+            case "purpose":
+                return Model.PurposeOf([.. a[1]!.AsArray().Select(m => m!.AsObject())]);
+            case "pictures":
+                return Model.Pictures([.. a[1]!.AsArray().Select(m => m!.AsObject())]);
+            default:
+                try {
+                    return Encoding.UTF8.GetString(Model.Sent(a[1]!));
+                } catch (IOException e) {
+                    return new JsonObject { ["fails"] = e.Message };
+                }
+        }
+    });
+
+    [TestMethod] public void ServedTheSameAsPython() {
+        var scenarios = new System.Collections.Concurrent.ConcurrentDictionary<int, JsonObject>();
+        var got = new System.Collections.Concurrent.ConcurrentDictionary<int, JsonArray>();
+        using var service = new Service(async (head, body, to) => {
+            string first = head.Split("\r\n")[0];
+            int n = int.Parse(first.Split(' ')[1].Split('/')[1]);
+            var s = scenarios[n];
+            var headers = new JsonObject();
+            foreach (string k in (string[])["accept", "accept-encoding", "authorization", "content-length", "content-type", "user-agent"]) headers[k] = Service.Header(head, k);
+            got.GetOrAdd(n, _ => []).Add(new JsonObject { ["line"] = first.Replace($"/{n}/", "/"), ["headers"] = headers, ["body"] = Encoding.UTF8.GetString(body) });
+            return await Play(s, to);
+        });
+        var clients = new Dictionary<double, HttpClient>();
+        foreach (double limit in (double[])[0.5, 30]) clients[limit] = Model.Client(limit, 55, real => new Here(real, service.Port));
+        Golden.Check("models_served", q => {
+            int n = q!["n"]!.GetValue<int>();
+            scenarios[n] = q["answer"]!.AsObject();
+            JsonObject answer = [];
+            Loop.Run(async () => answer = await One(clients[q["answer"]!["limit"]!.GetValue<double>()], q.AsObject()));
+            answer["sent"] = got.TryRemove(n, out var sent) ? sent : null;
+            return answer;
+        }, 12);
+        foreach (var c in clients.Values) c.Dispose();
+    }
+
+    static async Task<JsonObject> One(HttpClient client, JsonObject q) {
+        var notes = new List<JsonObject>();
+        var pieces = new List<string>();
+        var m = new Model(client, $"{S(q["host"])}/{q["n"]}/", "k", "m1", notes.Add);
+        List<JsonObject> messages = [.. q["messages"]!.AsArray().Select(x => x!.AsObject())];
+        JsonNode reply;
+        try {
+            if (S(q["call"]) == "ask") {
+                var r = await m.Ask(messages, S(q["think"])!, q["sink"]!.GetValue<bool>() ? pieces.Add : null, S(q["purpose"]));
+                reply = new JsonObject { ["raw"] = r.Raw, ["finish"] = r.Finish, ["usage"] = r.Usage?.DeepClone(), ["after"] = r.After };
+            } else {
+                var r = await m.Chat(messages, q["tools"] as JsonArray, q["max_tokens"]!.GetValue<int>(), think: S(q["think"])!);
+                reply = new JsonObject { ["message"] = r.Message, ["finish"] = r.Finish, ["usage"] = r.Usage?.DeepClone(), ["broken"] = r.Broken is null ? null : new JsonArray([.. r.Broken.Select(b => (JsonNode)b)]) };
+            }
+        } catch (Exception e) when (e is not AssertFailedException) {
+            reply = "raises";
+        }
+        var note = new JsonObject();
+        if (notes.Count > 0)
+            foreach (var (k, v) in notes[0])
+                if (k is not ("at" or "ms")) note[k] = k == "firstMs" ? v is not null : v?.DeepClone();
+        return new() { ["reply"] = reply, ["notes"] = notes.Count, ["note"] = note.Count > 0 ? note : null, ["pieces"] = new JsonArray([.. pieces.Select(p => (JsonNode)p)]) };
+    }
+
+    /// <summary>As play() of golden_models.py. Whether the connection stays.</summary>
+    static async Task<bool> Play(JsonObject s, NetworkStream to) {
+        string end = S(s["end"])!, framing = S(s["framing"])!;
+        switch (end) {
+            case "mute":
+                await Service.Silent(to);
+                return false;
+            case "gone":
+                return false;
+            case "reset at once":
+                return Service.Reset(to);
+            case "garbage":
+                await to.WriteAsync("garbage\r\n\r\n"u8.ToArray());
+                return false;
+        }
+        var pieces = s["pieces"]!.AsArray().Select(p => Convert.FromBase64String(S(p)!)).ToList();
+        string more = framing switch { "length" => $"Content-Length: {pieces.Sum(p => p.Length) + (end == "ok" ? 0 : 5)}", "chunked" => "Transfer-Encoding: chunked", _ => "Connection: close" };
+        await to.WriteAsync(Encoding.Latin1.GetBytes($"HTTP/1.1 {s["status"]} X\r\n{string.Concat(s["headers"]!.AsObject().Select(h => $"{h.Key}: {S(h.Value)}\r\n"))}{more}\r\n\r\n"));
+        foreach (var p in pieces) await to.WriteAsync(framing == "chunked" ? [.. Encoding.ASCII.GetBytes($"{p.Length:x}\r\n"), .. p, 13, 10] : p);
+        switch (end) {
+            case "silent":
+                await Service.Silent(to);
+                return false;
+            case "reset":
+                await Task.Delay(100);   // what came before it is not to be lost
+                return Service.Reset(to);
+            case "cut":
+                return false;
+        }
+        if (framing == "chunked") await to.WriteAsync("0\r\n\r\n"u8.ToArray());
+        return framing != "close";
+    }
+}

@@ -30,11 +30,19 @@ public static class PyJson {
         return text.ToString();
     }
 
-    static void Write(StringBuilder text, JsonNode? value, bool ascii, bool sorted, int? indent, int depth) {
+    /// <summary>json.dumps(value, ensure_ascii=False, separators=(",", ":"), allow_nan=False), as httpx sends it. JsonException
+    /// where that raises ValueError.</summary>
+    public static string Tight(JsonNode? value) {
+        var text = new StringBuilder();
+        Write(text, value, false, false, null, 0, true);
+        return text.ToString();
+    }
+
+    static void Write(StringBuilder text, JsonNode? value, bool ascii, bool sorted, int? indent, int depth, bool tight = false) {
         void Break(int at) {
             if (indent is int n) text.Append('\n').Append(' ', n * at);
         }
-        string between = indent is null ? ", " : ",";
+        string between = indent is null && !tight ? ", " : ",";
         bool first = true;
         switch (value) {
             case null:
@@ -53,8 +61,8 @@ public static class PyJson {
                     first = false;
                     Break(depth + 1);
                     Quote(text, k, ascii);
-                    text.Append(": ");
-                    Write(text, v, ascii, sorted, indent, depth + 1);
+                    text.Append(tight ? ":" : ": ");
+                    Write(text, v, ascii, sorted, indent, depth + 1, tight);
                 }
                 Break(depth);
                 text.Append('}');
@@ -65,14 +73,18 @@ public static class PyJson {
                     if (!first) text.Append(between);
                     first = false;
                     Break(depth + 1);
-                    Write(text, v, ascii, sorted, indent, depth + 1);
+                    Write(text, v, ascii, sorted, indent, depth + 1, tight);
                 }
                 Break(depth);
                 text.Append(']');
                 break;
             default:
                 if (value.GetValueKind() == JsonValueKind.String) Quote(text, value.GetValue<string>(), ascii);
-                else text.Append(Plain(value.GetValue<object>()));
+                else {
+                    string plain = Plain(value.GetValue<object>());
+                    if (tight && plain is "NaN" or "Infinity" or "-Infinity") throw new JsonException("out of range");
+                    text.Append(plain);
+                }
                 break;
         }
     }
