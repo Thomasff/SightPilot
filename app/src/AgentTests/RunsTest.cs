@@ -75,6 +75,19 @@ public class RunsTest {
         await Assert.ThrowsExceptionAsync<ToolError>(() => b.Runs.Start("1", null, true, "a"));
     });
 
+    /// <summary>Whoever started it does not wait for it any more.</summary>
+    [TestMethod] public void OneThatWasJustStartingIsEndedThoughGivenUp() => Go(async b => {
+        using var given = new CancellationTokenSource();
+        var start = b.Runs.Start("Start-Sleep 30", null, true, "a").WaitAsync(given.Token);
+        given.Cancel();
+        await Assert.ThrowsExceptionAsync<TaskCanceledException>(() => start);
+        Assert.AreEqual(0, b.Runs.All.Count);
+        await b.Runs.Close();
+        var run = b.Runs.All.Single();
+        Assert.AreEqual("exit", run.EndedBy);
+        Assert.IsFalse(Alive(run.Pid));
+    });
+
     static Task Ended(Run r, double s = 10) => r.Over.WaitAsync(TimeSpan.FromSeconds(s));
 
     static async Task Ready(Run r) {
