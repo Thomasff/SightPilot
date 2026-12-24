@@ -1,5 +1,6 @@
 """Offline checks of the host and the any-window executor: scripted model, stand-in desktop, no input sent."""
 import asyncio
+import inspect
 import json
 from pathlib import Path
 import subprocess
@@ -1052,6 +1053,33 @@ class ExecutorTest(unittest.TestCase):
         e.ui_.hold_marks = held.append
         self.act(e, **click("A"))
         self.assertEqual(held, [True, False])
+
+    def test_a_name_circled_wrong_is_told_with_the_near_ones(self):
+        def node(name, rect=(1, 2, 30, 40)):
+            return types.SimpleNamespace(name=name, value="", type="列表项目", ctype=0, parent=None, states=[], rect=rect)
+        e = self.ex()
+        e.nodes = [node("标准 计算器"), node("标准运算符"), node("加"), node("加"), node("远处", (0, 0, 0, 0))]
+        said = lambda **m: asyncio.run(e.mark(dict(m, text="点这里")))
+        self.assertEqual(said(target="标准"), "“标准”没有圈出来：界面上没有这个名称，相近的有：“标准 计算器”、“标准运算符”")
+        self.assertEqual(said(target="没有"), "“没有”没有圈出来：界面上没有这个名称")
+        self.assertIn("同名的有 2 个，用 in", said(target="加"))
+        self.assertEqual((said(target="标准 计算器"), said(), said(target="远处")), (None, None, None))
+        self.assertEqual(len(self.marks), 1)
+
+    def test_nothing_of_the_base_is_covered_by_another_of_its_name(self):
+        """LiveEx once had its own spot() with other arguments: every click by picture failed in the product alone."""
+        shape = lambda f: [(p.name, p.kind) for p in inspect.signature(f).parameters.values() if p.default is p.empty]
+        for name, f in vars(X.LiveEx).items():
+            base = getattr(X.O.DeskEx, name, None)
+            if inspect.isfunction(f) and inspect.isfunction(base) and not name.startswith("__"):
+                self.assertEqual(shape(f), shape(base), name)
+
+    def test_a_click_by_picture(self):
+        e, clicked = self.ex(), []
+        e.d.click_at = lambda x, y, *a, **kw: clicked.append((x, y))
+        c = dict(x=5, y=6, n=None, said=["一"], verdict=None, note="")
+        self.assertEqual(e._click_now(dict(do="click_at", name="一"), c), (True, "已点击，点位上的字：一。效果未核对"))
+        self.assertEqual(clicked, [(5, 6)])
 
     def test_marks_without_a_place_are_not_drawn(self):
         e = self.ex()

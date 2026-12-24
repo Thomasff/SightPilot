@@ -4,7 +4,7 @@ import asyncio
 import json
 import unittest
 
-from test_vision import FakeDesk, FakeOverlay, FakeReader, O
+from test_vision import FakeDesk, FakeOverlay, FakeReader, Node, O
 from PIL import Image
 import until as U
 
@@ -35,12 +35,16 @@ class Desk(FakeDesk):
 
 class Until(unittest.TestCase):
     def setUp(self):
-        self.old = {k: getattr(U, k) for k in (*FAST, "alive", "minimised", "holding", "takes_over")}
+        self.held = False
+        self.old = {k: getattr(U, k) for k in (*FAST, "alive", "minimised", "holding", "takes_over", "pointer")}
         for k, v in FAST.items():
             setattr(U, k, v)
-        self.held = False
         U.alive, U.minimised, U.holding, U.takes_over = (lambda h: True), (lambda h: False), (lambda: self.held), (lambda h: True)
-        self.d = Desk()
+        U.pointer = lambda: self.mouse
+        self.fresh()
+
+    def fresh(self):
+        self.mouse, self.d = (0, 0), Desk()
         self.e = O.DeskEx(None, self.d, FakeOverlay())
         self.e.on = lambda fn, *args: asyncio.sleep(0, fn(*args))
         self.e.sparse = True
@@ -87,6 +91,38 @@ class Until(unittest.TestCase):
         self.e.noticed = seen.append
         self.assertEqual(self.wait((0.05, self.dot()), (0.1, self.dot(color=white)), (0.2, self.dot(300)), until="change")[2], "met")
         self.assertEqual(seen, [True, False, True])
+
+    def test_what_the_pointer_brings_about_is_no_change(self):
+        row, canvas = Node("标准 计算器", (100, 150, 400, 200), "列表项目"), Node("画布", (100, 250, 900, 650))
+        bar, light = (380, 100, 390, 400), (0, 100, 300, 150)
+        def over(at):
+            self.mouse = at
+        def press():
+            self.pressed = True
+        def close():
+            self.d.read = lambda: [canvas]
+        for name, change, end, more in (
+                ("a scroll bar", lambda c, b: self.d.paint(c, b), "timeout", {}),
+                ("a row lights up beside it", lambda c, b: (over((200, 170)), self.d.paint(c, b), self.d.paint(c, light)), "timeout", {}),
+                ("a row, the pointer never moved", lambda c, b: self.d.paint(c, light), "met", {}),
+                ("a click", lambda c, b: (press(), self.d.paint(c, b)), "met", {}),
+                ("the view changed too", lambda c, b: (close(), self.d.paint(c, b)), "met", {}),
+                ("something else", lambda c, b: self.d.paint(c, (500, 300, 540, 340)), "met", {}),
+                ("on a canvas", lambda c, b: (over((600, 400)), self.d.paint(c, (500, 300, 540, 340))), "met", {}),
+                ("where the view tells little", lambda c, b: self.d.paint(c, b), "met", dict(sparse=True)),
+                ("the box asked for", lambda c, b: self.d.paint(c, b), "met", dict(img=1, box=[0, 0, 800, 600]))):
+            with self.subTest(name):
+                self.fresh()
+                self.pressed, seen, self.e.nodes, self.d.read = False, [], [row, canvas], lambda: [row, canvas]
+                self.e.sparse, self.e.handled, self.e.noticed = more.pop("sparse", False), lambda: self.pressed, seen.append
+                self.e._look(None, "high")
+                got = self.wait((0.05, lambda: change(RED, bar)), until="change", max=0.5, **more)
+                self.assertEqual((got[2], seen), (end, [True] if end == "met" and name != "the view changed too" else []))
+
+    def test_a_bar_that_stays_does_not_hide_the_change_after_it(self):
+        self.e.sparse, self.e.handled, self.d.read = False, lambda: False, lambda: []
+        self.assertEqual(self.wait((0.05, lambda: self.d.paint(RED, (380, 100, 390, 400))), (0.4, self.dot()), until="change")[2], "met")
+        self.assertGreater(self.took, 0.4)
 
     def test_text_is_read_only_where_the_view_tells_little(self):
         for sparse in (True, False):

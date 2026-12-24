@@ -129,6 +129,41 @@ class CoreTest(unittest.TestCase):
             run(Session("做事", FakeEx(), m, idle_s=0.05))
             self.assertEqual(m.layers[:4], ["slow", "fast", "fast", "slow"])
 
+    def test_what_is_circled_may_be_waited_for_in_the_same_reply(self):
+        mark, wait = {"do": "mark", "target": "菜单", "text": "点这里"}, {"do": "wait", "until": "change"}
+        for act, more in (([mark, wait], {}), ([mark, wait], dict(mark=dict(target="菜单", text="先点这里"))), (wait, dict(mark=dict(target="菜单", text="点这里")))):
+            ex = WaitEx()
+            m = Model((slow(act, **more), 0), ('{"do":"done"}', 0))
+            s = Session("教我", ex, m, idle_s=0.01)
+            self.assertEqual((drive(s), len(m.requests), len(ex.marks)), ("done", 2, 1))
+            self.assertIn("watched", kinds(s))
+
+    def test_a_mark_that_found_nothing_is_not_waited_on(self):
+        class Ex(WaitEx):
+            async def mark(self, m):
+                await super().mark(m)
+                return "没有圈出来" if len(self.marks) == 1 else None
+        mark, wait = {"do": "mark", "target": "菜单", "text": "点这里"}, {"do": "wait", "until": "change"}
+        for act, words in ((wait, mark), (None, mark), ([mark, wait], None)):
+            ex = Ex()
+            m = Model((slow(act, mark=words), 0), (slow([mark, wait]), 0), ('{"do":"done"}', 0))
+            s = Session("教我", ex, m, idle_s=0.01)
+            self.assertEqual((drive(s), len(m.requests), len(ex.marks)), ("done", 3, 2), act)
+            self.assertLess(kinds(s).index("missed"), kinds(s).index("watched"))
+
+    def test_a_mark_that_found_nothing_is_said_so(self):
+        class Ex(FakeEx):
+            async def mark(self, m):
+                await super().mark(m)
+                return None if m["target"] == "标准 计算器" else "“标准”没有圈出来"
+        wrong, right = {"do": "mark", "target": "标准", "text": "点这里"}, {"do": "mark", "target": "标准 计算器", "text": "点这里"}
+        for says, layers in (((slow(wrong), right), ["slow", "fast", "fast"]), ((slow(wrong), wrong, slow(right)), ["slow", "fast", "slow", "fast"])):
+            m = Model(*((x if isinstance(x, str) else json.dumps(x), 0) for x in says), ('{"do":"done"}', 0))
+            s = Session("教我", Ex(), m, idle_s=0.01)
+            self.assertEqual((drive(s), m.layers), ("done", layers))
+            self.assertIn("“标准”没有圈出来", str(m.requests[1]))
+            self.assertEqual(kinds(s).count("missed"), len(says)-1)
+
     def test_mark_written_as_words_alone_is_shown(self):
         m = Model((slow(None, mark="好的，停下了", plan=()), 0))
         ex = FakeEx()

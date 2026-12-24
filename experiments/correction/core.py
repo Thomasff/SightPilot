@@ -337,6 +337,7 @@ class Session:
         self.words = list(words) if opening else [goal]   # everything the user said, for the executor's scope checks
         self.latest = [] if opening else [goal]   # of these, what no slow reply has taken up yet
         self.silent = False   # the last slow reply neither did nor said anything, though its plan went on, see pause()
+        self.missed = 0       # marks in a row that named something that could not be circled
         self.inbox = []
         self.wake = asyncio.Event()
         self.version = 0
@@ -1109,6 +1110,15 @@ class Session:
             self.planned = dict(msg=self.trunk[-1], raw=own_words(raw))
             if obj.get("mark"):
                 await self.mark(obj["mark"])
+                steps = steps_of(obj.get("act")) or []
+                if steps and steps[0].get("do") == "mark" and any(steps[0].get(k) and steps[0].get(k) == obj["mark"].get(k) for k in ("text", "target")):
+                    # written twice, said once
+                    obj["act"] = steps = steps[1:]
+                    if not steps:
+                        return
+                if self.missed == 1 and obj["plan"] and not hired and all(a.get("do") == "wait" for a in steps):
+                    self.need_slow = "刚才没圈出来"   # the user would be waited for and not see where to click
+                    return
             if not obj.get("act"):
                 return await self.pause(obj, hired, v)
             steps = steps_of(obj["act"])
@@ -1174,6 +1184,9 @@ class Session:
             return await self.watch(a, v)
         if len(steps) == 1 and a.get("do") in getattr(self.ex, "long_verbs", ()):
             return await self.command(a, v)
+        if len(steps) == 2 and a.get("do") == "mark" and steps[1].get("do") == "wait" and WAITS & set(steps[1]):
+            await self.mark(a)   # another call in between, and the user's click would come before anything waits for it
+            return None if self.missed else await self.watch(steps[1], v)
         if len(steps) > 1 or a.get("do") == "wait":
             return await self.execute_list(steps, v)
         if a.get("do") == "done":
@@ -1223,7 +1236,13 @@ class Session:
 
     async def mark(self, m):
         self.emit("mark", target=m.get("target"), text=m.get("text"))
-        await self.ex.mark(m)
+        missed = await self.ex.mark(m)
+        if missed:   # the user reads the words but cannot see where, and the model would take it as done
+            self.emit("missed", why=missed)
+            self.add("user", f"{missed}。用户只看到了字。要指给用户看，就照界面上的完整名称再 mark 一次；不用指就接着做，话不要重说")
+            if self.missed:
+                self.need_slow = "连着两次没圈出来"
+        self.missed = self.missed+1 if missed else 0
 
     async def reread(self, a):
         """The view action: the current window's view in full, changing nothing on screen."""
@@ -1414,6 +1433,7 @@ class Session:
         else:
             self.emit("watching", act=a)
             self.ex.noticed = lambda on: self.emit("noticed", on=on)
+            self.ex.handled = lambda: self.touched > self.told
             self.summarize(SUM_TOKENS)
             self.shared = "agent" if "agent" in a or self.shared == "agent" else "view" if "run" in a else "pixels"
             self.touches = []

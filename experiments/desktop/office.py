@@ -573,6 +573,7 @@ class DeskEx:
         self.eyed = None
         self.guard = None       # the box the last wait watched, see drifted()
         self.noticed = None     # called as a wait for a change sees one begin (True), or go back to how it was (False)
+        self.handled = None     # tells a wait whether the user pressed anything since the model was last told how things are
         self.peeked, self.peeking = None, None   # the window during a takeover: (hwnd, frame, rect); the task taking it
         self.touches_seen = 0
         self.touch_shots = {}   # what a click of the user's was on, not read yet: text it stands as -> (kind, picture, x, y)
@@ -1175,7 +1176,7 @@ class DeskEx:
                 return False, refusal
             changed = "用户同意了，但这时点位处的画面已经变了，未执行。先 look 看清现在的样子"   # they may take their time
         self.d.click_at(x, y, bool(a.get("double")), bool(a.get("right")), mods_of(a), last=lambda: self.check_still(c, changed))
-        done = self.clicked(a) + self.spot(c["n"], c["said"]) + c["note"]
+        done = self.clicked(a) + self.landed(c["n"], c["said"]) + c["note"]
         return True, done if a.get("check") else done + "。效果未核对"   # "已执行" only means the click was sent
 
     def _click_at(self, a, words=""):
@@ -1444,7 +1445,7 @@ class DeskEx:
         held = f"按住 {'+'.join(mods_of(a))} " if mods_of(a) else ""
         return f"已{held}" + ("右键点击" if a.get("right") else "双击" if a.get("double") or a["do"] == "double" else "点击")
 
-    def spot(self, n, said, label="点位"):
+    def landed(self, n, said, label="点位"):
         """What lies under a point, for the result: the named control (not in windows read through pictures, where it is
         only "文档" or the like), and the text read there."""
         where = f"，落在{n.type}“{n.name}”上" if n is not None and n.name and not self.sparse else ""
@@ -1497,7 +1498,7 @@ class DeskEx:
             return False, refusal
         self.d.drag(x0, y0, x1, y1, mods, last=(lambda: self.check_still(
             c, "核对之后起点或终点处的画面变了，未执行。先 look 看清现在的样子")) if c else None)
-        done = f"已{held}拖动。起点：{self.spot(n0, said0)[1:] or '没认出东西'}；终点：{self.spot(n1, said1)[1:] or '没认出东西'}"
+        done = f"已{held}拖动。起点：{self.landed(n0, said0)[1:] or '没认出东西'}；终点：{self.landed(n1, said1)[1:] or '没认出东西'}"
         done += c["note"] if c else ""
         return True, done if a.get("check") else done + "。效果未核对"
 
@@ -1541,6 +1542,12 @@ class DeskEx:
     def tree_text(self):
         """What the accessibility tree says now, read for ourselves only."""
         return V.render(self.d.read())
+
+    def same_view(self):
+        """Whether the view is still what the model last saw, tooltips aside."""
+        old, new = ([n for n in nodes if n.type != "工具提示" and (n.parent is None or n.parent.type != "工具提示")]
+                    for nodes in (self.nodes, self.d.read()))
+        return V.render(old) == V.render(new)
 
     def _begin_wait(self, a):
         """(frame to compare against, box watched in the window's own pixels, whether that is all of it)."""
@@ -1617,7 +1624,7 @@ class DeskEx:
         note += f"。附图 {n}（{where}，现在的样子）" + (f"，和图 {shown} 比" if compare else "")
         merged = old.copy()   # outside the box the model has seen nothing new
         merged.paste(img.crop(w.area), w.area[:2])
-        self.eyed = dict(hwnd=self.d.hwnd, frame=(merged, rect), shown={w.area: n})
+        self.eyed = dict(hwnd=self.d.hwnd, frame=(merged, rect), shown={w.area: n}, pointer=w.at)
         if compare:
             # The view tells the text where there is one, and the picture comes along: starting the reader takes 1.5 s.
             told = dict(before=pixels.gray(old), last=pixels.gray(merged), frame=merged, rect=rect, moving=None, on=n, read=self.sparse)
@@ -1833,8 +1840,20 @@ class DeskEx:
         return placed
 
     async def mark(self, m):
+        """Returns why nothing was circled although the mark names something, else None."""
         placed = await self.on(self._mark, m) if self.overlay else None
         self.marks.append(dict(m, placed=placed))
+        return self.unplaced(m) if placed == "text" and isinstance(m.get("target"), str) and m["target"].strip() else None
+
+    def unplaced(self, m):
+        name = m["target"].strip()
+        if V.find(self.nodes, m["target"], m.get("in"))[0] is not None:   # there, but out of sight or the user is at it
+            return None
+        names = [n.name for n in self.nodes if V.shown(n) and n.name]
+        if same := names.count(name):
+            return f"“{name}”没有圈出来：界面上同名的有 {same} 个，" + ("in 没写对" if m.get("in") else "用 in 指明在哪个区域里")
+        near = list(dict.fromkeys(x for x in names if name in x or len(x) > 1 and x in name))[:6]
+        return f"“{name}”没有圈出来：界面上没有这个名称" + (f"，相近的有：“{'”、“'.join(near)}”" if near else "")
 
 
 async def trial(item, model, slow_think, pool, desks, overlay, listen=False, tools=None, home=None, views="append",
