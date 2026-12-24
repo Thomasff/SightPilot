@@ -348,14 +348,16 @@ public abstract class VisionBase {
         Has("用户定了规则", Act("""{"do":"key","keys":"ctrl+j"}""").Note);
     }
 
-    [TestMethod] public void APictureFileTooLargeToOpenEndsNothing() {
+    [TestMethod] public void APictureFileThatCannotBeOpenedEndsNothing() {
         using var folder = new TempFolder();
         string file = Path.Join(folder.Path, "a.png");
         File.WriteAllBytes(file, Convert.FromBase64String("iVBORw0KGgoAAAANSUhEUgAATiAAAE4gAQAAAADLC3uUAAAACUlEQVR4nGMAAAABAAFe/335AAAAAElFTkSuQmCC"));   // says it is 20000 x 20000
         Assert.ThrowsException<NoPicture>(() => ImageFile.Load(file));
+        File.WriteAllBytes(file, Convert.FromBase64String("iVBORw0KGgoAAAANSUhEUgAAAAUAAAAFCAAAAACoBHk5AAAAAXRSTlMD2e+J3AAAAAtJREFUeJxjYMAHAAAeAAH2/emWAAAAAElFTkSuQmCC"));   // its clear color is too short
+        Assert.ThrowsException<NoPicture>(() => ImageFile.Load(file));
     }
 
-    /// <summary>With Pillow these end the task: there is no memory for the first two, and the third is a ValueError.</summary>
+    /// <summary>Nor do these, and no memory is asked for.</summary>
     [TestMethod] public void OddPicturesEndNothing() {
         foreach (var (what, png) in ((string, string)[])[
             ("100000000 x 1", "iVBORw0KGgoAAAANSUhEUgX14QAAAAABCAYAAADXbfnHAAAAC0lEQVR4nGNggAIAAAkAAftSuKkAAAAASUVORK5CYII="),

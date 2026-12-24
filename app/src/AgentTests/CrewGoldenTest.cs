@@ -251,9 +251,8 @@ public class CrewGoldenTest {
                 img = ImageFile.Load(Unpacked(row[0]![2]));
             } catch (Exception e) {
                 string told = row[2] is JsonArray ? "a picture" : Str(row[2])!;
-                // ValueError ends the whole task there.
                 if (!FileErrors.Any(e)) off.Add($"{name}: wanted {told}, and nothing takes {e.GetType().Name}");
-                else if (DeskEx.TypeName(e) != told && told != "ValueError") off.Add($"{name}: wanted {told}, got {DeskEx.TypeName(e)}");
+                else if (DeskEx.TypeName(e) != told) off.Add($"{name}: wanted {told}, got {DeskEx.TypeName(e)}");
                 continue;
             }
             if (row[2] is not JsonArray wanted) {
