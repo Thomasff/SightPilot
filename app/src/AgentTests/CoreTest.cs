@@ -54,6 +54,36 @@ namespace SightPilot.AgentTests;
         Assert.IsTrue(got.Exists(x => x.Contains("已停止")));
     }
 
+    /// <summary>A shell that crashes closes both ends of its pipes at once. The first message then is that the task was stopped.</summary>
+    [TestMethod] public void ACrashedShellLeavesNoCommandRunning() {
+        using var dir = new TempFolder();
+        var input = new Pipe();
+        using var output = new System.IO.Pipes.AnonymousPipeServerStream(System.IO.Pipes.PipeDirection.Out);
+        var reader = new System.IO.Pipes.AnonymousPipeClientStream(System.IO.Pipes.PipeDirection.In, output.ClientSafePipeHandle);
+        Host? host = null;
+        Loop.Run(async () => {
+            var core = Core.Serve(input.Reader.AsStream(), output, send => host = new(send, new StandInDesk(), (_, note) => new ScriptModel(("", 60)) { Note = note }, h => new Deaf(h)));
+            await input.Writer.WriteAsync(Bytes("{\"type\": \"setup\"}\n{\"type\": \"say\", \"text\": \"做事\"}\n"));
+            var run = await host!.Commands.Start("Start-Sleep 60", dir.Path, true, "k1");
+            host.Commands.Leave(run);
+            await Task.Delay(500);
+            Assert.IsFalse(host.Over.IsSet);
+            reader.Dispose();
+            input.Writer.Complete();
+            await core.WaitAsync(TimeSpan.FromSeconds(10));
+            Assert.IsTrue(run.Over.IsCompleted);
+        });
+    }
+
+    /// <summary>While the shell is there, a message that cannot be sent is not passed over in silence.</summary>
+    [TestMethod] public void AMessageThatCannotBeSentIsAnError() {
+        var output = new System.IO.Pipes.AnonymousPipeServerStream(System.IO.Pipes.PipeDirection.Out);
+        new System.IO.Pipes.AnonymousPipeClientStream(System.IO.Pipes.PipeDirection.In, output.ClientSafePipeHandle).Dispose();
+        var input = new Pipe();
+        Assert.ThrowsException<IOException>(() => Loop.Run(() => Core.Serve(input.Reader.AsStream(), output, send => new(send, new StandInDesk(), (_, _) => null, h => new Deaf(h)))));
+        input.Writer.Complete();
+    }
+
     [TestMethod] public void ShortQuestions() => Loop.Run(async () => {
         var model = new ScriptModel(("是", 0.02), ("是", 5), ("是", 5));
         var asked = new List<JsonObject>();

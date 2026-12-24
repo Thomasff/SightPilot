@@ -56,12 +56,14 @@ public static class Core {
 
     internal static async Task Serve(Stream input, Stream output, Func<Action<JsonObject>, Host.Host> make) {
         var turn = new Lock();
+        bool ended = false;
         void Send(JsonObject m) {
             byte[] line = Out.GetBytes(PyJson.Write(m) + "\n");
-            lock (turn) {
-                output.Write(line);
-                output.Flush();
-            }
+            lock (turn)
+                try {
+                    output.Write(line);
+                    output.Flush();
+                } catch (IOException) when (Volatile.Read(ref ended)) { }   // the shell died: what is under way must still be ended
         }
         var loop = Loop.Here;
         var gone = new Signal();
@@ -77,6 +79,7 @@ public static class Core {
             try {
                 Lines(input, line => loop.Soon(() => Take(line)));
             } finally {
+                Volatile.Write(ref ended, true);
                 loop.Soon(gone.Set);   // the shell is gone
             }
         });
