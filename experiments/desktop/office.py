@@ -1025,7 +1025,8 @@ class DeskEx:
                 target.parent.mkdir(parents=True, exist_ok=True)
                 old = target.read_text("utf-8-sig") if target.exists() else ""
                 text = SIGNED.sub("\n", it["text"]).strip() + f"\n（模型自记，{stamp:%Y-%m-%d}）\n"
-                target.write_text(old + ("\n" if old and not old.endswith("\n") else "") + text, "utf8", newline="\n")
+                data = (old + ("\n" if old and not old.endswith("\n") else "") + text).encode("utf8")   # may fail, and opening empties the file
+                target.write_bytes(data)
                 notes.append("经验写入 " + "/".join(parts))
             else:
                 f = home/PROPOSALS/f"{stamp:%Y%m%d-%H%M%S}-{i}.md"

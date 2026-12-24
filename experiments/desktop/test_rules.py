@@ -229,6 +229,12 @@ class Memory(Base):
         self.assertIn("- 空单元格(Excel)必读.md：点空单元格\n- 空单元格(Excel)必读-自记.md（补充上一个文件）：新经验",
                       O.app_memory(self.home, "excel"))
 
+    def test_half_a_character_does_not_empty_the_file(self):
+        self.write("apps/excel/a.md", "表头在第 2 行\n")
+        with self.assertRaises(UnicodeEncodeError):
+            self.review(self.make(tools=True), "apps/excel/a.md", "新经验\ud83d")
+        self.assertEqual((self.home/"apps/excel/a.md").read_text("utf8"), "表头在第 2 行\n")
+
     def test_guides_come_with_the_window_and_only_once(self):
         def guides(app, title):   # one process may have windows of several kinds, and one kind several apps
             kind = {"excel": "sheets", "et": "sheets", "wps": "shapes" if ".ppt" in title else "sheets"}.get(app)
