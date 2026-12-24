@@ -13,6 +13,7 @@ public sealed class Parser : IDisposable {
 
     readonly object turn = new();
     Process? proc;
+    volatile bool closed;
 
     /// <summary>The process that answers, null while there is none.</summary>
     public Process? Proc => proc;
@@ -28,6 +29,7 @@ public sealed class Parser : IDisposable {
     public JsonObject Parse(string text) {
         lock (turn) {
             for (int i = 0; i < 2; i++) {   // it may have died since
+                if (closed) break;
                 var p = proc ??= Start();
                 using (new Timer(_ => Kill(p), null, ParseMs, Timeout.Infinite))
                     try {
@@ -35,7 +37,7 @@ public sealed class Parser : IDisposable {
                         p.StandardInput.BaseStream.Flush();
                         if (PyJson.Parse(p.StandardOutput.ReadLine() ?? "") is JsonObject parts && !parts.ContainsKey("failed")) return parts;
                     } catch (Exception e) when (FileErrors.Any(e) || e is JsonException or ObjectDisposedException) { }
-                Close();
+                End();
             }
         }
         throw new IOException("the command parser gave no answer");
@@ -61,7 +63,14 @@ public sealed class Parser : IDisposable {
         } catch (Exception e) when (e is InvalidOperationException or Win32Exception) { }   // it has ended
     }
 
+    /// <summary>For good. A call under way fails at once, and lets go of the process itself.</summary>
     public void Close() {
+        closed = true;
+        if (proc is { } p) Kill(p);
+        lock (turn) End();
+    }
+
+    void End() {
         if (Interlocked.Exchange(ref proc, null) is not { } p) return;
         Kill(p);
         p.StandardInput.BaseStream.Dispose();

@@ -187,4 +187,16 @@ public class CommandsTest {
         return new JsonArray(Commands.Runs(c) is var (kind, name) ? List([kind, name]) : null, Maybe(Commands.GitDanger(c)), Commands.WebSends(c), new JsonArray(Maybe(text), hidden),
             Commands.TouchesOwn(S(q[1]), [c], q[2]!.AsArray().Select(v => Texts(v)!), S(q[3]), Texts(q[4])!));
     });
+
+    /// <summary>As when the program ends right after it began.</summary>
+    [TestMethod] public void ClosedWhileItStarts() {
+        for (int i = 0; i < 16; i++) {
+            var p = new Parser();
+            p.Warm();
+            Thread.Sleep(40 * i);
+            p.Close();
+            Assert.IsNull(p.Proc);
+            Assert.ThrowsException<IOException>(() => p.Parse("1"));
+        }
+    }
 }
