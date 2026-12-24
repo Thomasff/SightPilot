@@ -72,10 +72,10 @@ public partial class Tools {
     /// <summary>What a folder holds and the model may see. d: a real path that was checked.</summary>
     List<Entry> Entries(string d, List<string> once) {
         if (d.Length + 4 >= LongPath) return [];   // with \*.* behind it
-        string start = d[^1] is '\\' or '/' or ':' ? d : d + '\\';
+        string start = d[^1] is '\\' or '/' or ':' ? d : d + '\\';   // without it a space at the end is lost, and that may be another folder
         List<(string Name, FileAttributes Kind)> every;
         try {
-            every = [.. new FileSystemEnumerable<(string Name, FileAttributes Kind)>(d, (ref FileSystemEntry e) => (e.FileName.ToString(), e.Attributes),
+            every = [.. new FileSystemEnumerable<(string Name, FileAttributes Kind)>(start, (ref FileSystemEntry e) => (e.FileName.ToString(), e.Attributes),
                 new EnumerationOptions { AttributesToSkip = 0, IgnoreInaccessible = false })];
         } catch (Exception e) when (FileErrors.Any(e) || e is ArgumentException) {
             return [];
@@ -182,7 +182,7 @@ public partial class Tools {
             return Hits(files, new PyPattern(text) { Until = last }, true, last - Math.Min(1, left / 4));   // between two files there is time to tell what was found
         } catch (PatternError e) {
             throw new ToolError($"正则表达式写错了：{e.Message}", e);
-        } catch (Exception e) when (e is RegexMatchTimeoutException or ArgumentException) {   // the latter ends that process, too
+        } catch (Exception e) when (e is RegexMatchTimeoutException or ArgumentException or InsufficientExecutionStackException) {   // the second ends that process, too
             throw new ToolError(slow, e);
         }
     }

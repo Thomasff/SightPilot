@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Runtime.InteropServices;
 using SightPilot.Agent.Host;
 
@@ -87,8 +88,8 @@ public partial class Tools {
     public List<string> ShownRoots { get; }
     public List<string> ShownProtected { get; }
     /// <summary>What was read, by real path in lower case: when it was last written, its size, and the lines read without a gap
-    /// (double.PositiveInfinity for all). A job's next Tools take it over.</summary>
-    public Dictionary<string, (long Time, long Size, double Lines)> Seen { get; set; } = [];
+    /// (double.PositiveInfinity for all). A job's next Tools take it over, while a call that was given up may still go on.</summary>
+    public ConcurrentDictionary<string, (long Time, long Size, double Lines)> Seen { get; set; } = [];
 
     /// <summary>One read, list or search returns at most about this much text.</summary>
     internal int ReadChars;
@@ -379,7 +380,7 @@ public partial class Tools {
         if (!Seen.TryGetValue(key, out var got) || !double.IsInfinity(got.Lines)) throw new ToolError($"请先用 read 完整读一遍 {path}");
         var st = Stat(p);
         if ((got.Time, got.Size) == (st.Time, st.Size)) return;
-        Seen.Remove(key);
+        Seen.TryRemove(key, out _);
         throw new ToolError($"{path} 在读取后被改动过，请重新 read");
     }
 
@@ -459,7 +460,7 @@ public partial class Tools {
             Checked(path, write: true);
             using (Alone()) backup.Restore(last.Id, true);
         }
-        Seen.Remove(key);
+        Seen.TryRemove(key, out _);
         Restored(last.Id);
         return last.Op == "new" ? "已撤回，这个新建的文件放进了回收站" : "已恢复到这次改动之前，要再改先重新 read";
     }

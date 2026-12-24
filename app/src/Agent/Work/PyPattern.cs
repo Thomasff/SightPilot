@@ -19,12 +19,17 @@ sealed class PyPattern {
     const int TypeFlags = Ascii | Locale | Unicode;
     /// <summary>A pattern is not tried on longer texts; Literal() has no repeats.</summary>
     public const int MostChars = 10000;
+    /// <summary>Rounds that may all be empty are gone through one by one, and those of repeats within repeats multiply.</summary>
+    const long MostEmpty = 1000;
     const string Low = @"[\uDC00-\uDFFF]";
     /// <summary>Always true. Without it .NET makes (?>a+){2} into (?>a{2,}), which finds what the pattern does not.</summary>
     const string Kept = "(?!(?!))";
 
     readonly Seq whole;
     readonly int flags;
+    /// <summary>Groups that something refers to. Within a look ahead or behind the others keep nothing: where that is repeated it would become too much.</summary>
+    readonly HashSet<int> used = [];
+    int looks;   // how many of those are being written around what is written now
     readonly (Regex Regex, double Span)?[] made = new (Regex, double)?[2];
 
     /// <summary>When a search is given up (Clock.Now), with a RegexMatchTimeoutException.</summary>
@@ -34,7 +39,7 @@ sealed class PyPattern {
     /// ArgumentException where it raises something else.</summary>
     public PyPattern(string pattern) {
         try {
-            (whole, flags) = new Parser(pattern).Parse();
+            (whole, flags) = new Parser(pattern, used).Parse();
             Write(false);   // some mistakes only show here
         } catch (InsufficientExecutionStackException) {
             throw new PatternError("maximum recursion depth exceeded");
@@ -114,6 +119,7 @@ sealed class PyPattern {
         /// <summary>getwidth(): how many characters it takes at least and at most.</summary>
         public (BigInteger Min, BigInteger Max) Width() {
             if (width is { } known) return known;
+            RuntimeHelpers.EnsureSufficientExecutionStack();
             BigInteger lo = 0, hi = 0;
             foreach (var node in Items) {
                 BigInteger i = 0, j = 0;
@@ -173,7 +179,10 @@ sealed class PyPattern {
         readonly Dictionary<int, int> asked = [];   // groups a condition named by number, and where
         int? behind;   // how many groups there were when the outermost lookbehind began
 
-        public Parser(string pattern) {
+        readonly HashSet<int> used;
+
+        public Parser(string pattern, HashSet<int> used) {
+            this.used = used;
             text = PyText.Chars(pattern);
             Step();
         }
@@ -356,6 +365,7 @@ sealed class PyPattern {
         Ref Reference(int group, int back) {
             if (!Closed(group)) throw Error("cannot refer to an open group", back);
             CheckBehind(group);
+            used.Add(group);
             return new(group, groups[group]!.Width());
         }
 
@@ -474,6 +484,7 @@ sealed class PyPattern {
                         if (!names.TryGetValue(which, out group)) throw Error("unknown group name " + Repr(which), PyText.Len(which) + 1);
                     }
                     CheckBehind(group);
+                    used.Add(group);
                     var yes = Sequence(verbose, nested + 1);
                     Seq? no = null;
                     if (Match("|")) {
@@ -551,19 +562,29 @@ sealed class PyPattern {
     string Write(bool pairs) {
         var to = new StringBuilder();
         if (pairs) to.Append("(?!").Append(Low).Append(')');   // never from the middle of a character
-        Write(to, whole, flags, pairs);
+        Write(to, whole, flags, pairs, 1, []);
         return to.ToString();
     }
 
-    static void Write(StringBuilder to, Seq all, int flags, bool pairs) {
+    /// <param name="rounds">How often what is around it goes through it at least, though it may be empty.</param>
+    /// <param name="known">How single characters are written: a long pattern has the same ones again and again.</param>
+    void Write(StringBuilder to, Seq all, int flags, bool pairs, long rounds, Dictionary<(Piece, int), string> known) {
         RuntimeHelpers.EnsureSufficientExecutionStack();
         void Body(string open, Seq body, int with, string close = ")") {
             to.Append(open);
-            Write(to, body, with, pairs);
+            Write(to, body, with, pairs, rounds, known);
             to.Append(close);
         }
         foreach (var node in all.Items)
             switch (node) {
+                case One { Pieces: [var one], Not: false }:
+                    if (!known.TryGetValue((one, flags), out string? written)) {
+                        var single = new StringBuilder();
+                        Characters(single, new One([one]), flags, pairs);
+                        known[(one, flags)] = written = single.ToString();
+                    }
+                    to.Append(written);
+                    break;
                 case One o:
                     Characters(to, o, flags, pairs);
                     break;
@@ -582,30 +603,39 @@ sealed class PyPattern {
                 case Repeat r:
                     if ((flags & Template) != 0) throw new PatternError($"internal: unsupported template operator {(r.How == '?' ? "MIN" : r.How == '+' ? "POSSESSIVE" : "MAX")}_REPEAT");
                     if (r.How == '+') to.Append("(?>").Append(Kept);
-                    Body("(?:", r.Body, flags);
                     // What always is empty need not be repeated, and with one round per character and an empty one more rounds
                     // change nothing. Without this, (){1000000000} would take all memory, and (?=a)+?a is found one too far.
                     bool empty = r.Body.Width().Max.IsZero;
-                    long enough = empty ? 1 : MostChars + 1;
-                    to.Append('{').Append(Math.Min(r.Min, enough)).Append(',');
+                    long enough = empty ? 1 : MostChars + 1, min = Math.Min(r.Min, enough), around = rounds;
+                    if (r.Body.Width().Min.IsZero) {
+                        min = Math.Min(min, Math.Max(1, MostEmpty / rounds));
+                        rounds *= Math.Max(1, min);
+                    }
+                    Body("(?:", r.Body, flags);
+                    rounds = around;
+                    to.Append('{').Append(min).Append(',');
                     if ((r.Max ?? (empty ? 1 : null)) is { } max) to.Append(Math.Min(max, enough));
                     to.Append(r.How switch { '?' => "}?", '+' => "})", _ => "}" });
                     break;
                 case Group g:
-                    Body(g.Id is { } id ? $"(?<{id}>" : "(?:", g.Body, (((g.Add & TypeFlags) != 0 ? flags & ~TypeFlags : flags) | g.Add) & ~g.Del);
+                    Body(g.Id is { } id && (looks == 0 || used.Contains(id)) ? $"(?<{id}>" : "(?:", g.Body, (((g.Add & TypeFlags) != 0 ? flags & ~TypeFlags : flags) | g.Add) & ~g.Del);
                     break;
                 case Atomic a:
                     Body("(?>" + Kept, a.Body, flags);
                     break;
                 case Look { Behind: false } l:
+                    looks++;
                     Body(l.Not ? "(?!" : "(?=", l.Body, flags);
+                    looks--;
                     break;
                 case Look l:
                     var (lo, hi) = l.Body.Width();
                     if (lo > uint.MaxValue) throw new PatternError("looks too much behind");
                     if (lo != hi) throw new PatternError("look-behind requires fixed-width pattern");
                     // Python goes back that far and matches from there on, .NET would match backwards.
+                    looks++;
                     Body(l.Not ? "(?<!(?=" : "(?<=(?=", l.Body, flags);
+                    looks--;
                     to.Append("(?:");
                     Characters(to, new One([], true), 0, pairs);
                     to.Append("){").Append(BigInteger.Min(lo, int.MaxValue)).Append("})");
