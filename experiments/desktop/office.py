@@ -1940,9 +1940,12 @@ class DeskEx:
 
     def keep_file(self, path):
         """Number a picture from a file and hold it for the model. The number."""
-        from PIL import Image
-        with Image.open(path) as f:
-            img, uri = scaled(f.convert("RGB"), "high")
+        from PIL import Image, UnidentifiedImageError
+        try:
+            with Image.open(path) as f:
+                img, uri = scaled(f.convert("RGB"), "high")
+        except Image.DecompressionBombError as err:   # is no OSError
+            raise UnidentifiedImageError(str(err)) from None
         self.images.append(uri)
         n = len(self.pics)+1
         self.pics[n] = ((0, 0, *img.size), img.size, FILE)

@@ -9,6 +9,7 @@ import sys
 import tempfile
 import time
 import unittest
+from unittest import mock
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent/"desktop"))
@@ -423,6 +424,13 @@ class Rules(unittest.TestCase):
         e.rules = [dict(what="终端里不许回车", names=[], keys=["enter"])]
         e.d.path = ["终端 1"]
         self.assertIn("用户定了规则", e._act(dict(do="key", keys="ctrl+j"), "")[1])
+
+    def test_a_picture_file_too_large_to_open_ends_nothing(self):
+        from PIL import UnidentifiedImageError
+        with tempfile.TemporaryDirectory() as d, mock.patch.object(Image, "MAX_IMAGE_PIXELS", 100):
+            Image.new("L", (20, 20)).save(Path(d)/"a.png")
+            with self.assertRaises(UnidentifiedImageError):
+                self.e.keep_file(Path(d)/"a.png")
 
     def test_spaces_in_a_name_hide_nothing(self):
         e = self.e
