@@ -122,7 +122,7 @@ html:root[data-theme] { color-scheme: light; }
   from { transform: scale(0.075); opacity: calc(0.4 + 0.6 * var(--reach)); }
   to { transform: scale(calc((5 + 7 * var(--reach)) / 12)); opacity: 0; }
 }
-@media (prefers-reduced-motion: reduce) { .mic.recognizing svg, .glow i, .flow i { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .mic.recognizing svg, .glow i, .flow i, .bar:has(> .tour.say) .mic svg { animation: none; } }
 
 /* ---------- what unfolds ---------- */
 
@@ -163,6 +163,19 @@ html:root[data-theme] { color-scheme: light; }
 .bar > .reply .button { position: sticky; top: 0; margin: -4px -8px 0 0; min-height: 26px; width: 26px; }
 .bar > .results { flex-shrink: 1000; display: grid; gap: var(--gap-3); max-height: 320px; overflow-y: auto; }
 .bar > .results > div { min-width: 0; }
+.bar > .tour { flex: none; color: var(--ink-2); }
+.tour p { color: var(--ink); }
+.tour dl { display: grid; grid-template-columns: auto 1fr; gap: 2px var(--gap-3); margin: var(--gap-2) 0 0; }
+.tour dt { color: var(--ink); font-weight: 600; }
+.tour dd { margin: 0; }
+.tour ul { margin: var(--gap-1) 0; padding-left: 1.2em; }
+.tour .options { justify-content: flex-end; }
+.bar > .tour.change { display: flex; align-items: center; gap: var(--gap-2); padding-block: var(--gap-2); }
+.tour.change p { flex: 1; min-width: 0; }
+.tour.change .button { flex: none; }
+/* Which picture is meant, as it is told. */
+.bar:has(> .tour.say) .mic svg { animation: here 0.7s ease-in-out 1.2s 4 alternate; }
+@keyframes here { to { opacity: 0.2; } }
 .bar > .proposals { flex: none; padding: var(--gap-1) var(--gap-2); }
 .proposals .button { color: var(--accent); }
 

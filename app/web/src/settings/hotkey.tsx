@@ -2,20 +2,11 @@ import { useState } from "preact/hooks";
 import { holdProblem, hotkeyProblem, settings } from "../link";
 import type { HoldKey, Settings } from "../protocol";
 import { Segments } from "../ui";
+import { hotkeyText } from "../ui/keys";
 import { Group, Row } from "./parts";
 import { save } from "./save";
 
 type Hotkey = Settings["hotkey"];
-
-const NAMES: Record<string, string> = {
-  Space: "空格", PageUp: "Page Up", PageDown: "Page Down", Up: "↑", Down: "↓", Left: "←", Right: "→",
-};
-
-export const hotkeyText = (h: Hotkey) =>
-  h.kind === "double" ? `双击 ${h.key}` : h.keys.split("+").map((k) => NAMES[k] ?? k).join(" + ");
-
-/** What to hold to talk; null where that is not used. */
-export const holdText = (h: HoldKey) => (h.kind === "key" ? "右 Ctrl" : h.kind === "combo" ? hotkeyText(h) : null);
 
 /** The key's name in the settings, by its place on the keyboard: an input method hides what it would type.
  *  SettingsStore.cs has the same list. */

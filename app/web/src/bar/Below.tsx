@@ -12,6 +12,7 @@ import {
   answer, answering, answerTo, broken, doing, explaining, foldAnswer, free, fresh, inquiry, listenAlways, live, offer, offering, over, panelOpen, postpone, results, running, say, saying,
 } from "./state";
 import { pauseText, stateName } from "./Capsule";
+import { Hinted, Tour } from "./Steps";
 
 /** Whatever needs more room than the capsule has, unfolded under it, or over it at the bottom of the screen. */
 export function Below() {
@@ -68,6 +69,8 @@ export function Below() {
           ))}
         </section>
       )}
+      <Tour />
+      <Hinted />
       {panelOpen.value && <Panel />}
       {offer.value && <Offer key={`${offer.value.conversation} ${offer.value.id}`} job={offer.value} />}
       {offering.value && (

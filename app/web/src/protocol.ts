@@ -202,6 +202,12 @@ export interface Settings {
   updates: { auto: boolean };
   /** False until the first-run page is finished. */
   welcomed: boolean;
+  /** The first steps, with a real task as the example.
+   *  try  the manager's window asks the user to call the assistant; say  it came, and shows how to say something;
+   *  do   it works on the example, or has just done it */
+  tour: "off" | "try" | "say" | "do";
+  /** What the user was told on meeting it for the first time, see bar/hints.ts. */
+  hints: string[];
 }
 
 /** `label` is the name the user gave it, which no other in its list has. */

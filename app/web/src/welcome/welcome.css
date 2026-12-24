@@ -10,6 +10,12 @@
   :scope .cloud h2 { margin-bottom: var(--gap-1); font-size: var(--text-l); }
   :scope .cloud p:last-child { margin: 0; }
   :scope .cloud svg { flex: none; margin-top: 2px; color: var(--accent); }
+  :scope .try { padding-top: 15vh; text-align: center; }
+  :scope .press { margin: var(--gap-6) 0 var(--gap-3); font-size: var(--text-xl); }
+  :scope .press kbd { display: inline-block; min-width: 2.2em; margin-left: 4px; padding: 6px 12px; border: 1px solid var(--line-strong); border-bottom-width: 3px; border-radius: var(--round-m); background: var(--surface); font: inherit; }
+  :scope .late { margin-top: var(--gap-6); color: var(--ink-2); transition: opacity var(--calm); }
+  :scope .late.unseen { visibility: hidden; opacity: 0; }
+  :scope .late .button { margin-left: var(--gap-2); }
   :scope .part { flex-wrap: nowrap; align-items: flex-start; padding-block: var(--gap-3); }
   :scope .part > svg { flex: none; color: var(--ink-2); }
   :scope .part .field { margin-top: var(--gap-2); }

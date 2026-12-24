@@ -16,6 +16,8 @@ public sealed class Tray : IDisposable {
     public event Action<string>? Opened;
     public event Action<string>? Played;
     public event Action? SteppingAside;
+    /// <summary>The user wants to see the first steps again.</summary>
+    public event Action? Toured;
     public event Action? Quit;
 
     public Tray(Popup menus, Func<bool> dark) {
@@ -50,6 +52,7 @@ public sealed class Tray : IDisposable {
             new ToolStripSeparator(),
             Item("状态条收起再复位", () => SteppingAside?.Invoke()),
         ]));
+        items.Add(Item("首次引导", () => Toured?.Invoke()));
         items.Add(Item("退出", () => Quit?.Invoke()));
         return new(look, [.. items]);
     }

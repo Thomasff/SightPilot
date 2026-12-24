@@ -24,7 +24,9 @@ public partial class SettingsStore : IService {
           "trustedDirs": [],
           "commands": "auto",
           "updates": { "auto": true },
-          "welcomed": false
+          "welcomed": false,
+          "tour": "off",
+          "hints": []
         }
         """;
 
@@ -130,6 +132,8 @@ public partial class SettingsStore : IService {
         ["commands"] = v => Text(v) is "auto" or "ask",
         ["updates.auto"] = Bool,
         ["welcomed"] = Bool,
+        ["tour"] = v => Text(v) is "off" or "try" or "say" or "do",
+        ["hints"] = v => v is JsonArray a && a.All(h => Text(h) is { Length: > 0 and < 20 }),
     };
 
     /// <summary>Removes everything that may not be set, and returns the names of it.</summary>

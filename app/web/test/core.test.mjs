@@ -99,6 +99,18 @@ describe("the stand-in core", { concurrency: true }, () => {
     assert.equal(c.state.status.outcome, "ok");
   });
 
+  test("the first steps have an example of their own, which stops where the user says", async (t) => {
+    const c = await core(t);
+    await c.ask({ type: "settings.set", patch: { tour: "do" } });
+    c.send({ type: "say", text: "用计算器从 1 加到 30，一个一个加" });
+    await c.until("some of it done", (s) => s.items.some((i) => i.text === "点击“加”"));
+    c.send({ type: "say", text: "加到 15 就行" });
+    await c.phase("done");
+    assert.equal(c.state.items.filter((i) => i.text === "点击“等于”").length, 1);
+    assert.equal(c.state.status.outcome, "ok");
+    assert.ok(!c.state.items.some((i) => i.text?.includes("465")), "it did not go on to the end");
+  });
+
   test("a slip goes on by itself, a change waits for the user", async (t) => {
     const c = await core(t);
     play(c, "touch");

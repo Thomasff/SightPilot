@@ -205,6 +205,23 @@ class HostTest(unittest.TestCase):
         self.assertTrue("别的事" in first and "D:\\w" in first and "做事" not in first)
         self.assertNotIn(("notice", "已停止"), self.items())
 
+    def test_a_task_of_the_first_steps_is_told_so_and_leaves_nothing_to_remember(self):
+        for tour, asked in ((False, 3), (True, 2)):
+            m = Script(slow(click("A")), DONE, '{"notes":[]}')
+            with mock.patch.multiple(Ex, create=True, review_doc="有什么要记住", remember=lambda self, obj: []):
+                self.play(m, (0, self.SAY), setup=dict(tour=tour))
+            self.assertEqual((len(m.asked), H.TOUR in str(m.asked[0])), (asked, tour))
+
+    def test_the_keys_as_the_user_has_set_them(self):
+        for hotkey, hold, wanted in (
+                (dict(kind="double", key="Ctrl"), dict(kind="key"), ("唤出键是双击 Ctrl，", "说话键是右 Ctrl，")),
+                (dict(kind="combo", keys="Ctrl+Alt+Space"), dict(kind="combo", keys="Alt+T"), ("唤出键是 Ctrl+Alt+Space，", "说话键是 Alt+T，")),
+                (dict(kind="double", key="Shift"), dict(kind="off"), ("唤出键是双击 Shift，", "说话键没有设，"))):
+            told = H.keys(dict(hotkey=hotkey, hold=hold))
+            for x in wanted:
+                self.assertIn(x, told)
+        self.assertEqual(H.keys(dict(hotkey=dict(kind="double", key="Ctrl"))), "")
+
     def test_nothing_of_the_old_task_shows_in_another_conversation(self):
         late = dict(input=1, output=1, cached=1, ms=5, firstMs=1)   # a request of the review that follows a task
         self.play(Script(slow(click("A")), DONE), (0, self.SAY), ("done", lambda: (

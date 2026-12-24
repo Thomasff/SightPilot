@@ -35,10 +35,11 @@ function TestButton({ quick, name }: { quick: boolean; name: string }) {
   return <Button disabled={busy} onClick={() => void test()}>{busy ? "正在测试…" : "测试连接"}</Button>;
 }
 
-/** Throws with a message for the user; what was typed then stays for correcting. */
-export async function sendKey(box: HTMLInputElement) {
+/** Throws with a message for the user; what was typed then stays for correcting.
+ *  @param id the one it takes the place of */
+export async function sendKey(box: HTMLInputElement, id?: string | null) {
   if (!box.value.trim()) throw new Error("还没有填密钥");
-  await request("settings.key", { key: box.value });
+  await request("settings.key", { key: box.value, ...(id && { id }) });
   box.value = "";
 }
 

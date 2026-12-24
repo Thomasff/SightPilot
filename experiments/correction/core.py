@@ -304,6 +304,7 @@ class Session:
         self.max_actions, self.max_calls = (PATIENT_ACTIONS, PATIENT_CALLS) if patient else (MAX_ACTIONS, MAX_CALLS)
         self.broken, self.busy_for, self.troubles, self.again = None, None, 0, False   # a model call that failed, see trouble()
         self.typing = False    # the user is in the assistant's own input box, see compose()
+        self.reviews = True    # what to remember of the task is asked once it is over
         self.voice = voice     # the goal came from the open microphone; see say()
         self.listen = listen   # keep the call running while the user talks; see hear()
         self.speaking, self.heard, self.kept, self.doing = False, asyncio.Event(), None, None
@@ -775,7 +776,7 @@ class Session:
             self.summary[0].cancel()
             self.summary = None
         self.emit("end", status=self.status)
-        if getattr(self.ex, "review_doc", None) and self.status != "ignored":
+        if self.reviews and getattr(self.ex, "review_doc", None) and self.status != "ignored":
             await self.review()
         return self.status
 

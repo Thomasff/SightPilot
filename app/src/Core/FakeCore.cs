@@ -161,7 +161,7 @@ public class FakeCore : IService {
     void Say(string text) {
         if (text.Length == 0) return;
         if (run is null) {
-            Play("done", text);
+            Play((string?)settings.Current["tour"] == "off" ? "done" : "tour", text);
             return;
         }
         talks.Add(new() { ["kind"] = "user", ["text"] = text });

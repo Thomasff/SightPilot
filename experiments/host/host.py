@@ -33,6 +33,7 @@ ARM_S = 0.6      # a question must have been there this long before an answer co
 STAY_S = 5        # our windows stay away this long after a hover, unless the next click comes sooner
 TRACES = 20       # conversations whose trace is kept
 TEXT_CHARS = 30   # of typed text or a name, in the wording of a step
+TOUR = "（用户正在看首次引导，怎么唤出、说话、插话和停下由程序在状态条里讲。你照常做任务，不用讲用法。用户问用法时看操作指南。）"
 REVIEW_S = dict(quick=3, model=5)   # which model reviews a command, in this order, and how long it may take
 CHECKING = "检查命令"
 RESULT_CHARS = 1500   # of a job's result, told again in later tasks
@@ -683,11 +684,14 @@ class Host:
             past.append(f"（这个对话的工作区：{self.workspace}）")
         if (gone := self.jobs.take_left()) and not left:
             past.append(gone.brief())
+        if not job and self.setup.get("tour"):
+            past.append(TOUR)
+            job = dict(tour=True)
         self.over, self.early = over, []
         self.plan, self.pending = [], None
         self.speeds.clear()
         self.changed = ident
-        if not job:
+        if "opening" not in job:
             self.said(text, voice)
         self.status = dict(phase="working", task=text, startedAt=self.now(), tokens=dict(input=0, output=0, cached=0, cachedOf=0))
         self.tell_status()
@@ -695,7 +699,7 @@ class Host:
         self.runs.add(run)
         run.add_done_callback(self.runs.discard)
 
-    async def run(self, text, voice, past, model, before, over, task, at, left, opening="", words=(), accepted=None):
+    async def run(self, text, voice, past, model, before, over, task, at, left, opening="", words=(), accepted=None, tour=False):
         s = None
         try:
             await before.wait()   # the task before this one may still be ending its last action
@@ -727,7 +731,7 @@ class Host:
             s = Session(text, ex, ask, hook=heard, idle_s=IDLE_S, listen=True, voice=voice,
                         past=past, patient=True, opening=opening, words=words,
                         touched=self.desktop.touched() if opening and hasattr(self.desktop, "touched") else None)
-            s.accepted = accepted
+            s.accepted, s.reviews = accepted, not tour
             if left:   # the user wants it, as if they had just asked for it
                 s.shared, s.need_slow, s.said = False, "程序中断过，接着做", [dict(msg=None, text=text) for text, _ in left.said]
             if tools := getattr(ex, "tools", None):

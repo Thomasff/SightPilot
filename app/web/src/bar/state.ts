@@ -1,6 +1,7 @@
 import { batch, computed, effect, signal } from "@preact/signals";
 import { confirms, connected, conversation, jobs, mic, onEvent, proposals, request, runs, send, settings, status } from "../link";
 import type { Item, Job, Phase } from "../protocol";
+import { EXAMPLE, go, hint, sooner, stage, tour, tucked } from "./tour";
 import type { Shape } from "./width";
 
 // What the bar page itself remembers: the draft, whether the box has the focus, what is unfolded, and what to say in
@@ -88,6 +89,7 @@ export function foldAnswer() {
 export function fold() {
   panelOpen.value = false;
   explaining.value = false;
+  hint.value = undefined;
   foldAnswer();
   if (over.peek()) came.value = [];
   if (status.peek().phase === "done") seenEnd.value = status.peek().endedAt;
@@ -214,18 +216,44 @@ export function openBox() {
  *  focus into the box, and the shell is about to take the keyboard away again. */
 export function boxEntered() {
   if (!active) return false;
+  const already = typing.peek();
   typing.value = true;
   opened.value = over.peek();
+  if (!already) suggest();
   tell();
   return true;
 }
+
+/** What the first steps put in the box while the assistant works. Left there, it would hold up the task. */
+let filled: string | undefined;
+
+/** The first steps have what to say in the box already. */
+function suggest() {
+  tucked.value = false;
+  const empty = draft.peek() === "";
+  if (tour.peek() === "try" && over.peek()) {
+    if (ongoing.peek()) send({ type: "conversation.new" });
+    go("say");
+    if (empty) draft.value = EXAMPLE;
+  } else if (touring.peek() === "say" && empty) draft.value = EXAMPLE;
+  else if (touring.peek() === "change" && empty && !settings.peek()!.mic.enabled) {
+    const number = sooner(2);
+    if (number) draft.value = filled = `加到 ${number} 就行`;
+  }
+}
+
+// It was said instead of sent.
+effect(() => {
+  if (tour.value === "do" && draft.peek() === EXAMPLE) draft.value = "";
+});
 
 /** The focus went elsewhere by itself, so it is not given back. */
 export function boxLeft() {
   if (!typing.peek()) return;
   typing.value = false;
   composing = false;
-  if (!hasDraft.peek()) draft.value = "";
+  if (!hasDraft.peek() || draft.peek() === filled) draft.value = "";
+  filled = undefined;
   tell();
 }
 
@@ -282,6 +310,7 @@ function clear() {
 
 /** Puts everything away and leaves. Where the microphone is always on the small bar stays, to show that it listens. */
 export function hide() {
+  tucked.value = true;
   clear();
   if (settings.value?.mic.enabled) return;
   // A window that is gone never hears that the mouse went.
@@ -372,10 +401,11 @@ export function talkEnds(cancel = false) {
   if (short && !cancel) pass("按住说话 松开结束");
 }
 
-/** Puts what was said where the caret is, in place of what is selected. */
+/** Puts what was said where the caret is, in place of what is selected, or of what the first steps had put there. */
 function insert(words: string) {
   const el = box.current!;
-  const { start, end } = spot.text === el.value ? spot : { start: el.selectionStart, end: el.selectionEnd };
+  const { start, end } = touring.peek() && [EXAMPLE, filled].includes(el.value) ? { start: 0, end: el.value.length }
+    : spot.text === el.value ? spot : { start: el.selectionStart, end: el.selectionEnd };
   const gap = (a: string, b: string) => (/[a-z0-9]{2}/i.test(a + b) ? " " : "");
   const [before, after] = [el.value.charAt(start - 1), el.value.charAt(end)];
   el.setRangeText(gap(before, words.charAt(0)) + words + gap(words.slice(-1), after), start, end, "end");
@@ -414,6 +444,9 @@ export function clickMic() {
   } else if (enabled || known) listenAlways(!enabled);
   else explaining.value = !explaining.value;
 }
+
+/** What the first steps have to tell now. Whatever waits for the user comes before. */
+export const touring = computed(() => (panelOpen.value || explaining.value || waitsForUser.value ? undefined : stage.value));
 
 // ---------- remarks in passing ----------
 
@@ -493,7 +526,7 @@ effect(() => {
 // ---------- how wide it is ----------
 
 /** Memories to decide on, offered at the end of a task. */
-export const offering = computed(() => status.value.phase === "done" && !fresh.value && !seen.value && proposals.value > 0);
+export const offering = computed(() => tour.value === "off" && status.value.phase === "done" && !fresh.value && !seen.value && proposals.value > 0);
 
 /** Commands in the background, shown after a task was stopped, and whenever the bar is opened. The panel lists them itself. */
 export const running = computed(() => (runs.value.length > 0 && over.value && !panelOpen.value && (!(fresh.value || seen.value) || opened.value) ? runs.value : []));
@@ -515,7 +548,7 @@ export const shape = computed<Shape>(() => {
   // It comes and goes with every step, and the bar should not.
   const talkative = phase === "working" && settings.value?.bar.show.say;
   if (panelOpen.value || confirms.value.length > 0 || phase === "asking" || phase === "error" || answer.value !== undefined
-    || broken.value || inquiry.value || offer.value || explaining.value || results.value.length > 0 || offering.value || running.value.length > 0 || talkative || stuck) return "wide";
+    || broken.value || inquiry.value || offer.value || explaining.value || touring.value || hint.value || results.value.length > 0 || offering.value || running.value.length > 0 || talkative || stuck) return "wide";
   if (typing.value || talking.value || recognizing.value || passing.value || phase === "paused") return "open";
   if (!over.value || background.value) return hasDraft.value ? "open" : "work";
   return opened.value ? "open" : "small";
@@ -578,7 +611,7 @@ const stale = computed(() => {
   // Who stopped a task may want to end the command it left as well.
   const leftRunning = s.outcome === "stopped" && runs.value.length > 0;
   const nothingToRead = seen.value || (s.phase === "done" && s.outcome !== "failed" && !s.reply && !leftRunning);
-  return !fresh.value && nothingToRead && !background.value && results.value.length === 0 && !hovered.value && !typing.value && !hasDraft.value && !panelOpen.value;
+  return !fresh.value && nothingToRead && !touring.value && !hint.value && !background.value && results.value.length === 0 && !hovered.value && !typing.value && !hasDraft.value && !panelOpen.value;
 });
 effect(() => {
   if (!stale.value) return;

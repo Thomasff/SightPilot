@@ -88,6 +88,10 @@ public class Desk : ApplicationContext {
         tray.Opened += tab => manager.Open(new JsonObject { ["tab"] = tab }, quiet: false);
         tray.Played += Play;
         tray.SteppingAside += ShowSteppingAside;
+        tray.Toured += () => {
+            Send(new() { ["type"] = "settings.set", ["patch"] = new JsonObject { ["tour"] = "try", ["hints"] = new JsonArray() } });
+            manager.Open(null, quiet: false);
+        };
         tray.Quit += Quit;
 
         foreground.Changed += TellTarget;

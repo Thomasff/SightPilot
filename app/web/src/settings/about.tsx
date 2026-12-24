@@ -56,6 +56,9 @@ export function AboutSection() {
         )}
         <Toggle title="自动检查更新" about="每天一次。有新版本时只在“设置”旁边显示一个点，不弹窗" on={settings.value!.updates.auto}
           onChange={(auto) => void save({ updates: { auto } })} />
+        <Row title="首次引导" about="约一分钟，带你让它做一件小事">
+          <Button onClick={() => void save({ tour: "try", hints: [] })}>再看一遍</Button>
+        </Row>
       </Group>
 
       <Group title="反馈">
