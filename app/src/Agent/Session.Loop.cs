@@ -79,8 +79,9 @@ public sealed partial class Session {
         return Status!;
     }
 
-    /// <summary>task.cancel(), which comes upon the task only once this one waits.</summary>
-    static void Drop(CancellationTokenSource cancel) => SynchronizationContext.Current!.Post(_ => cancel.Cancel(), null);
+    /// <summary>task.cancel(): the token says so at once, for what the task may still be about to do; what the task makes of it comes
+    /// only once this one waits.</summary>
+    static void Drop(CancellationTokenSource cancel) => _ = cancel.CancelAsync();
 
     /// <summary>asyncio.wait(tasks, FIRST_COMPLETED), at most this long. Whether one was done in time. Others always get a turn.</summary>
     async Task<bool> First(double? seconds, params Task[] tasks) {
