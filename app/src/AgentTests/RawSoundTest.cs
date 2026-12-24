@@ -211,13 +211,19 @@ public class RawSoundTest {
         Assert.AreEqual(0, lost.Prepared);
     }
 
+    /// <summary>In a method of its own, so that nothing here holds the stream any more.</summary>
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    static void Closed(FakeWaveIn windows, string fails) {
+        var stream = new PlainStream(_ => { }, windows);
+        windows.Fails = fails;
+        stream.Dispose();
+    }
+
     [TestMethod]
     public unsafe void Nothing_is_freed_that_Windows_still_holds() {
         foreach (string at in new[] { "unprepare", "close" }) {
             var windows = new FakeWaveIn();
-            var stream = new PlainStream(_ => { }, windows);
-            windows.Fails = at;
-            stream.Dispose();
+            Closed(windows, at);
             GC.Collect();
             GC.WaitForPendingFinalizers();
             Assert.AreEqual(PlainStream.Buffers, windows.Unprepared.Count, at);   // each was tried

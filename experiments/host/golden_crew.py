@@ -9,6 +9,7 @@ import contextlib
 import copy
 import hashlib
 import io
+import itertools
 import json
 import os
 import random
@@ -463,6 +464,38 @@ def pictures(r):
     return [*out, ("nothing", b"", "exact"), ("text", b"x", "exact"), ("zeros", bytes(50), "exact"), ("bm", b"BM", "exact")]
 
 
+def cuts(r):
+    """Small pictures, and what becomes of them when their file ends after 0, 1, 2, ... bytes."""
+    from PIL import Image
+
+    def look(data):
+        try:
+            with Image.open(io.BytesIO(data)) as img:
+                return img.convert("RGB").tobytes()
+        except Exception as err:
+            return type(err).__name__
+
+    def file(kind, w, h, mode="RGB", colors=(0, 60, 200, 255), **more):
+        out = io.BytesIO()
+        img = Image.frombytes("RGB", (w, h), bytes(r.choice(colors) for _ in range(w*h*3))).convert(mode)
+        img.save(out, kind, **more)
+        return out.getvalue()
+
+    png = file("PNG", 9, 7)
+    text = struct.pack(">I", 22)+b"tEXta\0"+b"b"*20
+    small = [("png", png), ("png P", file("PNG", 12, 9, "P")), ("png with text", png[:-12]+text+struct.pack(">I", zlib.crc32(text[4:]))+png[-12:]),
+             ("jpeg", file("JPEG", 20, 15)), ("jpeg progressive", file("JPEG", 20, 15, progressive=True)), ("jpeg gray", file("JPEG", 9, 8, "L")),
+             ("gif", file("GIF", 40, 30, "P")), ("gif of two colors", file("GIF", 90, 30, "1")), ("gif of one color", file("GIF", 200, 100, "L", (9,))), ("gif with clear parts", file("GIF", 20, 15, "RGBA")),
+             ("webp", file("WEBP", 20, 15)), ("webp exact", file("WEBP", 9, 7, "RGBA", lossless=True)), ("bmp", file("BMP", 8, 7)),   # of a width that needs no filling up: Windows wants that too
+             ("png that moves", file("PNG", 9, 7, save_all=True, append_images=[Image.new("RGB", (9, 7), "red")])), ("png with junk", png[:-12]+b"\xff"*30)]
+    out = []
+    for name, data in small:
+        whole = look(data)
+        seen = [got if isinstance(got := look(data[:n]), str) else "whole" if got == whole else "in part" for n in range(len(data)+1)]
+        out.append([name, base64.b64encode(zlib.compress(data)).decode(), [[len(list(g)), k] for k, g in itertools.groupby(seen)]])
+    return out
+
+
 def turned(Image):
     exif = Image.Exif()
     exif[0x112] = 6
@@ -513,7 +546,7 @@ def main():
     with tempfile.TemporaryDirectory(prefix="sightpilot-") as folder:
         images = [[[name, how, base64.b64encode(zlib.compress(data)).decode()], prepared(data, how, folder), shown(data, how, folder)] for name, data, how in pictures(r)]
     OUT.mkdir(parents=True, exist_ok=True)
-    for name, pairs in (("crew_jobs", jobs), ("crew_files", files), ("crew_pictures", images)):
+    for name, pairs in (("crew_jobs", jobs), ("crew_files", files), ("crew_pictures", images), ("crew_cuts", cuts(r))):
         with open(OUT/f"{name}.jsonl", "w", encoding="utf8", newline="\n") as f:
             for p in pairs:
                 f.write(json.dumps(p, separators=(",", ":"))+"\n")

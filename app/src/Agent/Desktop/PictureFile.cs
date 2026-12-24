@@ -32,9 +32,10 @@ public static partial class PictureFile {
         public byte[]? Clear;
         // Of a GIF: where its first picture lies.
         public int Left, Top, ClearIndex = -1;
+        public long Area;
     }
 
-    internal const string Cut = "truncated";
+    internal const string Cut = "truncated";   // said where Pillow has an OSError: it knows what the file is, and there is too little of it
     static InvalidDataException Bad(string what) => new(what);
 
     /// <summary>The bytes and the kind of a picture as the services take them: not every format, and none too large.
@@ -67,26 +68,25 @@ public static partial class PictureFile {
             At += n;
             return data.Slice(At - n, n);
         }
-        public byte One() => Take(1)[0];
-        public int Two() => BinaryPrimitives.ReadUInt16BigEndian(Take(2));
-        public int Little() => BinaryPrimitives.ReadUInt16LittleEndian(Take(2));
-        public uint Four() => BinaryPrimitives.ReadUInt32BigEndian(Take(4));
+        /// <summary>Of what says how to read the file.</summary>
+        public ReadOnlySpan<byte> Few(int n) => n > data.Length - At ? throw Bad("no head") : Take(n);
+        public byte One() => Few(1)[0];
+        public int Two() => BinaryPrimitives.ReadUInt16BigEndian(Few(2));
+        public int Little() => BinaryPrimitives.ReadUInt16LittleEndian(Few(2));
+        public uint Four() => BinaryPrimitives.ReadUInt32BigEndian(Few(4));
     }
 
     static ReadOnlySpan<byte> PngMark => [0x89, 0x50, 0x4e, 0x47, 0xd, 0xa, 0x1a, 0xa];
     static ReadOnlySpan<byte> JpegMark => [0xff, 0xd8, 0xff];
     static ReadOnlySpan<byte> Vp8Mark => [0x9d, 1, 0x2a];
 
-    internal static bool IsJpeg(byte[] data) => data.AsSpan().StartsWith(JpegMark);
-    internal static bool IsWebp(byte[] data) => data.Length >= 30 && data.AsSpan().StartsWith("RIFF"u8) && data.AsSpan(8).StartsWith("WEBP"u8);
-
     internal static Header Look(byte[] data) {
         var s = data.AsSpan();
         var head = s.StartsWith(PngMark) ? LookPng(data)
-            : IsJpeg(data) ? LookJpeg(data)
+            : s.StartsWith(JpegMark) ? LookJpeg(data)
             : s.StartsWith("GIF87a"u8) || s.StartsWith("GIF89a"u8) ? LookGif(data)
-            : IsWebp(data) ? LookWebp(data)
-            : s.StartsWith("BM"u8) || s.StartsWith("II*\0"u8) || s.StartsWith("MM\0*"u8)
+            : s.Length >= 16 && s.StartsWith("RIFF"u8) && s[8..].StartsWith("WEBPVP8"u8) && s[15] is (byte)' ' or (byte)'L' or (byte)'X' ? LookWebp(data)
+            : s.Length >= 18 && s.StartsWith("BM"u8) || s.StartsWith("II*\0"u8) || s.StartsWith("MM\0*"u8)
               || s.Length > 12 && (s[4..].StartsWith("ftypavif"u8) || s[4..].StartsWith("ftypavis"u8))
                 ? new("other", 1, 1)
             : throw Bad("not a picture");
@@ -95,22 +95,29 @@ public static partial class PictureFile {
         return head;
     }
 
+    /// <summary>Whether a part of a PNG may be called so.</summary>
+    static bool Named(ReadOnlySpan<byte> name) {
+        foreach (byte c in name)
+            if (!char.IsAsciiLetterOrDigit((char)c) && c != '_') return false;
+        return true;
+    }
+
     static Header LookPng(byte[] data) {
         var r = new Bytes(data, 8);
         Header? head = null;
         byte[]? icc = null, palette = null, clear = null;
         while (true) {
             uint length = r.Four();
-            var name = r.Take(4);
-            foreach (byte c in name)
-                if (!char.IsAsciiLetterOrDigit((char)c) && c != '_') throw Bad("no chunk");
+            var name = r.Few(4);
+            if (!Named(name)) throw Bad("no chunk");
             int at = r.At;
             if (name.SequenceEqual("IEND"u8) || name.SequenceEqual("IDAT"u8)) {
                 if (head is null) throw Bad("no header");
+                if (clear is not null && clear.Length < head.Color switch { 0 => 2, 2 => 6, _ => 0 }) throw Bad("tRNS");
                 (head.At, head.Icc, head.Palette, head.Clear) = (at - 8, icc, palette, clear);
                 return head;
             }
-            if (length > int.MaxValue) throw Bad("truncated");
+            if (length > int.MaxValue) throw Bad(Cut);
             var s = r.Take((int)length);
             if (Crc(data.AsSpan(at - 4, s.Length + 4)) != r.Four()) throw Bad("checksum");
             if (name.SequenceEqual("IHDR"u8)) {
@@ -126,7 +133,6 @@ public static partial class PictureFile {
             } else if (name.SequenceEqual("PLTE"u8)) {
                 palette = s.ToArray();
             } else if (name.SequenceEqual("tRNS"u8) && head is { Color: 0 or 2 or 3 }) {
-                if (head.Color != 3 && s.Length < (head.Color == 2 ? 6 : 2)) throw Bad("tRNS");
                 clear = s.ToArray();
             } else if (name.SequenceEqual("iCCP"u8)) {
                 int end = s.IndexOf((byte)0);
@@ -236,31 +242,32 @@ public static partial class PictureFile {
     static Header LookGif(byte[] data) {
         var r = new Bytes(data, 6);
         int w = r.Little(), h = r.Little(), flags = r.One(), clear = -1;
-        r.Take(2);
-        byte[]? palette = (flags & 128) != 0 ? r.Take(3 << (flags & 7) + 1).ToArray() : null;
+        r.Few(2);
+        byte[]? palette = (flags & 128) != 0 ? r.Few(3 << (flags & 7) + 1).ToArray() : null;
         while (true) {
             int kind = r.One();
             if (kind == ';') throw Bad("no image");
             if (kind == '!') {
                 int what = r.One();
                 for (bool first = true; r.One() is var n and not 0; first = false) {
-                    var block = r.Take(n);
+                    var block = r.Few(n);
                     if (what == 249 && first && (block[0] & 1) != 0) clear = block.Length > 3 ? block[3] : throw Bad("control");
                 }
             } else if (kind == ',') {
-                int left = r.Little(), top = r.Little(), right = left + r.Little(), bottom = top + r.Little();
+                int left = r.Little(), top = r.Little(), wide = r.Little(), high = r.Little();
                 flags = r.One();
-                if ((flags & 128) != 0) palette = r.Take(3 << (flags & 7) + 1).ToArray();
+                if ((flags & 128) != 0) palette = r.Few(3 << (flags & 7) + 1).ToArray();
                 r.One();
-                return new("gif", Math.Max(w, right), Math.Max(h, bottom)) { Left = left, Top = top, ClearIndex = clear, Palette = palette, At = r.At };
+                return new("gif", Math.Max(w, left + wide), Math.Max(h, top + high)) { Left = left, Top = top, Area = (long)wide * high, ClearIndex = clear, Palette = palette, At = r.At };
             }
         }
     }
 
     static Header LookWebp(byte[] data) {
+        if (data.Length < 30) throw Bad(Cut);
         var s = data.AsSpan();
         long all = BinaryPrimitives.ReadUInt32LittleEndian(s[4..]) + 8L;
-        if (all > s.Length || all < 20) throw Bad("truncated");
+        if (all > s.Length || all < 20) throw Bad(Cut);
         int w, h;
         if (s[12..].StartsWith("VP8 "u8) && s[23..].StartsWith(Vp8Mark)) {
             (w, h) = (BinaryPrimitives.ReadUInt16LittleEndian(s[26..]) & 0x3fff, BinaryPrimitives.ReadUInt16LittleEndian(s[28..]) & 0x3fff);
@@ -270,12 +277,12 @@ public static partial class PictureFile {
         } else if (s[12..].StartsWith("VP8X"u8)) {
             (w, h) = ((s[24] | s[25] << 8 | s[26] << 16) + 1, (s[27] | s[28] << 8 | s[29] << 16) + 1);
         } else {
-            throw Bad("webp");
+            throw Bad(Cut);
         }
         var head = new Header("webp", w, h);
         for (long at = 12; at + 8 <= all;) {
             long size = BinaryPrimitives.ReadUInt32LittleEndian(s[(int)(at + 4)..]);
-            if (at + 8 + size > all) throw Bad("truncated");
+            if (at + 8 + size > all) throw Bad(Cut);
             if (s[(int)at..].StartsWith("ICCP"u8)) head.Icc = s.Slice((int)at + 8, (int)size).ToArray();
             at += 8 + size + (size & 1);
         }
@@ -298,24 +305,32 @@ public static partial class PictureFile {
             if (data.Length - r.At < 4) break;
             r.Take(4);
         }
+        if ((long)w * h * bits / 8 > packed.Length * 1032) throw Bad(Cut);   // zlib packs nothing smaller; no memory is asked for then
         packed.Position = 0;
         using var plain = new ZLibStream(packed, CompressionMode.Decompress);
         int channels = head.Color is 4 or 6 || head.Clear is not null ? 4 : 3, step = Math.Max(1, bits / 8);
         var img = new Pixels(w, h, channels, new byte[w * h * channels]);
         var colors = Colors(head);
         foreach (var (x0, y0, stepX, stepY) in head.Interlaced ? Passes : [(0, 0, 1, 1)]) {
-            int across = (w - x0 + stepX - 1) / stepX, wide = (across * bits + 7) / 8;
+            int across = (w - x0 + stepX - 1) / stepX, wide = (int)(((long)across * bits + 7) / 8);
             if (across <= 0) continue;
             byte[] row = new byte[wide], above = new byte[wide];
             for (int y = y0; y < h; y += stepY) {
                 int filter = plain.ReadByte();
-                if (filter < 0 || plain.ReadAtLeast(row, wide, false) < wide) throw Bad("truncated");
+                if (filter < 0 || plain.ReadAtLeast(row, wide, false) < wide) throw Bad(Cut);
                 if (filter > 4) throw Bad("filter");
                 if (filter > 0) Unfilter(filter, row, above, step);
                 int to = (y * w + x0) * channels;
                 for (int x = 0; x < across; x++, to += stepX * channels) Put(head, colors, row, x, img.Data.AsSpan(to, channels));
                 (row, above) = (above, row);
             }
+        }
+        for (r = new Bytes(data, head.At); data.Length - r.At >= 8;) {   // nor may it end within what comes after
+            uint length = r.Four();
+            var name = r.Take(4);
+            if (name.SequenceEqual("IEND"u8) || name.SequenceEqual("fcTL"u8) || !Named(name)) break;   // fcTL: the next picture of a moving one
+            if (length > data.Length - r.At && !name.SequenceEqual("IDAT"u8)) throw Bad(Cut);
+            r.Take((int)Math.Min(length + 4L, data.Length - r.At));
         }
         return img;
     }
@@ -544,7 +559,7 @@ public static partial class PictureFile {
     static Guid Format(byte n) => new($"6fddc324-4e03-4bfe-b185-3d77768dc9{n:x2}");
 
     static Pixels Decoded(byte[] data, Header head) {
-        if (!Whole(data, head)) throw Bad("truncated");
+        if (!Whole(data, head)) throw Bad(Cut);
         var (w, h, kind, raw) = FromWindows(data, head.Kind);
         if (head.Kind == "gif") {
             int channels = head.ClearIndex >= 0 ? 4 : 3;
@@ -575,12 +590,14 @@ public static partial class PictureFile {
         return new(w, h, n, to);
     }
 
-    /// <summary>Whether the first picture is there to its end. Windows shows what there is of one that was cut, Pillow refuses it.</summary>
+    /// <summary>Whether the first picture is there to its end. Windows shows what there is of one that was cut or, of a GIF, damaged; Pillow
+    /// refuses it.</summary>
     static bool Whole(byte[] data, Header head) {
         int at = head.At;
         if (head.Kind == "gif") {
-            while (at < data.Length && data[at] != 0) at += data[at] + 1;
-            return at <= data.Length;
+            var codes = new List<byte>();
+            for (; at < data.Length && data[at] != 0 && at + data[at] < data.Length; at += data[at] + 1) codes.AddRange(data.AsSpan(at + 1, data[at]));
+            return Unpacked(codes, data[head.At - 1]) >= head.Area;
         }
         if (head.Kind is not ("jpeg" or "mpo")) return true;
         while (at + 1 < data.Length) {
@@ -590,6 +607,35 @@ public static partial class PictureFile {
             else return false;
         }
         return false;
+    }
+
+    /// <summary>How many pixels there are in the codes of a GIF, up to one that means nothing.</summary>
+    static long Unpacked(List<byte> codes, int depth) {
+        if (depth > 11) return 0;
+        int clear = 1 << depth, next = clear + 2, size = depth + 1, last = 0, bits = 0;
+        uint held = 0;
+        long all = 0;
+        var lengths = new int[4096];
+        Array.Fill(lengths, 1, 0, clear);
+        foreach (byte b in codes) {
+            held |= (uint)b << bits;
+            for (bits += 8; bits >= size;) {
+                int code = (int)(held & (1u << size) - 1);
+                (held, bits) = (held >> size, bits - size);
+                if (code == clear) {
+                    (next, size, last) = (clear + 2, depth + 1, 0);
+                    continue;
+                }
+                if (code == clear + 1) return all;
+                if (code > next || code == next && last == 0) return all;
+                if (last > 0 && next < 4096) {
+                    lengths[next++] = last + 1;
+                    if (next == 1 << size && size < 12) size++;
+                }
+                all += last = lengths[code];
+            }
+        }
+        return all;
     }
 
     /// <summary>The first picture of a file: its size, the format it has, and its pixels as BGRA, CMYK or, of a GIF, numbers of colors.</summary>

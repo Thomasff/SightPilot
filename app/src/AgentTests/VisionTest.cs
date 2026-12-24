@@ -355,6 +355,24 @@ public abstract class VisionBase {
         Assert.ThrowsException<NoPicture>(() => ImageFile.Load(file));
     }
 
+    /// <summary>With Pillow these end the task: there is no memory for the first two, and the third is a ValueError.</summary>
+    [TestMethod] public void OddPicturesEndNothing() {
+        foreach (var (what, png) in ((string, string)[])[
+            ("100000000 x 1", "iVBORw0KGgoAAAANSUhEUgX14QAAAAABCAYAAADXbfnHAAAAC0lEQVR4nGNggAIAAAkAAftSuKkAAAAASUVORK5CYII="),
+            ("67108865 x 2, 16 bits", "iVBORw0KGgoAAAANSUhEUgQAAAEAAAACEAYAAAAJqADyAAAAC0lEQVR4nGNgwAQAABQAAX3+Hu4AAAAASUVORK5CYII="),
+            ("a clear color of another kind", "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAMAAAAoyzS7AAAAAXRSTlMAQObYZgAAAA1JSERSAAAAAQAAAAEIAgAAAJB3U94AAAAMSURBVHicY2BgYAAAAAQAAfYXOFUAAAAASUVORK5CYII=")]) {
+            long before = GC.GetAllocatedBytesForCurrentThread();
+            Exception? e = null;
+            try {
+                ImageFile.Load(Convert.FromBase64String(png));
+            } catch (Exception err) {
+                e = err;
+            }
+            Assert.IsTrue(e is not null && FileErrors.Any(e), $"{what}: {e}");
+            Assert.IsTrue(GC.GetAllocatedBytesForCurrentThread() - before < 1 << 20, what);
+        }
+    }
+
     [TestMethod] public void SpacesInANameHideNothing() {
         foreach (string name in (string[])["删 除", "删\u200b除", "发\u3000 送", "de\u00adlete", "Shut\u00a0 down", "关\n闭", "删⏎除", "shut⏎down", "删\u3164除", "删\ufe0f除", "重 新 启 动", "打开 发 送", "删 除(3)"]) {
             Answers(false);

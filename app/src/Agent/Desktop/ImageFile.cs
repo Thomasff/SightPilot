@@ -16,7 +16,7 @@ public static class ImageFile {
             PictureFile.Header head;
             try {
                 head = PictureFile.Look(file);
-            } catch (InvalidDataException e) when (!(PictureFile.IsJpeg(file) && e.Message == PictureFile.Cut || PictureFile.IsWebp(file))) {   // Pillow knows those two by their first bytes
+            } catch (InvalidDataException e) when (e.Message != PictureFile.Cut) {
                 throw new NoPicture(e);
             }
             img = PictureFile.Read(file, head);

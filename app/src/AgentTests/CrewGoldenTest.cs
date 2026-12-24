@@ -214,6 +214,32 @@ public class CrewGoldenTest {
         return answer;
     }, 4);
 
+    /// <summary>What becomes of a small picture whose file ends after 0, 1, 2, ... bytes: its pixels, or the error.</summary>
+    [TestMethod] public void PicturesCutAnywhereAreAsInPython() {
+        var off = new List<string>();
+        foreach (string line in File.ReadLines(Path.Combine(AppContext.BaseDirectory, "golden", "crew_cuts.jsonl"))) {
+            var row = PyJson.Parse(line)!.AsArray();
+            byte[] data = Unpacked(row[1]);
+            string Shown(int n) {
+                try {
+                    var img = ImageFile.Load(data[..n]);
+                    return Hash(img.Data);
+                } catch (Exception e) when (FileErrors.Any(e)) {
+                    return DeskEx.TypeName(e);
+                }
+            }
+            string whole = Shown(data.Length);
+            int n = 0;
+            foreach (var part in row[2]!.AsArray())
+                for (int k = part![0]!.GetValue<int>(); k > 0; k--, n++) {
+                    string got = Shown(n), wanted = Str(part[1])!;
+                    if ((got == whole ? "whole" : got) != wanted) off.Add($"{Str(row[0])} cut to {n} of {data.Length}: wanted {wanted}, got {got}");
+                }
+            Assert.AreEqual(data.Length + 1, n);
+        }
+        Assert.AreEqual(0, off.Count, "\n" + string.Join('\n', off.Take(60)));
+    }
+
     /// <summary>The size and the pixels shown to the main agent, or the error.</summary>
     [TestMethod] public void PicturesAreShownAsInPython() {
         var off = new List<string>();
@@ -223,9 +249,11 @@ public class CrewGoldenTest {
             Picture img;
             try {
                 img = ImageFile.Load(Unpacked(row[0]![2]));
-            } catch (Exception e) when (FileErrors.Any(e)) {
-                // ValueError ends the whole task there. A bitmap of two bytes is not told from one that is damaged.
-                if (DeskEx.TypeName(e) != Str(row[2]) && Str(row[2]) != "ValueError" && name != "bm") off.Add($"{name}: wanted {(row[2] is JsonArray ? "a picture" : row[2])}, got {DeskEx.TypeName(e)}");
+            } catch (Exception e) {
+                string told = row[2] is JsonArray ? "a picture" : Str(row[2])!;
+                // ValueError ends the whole task there.
+                if (!FileErrors.Any(e)) off.Add($"{name}: wanted {told}, and nothing takes {e.GetType().Name}");
+                else if (DeskEx.TypeName(e) != told && told != "ValueError") off.Add($"{name}: wanted {told}, got {DeskEx.TypeName(e)}");
                 continue;
             }
             if (row[2] is not JsonArray wanted) {
