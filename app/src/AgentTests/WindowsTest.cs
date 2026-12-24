@@ -1,0 +1,171 @@
+using System.Text.Json.Nodes;
+using SightPilot.Agent;
+using SightPilot.Agent.Desktop;
+
+namespace SightPilot.AgentTests;
+
+/// <summary>PasswordFieldsTest, AppsTest and RealWindows of test_host.py.</summary>
+[TestClass] public class WindowsTest {
+    static readonly HashSet<int> None = [];
+
+    [TestMethod] public void PasswordFieldsAreKnownBeyondATask() {
+        var shared = new Connection();
+        var w = new Windows(new Halt());
+        shared.Secrets.Add("field");
+        foreach (var each in (Desk[])[w.Window(shared, 1), w.Window(shared, 1)]) Assert.AreSame(shared.Secrets, Secrets(each));
+    }
+
+    static object? Secrets(WindowReader w) =>
+        typeof(WindowReader).GetFields(System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance).Where(f => f.FieldType == typeof(HashSet<object>)).Select(f => f.GetValue(w)).Distinct().Single();
+
+    sealed class Drawn(nint hwnd, Rect frame, List<nint> of, params Node[] nodes) : WindowReader(null, hwnd, "") {
+        public override Rect FrameRect() => frame;
+        public override List<Node> Read() {
+            of.Add(Hwnd);
+            return [.. nodes];
+        }
+    }
+
+    sealed class Sighted : Windows {
+        public readonly Dictionary<nint, Node[]> Nodes = [];
+        public readonly List<nint> Of = [];
+
+        public Sighted() : base(new Halt()) { }
+        public override List<nint> All() => [1, 2, 3, 4, 5, 9];
+        public override int PidOf(nint h) => (int)h;
+        internal override bool Cloaked(nint h) => h == 4;
+        internal override bool Hung(nint h) => h == 5;
+        public override nint At(Spot? point = null) => point!.Value.X is >= 80 and < 90 ? 9 : point.Value.X is >= 74 and < 78 ? 2 : 1;
+        internal override WindowReader Alone(Connection shared, nint h) => new Drawn(h, h == 3 ? new(900, 0, 999, 99) : new(0, 0, 99, 99), Of, Nodes.GetValueOrDefault(h, []));
+    }
+
+    static Node Node(bool secret, int l, int t, int r, int b) =>
+        new() { Element = null!, Parent = null, Depth = 0, Name = "", Type = "", Control = 0, Rect = new(l, t, r, b), HasText = false, Secret = secret };
+
+    [TestMethod] public void ThoseOnTheWholeScreenAreOfAnyWindowAndInSight() {
+        var w = new Sighted();
+        w.Nodes[1] = [Node(true, 0, 0, 10, 10), Node(false, 0, 20, 10, 30)];
+        w.Nodes[2] = [Node(true, 50, 0, 60, 10), Node(true, 80, 0, 90, 10), Node(true, 70, 0, 78, 10)];   // behind 1, but for the last two
+        w.Nodes[3] = [Node(true, 900, 0, 910, 10)];
+        w.Nodes[4] = [Node(true, 0, 0, 5, 5)];
+        w.Nodes[5] = [Node(true, 0, 0, 6, 6)];
+        CollectionAssert.AreEqual((Rect[])[new(0, 0, 10, 10), new(80, 0, 90, 10), new(70, 0, 78, 10)], w.PasswordFields(new(), new(0, 0, 100, 100), new HashSet<int> { 9 }));
+        CollectionAssert.AreEqual((nint[])[1, 2], w.Of);
+    }
+
+    // ---------- the start menu ----------
+
+    sealed class Browser(string name) : Windows(new Halt()) {
+        public override string DefaultBrowser() => name;
+    }
+
+    sealed class Menu(string browser, params (string, string)[] all) : Apps(new Browser(browser)) {
+        public int Reads;
+        internal override void Read() {
+            Reads++;
+            All = [.. all];
+        }
+    }
+
+    /// <summary>apps() of golden_desk.py</summary>
+    internal static JsonArray Found(JsonArray q) {
+        string want = (string)q[2]!;
+        var a = new Menu((string)q[3]!, [.. q[1]!.AsArray().Select(x => ((string)x![0]!, (string)x[1]!))]);
+        return new(new JsonArray([.. a.Find(want).Select(x => (JsonNode)new JsonArray(x.Name, x.Id))]), new JsonArray([.. a.Near(want).Select(x => (JsonNode)x)]), a.Reads);
+    }
+
+    [TestMethod] public void Find() {
+        var a = new Menu("msedge", [.. ((string[])["QQ音乐", "Google Chrome", "PowerPoint", "Visual Studio Code", "文件资源管理器", "微信", "微信开发者工具", "Microsoft Edge"]).Select((n, i) => (n, $"id-{i}"))]);
+        string Names(string name) => string.Join('|', a.Find(name).Select(x => x.Name));
+        foreach (var (name, want) in ((string, string)[])[("chrome", "Google Chrome"), ("PPT", "PowerPoint"), ("VS Code", "Visual Studio Code"),
+            ("资源管理器", "文件资源管理器"), ("微信", "微信"), ("谷歌浏览器", "Google Chrome"), ("Edge", "Microsoft Edge")]) Assert.AreEqual(want, Names(name));
+        Assert.AreEqual(("", "QQ音乐"), (Names("QQ"), string.Join('|', a.Near("QQ"))));
+        Assert.AreEqual(("", "PowerPoint"), (Names("PowerPiont"), string.Join('|', a.Near("PowerPiont"))));
+        Assert.AreEqual("Microsoft Edge", Names("浏览器"));
+    }
+
+    /// <summary>The real start menu.</summary>
+    [TestMethod] public void Apps() {
+        var a = new Apps(new Windows(new Halt()));
+        CollectionAssert.AreEqual((string[])["计算器"], a.Find("计算器").Select(x => x.Name).ToArray());
+        Assert.IsTrue(a.Find("记事本").Count > 0 && a.Find("没有这个软件啊").Count == 0);
+    }
+
+    // ---------- only looks at what is open; no title is printed ----------
+
+    [TestMethod] public void Listing() {
+        var w = new Windows(new Halt());
+        for (int left = 20; ; left--) {   // others may open and close windows meanwhile
+            var now = w.MainWindows(None);
+            var every = w.All();
+            nint front = w.FrontWindow(None);
+            bool fits = now.All(h => w.Alive(h) && w.Title(h) != "" && w.Window(new(), h).Tops().Contains(h) && w.MainOf(h) is var main && now.Contains(main))
+                && (front == 0 || now.Contains(front)) && every.All(h => w.MainOf(h) is var main && (main == h || now.Contains(main)))
+                && w.FrontWindow(now.Select(w.PidOf).ToHashSet()) == 0;
+            if (fits) break;
+            if (left == 0 || now.SequenceEqual(w.MainWindows(None)) && left < 10) Assert.Fail("what is told of the windows does not fit together");
+            Thread.Sleep(50);
+        }
+        Assert.IsFalse(w.Alive(0) || w.Alive(1));
+    }
+
+    sealed class Stacked : Windows {
+        public nint Front;
+        public List<nint> Now = [];
+        public Stacked() : base(new Halt()) { }
+        public override nint Foreground() => Front;
+        internal override nint OwnerOf(nint h) => h;
+        internal override bool IsMain(nint h) => true;
+        public override List<nint> MainWindows(IReadOnlySet<int> mine) => Now;
+        public override int PidOf(nint h) => (int)h;
+        public override bool Minimised(nint h) => h == 3;
+        internal override bool OnTop(nint h) => h == 2;
+    }
+
+    [TestMethod] public void BehindOursIsNotWhatAlwaysStaysOnTop() {
+        const nint Ours = 1, Ball = 2, Shut = 3, Work = 4;
+        var mine = new HashSet<int> { (int)Ours };
+        var w = new Stacked { Front = Ours, Now = [Ball, Shut, Work] };
+        Assert.AreEqual(Work, w.FrontWindow(mine));
+        w.Front = Ball;   // they are in it
+        Assert.AreEqual(Ball, w.FrontWindow(mine));
+        (w.Now, w.Front) = ([Ball, Shut], Ours);
+        Assert.AreEqual(Ball, w.FrontWindow(mine));
+        w.Now = [Shut];
+        Assert.AreEqual(0, w.FrontWindow(mine));
+    }
+
+    [TestMethod] public void OursNear() {
+        var w = new Windows(new Halt());
+        for (int left = 5; left > 0; left--) {
+            nint h = w.MainWindows(None).Find(x => !w.Minimised(x) && !w.ClickThrough(x));
+            if (h == 0) Assert.Inconclusive("no window open");
+            var r = WindowReader.WindowRect(h);
+            var pid = new HashSet<int> { w.PidOf(h) };
+            Spot mid = new((r.Left + r.Right) / 2, (r.Top + r.Bottom) / 2);
+            bool there = w.OursNear([mid], pid) && w.OursNear([new(r.Left - 900, mid.Y), new(r.Right + 900, mid.Y)], pid);   // only the line crosses it
+            if (r != WindowReader.WindowRect(h)) continue;   // moved or closed meanwhile
+            Assert.IsTrue(there && !w.OursNear([mid], None) && !w.OursNear([new(90000, 90000)], pid));
+            return;
+        }
+        Assert.Inconclusive("the windows keep moving");
+    }
+
+    // ---------- waiting for the window of an app ----------
+
+    sealed class Opening(Func<double, nint[]> open) : Windows(new Halt()) {
+        readonly double start = Clock.Now;
+        public nint Front = 1;
+        public override List<nint> MainWindows(IReadOnlySet<int> mine) => [.. open(Clock.Now - start)];
+        public override nint FrontWindow(IReadOnlySet<int> mine) => Front;
+        public override string ExeOf(nint h) => "chrome";
+    }
+
+    [TestMethod] public void TheWindowAnAppOpens() {
+        var before = new HashSet<nint> { 1 };
+        Assert.AreEqual(3, new Opening(t => t < 0.2 ? [1] : t < 0.4 ? [1, 2] : [1, 3]).Opened(before, 1, None));   // 2: a splash screen
+        Assert.AreEqual(2, new Opening(t => t < 0.2 ? [1, 2] : [1]).Opened(before, 1, None));
+        Assert.AreEqual(1, new Opening(_ => [1]).Opened(before, 1, None, page: "chrome"));
+        Assert.AreEqual(0, new Opening(_ => [1]).Opened(before, 1, None, () => true));
+    }
+}

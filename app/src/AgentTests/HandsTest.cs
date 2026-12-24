@@ -1,0 +1,69 @@
+using System.Text.Json.Nodes;
+using SightPilot.Agent;
+using SightPilot.Agent.Desktop;
+
+namespace SightPilot.AgentTests;
+
+/// <summary>hands.py has no tests of its own in Python but those with real input. Here nothing is hooked: the hook procedures are
+/// given what Windows would give them.</summary>
+[TestClass] public class HandsTest {
+    /// <summary>touches() of golden_desk.py: for each event whether it was kept, what was told, and whether we are to halt.</summary>
+    internal static JsonArray Touches(JsonArray q) {
+        var made = new JsonArray();
+        bool? mine = (bool?)q[3];
+        var halt = new Halt { Dragging = (bool)q[4]! };
+        Loop.Run(async () => {
+            JsonArray told = [];
+            var h = new Hands(Loop.Here, halt, (kind, info) => told.Add(new JsonArray(kind, info.At is { } p ? new JsonArray(p.X, p.Y) : info.Key, halt.On)), () => told.Add("stop"),
+                (bool)q[2]! ? () => told.Add("go") : null, p => mine is bool m && p is null == m);
+            foreach (var each in q[1]!.AsArray().Select(e => e!.AsArray())) {
+                halt.Clear();
+                told = [];
+                nuint extra = (bool)each[3]! ? Input.Ours : 0;
+                bool kept = false;
+                if ((bool)each[0]!) kept = h.Key((int)each[1]!, (int)each[2]!, extra);
+                else h.Mouse((int)each[1]!, new((int)each[2]![0]!, (int)each[2]![1]!), extra);
+                Assert.AreEqual(0, told.Count);   // on the loop, not in the hook
+                var next = new TaskCompletionSource();
+                Loop.Here.Soon(next.SetResult);
+                await next.Task;
+                made.Add(new JsonArray(kept, told, halt.On));
+            }
+        });
+        return made;
+    }
+
+    [TestMethod] public void EscTwiceStopsAndOurOwnInputIsNoTouch() {
+        var halt = new Halt();
+        int touched = 0, stopped = 0;
+        Loop.Run(async () => {
+            var h = new Hands(Loop.Here, halt, (_, _) => touched++, () => stopped++);
+            async Task Told() {
+                var next = new TaskCompletionSource();
+                Loop.Here.Soon(next.SetResult);
+                await next.Task;
+            }
+            h.Key(0x100, 0x1B, Input.Ours);
+            h.Key(0x100, 0x1B, Input.Ours);
+            h.Mouse(0x201, new(1, 2), Input.Ours);
+            await Told();
+            Assert.AreEqual((0, 0, false), (touched, stopped, halt.On));
+            h.Key(0x100, 0x1B, 0);
+            Assert.IsTrue(halt.On);   // before the loop hears of it
+            await Told();
+            Assert.AreEqual((1, 0), (touched, stopped));
+            await Task.Delay(700);   // too late for the second
+            h.Key(0x100, 0x1B, 0);
+            await Told();
+            Assert.AreEqual((2, 0), (touched, stopped));
+            h.Key(0x100, 0x1B, 0);
+            await Told();
+            Assert.AreEqual((3, 1), (touched, stopped));
+        });
+    }
+
+    [TestMethod] public void ClosedBeforeItStartedIsNoError() => Loop.Run(() => {
+        new Hands(Loop.Here, new Halt(), (_, _) => { }, () => { }).Dispose();
+        return Task.CompletedTask;
+    });
+}

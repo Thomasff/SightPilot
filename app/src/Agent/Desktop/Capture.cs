@@ -42,7 +42,7 @@ public partial class WindowReader {
         return GetDpiForWindow(h) is var dpi and not 0 ? dpi / (double)x : 1;
     }
 
-    static Rect WindowRect(nint h) {
+    internal static Rect WindowRect(nint h) {
         GetWindowRect(h, out var r);
         return r;
     }
@@ -102,10 +102,18 @@ public partial class WindowReader {
     }
 
     /// <summary>The native window handle UIA cached for a node, or 0.</summary>
-    public static nint HandleOf(Node n) => n.Element.GetCachedPropertyValue(Handle) is int h ? h : 0;
+    public static nint HandleOf(Node n) {
+        try {
+            return n.Element?.GetCachedPropertyValue(Handle) is int h ? h : 0;   // tests have nodes without one
+        } catch (Exception e) when (Uia.Failed(e)) {
+            return 0;
+        }
+    }
 
     /// <summary>The top-level window a node is in, or 0. Dialogs may be nested under the window that owns them.</summary>
-    internal virtual nint RootOf(Node n) {
+    internal virtual nint RootOf(Node n) => TopOf(n);
+
+    internal static nint TopOf(Node n) {
         for (var at = n; at is not null; at = at.Parent)
             if (HandleOf(at) is var h and not 0) return GetAncestor(h, 2);   // GA_ROOT
         return 0;
@@ -125,7 +133,7 @@ public partial class WindowReader {
     }
 
     /// <summary>What is painted on a bitmap of this size.</summary>
-    static unsafe Picture Drawn(int width, int height, Action<nint> paint) {
+    internal static unsafe Picture Drawn(int width, int height, Action<nint> paint) {
         nint screen = GetDC(0), dc = CreateCompatibleDC(screen), bitmap = CreateCompatibleBitmap(screen, width, height), old = SelectObject(dc, bitmap);
         try {
             paint(dc);
@@ -178,7 +186,7 @@ public partial class WindowReader {
 
     /// <summary>Paint over the password fields in a picture that shows this part of the screen.</summary>
     /// <param name="boxes">Where they are on screen.</param>
-    static void Cover(Picture img, IEnumerable<Rect> boxes, Rect at) {
+    public static void Cover(Picture img, IEnumerable<Rect> boxes, Rect at) {
         foreach (var box in boxes) {
             int l = box.Left - at.Left, t = box.Top - at.Top, r = box.Right - at.Left, b = box.Bottom - at.Top;
             if (l >= r || t >= b) continue;
@@ -215,7 +223,7 @@ public partial class WindowReader {
         });
     }
 
-    struct Point {
+    internal struct Point {
         public int X, Y;
     }
 
@@ -226,18 +234,18 @@ public partial class WindowReader {
     }
 
     [LibraryImport("user32")] [return: MarshalAs(UnmanagedType.Bool)] private static partial bool GetWindowRect(nint h, out Rect r);
-    [LibraryImport("user32")] private static partial int GetWindowLongW(nint h, int index);
-    [LibraryImport("user32")] private static partial nint GetAncestor(nint h, uint which);
-    [LibraryImport("user32")] private static partial nint MonitorFromWindow(nint h, uint otherwise);
+    [LibraryImport("user32")] internal static partial int GetWindowLongW(nint h, int index);
+    [LibraryImport("user32")] internal static partial nint GetAncestor(nint h, uint which);
+    [LibraryImport("user32")] internal static partial nint MonitorFromWindow(nint h, uint otherwise);
     [LibraryImport("user32")] private static partial uint GetDpiForWindow(nint h);
     [LibraryImport("user32")] private static partial int GetSystemMetricsForDpi(int index, uint dpi);
     [LibraryImport("user32")] [return: MarshalAs(UnmanagedType.Bool)] private static partial bool ClientToScreen(nint h, ref Point p);
     [LibraryImport("user32")] [return: MarshalAs(UnmanagedType.Bool)] private static partial bool PrintWindow(nint h, nint dc, uint flags);
-    [LibraryImport("user32")] private static partial nint GetDC(nint h);
-    [LibraryImport("user32")] private static partial int ReleaseDC(nint h, nint dc);
+    [LibraryImport("user32")] internal static partial nint GetDC(nint h);
+    [LibraryImport("user32")] internal static partial int ReleaseDC(nint h, nint dc);
     [LibraryImport("user32", StringMarshalling = StringMarshalling.Utf16)] private static partial int DrawTextW(nint dc, string text, int length, ref Rect area, uint format);
     [LibraryImport("shcore")] private static partial int GetDpiForMonitor(nint monitor, int kind, out uint x, out uint y);
-    [LibraryImport("dwmapi")] private static partial int DwmGetWindowAttribute(nint h, int attribute, out Rect r, int size);
+    [LibraryImport("dwmapi")] internal static partial int DwmGetWindowAttribute(nint h, int attribute, out Rect r, int size);
     [LibraryImport("gdi32")] private static partial nint CreateCompatibleDC(nint dc);
     [LibraryImport("gdi32")] private static partial nint CreateCompatibleBitmap(nint dc, int width, int height);
     [LibraryImport("gdi32")] private static partial nint SelectObject(nint dc, nint what);

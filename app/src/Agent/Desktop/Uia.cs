@@ -15,13 +15,13 @@ public interface IUIAutomation {
     void _2();   // GetRootElement
     IUIAutomationElement ElementFromHandle(nint hwnd);
     void _4();   // ElementFromPoint
-    IUIAutomationElement GetFocusedElement();
+    IUIAutomationElement? GetFocusedElement();
     void _6();   // GetRootElementBuildCache
     IUIAutomationElement ElementFromHandleBuildCache(nint hwnd, IUIAutomationCacheRequest request);
     void _8();   // ElementFromPointBuildCache
     void _9();   // GetFocusedElementBuildCache
     void _10();   // CreateTreeWalker
-    void _11();   // ControlViewWalker
+    IUIAutomationTreeWalker ControlViewWalker();
     void _12();   // ContentViewWalker
     void _13();   // RawViewWalker
     void _14();   // RawViewCondition
@@ -30,12 +30,12 @@ public interface IUIAutomation {
     IUIAutomationCacheRequest CreateCacheRequest();
     void _18();   // CreateTrueCondition
     void _19();   // CreateFalseCondition
-    void _20();   // CreatePropertyCondition
+    IUIAutomationCondition CreatePropertyCondition(int property, [MarshalAs(UnmanagedType.Struct)] object value);
     void _21();   // CreatePropertyConditionEx
-    void _22();   // CreateAndCondition
+    IUIAutomationCondition CreateAndCondition(IUIAutomationCondition one, IUIAutomationCondition two);
     void _23();   // CreateAndConditionFromArray
     void _24();   // CreateAndConditionFromNativeArray
-    void _25();   // CreateOrCondition
+    IUIAutomationCondition CreateOrCondition(IUIAutomationCondition one, IUIAutomationCondition two);
     void _26();   // CreateOrConditionFromArray
     void _27();   // CreateOrConditionFromNativeArray
     void _28();   // CreateNotCondition
@@ -56,13 +56,13 @@ public interface IUIAutomation2 {
     void _2();   // GetRootElement
     IUIAutomationElement ElementFromHandle(nint hwnd);
     void _4();   // ElementFromPoint
-    IUIAutomationElement GetFocusedElement();
+    IUIAutomationElement? GetFocusedElement();
     void _6();   // GetRootElementBuildCache
     IUIAutomationElement ElementFromHandleBuildCache(nint hwnd, IUIAutomationCacheRequest request);
     void _8();   // ElementFromPointBuildCache
     void _9();   // GetFocusedElementBuildCache
     void _10();   // CreateTreeWalker
-    void _11();   // ControlViewWalker
+    IUIAutomationTreeWalker ControlViewWalker();
     void _12();   // ContentViewWalker
     void _13();   // RawViewWalker
     void _14();   // RawViewCondition
@@ -71,12 +71,12 @@ public interface IUIAutomation2 {
     IUIAutomationCacheRequest CreateCacheRequest();
     void _18();   // CreateTrueCondition
     void _19();   // CreateFalseCondition
-    void _20();   // CreatePropertyCondition
+    IUIAutomationCondition CreatePropertyCondition(int property, [MarshalAs(UnmanagedType.Struct)] object value);
     void _21();   // CreatePropertyConditionEx
-    void _22();   // CreateAndCondition
+    IUIAutomationCondition CreateAndCondition(IUIAutomationCondition one, IUIAutomationCondition two);
     void _23();   // CreateAndConditionFromArray
     void _24();   // CreateAndConditionFromNativeArray
-    void _25();   // CreateOrCondition
+    IUIAutomationCondition CreateOrCondition(IUIAutomationCondition one, IUIAutomationCondition two);
     void _26();   // CreateOrConditionFromArray
     void _27();   // CreateOrConditionFromNativeArray
     void _28();   // CreateNotCondition
@@ -116,10 +116,11 @@ public interface IUIAutomation2 {
 
 [ComImport, Guid("D22108AA-8AC5-49A5-837B-37BBB3D7591E"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
 public interface IUIAutomationElement {
-    void _0();   // SetFocus
-    void _1();   // GetRuntimeId
+    void SetFocus();
+    [return: MarshalAs(UnmanagedType.SafeArray, SafeArraySubType = VarEnum.VT_I4)]
+    int[]? GetRuntimeId();
     void _2();   // FindFirst
-    void _3();   // FindAll
+    IUIAutomationElementArray? FindAll(int scope, IUIAutomationCondition condition);
     void _4();   // FindFirstBuildCache
     void _5();   // FindAllBuildCache
     void _6();   // BuildUpdatedCache
@@ -136,9 +137,10 @@ public interface IUIAutomationElement {
     void _15();   // GetCachedParent
     IUIAutomationElementArray? GetCachedChildren();
     void _17();   // CurrentProcessId
-    void _18();   // CurrentControlType
+    int CurrentControlType();
     void _19();   // CurrentLocalizedControlType
-    void _20();   // CurrentName
+    [return: MarshalAs(UnmanagedType.BStr)]
+    string? CurrentName();
     void _21();   // CurrentAcceleratorKey
     void _22();   // CurrentAccessKey
     void _23();   // CurrentHasKeyboardFocus
@@ -150,7 +152,8 @@ public interface IUIAutomationElement {
     void _29();   // CurrentCulture
     void _30();   // CurrentIsControlElement
     void _31();   // CurrentIsContentElement
-    void _32();   // CurrentIsPassword
+    [return: MarshalAs(UnmanagedType.Bool)]
+    bool CurrentIsPassword();
     void _33();   // CurrentNativeWindowHandle
     void _34();   // CurrentItemType
     void _35();   // CurrentIsOffscreen
@@ -227,15 +230,17 @@ public interface IUIAutomationTextRange {
     void _2();   // CompareEndpoints
     void _3();   // ExpandToEnclosingUnit
     void _4();   // FindAttribute
-    void _5();   // FindText
+    IUIAutomationTextRange? FindText([MarshalAs(UnmanagedType.BStr)] string text, [MarshalAs(UnmanagedType.Bool)] bool backward, [MarshalAs(UnmanagedType.Bool)] bool ignoreCase);
     void _6();   // GetAttributeValue
-    void _7();   // GetBoundingRectangles
+    [return: MarshalAs(UnmanagedType.SafeArray, SafeArraySubType = VarEnum.VT_R8)]
+    double[]? GetBoundingRectangles();   // left, top, width and height of each line
     void _8();   // GetEnclosingElement
     [return: MarshalAs(UnmanagedType.BStr)]
     string GetText(int most);
     void _10();   // Move
     void _11();   // MoveEndpointByUnit
     void MoveEndpointByRange(int mine, IUIAutomationTextRange range, int its);
+    void Select();
 }
 
 [ComImport, Guid("CE4AE76A-E717-4C98-81EA-47371D028EB6"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
@@ -249,7 +254,30 @@ public interface IUIAutomationFocusChangedEventHandler {
     void HandleFocusChangedEvent(IUIAutomationElement? sender);
 }
 
+[ComImport, Guid("352FFBA8-0973-437C-A61F-F64CAFD81DF9"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+public interface IUIAutomationCondition;
+
+[ComImport, Guid("4042C624-389C-4AFC-A630-9DF854A541FC"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+public interface IUIAutomationTreeWalker {
+    IUIAutomationElement? GetParentElement(IUIAutomationElement element);
+}
+
+[ComImport, Guid("A8EFA66A-0FDA-421A-9194-38021F3578EA"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+public interface IUIAutomationSelectionItemPattern {
+    void Select();
+}
+
+[ComImport, Guid("FB377FBE-8EA6-46D5-9C73-6499642D3059"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+public interface IUIAutomationInvokePattern {
+    void Invoke();
+}
+
 public static class Uia {
+    /// <summary>What Python has as COMError. .NET has exceptions of their own for some of its numbers, such as TimeoutException
+    /// for a program that does not answer.</summary>
+    public static bool Failed(Exception e) => e is COMException or TimeoutException or InvalidOperationException or ArgumentException
+        or NotImplementedException or UnauthorizedAccessException or InvalidCastException or NullReferenceException;
+
     public static IUIAutomation2 Create() =>
         (IUIAutomation2)Activator.CreateInstance(Type.GetTypeFromCLSID(new Guid("E22AD333-B25F-460C-83D0-0581107395C9"))!)!;
 }

@@ -34,7 +34,7 @@ public partial class WindowReader(IUIAutomation2? uia, nint window, string me, H
     const int DocChars = 20000, ValueChars = 400;
     const string Hidden = "（密码框，内容不显示）";   // stands for whatever is in a password field, also when it is empty
 
-    readonly IUIAutomationCacheRequest? request = uia is null ? null : Request(uia);
+    IUIAutomationCacheRequest? request;   // made for the first read
     HashSet<(string, int, Rect)> focus = [];   // what had the focus when the window was last read in front
     readonly HashSet<object> secrets = secrets ?? [];
     bool there;
@@ -55,15 +55,14 @@ public partial class WindowReader(IUIAutomation2? uia, nint window, string me, H
     /// <summary>All controls on screen in document order, those of the window's menus and dialogs included.</summary>
     public virtual List<Node> Read() {
         (nodes, seen) = ([], []);
-        nint front = GetForegroundWindow();
-        there = front == window || Pid(front) == Pid(window);
+        there = Ahead(Foreground());
         if (there) focus = [];
         foreach (nint h in Tops()) {
             if (seen.Contains(h)) continue;   // walked already as part of an earlier window
             IUIAutomationElement root;
             try {
-                root = uia!.ElementFromHandleBuildCache(h, request!);
-            } catch (COMException) {
+                root = uia!.ElementFromHandleBuildCache(h, request ??= Request(uia));
+            } catch (Exception e) when (Uia.Failed(e)) {
                 continue;
             }
             Walk(root, null, 0);
@@ -72,14 +71,37 @@ public partial class WindowReader(IUIAutomation2? uia, nint window, string me, H
     }
 
     public virtual List<nint> Tops() {
-        var all = new List<nint> { window };
-        uint pid = Pid(window);
+        int pid = Pid(window);
+        return [window, .. Visible().Where(h => h != window && Pid(h) == pid)];
+    }
+
+    /// <summary>desk.windows(None): the visible top-level windows of all programs, front to back.</summary>
+    internal static List<nint> Visible() {
+        var all = new List<nint>();
         EnumWindows((h, _) => {
-            if (h != window && IsWindowVisible(h) && Pid(h) == pid) all.Add(h);
+            if (IsWindowVisible(h)) all.Add(h);
             return true;
         }, 0);
         return all;
     }
+
+    /// <summary>Whether h, which is in front, is this window or a dialog or menu of it.</summary>
+    public virtual bool Ahead(nint h) => h == window || Pid(h) == Pid(window);
+
+    /// <summary>The window that takes the keys now.</summary>
+    internal virtual nint Foreground() => GetForegroundWindow();
+
+    /// <summary>What a password field is known by later on, see Walk.</summary>
+    List<object> Tells(int control, string? name, Rect rect, int[]? id) {
+        List<object> tells = [Bare(name) is { Length: > 0 } n ? (window, control, n) : (window, control, rect)];
+        if (id is { Length: > 0 }) tells.Add(string.Join('.', id));
+        return tells;
+    }
+
+    /// <summary>Whether this one, by what it says now, is a password field seen before.</summary>
+    private protected bool KnownSecret(int control, string? name, Rect rect, int[]? id) => Tells(control, name, rect, id).Exists(secrets.Contains);
+
+    static string Bare(string? name) => PyText.Strip(name ?? "").Trim('\u202a', '\u202c');
 
     /// <summary>Within the bounds of a parent that has the focus: an open drop-down list.</summary>
     static bool Inside(Rect r, Node? parent) => parent is { Rect: var p } && parent.States.Contains("焦点")
@@ -91,11 +113,10 @@ public partial class WindowReader(IUIAutomation2? uia, nint window, string me, H
         if (depth > 0 && el.GetCachedPropertyValue(Offscreen) is true && !Inside(rect, parent)) return;
         int control = (int)el.GetCachedPropertyValue(Control)!;
         if (control is Thumb or ScrollBar or TitleBar) return;
-        string name = PyText.Strip(el.GetCachedPropertyValue(Name) as string ?? "").Trim('\u202a', '\u202c');
+        string name = Bare(el.GetCachedPropertyValue(Name) as string);
         // A password field whose text is shown says it is a plain one, and may be another control with the same name.
         object? said = el.GetCachedPropertyValue(Password);
-        List<object> tells = [name != "" ? (window, control, name) : (window, control, rect)];
-        if (el.GetCachedPropertyValue(Id) is int[] { Length: > 0 } id) tells.Add(string.Join('.', id));
+        var tells = Tells(control, name, rect, el.GetCachedPropertyValue(Id) as int[]);
         bool known = said is true || tells.Exists(secrets.Contains);
         if (known) secrets.UnionWith(tells);
         bool secret = known || said is not false;   // one that does not say is taken for a password field too
@@ -141,7 +162,7 @@ public partial class WindowReader(IUIAutomation2? uia, nint window, string me, H
     static string? Text(IUIAutomationElement el) {
         try {
             return el.GetCurrentPattern(TextPattern) is IUIAutomationTextPattern p && PyText.Strip(p.DocumentRange().GetText(ValueChars)) is { Length: > 0 } text ? text : null;
-        } catch (COMException) {
+        } catch (Exception e) when (Uia.Failed(e)) {
             return null;
         }
     }
@@ -159,19 +180,19 @@ public partial class WindowReader(IUIAutomation2? uia, nint window, string me, H
                 return PyText.Len(before.GetText(-1));
             }
             return (text, Offset(0), Offset(1));
-        } catch (COMException) {
+        } catch (Exception e) when (Uia.Failed(e)) {
             return null;
         }
     }
 
-    static uint Pid(nint h) {
-        _ = GetWindowThreadProcessId(h, out uint pid);
+    internal static int Pid(nint h) {
+        _ = GetWindowThreadProcessId(h, out int pid);
         return pid;
     }
 
     delegate bool Each(nint h, nint _);
-    [LibraryImport("user32")] private static partial nint GetForegroundWindow();
-    [LibraryImport("user32")] private static partial uint GetWindowThreadProcessId(nint h, out uint pid);
-    [LibraryImport("user32")] [return: MarshalAs(UnmanagedType.Bool)] private static partial bool IsWindowVisible(nint h);
+    [LibraryImport("user32")] internal static partial nint GetForegroundWindow();
+    [LibraryImport("user32")] private static partial uint GetWindowThreadProcessId(nint h, out int pid);
+    [LibraryImport("user32")] [return: MarshalAs(UnmanagedType.Bool)] internal static partial bool IsWindowVisible(nint h);
     [DllImport("user32")] static extern bool EnumWindows(Each each, nint _);
 }
