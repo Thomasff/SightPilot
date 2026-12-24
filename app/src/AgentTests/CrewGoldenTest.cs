@@ -214,6 +214,38 @@ public class CrewGoldenTest {
         return answer;
     }, 4);
 
+    /// <summary>The size and the pixels shown to the main agent, or the error.</summary>
+    [TestMethod] public void PicturesAreShownAsInPython() {
+        var off = new List<string>();
+        foreach (string line in File.ReadLines(Path.Combine(AppContext.BaseDirectory, "golden", "crew_pictures.jsonl"))) {
+            var row = PyJson.Parse(line)!.AsArray();
+            string name = Str(row[0]![0])!;
+            Picture img;
+            try {
+                img = ImageFile.Load(Unpacked(row[0]![2]));
+            } catch (Exception e) when (FileErrors.Any(e)) {
+                // ValueError ends the whole task there. A bitmap of two bytes is not told from one that is damaged.
+                if (DeskEx.TypeName(e) != Str(row[2]) && Str(row[2]) != "ValueError" && name != "bm") off.Add($"{name}: wanted {(row[2] is JsonArray ? "a picture" : row[2])}, got {DeskEx.TypeName(e)}");
+                continue;
+            }
+            if (row[2] is not JsonArray wanted) {
+                off.Add($"{name}: wanted {row[2]}, got a picture");
+                continue;
+            }
+            var got = new byte[img.Width * img.Height * 3];
+            for (int i = 0, o = 0; o < got.Length; i += 4, o += 3) (got[o], got[o + 1], got[o + 2]) = (img.Data[i + 2], img.Data[i + 1], img.Data[i]);
+            if ((img.Width, img.Height) != (wanted[0]!.GetValue<int>(), wanted[1]!.GetValue<int>())) off.Add($"{name}: wanted {wanted[0]} x {wanted[1]}, got {img.Width} x {img.Height}");
+            else if (Str(row[0]![1]) == "exact") {
+                if (Hash(got) != Str(wanted[2])) off.Add($"{name}: other pixels");
+            } else {
+                byte[] pixels = Unpacked(wanted[2]);
+                int most = pixels.Zip(got, (a, b) => Math.Abs(a - b)).Max();
+                if (most > 24) off.Add($"{name}: pixels off by {most}");
+            }
+        }
+        Assert.AreEqual(0, off.Count, "\n" + string.Join('\n', off));
+    }
+
     /// <summary>The kind sent, the size and the pixels. Those of a format that loses some differ a little by who decodes it.</summary>
     [TestMethod] public void PicturesAsInPython() {
         var off = new List<string>();

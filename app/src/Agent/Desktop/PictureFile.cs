@@ -34,6 +34,7 @@ public static partial class PictureFile {
         public int Left, Top, ClearIndex = -1;
     }
 
+    internal const string Cut = "truncated";
     static InvalidDataException Bad(string what) => new(what);
 
     /// <summary>The bytes and the kind of a picture as the services take them: not every format, and none too large.
@@ -62,7 +63,7 @@ public static partial class PictureFile {
         public readonly bool Ended => At >= data.Length;
         public ReadOnlySpan<byte> Take(int n) {
             n = Math.Max(0, n);
-            if (n > data.Length - At) throw Bad("truncated");
+            if (n > data.Length - At) throw Bad(Cut);
             At += n;
             return data.Slice(At - n, n);
         }
@@ -76,12 +77,15 @@ public static partial class PictureFile {
     static ReadOnlySpan<byte> JpegMark => [0xff, 0xd8, 0xff];
     static ReadOnlySpan<byte> Vp8Mark => [0x9d, 1, 0x2a];
 
+    internal static bool IsJpeg(byte[] data) => data.AsSpan().StartsWith(JpegMark);
+    internal static bool IsWebp(byte[] data) => data.Length >= 30 && data.AsSpan().StartsWith("RIFF"u8) && data.AsSpan(8).StartsWith("WEBP"u8);
+
     internal static Header Look(byte[] data) {
         var s = data.AsSpan();
         var head = s.StartsWith(PngMark) ? LookPng(data)
-            : s.StartsWith(JpegMark) ? LookJpeg(data)
+            : IsJpeg(data) ? LookJpeg(data)
             : s.StartsWith("GIF87a"u8) || s.StartsWith("GIF89a"u8) ? LookGif(data)
-            : s.StartsWith("RIFF"u8) && s.Length >= 30 && s[8..].StartsWith("WEBP"u8) ? LookWebp(data)
+            : IsWebp(data) ? LookWebp(data)
             : s.StartsWith("BM"u8) || s.StartsWith("II*\0"u8) || s.StartsWith("MM\0*"u8)
               || s.Length > 12 && (s[4..].StartsWith("ftypavif"u8) || s[4..].StartsWith("ftypavis"u8))
                 ? new("other", 1, 1)

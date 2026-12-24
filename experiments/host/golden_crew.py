@@ -18,12 +18,16 @@ import struct
 import sys
 import tempfile
 import time
+import types
 import warnings
 import zlib
 from pathlib import Path
+from unittest import mock
 
-import crew as C
-import worker as W
+sys.path.append(str(Path(__file__).resolve().parents[1]/"desktop"))
+import crew as C  # noqa: E402
+import office  # noqa: E402
+import worker as W  # noqa: E402
 
 OUT = Path(sys.argv[2]) if len(sys.argv) > 2 else Path(__file__).resolve().parents[2]/"app/src/AgentTests/golden"
 FULL = os.environ.get("FULL")
@@ -481,6 +485,19 @@ def prepared(data, how, folder):
     return [kind, *img.size, len(img.mode), hashlib.sha256(img.info.get("icc_profile") or b"").hexdigest()[:12], hashlib.sha256(img.tobytes()).hexdigest()[:12] if how == "exact" else base64.b64encode(zlib.compress(img.tobytes())).decode()]
 
 
+def shown(data, how, folder):
+    """The picture as the main agent is shown it, or the name of the error."""
+    path, got = Path(folder)/"y", []
+    path.write_bytes(data)
+    with mock.patch.object(office, "scaled", lambda img, _: got.append(img) or (img, "")):
+        try:
+            office.DeskEx.keep_file(types.SimpleNamespace(images=[], pics={}), str(path))
+        except Exception as err:
+            return type(err).__name__
+    raw = got[0].tobytes()
+    return [*got[0].size, hashlib.sha256(raw).hexdigest()[:12] if how == "exact" else base64.b64encode(zlib.compress(raw)).decode()]
+
+
 def main():
     warnings.simplefilter("ignore")
     r = random.Random(int(sys.argv[1]) if len(sys.argv) > 1 else 1)
@@ -494,7 +511,7 @@ def main():
             kept = {n: base64.b64encode(zlib.compress(spoil(r, zlib.decompress(base64.b64decode(d))))).decode() for n, d in kept.items()}
             files.append([kept, found(kept)])
     with tempfile.TemporaryDirectory(prefix="sightpilot-") as folder:
-        images = [[[name, how, base64.b64encode(zlib.compress(data)).decode()], prepared(data, how, folder)] for name, data, how in pictures(r)]
+        images = [[[name, how, base64.b64encode(zlib.compress(data)).decode()], prepared(data, how, folder), shown(data, how, folder)] for name, data, how in pictures(r)]
     OUT.mkdir(parents=True, exist_ok=True)
     for name, pairs in (("crew_jobs", jobs), ("crew_files", files), ("crew_pictures", images)):
         with open(OUT/f"{name}.jsonl", "w", encoding="utf8", newline="\n") as f:
