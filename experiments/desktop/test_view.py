@@ -385,7 +385,7 @@ class TypingTest(unittest.TestCase):
         for combo in ("a+enter", "enter+enter", "a+b", "ctrl+a+b"):
             with self.subTest(combo), self.assertRaisesRegex(ValueError, "一次只能按一个键"):
                 self.d.keys(combo)
-        for combo in ("\r", "ctrl+\n", "\t", "\x1b", "\x85"):
+        for combo in ("\r", "ctrl+\n", "\t", "\x1b", "\x85", "\U0001000d", "ctrl+\U0001006d", "alt+\U00010009", "你"):
             with self.subTest(combo), self.assertRaisesRegex(ValueError, "不认识的按键"):
                 self.d.keys(combo)
         self.assertEqual(self.sent, [])

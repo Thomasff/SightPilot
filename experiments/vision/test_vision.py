@@ -416,8 +416,8 @@ class Rules(unittest.TestCase):
         self.assertEqual((len(e.asks), e.d.typed), (6, []))
         e.d.path = ["编辑器"]
         self.assertTrue(e._act(dict(do="key", keys="ctrl+m"), "")[0])
-        self.assertTrue(e._act(dict(do="type", text="a\r\nb\rc\t"), "")[0])
-        self.assertEqual(e.d.typed, ["ctrl+m", "a\nb\nc\t"])
+        self.assertTrue(e._act(dict(do="type", text="a\r\nb\rc\x0bd\t"), "")[0])
+        self.assertEqual(e.d.typed, ["ctrl+m", "a\nb\nc\nd\t"])
         for c in "\x03\x08\x1b\x7f\x85":
             self.assertEqual(e._act(dict(do="type", text="a"+c), ""), (False, "text 里有控制字符，没有输入；要按键用 key"))
         e.rules = [dict(what="终端里不许回车", names=[], keys=["enter"])]
@@ -426,10 +426,11 @@ class Rules(unittest.TestCase):
 
     def test_spaces_in_a_name_hide_nothing(self):
         e = self.e
-        for name in ("删 除", "删\u200b除", "发\u3000 送", "de\u00adlete", "Shut\u00a0 down", "关\n闭", "删⏎除", "shut⏎down", "删\u3164除", "删\ufe0f除"):
+        for name in ("删 除", "删\u200b除", "发\u3000 送", "de\u00adlete", "Shut\u00a0 down", "关\n闭", "删⏎除", "shut⏎down", "删\u3164除", "删\ufe0f除", "重 新 启 动", "打开 发 送", "删 除(3)"):
             self.answers[:] = [False]
             self.assertIsNotNone(e.gate("点击", [name]), name)
-        self.assertIsNone(e.gate("点击", ["trun k"]))
+        for name in ("trun k", "相关 机构", "开发 布局", "转发 送达"):   # words stay apart here too
+            self.assertIsNone(e.gate("点击", [name]), name)
         self.answers[:] = [False]
         self.assertIsNotNone(e.gate("点击", ["x run y"]))   # words stay apart
         e.rules = [dict(what="不许加粗", names=["加 粗"])]

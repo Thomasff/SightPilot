@@ -681,8 +681,8 @@ class Desk:
         for part in parts:
             if part in VK:
                 vks.append(VK[part])
-            elif len(part) == 1 and not control(part):
-                vks.append(user32.VkKeyScanW(ord(part)) & 0xff)
+            elif len(part) == 1 and part <= "\uffff" and not control(part) and (at := user32.VkKeyScanW(ord(part)) & 0xffff) != 0xffff:   # on this keyboard
+                vks.append(at & 0xff)
             else:
                 raise ValueError(f"不认识的按键：{part}")
         check_halt()

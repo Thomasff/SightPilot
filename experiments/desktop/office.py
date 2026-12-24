@@ -230,7 +230,7 @@ DELETE_KEYS = {"delete", "backspace", "shift+delete"}   # spelled as desk.canon 
 # UIA ListItem, TreeItem. Cells and text are not items: there Delete clears content, which undo brings back.
 ITEM_TYPES = {50007, 50024}
 INVISIBLE = re.compile("[\u00ad\u034f\u115f\u1160\u180b-\u180e\u200b-\u200f\u202a-\u202e\u2060-\u2064\u2066-\u2069\u3164\ufe00-\ufe0f\ufeff\uffa0]")
-AMID = re.compile("(?<=[\u3400-\u9fff]) (?=[\u3400-\u9fff])")   # a space between two Chinese characters
+AMID = re.compile("(?<=[\u3400-\u9fff])(?<![\u3400-\u9fff]{2}) (?=[\u3400-\u9fff](?![\u3400-\u9fff]))")   # a space between two Chinese characters that stand alone
 CELL_ADDRESS = re.compile(r"^[A-Za-z]{1,3}[1-9]\d{0,6}$")
 NAME_BOX = {"名称框", "Name Box"}
 RULE_FILE = "rules/rules.json"   # under the memory folder; the file tools may not write there
@@ -450,7 +450,7 @@ def plain(name):
 
 def ends(text):
     """One kind of line end, since any of them is typed as Enter."""
-    return text.replace("\r\n", "\n").replace("\r", "\n")
+    return text.replace("\r\n", "\n").replace("\r", "\n").replace("\x0b", "\n")   # Office has \x0b for a line break
 
 
 def first_line(p):
