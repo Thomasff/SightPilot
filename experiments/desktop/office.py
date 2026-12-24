@@ -1944,7 +1944,9 @@ class DeskEx:
         try:
             with Image.open(path) as f:
                 img, uri = scaled(f.convert("RGB"), "high")
-        except Image.DecompressionBombError as err:   # is no OSError
+        except OSError:
+            raise
+        except Exception as err:   # too large, or damaged in a way Pillow has other errors for
             raise UnidentifiedImageError(str(err)) from None
         self.images.append(uri)
         n = len(self.pics)+1

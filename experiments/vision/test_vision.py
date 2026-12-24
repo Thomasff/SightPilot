@@ -10,6 +10,7 @@ import tempfile
 import time
 import unittest
 from unittest import mock
+import zlib
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent/"desktop"))
@@ -425,12 +426,18 @@ class Rules(unittest.TestCase):
         e.d.path = ["终端 1"]
         self.assertIn("用户定了规则", e._act(dict(do="key", keys="ctrl+j"), "")[1])
 
-    def test_a_picture_file_too_large_to_open_ends_nothing(self):
+    def test_a_picture_file_that_cannot_be_opened_ends_nothing(self):
         from PIL import UnidentifiedImageError
         with tempfile.TemporaryDirectory() as d, mock.patch.object(Image, "MAX_IMAGE_PIXELS", 100):
             Image.new("L", (20, 20)).save(Path(d)/"a.png")
             with self.assertRaises(UnidentifiedImageError):
                 self.e.keep_file(Path(d)/"a.png")
+            Image.new("L", (5, 5)).save(Path(d)/"b.png", transparency=3)
+            data = (Path(d)/"b.png").read_bytes()
+            at = data.index(b"tRNS")
+            (Path(d)/"b.png").write_bytes(data[:at-4]+b"\0\0\0\1tRNS\3"+zlib.crc32(b"tRNS\3").to_bytes(4, "big")+data[at+10:])
+            with self.assertRaises(UnidentifiedImageError):
+                self.e.keep_file(Path(d)/"b.png")
 
     def test_spaces_in_a_name_hide_nothing(self):
         e = self.e
