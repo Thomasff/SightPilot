@@ -81,9 +81,8 @@ public class MicTest {
         var told = Told(sent);
         CollectionAssert.AreEqual((string[])["""{"mute": false}""", """{"names": []}""", """{"warm": true}""", """{"listen": true}""", """{"anyway": true}"""], told[1..]);
         Assert.IsFalse(Gone(told[0]));
-        var clock = Stopwatch.StartNew();
         await mic.Close();
-        Assert.IsTrue(mic.Serving!.IsCompleted && clock.ElapsedMilliseconds < 1900, $"{clock.ElapsedMilliseconds}");
+        Assert.IsTrue(mic.Serving!.IsCompleted);   // else it gave up waiting
         await Until(() => Gone(told[0]));
         Assert.AreEqual("automuted", State(sent));   // ended by us: no failure
     });

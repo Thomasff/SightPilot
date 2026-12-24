@@ -542,13 +542,14 @@ public class CrewTest {
         await State(w, "done");
     });
 
-    /// <summary>In Python through LiveEx.agent(), which passes then on as it is given here.</summary>
     [TestMethod] public void TheMainAgentCanDropWhatFollows() => With(async d => {
         var c = d.Crew(Say("好了"));
-        var w = c.Dispatch("汇总", [], "写 F1", [], "");
-        c.Tell("a1", "金额不带单位", []);
+        var main = new Background(c);
+        await main.Agent(new JsonObject { ["task"] = "汇总", ["then"] = "写 F1" }, [], []);
+        var w = c.Get("a1");
+        await main.Agent(new JsonObject { ["to"] = "a1", ["tell"] = "金额不带单位" }, [], []);
         Assert.AreEqual("写 F1", w.Then);
-        c.Tell("a1", "F1 用户自己填", [], then: "");
+        await main.Agent(new JsonObject { ["to"] = "a1", ["tell"] = "F1 用户自己填", ["then"] = "" }, [], []);
         Assert.IsNull(w.Then);
         await State(w, "done");
     });

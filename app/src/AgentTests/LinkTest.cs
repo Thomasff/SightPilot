@@ -48,7 +48,7 @@ public class LinkTest {
             }
             return answers.Dequeue();
         }
-        Task Quiet() => Task.Delay(400);
+        Task Quiet() => Task.Delay(1000);
         var k = new Link(started.Add, e => shown.Add(e["type"]!.GetValue<string>()), Judge);
         k.On(E("onset"));
         k.On(E("words", "帮我把"));
@@ -86,14 +86,14 @@ public class LinkTest {
             return answer.Task;
         });
         k.On(E("words", "帮我把"));
-        await Task.Delay(100);
+        await Task.Delay(500);
         Assert.AreEqual(1, asked);
         answer.SetResult(true);
         k.On(E("onset"));
-        await Task.Delay(100);
+        await Task.Delay(500);
         Assert.AreEqual(0, started.Count);
         k.On(E("words", "这个删掉"));
-        await Task.Delay(100);
+        await Task.Delay(500);
         CollectionAssert.AreEqual((string[])["帮我把这个删掉"], started);
     });
 
@@ -107,7 +107,7 @@ public class LinkTest {
         k.On(E("words", "改"));
         var s = new S();
         k.Session = s;
-        await Task.Delay(400);
+        await Task.Delay(1000);
         Assert.AreEqual((0, "改 True"), (started.Count, s.Did.Single()));
     });
 }

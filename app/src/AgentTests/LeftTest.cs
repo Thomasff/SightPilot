@@ -8,7 +8,7 @@ using SightPilot.Agent.Host;
 namespace SightPilot.AgentTests;
 
 /// <summary>A task that was not done when the core broke down, or the app was closed. The Python tests of the same names have
-/// a whole host write the trace; here the lines it writes are put down by hand.</summary>
+/// a whole host write the trace, as those in LeftHostTest.cs do; here the lines it writes are put down by hand.</summary>
 [TestClass]
 public class LeftTest {
     static JsonObject E(string json) => PyJson.Parse(json)!.AsObject();

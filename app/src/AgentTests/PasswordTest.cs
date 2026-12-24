@@ -1,5 +1,4 @@
 using System.Reflection;
-using System.Runtime.InteropServices;
 using SightPilot.Agent.Desktop;
 
 namespace SightPilot.AgentTests;
@@ -37,31 +36,27 @@ public class Fake : DispatchProxy {
         });
     }
 
-    /// <summary>The window in front stands for the one read: only there does a field have the focus.</summary>
-    static List<Node> Read(params IUIAutomationElement[] roots) {
+    /// <summary>A window that is not there, all the program has. 1 is in front.</summary>
+    sealed class Reader(IUIAutomation uia, nint window, HashSet<object> secrets) : WindowReader(uia, window, "", secrets) {
+        public override List<nint> Tops() => [1];
+        public override bool Ahead(nint h) => h == Hwnd;
+        internal override nint Foreground() => 1;
+    }
+
+    static List<Node> Read(params IUIAutomationElement[] roots) => ReadIn(1, roots);
+
+    /// <summary>One after another; the last in this window, those before it in 1.</summary>
+    static List<Node> ReadIn(nint window, params IUIAutomationElement[] roots) {
         var request = Fake.Of<IUIAutomationCacheRequest>((_, _) => null);
-        bool given = false;   // the other windows of that program show nothing
-        var root = roots[0];
-        var uia = Fake.Of<IUIAutomation>((m, _) => {
-            if (m == "CreateCacheRequest") return request;
-            if (m == "ControlViewCondition") return (nint)0;
-            if (m != "ElementFromHandleBuildCache") return null;
-            if (given) throw new COMException();
-            given = true;
-            return root;
-        });
-        for (int i = 0; i < 20; i++) {
-            nint front = GetForegroundWindow();
-            var reader = new WindowReader(uia, front, "");
-            List<Node> nodes = [];
-            foreach (var each in roots) {
-                (root, given) = (each, false);
-                nodes = reader.Read();
-            }
-            if (front != 0 && nodes[0].States.Contains("焦点")) return nodes;
-            Thread.Sleep(50);   // another window came to the front meanwhile
+        HashSet<object> secrets = [];
+        List<Node> nodes = [];
+        foreach (var root in roots) {
+            var uia = Fake.Of<IUIAutomation>((m, _) => m switch {
+                "CreateCacheRequest" => request, "ControlViewCondition" => (nint)0, "ElementFromHandleBuildCache" => root, _ => null,
+            });
+            nodes = new Reader(uia, root == roots[^1] ? window : 1, secrets).Read();
         }
-        throw new AssertInconclusiveException("no window stays in front");
+        return nodes;
     }
 
     /// <summary>The view of the last of these, read one after another.</summary>
@@ -85,6 +80,7 @@ public class Fake : DispatchProxy {
     [TestMethod] public void OtherFieldsAreNotTakenForThePasswordField() {
         StringAssert.Contains(Seen(Field(true, id: 7), Field(false, Secret, Secret, "邮箱", 8)), Secret);   // at the same place: the step before in a login
         StringAssert.Contains(Seen(Field(true, name: "", id: 7), Field(false, Secret, Secret, "", 8, 50)), Secret);
+        StringAssert.Contains(View.Render(ReadIn(2, Field(true, id: 7), Field(false, Secret, Secret, id: 8))), Secret);   // in another window
     }
 
     [TestMethod] public void AFieldThatDidNotSayOnceIsNotKeptForAPassword() =>
@@ -106,6 +102,4 @@ public class Fake : DispatchProxy {
     }
 
     [TestMethod] public void AFieldThatDoesNotSayIsTakenForAPassword() => Assert.IsFalse(Seen(Field(null, Secret, Secret)).Contains(Secret));
-
-    [DllImport("user32")] static extern nint GetForegroundWindow();
 }

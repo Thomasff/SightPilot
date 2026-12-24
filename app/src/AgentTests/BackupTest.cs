@@ -5,6 +5,7 @@ using System.Text;
 using System.Text.Json.Nodes;
 using Microsoft.Win32.SafeHandles;
 using SightPilot.Agent;
+using SightPilot.Agent.Host;
 using SightPilot.Agent.Work;
 
 namespace SightPilot.AgentTests;
@@ -21,14 +22,17 @@ public sealed class BackupTest : IDisposable {
     readonly TempFolder tmp = new();
     readonly string root, folder;
     readonly List<byte[]> bin = [];
+    readonly object alone = new();
+    readonly Queue<Answer> answers = [];
+    readonly List<(string Kind, string About, string? Detail)> asked = [];
     Backup b;
-    Hands t;
+    Tools t;
 
     public BackupTest() {
         (root, folder) = (tmp.At("trusted"), tmp.At("history/files"));
         Directory.CreateDirectory(root);
         b = Open();
-        t = new(b);
+        t = New();
     }
 
     public void Dispose() => tmp.Dispose();
@@ -66,101 +70,23 @@ public sealed class BackupTest : IDisposable {
         throw new AssertFailedException("no OSError");
     }
 
-    /// <summary>What tools.py does with a backup around its changes: the lock, Keep, saving, Done.</summary>
-    sealed class Hands(Backup b, string by = "") {
-        public string Turn = "t1";
-        /// <summary>Whether to go on without a backup, or to take back what was changed since.</summary>
-        public Func<bool>? Ask;
-        readonly HashSet<string> large = [];
-        readonly Dictionary<string, (DateTime, long)> seen = [];
+    /// <summary>The tools of the main agent, or of a job. Who is asked answers as Answers says.</summary>
+    Tools New(string by = "", params string[] unsaved) => new([root], new() { Ask = Ask, Backup = b, Lock = alone, Unsaved = unsaved }) { Turn = "t1", By = by };
 
-        static (DateTime, long) Stamp(string p) => new FileInfo(p) is var f ? (f.LastWriteTimeUtc, f.Length) : default;
-
-        public string Read(string p) {
-            seen[p] = Stamp(p);
-            return FileText.Load(p).Text;
-        }
-
-        public void Write(string p, string text) => Change(p, () => {
-            if (File.Exists(p) && (!seen.TryGetValue(p, out var was) || was != Stamp(p))) throw new ToolError("在读取后被改动过");
-            return new UTF8Encoding(false).GetBytes(text);
+    Answer Ask(string kind, string title, string about, string? detail, string? also) {
+        bool free = false;   // another thread can get the locks while the user is asked
+        var th = new Thread(() => {
+            foreach (object x in new[] { alone, b.Lock }) {
+                free = Monitor.TryEnter(x, 1000);
+                if (!free) return;
+                Monitor.Exit(x);
+            }
         });
-
-        public void Edit(string p, string old, string with) => Change(p, () => {
-            byte[] raw = File.ReadAllBytes(p);
-            var (text, encoding) = FileText.Decode(raw);
-            int i = text.IndexOf(old, StringComparison.Ordinal);
-            if (i < 0) throw new ToolError("文件里没有这段原文");
-            text = text[..i] + with + text[(i + old.Length)..];
-            return encoding == FileText.Utf16 ? [0xff, 0xfe, .. Encoding.Unicode.GetBytes(text)] : new UTF8Encoding(false).GetBytes(text);
-        });
-
-        void Change(string p, Func<byte[]> make) {
-            while (true) {
-                try {
-                    lock (b.Lock) {
-                        byte[] raw = make();
-                        Keep(p, Turn);
-                        try {
-                            Directory.CreateDirectory(Path.GetDirectoryName(p)!);
-                            FileText.Put(p, f => f.Write(raw));
-                        } finally {
-                            Done(p, Turn);
-                        }
-                        seen[p] = Stamp(p);
-                    }
-                    return;
-                } catch (TooBig e) {
-                    WithoutBackup(e);
-                }
-            }
-        }
-
-        void Keep(string p, string turn) {
-            if (large.Contains(PyPath.NormCase(p))) return;
-            try {
-                b.Keep(turn, p, by);
-            } catch (Exception e) when (FileErrors.Any(e)) {
-                throw new ToolError($"没有改：备份不了 {p}", e);
-            }
-        }
-
-        void Done(string p, string turn) {
-            try {
-                b.Done(turn, p, by);
-            } catch (Exception e) when (FileErrors.Any(e)) { }   // the original is safe, and the change itself went well
-        }
-
-        void WithoutBackup(TooBig e) {
-            if (Ask is null || !Ask()) throw new ToolError($"已拦截：{e.Message}，用户没有同意", e);
-            large.Add(PyPath.NormCase(e.Path));
-        }
-
-        public void Before(string[] paths, string? turn = null) {
-            foreach (string p in paths)
-                while (true) {
-                    try {
-                        lock (b.Lock) Keep(p, turn ?? Turn);
-                        break;
-                    } catch (TooBig e) {
-                        WithoutBackup(e);
-                    }
-                }
-        }
-
-        public void After(string[] paths, string? turn = null) {
-            foreach (string p in paths)
-                lock (b.Lock) Done(PyPath.RealPath(PyPath.AbsPath(p)), turn ?? Turn);
-        }
-
-        public Change Restore(string p) {
-            var last = b.Changes().LastOrDefault(c => PyPath.NormCase(c.Path) == PyPath.NormCase(p) && c.State == "changed") ?? throw new ToolError("没有能撤回的改动");
-            if (b.Restore(last.Id).Touched) {
-                if (Ask is null || !Ask()) throw new ToolError("没有撤回：用户没有同意去掉它们");
-                b.Restore(last.Id, true);
-            }
-            return last;
-        }
+        th.Start();
+        th.Join();
+        Assert.IsTrue(free);
+        asked.Add((kind, about, detail));
+        return answers.Dequeue();
     }
 
     // --- through the tools ---
@@ -168,13 +94,15 @@ public sealed class BackupTest : IDisposable {
     [TestMethod] public void BackAndForth() {
         byte[] data = [0xff, 0xfe, .. Encoding.Unicode.GetBytes("一\r\n二\n")];
         string p = tmp.Put("trusted/a.txt", data);
+        t.Read(p);
         t.Edit(p, "一", "1");
         t.Edit(p, "二", "2");
         byte[] made = File.ReadAllBytes(p);
         Assert.AreEqual("a.txt/changed/changed", Said());   // one for the whole turn
-        t.Restore(p);
+        StringAssert.Contains(t.Restore(p), "已恢复");
         CollectionAssert.AreEqual(data, File.ReadAllBytes(p));
         Assert.AreEqual("a.txt/changed/restored", Said());
+        Throws<ToolError>("先用 read", () => t.Edit(p, "一", "1"));
         Throws<ToolError>("没有能撤回", () => t.Restore(p));
         Assert.AreEqual(Changed, b.Redo(Last()));
         CollectionAssert.AreEqual(made, File.ReadAllBytes(p));
@@ -186,7 +114,7 @@ public sealed class BackupTest : IDisposable {
         string p = Path.Combine(root, "deep", "new.txt");
         t.Write(p, "x");
         Assert.AreEqual("new.txt/new/changed", Said());
-        Assert.AreEqual("new", t.Restore(p).Op);
+        StringAssert.Contains(t.Restore(p), "回收站");
         Assert.AreEqual("x", Encoding.UTF8.GetString(bin.Single()));
         Assert.IsFalse(File.Exists(p));
         b.Redo(Last());
@@ -195,16 +123,21 @@ public sealed class BackupTest : IDisposable {
 
     [TestMethod] public void WhatTheUserChangedSinceIsAskedAbout() {
         string p = F("a.txt", "one\ntwo\n");
+        t.Read(p);
         t.Edit(p, "one", "1");
         Write(p, "1\ntwo\n```\nmine\n");
         Assert.AreEqual(Since, b.Restore(Last()));
         var since = b.Diff(Last(), true);
         CollectionAssert.Contains(since, new DiffRow("add", "mine"));
         Assert.IsFalse(since.Any(r => r.Text.Contains("one")));
-        t.Ask = () => false;
+        answers.Enqueue(Answer.No);
+        answers.Enqueue(Answer.Yes);
         Throws<ToolError>("没有同意", () => t.Restore(p));
         Assert.AreEqual("1\ntwo\n```\nmine\n", Read(p));
-        t.Ask = () => true;
+        string detail = asked[0].Detail!;
+        StringAssert.Contains(detail, "+ mine");
+        Assert.IsFalse(detail.Contains("one"));
+        StringAssert.Contains(detail, "\n````");
         t.Restore(p);
         Assert.AreEqual("one\ntwo\n", Read(p));
         b.Redo(Last());
@@ -224,6 +157,7 @@ public sealed class BackupTest : IDisposable {
 
     [TestMethod] public void ChangesOfTheUserWithinATurn() {
         string p = F("a.txt", "0");
+        t.Read(p);
         t.Edit(p, "0", "1");
         Write(p, "1 mine");
         t.Edit(p, "1", "2");
@@ -234,7 +168,7 @@ public sealed class BackupTest : IDisposable {
 
     [TestMethod] public void TurnsAndAgents() {
         string p = F("a.txt", "0"), q = F("b.txt", "0");
-        var sub = new Hands(b, "a1");
+        var sub = New("a1");
         t.Read(p);
         t.Write(p, "1");
         sub.Read(p);
@@ -258,13 +192,13 @@ public sealed class BackupTest : IDisposable {
 
     [TestMethod] public void Commands() {
         string p = F("a.txt", "0"), q = F("same.txt", "0"), gone = F("gone.txt", "0"), made = Path.Combine(root, "new.txt");
-        t.Before([p, q, gone, made], "t0");
+        CollectionAssert.AreEqual(new[] { p, q, gone, made }, t.Before([p, q, gone, made], "t0"));
         Assert.AreEqual("", Said());
         Write(p, "1");
         File.Delete(gone);
         Write(made, "1");
         t.Turn = "t2";   // the command went on in the background
-        var th = new Thread(() => t.After([$"{root}/x/../a.txt", q.ToUpperInvariant(), gone, made], "t0"));   // as the model wrote them
+        var th = new Thread(() => t.After([$"{root}/x/../a.txt", q.ToUpperInvariant(), gone, made, "", $@"{root}\a:b"], "t0"));   // as the model wrote them
         th.Start();
         th.Join();
         Assert.AreEqual("a.txt/changed/changed gone.txt/deleted/changed new.txt/new/changed", Said("t0"));
@@ -272,22 +206,35 @@ public sealed class BackupTest : IDisposable {
         Assert.AreEqual("0", Read(gone));
         b.Redo(b.Changes()[1].Id);
         Assert.IsFalse(File.Exists(gone));
+        foreach (string bad in new[] { root, Path.Combine(root, "*.txt") }) Throws<ToolError>("不是文件", () => t.Before([bad]));
+        answers.Enqueue(Answer.No);
+        Throws<ToolError>("已拦截", () => t.Before([p, tmp.At("x.txt")]));
     }
 
     [TestMethod] public void TooBigForABackup() {
         b = Open(10);
-        t = new(b);
+        t = New();
         string p = F("a.txt", "0123456789 more");
         Assert.ThrowsException<TooBig>(() => b.Keep("t", p));
-        int asked = 0;
-        t.Ask = () => ++asked > 1;
+        answers.Enqueue(Answer.No);
+        answers.Enqueue(Answer.Yes);
+        t.Read(p);
         Throws<ToolError>("没有同意", () => t.Edit(p, "more", "x"));
         Assert.AreEqual("0123456789 more", Read(p));
         t.Edit(p, "more", "less and less");
         t.Edit(p, "less and", "even less and");   // not asked again
-        Assert.AreEqual((2, ""), (asked, Said()));
+        Assert.AreEqual((2, ""), (asked.Count, Said()));
         t.Ask = null;
         Throws<ToolError>("已拦截", () => t.Before([F("b.txt", "0123456789 more")]));
+    }
+
+    [TestMethod] public void PlacesWithoutBackup() {
+        Directory.CreateDirectory(Path.Combine(root, "memory"));
+        t = New("", Path.Combine(root, "Memory"));
+        string p = Path.Combine(root, "memory", "a.md");
+        t.Write(p, "x");
+        Assert.AreEqual(("", false), (Said(), Directory.Exists(folder)));
+        Throws<ToolError>("没有能撤回", () => t.Restore(p));
     }
 
     /// <summary>What a file became is known by its hash alone if it is too big by then.</summary>
@@ -312,6 +259,7 @@ public sealed class BackupTest : IDisposable {
 
     [TestMethod] public void NothingIsChangedWithoutABackup() {
         string p = F("a.txt", "0");
+        t.Read(p);
         void Fail(string name) => b.Step = s => {
             if (s == name) throw Busy;
         };
@@ -333,12 +281,12 @@ public sealed class BackupTest : IDisposable {
     /// <summary>Each reads and writes in turns; no change of the other's may get lost.</summary>
     [TestMethod] public void TwoAtOnce() {
         string p = F("a.txt", "0\n");
-        var sub = new Hands(b, "a1");
-        void Work(Hands hands, string name) {
+        var sub = New("a1");
+        void Work(Tools hands, string name) {
             for (int i = 0; i < 15; i++)
                 while (true) {
                     try {
-                        hands.Write(p, $"{hands.Read(p)}{name}{i}\n");
+                        hands.Write(p, $"{string.Join('\n', hands.Read(p).Text.Split('\n').Select(r => r.Split("| ", 2)[1]))}\n{name}{i}\n");
                         break;
                     } catch (Exception e) when (e is ToolError || FileErrors.Any(e)) { }
                 }
@@ -377,6 +325,7 @@ public sealed class BackupTest : IDisposable {
 
     [TestMethod] public void AfterARestart() {
         string p = F("a.txt", "0");
+        t.Read(p);
         t.Edit(p, "0", "1");
         var again = Open();
         CollectionAssert.AreEqual(b.Changes(), again.Changes());
@@ -411,7 +360,8 @@ public sealed class BackupTest : IDisposable {
         int k;
         for (k = 1; k < 20; k++) {   // while changing
             string p = F($"a{k}.txt", "old");
-            t = new(b);
+            t = New();
+            t.Read(p);
             bool crashed = Run(() => t.Edit(p, "old", "new"), k, steps);
             b = Open();
             if (Read(p) == "new") b.Restore(Last(), true);
@@ -423,7 +373,8 @@ public sealed class BackupTest : IDisposable {
         foreach (bool force in new[] { false, true }) {   // while taking back, also with changes of the user's in it, and while putting there again
             for (k = 1; k < 20; k++) {
                 string p = F($"b{force}{k}.txt", "old"), want = "new";
-                t = new(b);
+                t = New();
+                t.Read(p);
                 t.Edit(p, "old", "new");
                 if (force) Write(p, want = "new mine");
                 string ident = Last();
@@ -479,6 +430,7 @@ public sealed class BackupTest : IDisposable {
             act();
             Photo("end");
         }
+        t.Read(p);
         Do("edit", () => t.Edit(p, "old", "new"));
         Do("create", () => t.Write(made, "new"));
         Do("command", () => {
@@ -566,6 +518,7 @@ public sealed class BackupTest : IDisposable {
 
     [TestMethod] public void ARestoreThatFails() {
         string p = F("a.txt", "0");
+        t.Read(p);
         t.Edit(p, "0", "1");
         using (File.Open(p, FileMode.Open, FileAccess.Read, FileShare.ReadWrite)) OsError(() => b.Restore(Last()));
         Assert.AreEqual(("1", "a.txt/changed/changed", false), (Read(p), Said(), b.Items[0]!.AsObject().ContainsKey("back")));
@@ -578,6 +531,7 @@ public sealed class BackupTest : IDisposable {
 
     [TestMethod] public void AFolderThatBecameALink() {
         string p = F("d/a.txt", "0"), outside = tmp.Put("out/a.txt", "1");
+        t.Read(p);
         t.Edit(p, "0", "1");
         Directory.Move(Path.Combine(root, "d"), Path.Combine(root, "e"));
         if (Start("cmd.exe", "/c", "mklink", "/J", Path.Combine(root, "d"), tmp.At("out")).Code != 0) Assert.Inconclusive("cannot make a junction here");
@@ -604,7 +558,7 @@ public sealed class BackupTest : IDisposable {
         Assert.IsFalse(Directory.Exists(folder));
         b = Open();
         b.Prune();
-        t = new(b);
+        t = New();
         t.Read(p);
         t.Write(p, "x");
         Assert.AreNotEqual(old, Last());
@@ -613,7 +567,8 @@ public sealed class BackupTest : IDisposable {
     [TestMethod] public void ASpoiltIndex() {
         foreach (string text in new[] { "{", "[]", "{}", "\ufeff{\"items\": []}", "" }) {
             string p = F("a.txt", "0");
-            t = new(b);
+            t = New();
+            t.Read(p);
             t.Edit(p, "0", "1");
             Write(Path.Combine(folder, "index.json"), text);
             b = Open();
@@ -649,6 +604,7 @@ public sealed class BackupTest : IDisposable {
 
     [TestMethod] public void ChangedWhileItIsTakenBack() {
         string p = F("a.txt", "0");
+        t.Read(p);
         t.Edit(p, "0", "1");
         b.Step = s => {
             if (s == "store") Write(p, "mine");   // after it was looked at
@@ -664,7 +620,9 @@ public sealed class BackupTest : IDisposable {
     /// <summary>Also where the path is longer than most of Windows takes.</summary>
     [TestMethod] public void ALinkFarDown() {
         string far = string.Join('/', Enumerable.Repeat(new string('d', 60), 5)), p = F(far + "/x/a.txt", "0"), x = Path.GetDirectoryName(p)!, outside = tmp.Put("out/a.txt", "1");
-        t.Edit(p, "0", "1");
+        b.Keep("t1", p);   // the tools take no path as long as this
+        Write(p, "1");
+        b.Done("t1", p);
         Assert.AreEqual(p, PyPath.RealPath(p));
         Directory.Move(x, x + "2");
         try {
@@ -693,6 +651,7 @@ public sealed class BackupTest : IDisposable {
     /// <summary>A key that is missing is not the same as null, which would have the file taken away.</summary>
     [TestMethod] public void ASpoiltRecordTakesNothingAway() {
         string p = F("a.txt", "0");
+        t.Read(p);
         t.Edit(p, "0", "1");
         b.Restore(Last());
         b.Items[0]!.AsObject().Remove("back");
@@ -771,6 +730,7 @@ public sealed class BackupTest : IDisposable {
 
     [TestMethod] public void Diff() {
         string p = F("a.txt", string.Join('\n', Enumerable.Range(1, 40).Select(i => $"line {i}")));
+        t.Read(p);
         t.Edit(p, "line 5\n", "five\nmore\n");
         t.Edit(p, "line 30\n", "");
         string got = string.Join('\n', b.Diff(Last()).Select(r => (r.Op switch { "add" => "+", "del" => "-", _ => " " }) + r.Text));
@@ -886,7 +846,9 @@ public sealed class BackupTest : IDisposable {
 
     [TestMethod] public void WrittenHereUsedByPython() {
         string p = F("a.txt", "0"), q = F("文 😀.txt", "0"), made = Path.Combine(root, "new.txt"), open = F("open.txt", "0");
+        t.Read(p);
         t.Edit(p, "0", "1");
+        t.Read(q);
         t.Edit(q, "0", "1");
         t.Write(made, "1");
         b.Restore(b.Changes()[1].Id);

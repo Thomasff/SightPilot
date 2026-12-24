@@ -35,7 +35,7 @@ namespace SightPilot.AgentTests;
     }
 
     /// <summary>Hands work over and runs commands the way the real one does.</summary>
-    sealed class JobEx : Ex {
+    class JobEx : Ex {
         static readonly HashSet<string> Long = ["run"], Free = ["wait"];
         readonly Tools tools;
         readonly CommandRunner commands;
@@ -175,9 +175,10 @@ namespace SightPilot.AgentTests;
         also(h);
     }
 
-    Both Go(Both script, Timed[]? timed = null, bool trusted = true, Func<IUi, TaskExecutor>? make = null, JsonObject? say = null, params (string, JsonNode?)[] more) {
+    /// <param name="start">In place of what the user says at the start.</param>
+    Both Go(Both script, Timed[]? timed = null, bool trusted = true, Func<IUi, TaskExecutor>? make = null, JsonObject? say = null, Action? start = null, params (string, JsonNode?)[] more) {
         (desk.Make, desk.OpenS) = (make ?? (ui => new JobEx(ui)), 0);
-        Play(script, [At(0, Msg("conversation", ("id", "k1"), ("items", new JsonArray()))), At(0.01, say ?? SAY), .. timed ?? []],
+        Play(script, [At(0, Msg("conversation", ("id", "k1"), ("items", new JsonArray()))), start is null ? At(0.01, say ?? SAY) : At(0.01, start), .. timed ?? []],
             setup: Obj([("home", Path.Join(home, "memory")), ("trustedDirs", trusted ? new JsonArray(work) : new JsonArray()), .. more]));
         return script;
     }
@@ -392,7 +393,7 @@ namespace SightPilot.AgentTests;
         m = new([Hand(("task", "跑一下"))], Use("run", ("command", command), ("cwd", work), ("changes", new JsonArray(ini)), ("bg", true)),
             new Word(() => Use("wait_run", ("run", Number().Match(m.Latest).Groups[1].Value))),   // made once it is known what the one before gave
             new Word(() => Use("read", ("path", Full().Match(m.Latest).Value), ("start", 1500), ("end", 1501))), "跑完了");
-        Go(m, [At(1.0, Yes()), At(5.0, Nothing)], more: [("commands", "ask"), ("guard", false)]);
+        Go(m, [Once(() => Confirms().LastOrDefault()?.Count > 0, Yes()), Once(() => Results().Count > 0, Nothing)], more: [("commands", "ask"), ("guard", false)]);
         Has("line 1500", Content(m.Heard[3][^1]));
         Same([$"跑一下 {ini}"], Results().Select(r => $"{r["job"]} {string.Join(' ', Paths(r))}"));
     }
@@ -455,7 +456,7 @@ namespace SightPilot.AgentTests;
 
     [TestMethod] public void DeletingIsRefusedWhileACommandRuns() {
         JsonObject Close(int req) => Msg("job.close", ("conversation", "k1"), ("req", req));
-        Go(new([Slow(Later()), DONE]), [At("asking", Yes()), At(1.5, Close(7)), At(3.0, Close(8)), At(3.3, Nothing)], more: ("commands", "ask"));
+        Go(new([Slow(Later()), DONE]), [At("asking", Yes()), Once(() => host.Commands.All.Any(r => !r.Over.IsCompleted), Close(7)), Once(() => Results().Count > 0, Close(8))], more: ("commands", "ask"));
         Has("还有命令在跑", Answered(7)!.GetValue<string>());
         Assert.IsNull(Answered(8));
     }
@@ -522,7 +523,7 @@ namespace SightPilot.AgentTests;
     [TestMethod] public void ADamagedTraceDoesNotKeepAFailedTaskGoing(string line) {
         folder.Put(".SightPilot/history/k1/trace.jsonl", line + "\n");
         Go(new([]), make: _ => throw new IOException("no window"));
-        Assert.AreEqual("failed", Outcome);
+        Assert.AreEqual(("done", "failed", 0), (S(host.Status["phase"]), Outcome, Jobs().Count));
         Assert.IsTrue(Items().Exists(i => i.Text?.StartsWith("出错了") == true));
     }
 }

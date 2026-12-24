@@ -112,7 +112,6 @@ public class PythonsTest {
     [DllImport("advapi32", CharSet = CharSet.Unicode, EntryPoint = "RegSetValueExW")]
     static extern int RegSetValueEx(SafeRegistryHandle key, string? name, int reserved, int kind, byte[] data, int size);
 
-    /// <summary>What commands.py thinks of these commands is checked with it, not here.</summary>
     [TestMethod] public void Describe() {
         using var dir = new TempFolder();
         string made = Python(dir, "it's", "3.12.4"), env = dir.At("home/python");
@@ -120,7 +119,8 @@ public class PythonsTest {
         string Say(string folder) => Pythons.Describe(folder, () => found);
         string text = Say(env);
         StringAssert.Contains(text, "还没建");
-        StringAssert.Contains(Regex.Match(text, "`(& .* -m venv .*?)`").Groups[1].Value, "it''s");
+        string make = Regex.Match(text, "`(& .* -m venv .*?)`").Groups[1].Value;
+        StringAssert.Contains(make, "it''s");
         dir.Put("home/python/Scripts/python.exe");
         dir.Put("home/python/pyvenv.cfg", $"home = {dir.At("gone")}\n");
         foreach (string d in new[] { "pip-25.0.dist-info", "python_docx-1.2.0.dist-info" }) Directory.CreateDirectory(Path.Combine(env, @"Lib\site-packages", d));
@@ -128,11 +128,16 @@ public class PythonsTest {
         dir.Put("home/python/pyvenv.cfg", $"home = {Path.GetDirectoryName(made)}\n");
         text = Say(env);
         StringAssert.Contains(text, "已装的库：python-docx 1.2.0\n");
-        Assert.IsTrue(Regex.IsMatch(text, "`(& .* -m pip .*?)`"));
-        Assert.IsTrue(Short().IsMatch(text));
+        string install = Regex.Match(text, "`(& .* -m pip .*?)`").Groups[1].Value, code = Short().Match(text).Value;
         found.Clear();
         StringAssert.Contains(Say(dir.At("other")), "没有找到");
-        Assert.IsTrue(Regex.IsMatch(Say(dir.At("other")), "`(winget .*?)`"));
+        string winget = Regex.Match(Say(dir.At("other")), "`(winget .*?)`").Groups[1].Value;
+        string run = $@"& '{Path.Combine(env, @"Scripts\python.exe").Replace("'", "''")}' -X utf8 '{dir.Path}\.SightPilot\skills\x\a.py' '{dir.Path}\b.docx'";
+        using var parser = new Parser();
+        foreach (var (line, danger) in new[] { (make, "install"), (install, "install"), (winget, "install"), (code, null), (run, null) }) {
+            var look = Commands.Look(parser.Parse, line, dir.Path, _ => true, [dir.At(".SightPilot")]);
+            Assert.AreEqual((danger, ""), (look.Danger, look.Error), line);
+        }
     }
 
     static Regex Short() => new(@"^& .* -c @'\n.*?\n'@$", RegexOptions.Singleline | RegexOptions.Multiline);

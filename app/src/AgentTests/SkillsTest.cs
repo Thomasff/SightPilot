@@ -183,6 +183,67 @@ public sealed class SkillsTest : IDisposable {
         Assert.AreEqual("fine", p.StandardOutput.ReadToEnd().Trim());
     }
 
+    [TestMethod] public void GuidesOfTheApp() {
+        var skills = new Skills(Path.Combine(TestEnv.Repo, @"app\fixtures\skills"));
+        var guides = skills.All().Where(s => s.Apps.Length > 0).ToList();
+        CollectionAssert.AreEqual(new[] { "documents", "messages", "shapes", "sheets", "webpages" }, guides.Select(s => s.Name).ToArray());
+        foreach (var g in guides) {
+            string[] files = Directory.GetFiles(g.Folder, "*.md");
+            Assert.IsTrue(PyText.Len(g.Description) is > 10 and < 200, g.Name);
+            foreach (string f in files) Assert.IsFalse(File.ReadAllText(f).Replace("\r\n", "\n").Contains('\r'), f);
+            string[] first = g.Apps[0].Split(':', 2);
+            string whole = string.Concat(skills.Guides(first[0], first.Length > 1 ? first[1] : "").Select(x => x.Value));
+            Assert.IsTrue(whole != "" && PyText.Len(whole) < 3000, g.Name);   // told whole, each time such a window comes up
+            var apps = g.Apps.Select(a => a.Split(':')[0]).ToHashSet();
+            foreach (string f in files)
+                if (Path.GetFileNameWithoutExtension(f) is var own && own != "SKILL") Assert.IsTrue(apps.Contains(own), f);   // else never told
+        }
+        foreach (var (app, title, want) in new[] { ("excel", "", "sheets"), ("winword", "", "documents"), ("powerpnt", "", "shapes"), ("wps", "a.pptx - WPS Office", "shapes"),
+                     ("wps", "a.docx - WPS Office", "documents"), ("wps", "a.xlsx - WPS Office", "sheets"), ("weixin", "微信", "messages"), ("chrome", "", "webpages") })
+            Assert.AreEqual(want, string.Join(' ', skills.Guides(app, title).Select(x => x.Key).Where(k => !k.Contains('/'))), $"{app} {title}");
+    }
+
+    // --- the guide to SightPilot itself must not fall behind what the user sees: GuideTest ---
+
+    /// <summary>The files of the guide by name.</summary>
+    static Dictionary<string, string> GuideTexts() => Directory.GetFiles(Path.Combine(TestEnv.Repo, @"app\fixtures\skills\sightpilot-guide"))
+        .ToDictionary(f => Path.GetFileName(f), f => File.ReadAllText(f).Replace("\r\n", "\n"));
+
+    /// <summary>The source of what is on the screen.</summary>
+    static string Interface() {
+        static bool Real(string f) => !f.Split('\\').Contains("dev") && !Path.GetFileName(f).StartsWith("Fake", StringComparison.Ordinal);
+        string app = Path.Combine(TestEnv.Repo, "app");
+        var web = Directory.GetFiles(Path.Combine(app, @"web\src"), "*.ts*", SearchOption.AllDirectories).Where(f => Path.GetExtension(f) is ".ts" or ".tsx");
+        return string.Join('\n', web.Concat(Directory.GetFiles(Path.Combine(app, @"src\Shell"), "*.cs")).Concat(Directory.GetFiles(Path.Combine(app, @"src\Core"), "*.cs"))
+            .Concat(Directory.GetFiles(Path.Combine(app, @"src\Agent\Host"), "*.cs"))   // the popups about messages
+            .Where(Real).Select(File.ReadAllText));
+    }
+
+    [TestMethod] public void TheIndexNamesEveryFile() {
+        var texts = GuideTexts();
+        CollectionAssert.AreEquivalent(texts.Keys, Regex.Matches(texts["SKILL.md"], @"^\| (\S+\.md) \|", RegexOptions.Multiline).Select(m => m.Groups[1].Value).Append("SKILL.md").Distinct().ToList());
+        foreach (var (name, text) in texts) {
+            Assert.IsTrue(PyText.Len(text) < 2000, name);   // read whole, each time
+            if (name != "SKILL.md") Assert.IsFalse(text.Contains(".md"), name);   // one step from the index, no further
+        }
+    }
+
+    [TestMethod] public void NamesAreThoseOnTheScreen() {
+        // What the user may say, and how they may call us.
+        string[] said = ["你", "这个软件", "助手", "帮我点", "清掉", "以后不许点发送", "删整行前先问我", "刚才改的不要了", "可以", "周报", "把刚才的步骤记成‘周报’",
+            "教我怎么……，我自己点", "记住……", "现在的快捷键", "状态条最左边的麦克风"];
+        var texts = GuideTexts();
+        string code = Interface();
+        foreach (var (name, text) in texts)
+            foreach (string quoted in text.Split('\n').SelectMany(row => Regex.Matches(row, "“(.*?)”")).Select(m => m.Groups[1].Value).Except(said))
+                foreach (string part in quoted.Split(" → ")) Assert.IsTrue(code.Contains(part.Replace("有几条", "条")), $"{name}: {part}");
+        string[] Rows(string name) => [.. Regex.Matches(texts[name], @"^\| (\S.*?) \| ", RegexOptions.Multiline).Select(m => m.Groups[1].Value)];
+        string[] pages = Rows("settings.md");
+        Assert.IsTrue(pages.Length > 7);
+        foreach (string word in pages[1..].Concat(Rows("pauses.md")[1..]))
+            if (word != "---") Assert.IsTrue(code.Contains(word.Replace("某软件", "")), word);
+    }
+
     // --- the same answers as Python: golden_backup.py ---
 
     static string S(JsonNode? o) => o!.GetValue<string>();
