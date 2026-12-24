@@ -29,8 +29,10 @@ public sealed partial class Host {
     }
 
     /// <summary>Keeps a task from being forgotten; its error is told.</summary>
-    public void Later(Task todo) {
+    /// <param name="last">Whether the end of the core waits for it.</param>
+    public void Later(Task todo, bool last = true) {
         Running.Add(todo);
+        if (last) threads.Add(todo);
         _ = Done();
         async Task Done() {
             try {
@@ -40,6 +42,7 @@ public sealed partial class Host {
                 Console.Error.WriteLine(e);
             }
             Running.Remove(todo);
+            threads.Remove(todo);
         }
     }
 
@@ -109,7 +112,7 @@ public sealed partial class Host {
             ["tokens"] = new JsonObject { ["input"] = 0, ["output"] = 0, ["cached"] = 0, ["cachedOf"] = 0 },
         };
         TellStatus();
-        Later(Soon(() => Run(text, voice, past, model, before, over, ident, at, left, opening ?? "", words ?? [], accepted, tour)));
+        Later(Soon(() => Run(text, voice, past, model, before, over, ident, at, left, opening ?? "", words ?? [], accepted, tour)), last: false);
     }
 
     async Task Run(string text, bool voice, List<string> past, IModel model, Signal before, Signal over, string task, JsonNode? at, Left? left,

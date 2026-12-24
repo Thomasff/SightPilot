@@ -54,6 +54,7 @@ public sealed partial class Host {
     /// <summary>The latest task has let go of the desktop; also stands for that task.</summary>
     internal Signal Over = new();
     internal readonly HashSet<Task> Running = [];   // host.runs
+    readonly HashSet<Task> threads = [];            // those of them that may be writing a file on another thread
     internal JsonObject About = [];                 // the task and conversation usage is noted for
     public Runs Commands { get; }
     public Parser Parser { get; } = new();
@@ -326,6 +327,8 @@ public sealed partial class Host {
         await Jobs.Close();
         await Task.WhenAll(Mic.Close(), Commands.Close());   // the shell asked the user before, if any run
         Parser.Close();
-        await Over.Wait().WaitAsync(TimeSpan.FromSeconds(5));
+        var most = TimeSpan.FromSeconds(5);
+        // As asyncio.run() waits for its threads: a file may just be put back, or what a command changed be noted.
+        await Task.WhenAll(Over.Wait().WaitAsync(most), Task.WhenAny(Task.WhenAll(threads), Task.Delay(most)));
     }
 }
