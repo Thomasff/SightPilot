@@ -540,11 +540,12 @@ def end_together():
 
 
 def microphone(put):
-    """The default microphone, without what this computer plays itself where Windows can take that out."""
+    """The default microphone as it is where that can be had: what Windows does to the sound, taking out what this computer
+    plays and noise, garbles a short 停."""
     try:
-        return Cleaned(put)
+        return RawStream(put)
     except Exception as err:
-        print("no echo cancellation:", err, file=sys.stderr, flush=True)
+        print("no raw sound:", err, file=sys.stderr, flush=True)
         return plain(put)
 
 
@@ -563,8 +564,6 @@ def plain(put):
 
 
 I_CLIENT, I_SOUND = guid("726778CD-F60A-4EDA-82DE-E47610CD78AA"), guid("C8ADBD64-E71E-48A0-A4DE-185C395CD317")
-I_EFFECTS, I_DUCKING = guid("4460B3AE-4B44-4527-8676-7548A8ACD260"), guid("C789D381-A28C-4168-B28F-D3A837924DC3")
-ECHO = guid("6F64ADBE-8211-11E2-8C70-2C27D7F001FA")   # AUDIO_EFFECT_TYPE_ACOUSTIC_ECHO_CANCELLATION
 
 
 def done(com, n, *args):
@@ -573,18 +572,9 @@ def done(com, n, *args):
         raise OSError(f"COM {error & 0xffffffff:08x}")
 
 
-def cancels(effects):
-    """Whether the echo is among what Windows takes out of this stream now."""
-    at, n = ctypes.c_void_p(), wintypes.UINT()
-    done(effects, 5, ctypes.byref(at), ctypes.byref(n))
-    found = ctypes.string_at(at.value, 24*n.value) if n.value else b""   # AUDIO_EFFECT: which, can it be switched, is it on
-    ole.CoTaskMemFree(at)
-    return any(which == ECHO.raw and on for which, _, on in struct.iter_unpack("<16sIi", found))
-
-
-class Call:
-    """The default microphone opened as for a call: only then does Windows take out what this computer plays, whatever
-    program plays it. OSError if it does not do so here. Everything on one thread."""
+class Raw:
+    """The default microphone with nothing done to its sound, also where the user has the enhancements of Windows on. OSError
+    if it cannot be had so. Everything on one thread."""
 
     def __init__(self):
         ole.CoInitializeEx(None, 0)
@@ -593,12 +583,9 @@ class Call:
         self.devices = Com(at.value)
         device = self._default()
         self.id, self.client = self._id(device), device.get(3, I_CLIENT, ALL, None)
-        done(self.client, 16, struct.pack("<IIii", 16, 0, 3, 0))   # AudioCategory_Communications
+        done(self.client, 16, struct.pack("<IIii", 16, 0, 0, 1))   # AUDCLNT_STREAMOPTIONS_RAW
         # Windows converts it to float, mono, at our rate; it keeps up to a second for us.
         done(self.client, 3, 0, 0x88000000, 10_000_000, 0, struct.pack("<HHIIHHH", 3, 1, RATE, 4*RATE, 4, 32, 0), None)
-        if not cancels(self.client.get(14, I_EFFECTS)):
-            raise OSError("not offered for this microphone")
-        done(self.client.get(14, I_DUCKING), 3, 1)   # a call turns down everything else that plays; this one is not to
         self.sound = self.client.get(14, I_SOUND)
 
     def _default(self):
@@ -632,9 +619,9 @@ class Call:
         self.client.call(11)
 
 
-class Cleaned:
-    """The stream of a Call. When another microphone has become the default one, or this one is gone or gives no sound, it goes
-    on with what is opened then: a Call stays with its microphone."""
+class RawStream:
+    """The stream of a Raw. When another microphone has become the default one, or this one is gone or gives no sound, it goes
+    on with what is opened then: a Raw stays with its microphone."""
 
     def __init__(self, put):
         self.put, self.over, self.next = put, threading.Event(), None
@@ -647,7 +634,7 @@ class Cleaned:
     def _run(self, opened):
         mic = None
         try:
-            mic = Call()
+            mic = Raw()
             mic.start()
         except Exception as err:
             if mic:

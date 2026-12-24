@@ -18,7 +18,7 @@ from names import choose, written  # noqa: E402
 from others import Others  # noqa: E402
 from wake import addressed  # noqa: E402
 
-B, CALL = E.BLOCK, E.Call
+B, RAW = E.BLOCK, E.Raw
 
 
 class Loud:
@@ -333,20 +333,20 @@ class MicrophoneTest(unittest.TestCase):
         self.assertAlmostEqual(len(got[0])/E.RATE, 15.1, delta=0.11)
 
 
-class CleanedTest(unittest.TestCase):
-    """The microphone opened as for a call, with devices in place of the ones of Windows."""
+class RawTest(unittest.TestCase):
+    """The microphone as it is, with devices in place of the ones of Windows."""
 
     def setUp(self):
-        self.calls, self.plain, self.blocks = [], [], []
-        self.fails = None   # where a call microphone fails: "open", "start" or "read"
+        self.raws, self.plain, self.blocks = [], [], []
+        self.fails = None   # where a raw microphone fails: "open", "start" or "read"
         self.silent = False
         test = self
 
-        class Call:
+        class Raw:
             def __init__(self):
                 self.default, self.closed, self.n = True, False, 0
                 self.fail("open")
-                test.calls.append(self)
+                test.raws.append(self)
 
             def fail(self, at):
                 if test.fails == at:
@@ -373,7 +373,7 @@ class CleanedTest(unittest.TestCase):
 
             def close(self):
                 self.closed = True
-        for name, fake in (("Call", Call), ("plain", Plain), ("LOOK_S", 0.1)):
+        for name, fake in (("Raw", Raw), ("plain", Plain), ("LOOK_S", 0.1)):
             patch = mock.patch.object(E, name, fake)
             patch.start()
             self.addCleanup(patch.stop)
@@ -397,27 +397,27 @@ class CleanedTest(unittest.TestCase):
         self.assertEqual({(b.dtype, b.shape) for b in self.blocks}, {(np.dtype(np.float32), (B,))})
         np.testing.assert_array_equal(np.concatenate(self.blocks), np.arange(n*B))
         time.sleep(0.05)
-        self.assertEqual((len(self.blocks), self.calls[0].closed, self.plain), (n, True, []))
+        self.assertEqual((len(self.blocks), self.raws[0].closed, self.plain), (n, True, []))
 
-    def test_opened_as_before_where_windows_does_not_offer_it(self):
+    def test_opened_the_usual_way_where_it_cannot_be_had_raw(self):
         self.fails = "open"
         self.assertIs(self.open(), self.plain[0])
         self.fails = "start"
         self.assertIs(self.open(), self.plain[1])
-        self.assertTrue(self.calls[0].closed)
+        self.assertTrue(self.raws[0].closed)
 
     def test_goes_on_with_the_new_default(self):
         stream = self.open()
         self.wait(lambda: self.blocks)
-        self.calls[0].default = False   # a headset was plugged in
-        self.wait(lambda: len(self.calls) == 2)
-        self.assertTrue(self.calls[0].closed)
+        self.raws[0].default = False   # a headset was plugged in
+        self.wait(lambda: len(self.raws) == 2)
+        self.assertTrue(self.raws[0].closed)
         n = len(self.blocks)
         self.wait(lambda: len(self.blocks) > n)
-        self.fails, self.calls[1].default = "open", False   # and one that is only to be had as before
+        self.fails, self.raws[1].default = "open", False   # and one that is only to be had as before
         self.wait(lambda: self.plain)
         stream.close()
-        self.assertTrue(self.calls[1].closed and self.plain[0].closed)
+        self.assertTrue(self.raws[1].closed and self.plain[0].closed)
 
     def test_goes_on_as_before_when_no_sound_comes(self):
         self.silent = True
@@ -427,32 +427,27 @@ class CleanedTest(unittest.TestCase):
         self.open()
         self.wait(lambda: len(self.plain) == 2)
         stream.close()
-        self.assertEqual((len(self.calls), all(c.closed for c in self.calls), self.plain[0].closed), (2, True, True))
+        self.assertEqual((len(self.raws), all(c.closed for c in self.raws), self.plain[0].closed), (2, True, True))
 
     def test_no_microphone_left(self):
         stream = self.open()
         self.wait(lambda: self.blocks)
         with mock.patch.object(E, "plain", side_effect=OSError):
             self.fails = "open"
-            self.calls[0].default = False
-            self.wait(lambda: self.calls[0].closed)
+            self.raws[0].default = False
+            self.wait(lambda: self.raws[0].closed)
             time.sleep(0.05)
             stream.close()   # no sound comes any more, which Microphone tells
 
-    def test_what_windows_says_it_does_to_the_sound(self):
-        other = E.guid("6F64ADBF-8211-11E2-8C70-2C27D7F001FA").raw
-
-        def offered(*effects):
-            data = b"".join(i+struct.pack("<Ii", 0, on) for i, on in effects)
-
-            def call(n, at, count):
-                self.assertEqual(n, 5)
-                at._obj.value, count._obj.value = E.ole.CoTaskMemAlloc(len(data)+1), len(effects)
-                ctypes.memmove(at._obj.value, data, len(data))
-                return 0
-            return E.cancels(SimpleNamespace(call=call))
-        E.ole.CoTaskMemAlloc.restype = ctypes.c_void_p
-        self.assertEqual([offered(), offered((other, 1)), offered((other, 1), (E.ECHO.raw, 1)), offered((E.ECHO.raw, 0))], [False, False, True, False])
+    def test_windows_is_asked_to_leave_the_sound_alone(self):
+        asked, answer = [], 0
+        client = SimpleNamespace(call=lambda n, *args: asked.append((n, args)) or answer, get=lambda n, which: "sound")
+        with mock.patch.multiple(RAW, _default=lambda self: SimpleNamespace(get=lambda *args: client), _id=lambda self, device: "id"):
+            self.assertEqual(RAW().sound, "sound")
+            self.assertEqual([n for n, _ in asked], [16, 3])
+            self.assertEqual(asked[0][1], (struct.pack("<IIii", 16, 0, 0, 1),))   # no call, and raw
+            answer = -2004287456
+            self.assertRaises(OSError, RAW)   # a microphone that cannot do it
 
     def test_the_packets_of_windows(self):
         packets = [(np.arange(3, dtype=np.float32), 0), (np.ones(2, np.float32), 2)]   # 2: silent, whatever is in it
@@ -467,7 +462,7 @@ class CleanedTest(unittest.TestCase):
                 given.append((n, *args))
                 packets.pop(0)
             return 0
-        mic = object.__new__(CALL)
+        mic = object.__new__(RAW)
         mic.sound = SimpleNamespace(call=call, number=lambda n: len(packets))
         np.testing.assert_array_equal(mic.read(), [0, 1, 2, 0, 0])
         self.assertEqual((given, len(mic.read())), ([(4, 3), (4, 2)], 0))
