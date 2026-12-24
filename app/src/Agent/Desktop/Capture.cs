@@ -47,16 +47,16 @@ public partial class WindowReader {
         return r;
     }
 
-    public Rect WindowRect() => WindowRect(window);
+    public virtual Rect WindowRect() => WindowRect(window);
 
     /// <summary>The visible bounds of the window or of one of its popups; WindowRect also counts the invisible resize borders.</summary>
-    public Rect FrameRect() => FrameRect(window);
+    public virtual Rect FrameRect() => FrameRect(window);
 
     internal virtual Rect FrameRect(nint h) => DwmGetWindowAttribute(h, FrameBounds, out var r, Marshal.SizeOf<Rect>()) == 0 ? r : WindowRect(h);
 
     /// <summary>How much of the top of the window's picture is its title bar, 0 without one. Many apps draw their own: then it is
     /// as high as the buttons Windows puts there, or as a plain one.</summary>
-    public int TitleHeight() {
+    public virtual int TitleHeight() {
         if ((GetWindowLongW(window, Style) & Caption) != Caption) return 0;
         int top = FrameRect().Top, all = WindowRect().Top;
         uint dpi = GetDpiForWindow(window);
@@ -70,7 +70,7 @@ public partial class WindowReader {
     /// <summary>The window's own pixels through PrintWindow, so a window on top of it never leaks into the picture, and where it
     /// is on screen. Popups of the app are separate windows and are not included.</summary>
     /// <param name="popup">One of them (see Tops) instead of the main window.</param>
-    public (Picture Image, Rect At) Capture(nint popup = 0) {
+    public virtual (Picture Image, Rect At) Capture(nint popup = 0) {
         nint shown = popup != 0 ? popup : window;
         for (int i = 1; ; i++) {
             var frame = FrameRect(shown);

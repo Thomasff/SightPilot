@@ -64,7 +64,7 @@ namespace SightPilot.AgentTests;
             return s;
         }
 
-        internal override List<nint> Tops() => [1, 7];
+        public override List<nint> Tops() => [1, 7];
         internal override Rect FrameRect(nint h) => At;
         internal override nint RootOf(Node n) => Ever.Find(f => f.Element == n.Element)?.Window ?? 0;
 

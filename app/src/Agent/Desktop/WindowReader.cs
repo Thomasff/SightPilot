@@ -22,18 +22,19 @@ public class Node {
 }
 
 /// <summary>Reads what a window shows through UI Automation. Desk.read() of desk.py, node for node.
-/// A trial for the move to C#: of the desktop layer only this part is here.</summary>
+/// What acts in it is in Desk.</summary>
+/// <param name="uia">null only in tests that stand in for Read.</param>
 /// <param name="me">Nodes that show this name are left out; "" keeps them.</param>
 /// <param name="secrets">What tells the password fields seen so far, see Walk. Hand the same set to the readers of all windows
 /// and tasks, so that a field stays one; they are to run on one thread then.</param>
-public partial class WindowReader(IUIAutomation2 uia, nint window, string me, HashSet<object>? secrets = null) {
+public partial class WindowReader(IUIAutomation2? uia, nint window, string me, HashSet<object>? secrets = null) {
     const int Name = 30005, LocalType = 30004, Control = 30003, Enabled = 30010, Offscreen = 30022, Focus = 30008, Value = 30045, Toggle = 30086,
         Selected = 30079, Expand = 30070, Bounds = 30001, HasTextPattern = 30040, HasToggle = 30041, Handle = 30020, Password = 30019, Id = 30000;
     const int TextPattern = 10014, Edit = 50004, Thumb = 50027, ScrollBar = 50014, TitleBar = 50037, ElementAndSubtree = 7;
     const int DocChars = 20000, ValueChars = 400;
     const string Hidden = "（密码框，内容不显示）";   // stands for whatever is in a password field, also when it is empty
 
-    readonly IUIAutomationCacheRequest request = Request(uia);
+    readonly IUIAutomationCacheRequest? request = uia is null ? null : Request(uia);
     HashSet<(string, int, Rect)> focus = [];   // what had the focus when the window was last read in front
     readonly HashSet<object> secrets = secrets ?? [];
     bool there;
@@ -48,8 +49,11 @@ public partial class WindowReader(IUIAutomation2 uia, nint window, string me, Ha
         return r;
     }
 
+    /// <summary>0: none.</summary>
+    public nint Hwnd => window;
+
     /// <summary>All controls on screen in document order, those of the window's menus and dialogs included.</summary>
-    public List<Node> Read() {
+    public virtual List<Node> Read() {
         (nodes, seen) = ([], []);
         nint front = GetForegroundWindow();
         there = front == window || Pid(front) == Pid(window);
@@ -58,7 +62,7 @@ public partial class WindowReader(IUIAutomation2 uia, nint window, string me, Ha
             if (seen.Contains(h)) continue;   // walked already as part of an earlier window
             IUIAutomationElement root;
             try {
-                root = uia.ElementFromHandleBuildCache(h, request);
+                root = uia!.ElementFromHandleBuildCache(h, request!);
             } catch (COMException) {
                 continue;
             }
@@ -67,7 +71,7 @@ public partial class WindowReader(IUIAutomation2 uia, nint window, string me, Ha
         return nodes;
     }
 
-    internal virtual List<nint> Tops() {
+    public virtual List<nint> Tops() {
         var all = new List<nint> { window };
         uint pid = Pid(window);
         EnumWindows((h, _) => {

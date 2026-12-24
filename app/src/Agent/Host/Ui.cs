@@ -1,0 +1,38 @@
+using SightPilot.Agent.Desktop;
+using SightPilot.Agent.Work;
+
+namespace SightPilot.Agent.Host;
+
+/// <summary>Also: the third button, what it says stands on it.</summary>
+public enum Answer { No, Yes, Also }
+
+/// <summary>What tools need of the interface. Allow and AllowCommand block until the user answered: never on the loop.</summary>
+public interface IAsk {
+    Answer Allow(string kind, string title, string about, string? detail = null, string? also = null);
+    Answer AllowCommand(string command, string cwd, string why = "");
+    /// <summary>A model is looking at a command. On the loop.</summary>
+    void Checking(bool on);
+}
+
+/// <summary>What one task's executor needs of the interface: host.Ui. Called on any thread. Once the task is over nothing is asked
+/// or shown any more.</summary>
+public interface IUi : IAsk {
+    void Notice(string text);
+    void Mark(Rect? rect, string text, IReadOnlyList<Rect>? many = null);
+    void Unmark();
+    /// <summary>Our own action must not make a mark go away as out of date.</summary>
+    void HoldMarks(bool on);
+    /// <summary>Has our windows taken off the points; whether they are.</summary>
+    Task<bool> Way(IReadOnlyList<Spot> points);
+    /// <summary>Done with a way, whatever came of it. stay: the pointer rests there.</summary>
+    void Back(Task<bool> way, bool stay = false);
+
+    // What the task works with; for whoever makes the executor.
+    Shell Shell(Tools tools);
+    Tools Tools();
+    Crew? Crew();
+    /// <summary>What to tell the model of the skills and of the user's keys.</summary>
+    string Skills();
+    /// <summary>What to tell of a window, by what it is, in that order.</summary>
+    IReadOnlyList<KeyValuePair<string, string>> Guides(string app, string title);
+}
