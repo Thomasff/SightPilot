@@ -66,7 +66,7 @@ namespace SightPilot.AgentTests;
         e.Look();
         var (ok, note, end) = Wait(Change, (0.05, Dot()), (0.13, Dot(200)), (0.21, Dot(300)));
         Assert.AreEqual((true, "met"), (ok, end));
-        Assert.IsTrue(took > 0.32, $"{took}");   // 0.12 after the last of them
+        Assert.IsTrue(took is > 0.32 and < 2, $"{took}");   // 0.12 after the last of them
         Has("附图 2（窗口，现在的样子），和图 1 比", note);   // picture 1 is how it was: not sent again
         Has("图 2 上", note);
     }
@@ -260,6 +260,18 @@ namespace SightPilot.AgentTests;
         Assert.AreEqual("already", Wait("""{"until":"gone","text":"安装OK"}""").End);
     }
 
+    /// <summary>Its second reading finds nothing.</summary>
+    sealed class FailingOnce() : StageReader(("安装OK", new(0, 0, 50, 10))), ITextReader {
+        public new JsonArray Read(Picture picture) => base.Read(picture) is var read && Sizes.Count == 2 ? [] : read;
+    }
+
+    [TestMethod] public void OneReadingThatFailsIsNotGone() {
+        var r = new FailingOnce();
+        e.Reader = r;
+        Assert.AreEqual("stalled", Wait("""{"until":"gone","text":"安装OK"}""", (0.1, Dot())).End);
+        Assert.AreEqual(3, r.Sizes.Count);
+    }
+
     [TestMethod] public void AnyOfSeveralTexts() {
         e.Reader = new StageReader(("安装失败", new(0, 0, 50, 10)));
         var (_, note, end) = Wait("""{"until":"text","text":["完成","失败"]}""");
@@ -301,6 +313,16 @@ namespace SightPilot.AgentTests;
         Replies();
         Assert.AreEqual("timeout", Wait("""{"until":"ask","ask":"放完了吗","max":1}""", Flips(50)).End);
         Assert.IsTrue(asked.Count <= 6, $"{asked.Count}");
+        // What flips keeps going back to what was asked about, which counts as no change. A bar that grows does not.
+        (e.Pace.AskGapS, e.Pace.AskGapMaxS) = (0.4, 10);
+        var (judge, at) = (e.Judge!, new List<double>());
+        e.Judge = (messages, think, cancel) => {
+            at.Add(Clock.Now);
+            return judge(messages, think, cancel);
+        };
+        Wait("""{"until":"ask","ask":"放完了吗","max":3}""", [.. Enumerable.Range(1, 149).Select(i => (0.02 * i, Dot(100 + 4 * i)))]);
+        Assert.IsTrue(at.Count > 2, $"{at.Count}");
+        for (int i = 1; i < at.Count; i++) Assert.IsTrue(at[i] - at[i - 1] >= 0.4 * Math.Pow(1.5, i - 1), string.Join(' ', at));
     }
 
     [TestMethod] public void UnclearThreeTimesAndErrors() {

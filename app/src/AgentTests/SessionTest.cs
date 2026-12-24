@@ -148,6 +148,7 @@ public sealed class SessionTest : SessionTests {
             var s = New("教我", ex, m, new() { IdleS = 0.01 });
             Assert.AreEqual("done", Drive(s));
             Assert.AreEqual((3, 2), (m.Requests.Count, ex.Marks.Count), Json(act));
+            Logged("missed", s);
             Assert.IsTrue(Kinds(s).IndexOf("missed") < Kinds(s).IndexOf("watched"));
         }
     }

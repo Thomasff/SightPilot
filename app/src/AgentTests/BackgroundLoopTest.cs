@@ -109,6 +109,7 @@ public sealed class BackgroundLoopTest : SessionTests {
         CollectionAssert.AreEqual(new[] { """{"task": "改配置"} 做事 做事""" }, ex.Sent);
         Same("A", ex.Done);
         Has("已派出后台工作 a1", Told(1));
+        Logged("agent", s);
         Assert.IsTrue(Kinds(s).IndexOf("agent") < Kinds(s).IndexOf("understood"));
     }
 

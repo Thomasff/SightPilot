@@ -833,6 +833,7 @@ public abstract class VisionBase {
             string first = Touch("单击", 1100, 600)!, again = Touch("单击", 1100, 600)!;
             Assert.AreEqual(("单击窗口外", "滚轮", "打字"), (Touch("单击", 5, 5), e.Touch("滚轮", default), e.Touch("key", new("打字"))));
             for (int i = 0; i < 500 && e.Peeked is null; i++) await Task.Delay(10);
+            await Task.Delay(100);
             Assert.AreEqual(1, frames);   // one picture for what came in one go, for the next click to be read from
             Assert.AreEqual(1, e.Peeked!.Value.Hwnd);
             var one = await e.Named([first, "打字", again]);

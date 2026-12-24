@@ -34,7 +34,7 @@ public sealed class SessionTestPatient : SessionTests {
         Assert.AreEqual("done", Drive(s));
         Same("A", ex.Done);
         Assert.AreEqual((2, 2, 0), (s.Calls, Times("failed", s), s.Invalid));
-        Assert.AreEqual(All(asked[0]), All(asked[2]));   // the same request
+        Same(string.Join(' ', asked[0].Select(x => Json(x))), asked[2].Select(x => Json(x)));   // the same request
     }
 
     [TestMethod]
