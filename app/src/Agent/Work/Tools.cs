@@ -56,7 +56,7 @@ public partial class Tools {
     readonly Backup? backup;
     readonly object alone;
     /// <summary>Those the user agreed to have changed without a backup.</summary>
-    readonly HashSet<string> large = [];
+    readonly ConcurrentDictionary<string, bool> large = [];
 
     /// <param name="roots">Folders the tools may touch.</param>
     public Tools(IEnumerable<string> roots, ToolsOptions? options = null) {
@@ -388,7 +388,7 @@ public partial class Tools {
 
     void Keep(string p, string turn) {
         string key = PyPath.NormCase(p);
-        if (backup is null || Inside(key, unsaved) || large.Contains(key)) return;
+        if (backup is null || Inside(key, unsaved) || large.ContainsKey(key)) return;
         try {
             backup.Keep(turn, p, By);
         } catch (Exception e) when (FileErrors.Any(e)) {
@@ -405,7 +405,7 @@ public partial class Tools {
     void WithoutBackup(TooBig e) {
         if (Ask is null || Ask("action", "改了不能撤回，仍要改吗？", e.Path, $"这个文件有 {e.Size >> 20} MB，太大，不存备份。") == Answer.No)
             throw new ToolError($"已拦截：{e.Message}，用户没有同意在不能撤回的情况下修改", e);
-        large.Add(PyPath.NormCase(e.Path));
+        large[PyPath.NormCase(e.Path)] = true;
     }
 
     /// <summary>Checks and backs up the files a command says it will change. Their real paths, for After(), which is to be
