@@ -378,7 +378,7 @@ sealed class ScriptModel(params (string Raw, double Delay)[] replies) : IModel {
         string text = @"放在 [报告 (1).docx](E:/甲 乙/报告 (1).docx) 里，也看看 [说明](<D:\a\b.md>)。" + Text, bare = "放在 报告 (1).docx 里，也看看 说明。" + Text;
         var (marks, states) = Written([Slow(null, Told(text, "A"), [])]);
         Assert.AreEqual(bare, S(marks[^1]["mark"]!["text"]));
-        Assert.IsFalse(marks.Skip(1).Any(m => S(m["mark"]!["text"]).Contains("](")));
+        Assert.IsFalse(marks.Skip(1).Any(m => S(m["mark"]?["text"]).Contains("](")));
         Same(["reply:" + text, text], [Items[^1], S(states[^1]["reply"])]);
         (_, states) = Written([Slow(null, Told(text)), Fast(Done)], null, ("asking", Msg("stop")));
         Assert.AreEqual(text, S(states.Find(s => S(s["phase"]) == "asking")!["question"]!["text"]));
