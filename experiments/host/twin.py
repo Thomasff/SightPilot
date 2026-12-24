@@ -802,7 +802,8 @@ class Run:
             if self.child.returncode is None:
                 await self.quiet(3.7)
         except (Lost, asyncio.TimeoutError) as err:
-            self.trouble.append(f"{type(err).__name__} {err}")
+            gone = f", the core had ended by itself: {self.child.returncode}" if self.child and self.child.returncode is not None else ""
+            self.trouble.append(f"{type(err).__name__} {err}{gone}")
         except Exception:
             self.trouble.append(traceback.format_exc())
         for h in self.holds.values():
@@ -2059,7 +2060,9 @@ NAMES = ["A", "B", "C", "保存", "发送", "删除", "正文", "没有", "a", "
 
 def by_chance(r, jobs=False):
     """A scenario of random answers; what the user does comes just before an answer, so that it falls into the same moment on both
-    sides. Questions are answered by the order they come in. jobs: the main agent gives the work to the background at once."""
+    sides. Questions are answered by the order they come in. jobs: the main agent gives the work to the background at once.
+    Where the steps of that work fall among those of the main agent is of the time only: a search with a pattern takes 0.2 s in Python,
+    which starts a process for it, and 0.05 s in C#, and a command as long as PowerShell needs."""
     def path():
         return "WORK\\"+r.choice(["a.ini", "b.txt", "新\\c.md", "没有.txt"])
 
