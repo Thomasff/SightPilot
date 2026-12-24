@@ -9,7 +9,7 @@ namespace SightPilot.AgentTests;
     static List<string?> Whys(List<JsonObject> pauses) => [.. pauses.Select(p => S(p["why"]))];
 
     [TestMethod] public void DraftPausesAndSendingGoesOn() {
-        Play(new(Slow(Click("A")), Slow(Click("B")), DONE), [At(0, SAY), At(0.05, Box(true)), At(0.8, Box(false, true)), At(1.2, Say("改成 B"))]);
+        Play(new((Slow(Click("A")), 0.3), Slow(Click("B")), DONE), [At(0, SAY), At(0.05, Box(true)), At(0.8, Box(false, true)), At(1.2, Say("改成 B"))]);
         Same(["typing"], Whys(Pauses()).Distinct());
         Same(["B"], desk.Ex[0].Clicks);
     }

@@ -418,7 +418,9 @@ public class ToolsTest {
         var line = new string('a', 100);
         foreach (var (pattern, at) in ((string, int)[])[("(){4294967294}", 0), ("(?:a?){4294967294}", 0), ("a{4294967294}", -1), ("(?:(?:){9999}){9999}", 0), ("a{0,4294967294}$", 0)])
             Assert.AreEqual(at, new PyPattern(pattern) { Until = Clock.Now + 10 }.Search(line), pattern);
-        Assert.ThrowsException<RegexMatchTimeoutException>(() => new PyPattern("(?:a|){4000000000}b") { Until = Clock.Now + 0.3 }.Search(line));
+        try {
+            Assert.AreEqual(-1, new PyPattern("(?:a|){4000000000}b") { Until = Clock.Now + 0.3 }.Search(line));   // .NET 10 sees at once that there is no b
+        } catch (RegexMatchTimeoutException) { }
         Assert.IsTrue(GC.GetTotalMemory(false) - before < 200_000_000);
     }
 
