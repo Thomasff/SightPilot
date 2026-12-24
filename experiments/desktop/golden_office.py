@@ -119,7 +119,7 @@ EXES = ["excel", "weixin", "chrome", "msedge", "notepad", "windowsterminal", "ou
 TITLES = ["预算.xlsx - Excel", "微信", "Inbox - Gmail - Google Chrome", "mail", "mailbox", "my mail 2", "e_mail", "邮箱", "TEAMS", "WhatſApp", "无标题", "Windows PowerShell", "", "飞书 - 文档", "SLACK | general"]
 
 
-BETWEEN = [" ", "  ", "\u3000", "\u200b", "\u00ad", "\u202e", "\ufeff", "\n", "\r\n", "\xa0", "\x1c", "\x85", "\u2028", "\u180e", "\u2060", "\u2065", "\t"]
+BETWEEN = [" ", "  ", "\u3000", "\u200b", "\u00ad", "\u202e", "\ufeff", "\n", "\r\n", "\xa0", "\x1c", "\x85", "\u2028", "\u180e", "⏎", "\u3164", "\ufe0f", "\u180b", "\u034f", "\u2060", "\u2065", "\t"]
 
 
 def word(r):

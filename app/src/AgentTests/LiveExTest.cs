@@ -477,6 +477,7 @@ class LiveApps(Windows windows) : Apps(windows) {
         string? Said(string? target = null) => Run(() => e.Mark(target is null ? new() { ["text"] = "点这里" } : new() { ["target"] = target, ["text"] = "点这里" }));
         Assert.AreEqual("“标准”没有圈出来：界面上没有这个名称，相近的有：“标准 计算器”、“标准运算符”", Said("标准"));
         Assert.AreEqual("“没有”没有圈出来：界面上没有这个名称", Said("没有"));
+        Assert.AreEqual("“没⏎有”没有圈出来：界面上没有这个名称", Said("没\n有"));
         Has("同名的有 2 个，用 in", Said("加")!);
         Assert.AreEqual((null, null, null), (Said("标准 计算器"), Said(), Said("远处")));
         Assert.AreEqual(1, ui.Marks.Count);

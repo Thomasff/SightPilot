@@ -20,7 +20,7 @@ namespace SightPilot.AgentTests;
                 }
                 if (m == "GetCachedChildren") return kids.Length > 0 ? inside : null;
                 return m == "CachedBoundingRectangle" ? At : m != "GetCachedPropertyValue" ? null : (int)a[0]! switch {
-                    30005 => name, 30004 => "编辑", 30003 => 50004, 30019 => password, _ => null,
+                    30005 => name, 30004 => "编辑", 30003 => 50004, 30019 => password, 30022 => Away, _ => null,
                 };
             });
         }
@@ -30,6 +30,7 @@ namespace SightPilot.AgentTests;
         public Rect At { get; set; }
         public Rect? Now { get; set; }
         public nint Window { get; set; }
+        public bool Away { get; init; }
     }
 
     /// <summary>The window with these fields in it. Nothing of it is on the real screen.</summary>
@@ -99,7 +100,24 @@ namespace SightPilot.AgentTests;
             var s = Screen.With(field);
             Assert.AreEqual("窗口", s.Read().Single().Name);
             Assert.AreEqual(new Rect(20, 10, 120, 40), s.Black());
+            s.Fields.Clear();
+            s.Read();
+            Assert.IsNull(s.Black());   // the page is left
         }
+    }
+
+    [TestMethod] public void OneNamedAfterTheUserThatMovedIsLookedForAgain() {
+        Placed old = new(true, new(120, 60, 220, 90), name: "lihua 的密码"), next = new(true, new(120, 80, 220, 110), name: "lihua 的密码");
+        var s = Screen.With(old);
+        (s.Fields[0], old.Now) = (next, null);
+        Assert.AreEqual((new Rect(20, 30, 120, 60), 2), (s.Black()!.Value, s.Reads));
+    }
+
+    [TestMethod] public void WhatIsOutOfSightUnderTheNameOfTheUserDoesNoHarm() {
+        Rect any = new(0, 0, 9, 9);
+        var s = Screen.With(new Placed(false, any, 1, "lihua", new Placed(false, any, 1, "组", new Placed(false, any, name: "看不见") { Away = true }, new Placed(true, new(120, 60, 220, 90)))));
+        Assert.AreEqual("窗口", s.Read().Single().Name);
+        Assert.AreEqual(new Rect(20, 10, 120, 40), s.Black());
     }
 
     [TestMethod] public void OneThatMovedOrIsGoneIsLookedForAgain() {

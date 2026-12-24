@@ -127,7 +127,7 @@ public partial class WindowReader(IUIAutomation? uia, nint window, string me, Ha
         return new() {
             Element = el, Parent = parent, Depth = depth, Rect = rect, Control = control,
             Name = name, Secret = secret,
-            Type = el.GetCachedPropertyValue(LocalType) as string ?? "",
+            Type = View.OneLine(el.GetCachedPropertyValue(LocalType) as string ?? ""),   // a web page can write its own type too
             HasText = !secret && el.GetCachedPropertyValue(HasTextPattern) is true,
         };
     }

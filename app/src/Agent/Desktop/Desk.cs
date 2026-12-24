@@ -269,6 +269,7 @@ public partial class Desk(Connection? shared, Halt halt, nint hwnd) : WindowRead
         halt.Check();
         Front();
         for (int attempt = 0; attempt < 2; attempt++) {
+            halt.Check();
             try {
                 n.Element.SetFocus();
             } catch (Exception e) when (Uia.Failed(e)) { }

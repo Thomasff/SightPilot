@@ -68,7 +68,7 @@ public partial class DeskEx {
         if (a["with"] is not { } with) return [];
         if (Str(with) is not { } keys) return null;
         string[] parts = Input.Canon(keys).Split('+');
-        return parts.All(ModKeys.Contains) && parts.Distinct().Count() == parts.Length ? parts : null;
+        return parts.All(ModKeys.Contains) && parts.Length == keys.Split('+').Length ? parts : null;
     }
 
     /// <summary>right and with, on any click; a right double-click is not a thing.</summary>

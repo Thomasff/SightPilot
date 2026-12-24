@@ -107,7 +107,7 @@ public partial class DeskEx {
             // items: there it clears content, which undo brings back.
             string said = string.Join('、', names.Take(5).Select(x => $"“{x}”")) + (names.Count > 5 ? $"等 {names.Count} 项" : "");
             where.Add("删除");
-            doing = $"按 {combo} 删除{said}" + (names.Count is > 1 and <= 5 ? $"（共 {names.Count} 项）" : "");
+            doing = $"按 {combo} 删除{said}" + (names.Count is > 1 and <= 5 ? $"（共 {names.Count} 项）" : "") + (a["times"] is { } often && Int(often) > 1 ? $"，连按 {Int(often)} 次" : "");
         }
         if (Gate(doing, where, shell ? [combo, "enter"] : [combo]) is { } refusal) return (false, refusal);
         for (long left = a["times"] is { } times ? Int(times) : 1; left > 0; left--) D.Keys(combo);

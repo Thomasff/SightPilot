@@ -62,6 +62,7 @@ public static class Commands {
         psobject ordered hashtable regex version xml guid void console text.encoding
         """);
     static readonly Regex OutputEncoding = PyRegex.Make(@"\A\[(system\.)?console\]::(out|in)putencoding\z", anyCase: true);
+    const string Defaults = "psdefaultparametervalues";   // names files for commands that seem to have none
     static readonly HashSet<string> Git = ["status", "log", "diff", "show", "rev-parse", "branch"];
     static readonly HashSet<string> GitBranch = ["--show-current", "-a", "--all", "-r", "-v", "-vv", "--list"];
     static readonly Dictionary<string, string[]> Version = new() {
@@ -90,7 +91,7 @@ public static class Commands {
         if (Version.TryGetValue(n, out var asks) && words.Count == 1 && asks.Contains(words[0])) return true;
         if (n == "git") {
             if (words.Contains(null) || words.Count == 0 || !Git.Contains(words[0]!)) return false;
-            if (words.Any(w => w!.Starts("--") && PyText.Len(w!) > 4 && ((string[])["output", "ext-diff", "textconv"]).Any(x => x.Starts(w![2..].Split('=')[0])))) return false;
+            if (words.Any(w => w!.Starts("--") && PyText.Len(w!) > 4 && ((string[])["output", "ext-diff", "textconv", "no-index"]).Any(x => x.Starts(w![2..].Split('=')[0])))) return false;
             return words[0] != "branch" || words.Skip(1).All(w => GitBranch.Contains(w!));
         }
         if (!Files.Contains(n) && !Plain.Contains(n) || c.Args.Any(a => a.P is not null && IsRemote(a.P))) return false;
@@ -434,7 +435,7 @@ public static class Commands {
         }
         List<string?> kinds = [.. r.Texts("calls").Select(m => Calls.GetValueOrDefault(m.Low()) ?? (m == "" ? "opaque" : null))];
         got.Reads = !(r.Part("files").True() || r.Part("odd").True()) && r.Texts("calls").All(m => Methods.Contains(m.Low())) && r.Texts("types").All(KindOk)
-            && r.All("sets").All(s => s.Holds("var") || OutputEncoding.IsMatch(s.Part("raw").Text()));
+            && r.All("sets").All(s => s.Holds("var") && s.Part("var").Text().Low().Split(':')[^1] != Defaults || OutputEncoding.IsMatch(s.Part("raw").Text()));
         got.Inside = (got.Cwd == cwd || got.Cwd is not null && trusted(got.Cwd)) && r.Texts("drives").All(Ok) && r.Texts("strings").Where(s => Drive.IsMatch(s) || Dots.IsMatch(s)).All(Ok);
         for (int i = 0, first = all.Count; i < first; i++) {   // not those added on the way, which were looked at
             if (all[i] is not { } c) {   // its name is only known when it runs
@@ -445,6 +446,7 @@ public static class Commands {
             kinds.Add(Danger(c));
             // An object made up on the way may name any file to the command it is passed to.
             bool reads = OnlyReads(c), inside = !Files.Contains(c.Name) || ReadsInside(c, Ok) && !(r.Part("hash").True() && c.Before.Count > 0);
+            if (c.Name == "git") inside = c.Words.All(w => string.IsNullOrEmpty(w) || w[0] is not ('\\' or '/') || Ok(w));   // it compares any two files too
             if (ShellText(c) is { } inner) {
                 kinds.Add(TextDanger(string.Join(' ', inner)));
             } else if (c.Name == "start-process") {

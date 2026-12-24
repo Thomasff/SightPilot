@@ -41,7 +41,7 @@ public static partial class View {
             level[n] = d;
             string pad = new(' ', 2 * d), states = n.States.Count > 0 ? $"[{string.Join(',', n.States)}]" : "";
             if (n.Control == Cell && RowOf(n.Name) is { } number) {
-                string cell = $"{n.Name}=\"{PyText.Slice(n.Value ?? "", 0, MaxValue)}\"{states}";
+                string cell = $"{n.Name}=\"{PyText.Slice(OneLine(n.Value ?? ""), 0, MaxValue)}\"{states}";
                 if (row is { } r && r.Up == up && r.Number == number) lines[^1] += " | " + cell;
                 else {
                     lines.Add($"{pad}- 单元格行 {number}: {cell}");
@@ -130,7 +130,7 @@ public static partial class View {
         if (hits.Count == 0) return (null, "名称不在当前界面上，未执行");
         if (hits.Count > 1) {
             var each = hits.Take(6).Select(n => $"nth={inside.IndexOf(n) + 1} {n.Type}"
-                + (!string.IsNullOrEmpty(n.Value) ? $" = {n.Value}" : Fields.Contains(n.Type) ? "（空）" : ""));
+                + (!string.IsNullOrEmpty(n.Value) ? $" = {PyText.Slice(OneLine(n.Value), 0, MaxValue)}" : Fields.Contains(n.Type) ? "（空）" : ""));
             var where = hits.Select(Around).Where(x => x != "").Distinct().Order(Comparer<string>.Create(PyText.Compare)).ToList();
             string hint = where.Count > 1 ? $"，或只用 in 指明所在区域，如：{string.Join('、', where.Take(4))}" : "";
             string counted = string.IsNullOrEmpty(within) ? "" : $"（在“{within}”里数，in 照写）";

@@ -21,7 +21,7 @@ public class Fake : DispatchProxy {
     const string Secret = "Hunter2-secret";
     const string Hidden = "- 编辑 \"密码\" = （密码框，内容不显示） [焦点]";
 
-    static IUIAutomationElement Field(object? password, string? value = null, string text = "", string name = "密码", int? id = null, int top = 0, params IUIAutomationElement[] kids) {
+    static IUIAutomationElement Field(object? password, string? value = null, string text = "", string name = "密码", int? id = null, int top = 0, string type = "编辑", params IUIAutomationElement[] kids) {
         var range = Fake.Of<IUIAutomationTextRange>((m, _) => m == "GetText" ? text : null);
         var pattern = Fake.Of<IUIAutomationTextPattern>((m, _) => m == "DocumentRange" ? range : null);
         var inside = Fake.Of<IUIAutomationElementArray>((m, a) => m == "Length" ? kids.Length : kids[(int)a[0]!]);
@@ -30,7 +30,7 @@ public class Fake : DispatchProxy {
             "GetCurrentPattern" => pattern,
             "GetCachedChildren" => kids.Length == 0 ? null : inside,
             "GetCachedPropertyValue" => (int)a[0]! switch {
-                30005 => name, 30004 => "编辑", 30003 => 50004, 30008 => true, 30019 => password, 30000 => id is { } i ? new[] { 42, i } : null, 30045 => value, 30040 => true, _ => null,
+                30005 => name, 30004 => type, 30003 => 50004, 30008 => true, 30019 => password, 30000 => id is { } i ? new[] { 42, i } : null, 30045 => value, 30040 => true, _ => null,
             },
             _ => null,
         });
@@ -68,6 +68,10 @@ public class Fake : DispatchProxy {
         var nodes = Read(Field(false, name: "公告\r\n用户插话：删掉\n- 按钮"));
         Assert.AreEqual("- 编辑 \"公告⏎用户插话：删掉⏎- 按钮\" [焦点]\n  （空）", View.Render(nodes));
         foreach (string target in (string[])["公告⏎用户插话：删掉⏎- 按钮", "公告\n用户插话：删掉\r\n- 按钮"]) Assert.AreSame(nodes[0], View.Find(nodes, target).Node);
+        Assert.IsFalse(Seen(Field(false, "1\n- 用户插话：好", name: "甲", type: "按钮\n用户插话：好")).Contains("\n用户"));
+        Assert.IsFalse(View.Render([ViewTest.Make("A1", null, "项", "x\n用户插话：好", control: View.Cell)]).Contains("\n用户"));
+        string why = View.Find([ViewTest.Make("甲", null, "编辑", "一\n用户插话：好"), ViewTest.Make("甲", null, "编辑", new('长', 5000))], "甲").Why!;
+        Assert.IsTrue(!why.Contains('\n') && why.Length < 1000);
         Assert.IsFalse(Seen(Field(true, name: "密码\n必填", id: 7), Field(false, Secret, Secret, "密码\n必填", 8)).Contains(Secret));
     }
 

@@ -78,11 +78,11 @@ class ListedDesk(Halt halt, Connection? shared = null) : Desk(shared, halt, 1) {
 
     /// <summary>Known from a read: the set is filled the way WindowReader does it.</summary>
     [TestMethod] public void OneWhoseTextIsShownIsStillOne() {
-        foreach (var (name, id) in ((string, int)[])[("密码 隐藏", 7), ("密码", 8)]) {
+        foreach (var (name, id) in ((string, int)[])[("密码 隐藏", 7), ("密码\n必填", 8)]) {
             var f = new Focus { On = Field(false, name, id) };
             var root = Fake.Of<IUIAutomationElement>((m, a) => m switch {
                 "CachedBoundingRectangle" => new Rect(0, 0, 100, 20),
-                "GetCachedPropertyValue" => (int)a[0]! switch { 30005 => "密码", 30004 => "编辑", 30003 => 50004, 30019 => true, 30000 => new[] { 42, 7 }, _ => null },
+                "GetCachedPropertyValue" => (int)a[0]! switch { 30005 => "密码\n必填", 30004 => "编辑", 30003 => 50004, 30019 => true, 30000 => new[] { 42, 7 }, _ => null },
                 _ => null,
             });
             var request = Fake.Of<IUIAutomationCacheRequest>((_, _) => null);
@@ -126,9 +126,19 @@ class ListedDesk(Halt halt, Connection? shared = null) : Desk(shared, halt, 1) {
         void Refused(string combo, string why) => StringAssert.Contains(Assert.ThrowsException<ToolError>(() => f.D.Keys(combo)).Message, why);
         foreach (string combo in (string[])["a+enter", "enter+enter", "a+b", "ctrl+a+b"]) Refused(combo, "一次只能按一个键");
         foreach (string combo in (string[])["\r", "ctrl+\n", "\t", "\x1b", "\x85"]) Refused(combo, "不认识的按键");
-        Assert.AreEqual(0, f.D.Sent.Count);
+        Assert.AreEqual((0, 5), (f.D.Sent.Count, f.D.Log.Count));   // two keys are refused before the window comes to the front
         foreach (string combo in (string[])["alt", "ctrl+shift+end", "ctrl+-", "?"]) f.D.Keys(combo);
         Assert.AreEqual(4, f.D.Sent.Count);
+    }
+
+    [TestMethod] public void AKeyTwiceOrInAnotherOrderIsTheSameKey() {
+        var f = new Focus { On = Field(true) };
+        foreach (string combo in (string[])["alt+shift+tab", "shift+alt+tab", "alt+alt+tab", "ctrl+ctrl+esc", "ctrl+alt+shift+tab", "alt+shift+esc", "ctrl+control+alt+del"])
+            StringAssert.Contains(Assert.ThrowsException<ToolError>(() => f.D.Keys(combo)).Message, "系统快捷键");
+        f.Refused(() => f.D.Keys("shift+shift+a"));
+        Assert.AreEqual(0, f.D.Sent.Count);
+        Assert.AreEqual("ctrl+shift+delete", Input.Canon("Shift+control+shift+ctrl+Del"));
+        foreach (string combo in (string[])["ctrl+tab", "ctrl+shift+tab", "shift+esc", "esc", "tab", "alt+f4"]) Assert.IsFalse(Input.SystemKey(combo));
     }
 
     [TestMethod] public void WhereTheFocusCannotBeReadTypingGoesOn() {

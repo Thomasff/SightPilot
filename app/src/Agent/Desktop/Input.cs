@@ -51,18 +51,18 @@ public static partial class Input {
 
     // Keys that act outside the window: the Start menu and every Win shortcut (a baseline opened the Magnifier with
     // Win+=), and switching windows.
-    static readonly HashSet<string> SwitchKeys = ["alt+tab", "alt+shift+tab", "ctrl+alt+tab", "alt+esc", "ctrl+esc", "ctrl+alt+delete", "ctrl+shift+esc"];
+    static readonly string[][] SwitchKeys = [["alt", "tab"], ["alt", "esc"], ["ctrl", "esc"], ["ctrl", "alt", "delete"]];   // with others held as well
     public const string SystemRefused = "已拦截：系统快捷键（Win 键、切换窗口）会离开这个窗口，只能操作当前窗口";
 
-    /// <summary>One spelling per combination: lower case, aliases resolved, modifiers first in a fixed order. canon(combo)</summary>
+    /// <summary>One spelling per combination: lower case, aliases resolved, modifiers first in a fixed order, each once. canon(combo)</summary>
     public static string Canon(string combo) {
         List<string> parts = [.. PyText.Lower(combo).Replace(" ", "").Split('+').Select(p => Aliases.GetValueOrDefault(p, p))];
-        return string.Join('+', parts.Where(Modifiers.Contains).OrderBy(p => Array.IndexOf(Modifiers, p)).Concat(parts.Where(p => !Modifiers.Contains(p))));
+        return string.Join('+', Modifiers.Where(parts.Contains).Concat(parts.Where(p => !Modifiers.Contains(p))));
     }
 
     public static bool SystemKey(string combo) {
-        string c = Canon(combo);
-        return c.Split('+').Contains("win") || SwitchKeys.Contains(c);
+        string[] parts = Canon(combo).Split('+');
+        return parts.Contains("win") || SwitchKeys.Any(keys => keys.All(parts.Contains));
     }
 
     internal static bool Control(int c) => c is < 0x20 or >= 0x7F and < 0xA0;

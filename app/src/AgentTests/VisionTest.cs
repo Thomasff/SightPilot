@@ -301,6 +301,11 @@ public abstract class VisionBase {
         e.Desk.Focus = (50007, ["幻灯片 本季亮点", "幻灯片 区域概览"]);   // selected together with ctrl
         Answers(false);
         Has("删除“幻灯片 本季亮点”、“幻灯片 区域概览”（共 2 项）", Act("""{"do":"key","keys":"delete"}""").Note);
+        Answers(false);
+        Has("（共 2 项），连按 5 次", Act("""{"do":"key","keys":"delete","times":5}""").Note);
+        Answers(false);
+        Assert.IsFalse(Act("""{"do":"key","keys":"shift+shift+delete"}""").Ok);
+        e.Asks.RemoveRange(2, e.Asks.Count - 2);
         e.Desk.Focus = (50029, ["B2"]);   // a cell: Delete clears it, undo brings it back
         Assert.IsTrue(Act("""{"do":"key","keys":"delete"}""").Ok);
         Assert.AreEqual(2, e.Asks.Count);
@@ -334,6 +339,8 @@ public abstract class VisionBase {
         Assert.IsTrue(Act("""{"do":"key","keys":"ctrl+m"}""").Ok);
         Assert.IsTrue(Act("""{"do":"type","text":"a\r\nb\rc\t"}""").Ok);
         Same(["ctrl+m", "a\nb\nc\t"], e.Desk.Typed);
+        Run(() => e.Act(A("""{"do":"type","text":"a\r\nb"}"""), []));
+        Assert.AreEqual("a\nb", e.Typed);
         foreach (string c in (string[])["0003", "0008", "001b", "007f", "0085"])
             Assert.AreEqual((false, "text 里有控制字符，没有输入；要按键用 key"), Act($$"""{"do":"type","text":"a\u{{c}}"}"""));
         e.Rules = [A("""{"what":"终端里不许回车","names":[],"keys":["enter"]}""")];
@@ -342,13 +349,15 @@ public abstract class VisionBase {
     }
 
     [TestMethod] public void SpacesInANameHideNothing() {
-        foreach (string name in (string[])["删 除", "删\u200b除", "发\u3000 送", "de\u00adlete", "Shut\u00a0 down", "关\n闭"]) {
+        foreach (string name in (string[])["删 除", "删\u200b除", "发\u3000 送", "de\u00adlete", "Shut\u00a0 down", "关\n闭", "删⏎除", "shut⏎down", "删\u3164除", "删\ufe0f除"]) {
             Answers(false);
             Assert.IsNotNull(e.Gate("点击", [name]), name);
         }
         Assert.IsNull(e.Gate("点击", ["trun k"]));
         Answers(false);
         Assert.IsNotNull(e.Gate("点击", ["x run y"]));   // words stay apart
+        e.Rules = [A("""{"what":"空的","names":["\u200b"]}""")];
+        Assert.IsNull(e.Gate("点击", ["保存"]));
         e.Rules = [A("""{"what":"不许加粗","names":["加 粗"]}""")];
         foreach (string name in (string[])["加粗", "加  粗"]) Has("不许加粗", e.Gate("点击", [name])!);
     }

@@ -25,12 +25,15 @@ public class CommandsTest {
     static readonly string[] Outside = [
         @"gc C:\Users\me\a.txt", @"gc ..\..\a.txt", @"gc ~\a.txt", "gc $x", "$env:PATH", "gci env:", @"gci HKCU:\Software", @"$a='D:\work\a'; $a='C:\b'; gc $a",
         "foreach ($p in 'a','b') { gc $p }", "gc list.txt | gi", @"'C:\x' | gi", @"${C:\a.txt}", @"cd C:\; gc a.txt", "cd $x; gc a.txt", @"cd a; cd ..\..\..\b; gc a.txt",
-        "$p='a.txt'; echo b -OutVariable p; gc $p", "[pscustomobject]@{Path='x'} | sls a", "findstr /f:list.txt a", @"cd ..\..; gci", "gc (Join-Path $a b)", @"git diff --no-index C:\a C:\b",
+        "$p='a.txt'; echo b -OutVariable p; gc $p", "[pscustomobject]@{Path='x'} | sls a", "findstr /f:list.txt a", @"cd ..\..; gci", "gc (Join-Path $a b)", @"git diff a.txt \Users\me\a.txt",
+        "git diff a.txt /Users/me/a.txt", @"git diff -- '\\srv\x' b",
     ];
     // Neither free nor of a dangerous kind.
     static readonly string[] Review = [
         "python hello.py", @".\main.exe", "npm test", "gc x > y", "gc x | Out-File y", "gci | select @{n='a';e={Set-Content x y}}", @"${C:\a.txt} = 'x'", "$env:PATH = 'x'",
-        "function gc { sc x y }; gc y", "(gi x).Attributes = 'Hidden'", "Get-Service a -ComputerName evil", "gps -comp evil", "git -c core.pager=x log", "git log --output=x", "git diff --ext",
+        "function gc { sc x y }; gc y", "(gi x).Attributes = 'Hidden'", "Get-Service a -ComputerName evil", "gps -comp evil", "git -c core.pager=x log", "git log --output=x", "git diff --ext", @"git diff --no-index C:\a C:\b",
+        "git diff --no-ind a b", @"$PSDefaultParameterValues=@{'Get-Content:Path'='\Users\me\a.txt'}; Get-Content", "$global:psdefaultparametervalues=@{}; gc a.txt",
+        "foreach ($PSDefaultParameterValues in 1) { gc a.txt }",
         "git branch new", "[IO.File]::ReadAllText('a')", "[IO.StreamWriter]'a'", "& git status", @"C:\x\git.exe status", "New-Item a.txt", "Copy-Item a b", "git add -A; git commit -m x", "git pull --ff-only",
         "git config --global user.name", "gh pr view 12", "Invoke-WebRequest http://localhost:3000 -UseBasicParsing", "curl.exe -s -f https://example.com", "npx prettier --write src",
         "Get-CimInstance Win32_Product", "$a = @{Path='x'}; gc @a", "robocopy a b /E", "npm config list", "Expand-Archive a.zip", "gci | % Name", @"powershell -Command ""python a.py""", "(gi a).Refresh()",
