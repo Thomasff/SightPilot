@@ -65,6 +65,16 @@ public class RunsTest {
         }
     }
 
+    /// <summary>Its process may be there already though Start() has not returned.</summary>
+    [TestMethod] public void OneThatWasJustStartingIsEndedToo() => Go(async b => {
+        var start = b.Runs.Start("Start-Sleep 30", null, true, "a");
+        await b.Runs.Close();
+        var run = await start;
+        Assert.AreEqual("exit", run.EndedBy);
+        Assert.IsFalse(Alive(run.Pid));
+        await Assert.ThrowsExceptionAsync<ToolError>(() => b.Runs.Start("1", null, true, "a"));
+    });
+
     static Task Ended(Run r, double s = 10) => r.Over.WaitAsync(TimeSpan.FromSeconds(s));
 
     static async Task Ready(Run r) {

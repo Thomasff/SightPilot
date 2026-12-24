@@ -178,6 +178,8 @@ public sealed partial class Runs {
     readonly Action changed;
     readonly Action<Run> ended;
     int last;
+    readonly HashSet<Task> starting = [];
+    bool closed;
 
     public Runs(Action? changed = null, Action<Run>? ended = null) {
         (this.changed, this.ended) = (changed ?? (() => { }), ended ?? (_ => { }));
@@ -192,8 +194,19 @@ public sealed partial class Runs {
     public Run? Get(string id) => All.Find(r => r.Id == id);
     public Run? Get(string id, string? owner) => All.Find(r => r.Id == id && r.Owner == owner);
 
-    /// <summary>An IOException if it cannot be started. folder: for output that is long.</summary>
+    /// <summary>An IOException if it cannot be started, a ToolError once closed. folder: for output that is long.</summary>
     public async Task<Run> Start(string command, string? cwd, bool reads, string? owner, string? folder = null, int fullMost = FullMost) {
+        if (closed) throw new ToolError("软件正在退出");
+        var start = Begin(command, cwd, reads, owner, folder, fullMost);
+        starting.Add(start);
+        try {
+            return await start;
+        } finally {
+            starting.Remove(start);
+        }
+    }
+
+    async Task<Run> Begin(string command, string? cwd, bool reads, string? owner, string? folder, int fullMost) {
         var loop = SynchronizationContext.Current ?? throw new InvalidOperationException("not on the loop");
         string id = $"r{++last}";
         var run = await Task.Run(() => {   // takes some 0.3 s
@@ -256,7 +269,11 @@ public sealed partial class Runs {
         return Task.WhenAll(Live(owner).Where(r => r.Reads).Select(r => End(r, "stop")));
     }
 
-    public Task Close() => Task.WhenAll(Live().Select(r => End(r, "exit")));
+    public async Task Close() {
+        closed = true;
+        await Task.WhenAll(starting).ContinueWith(_ => { }, TaskScheduler.Default);   // whoever started it is told if it failed
+        await Task.WhenAll(Live().Select(r => End(r, "exit")));
+    }
 
     /// <summary>Ctrl+C reaches every program on one console, so a process of its own goes there to press it (Program.cs).</summary>
     static void Press(int pid) => Child.Run([Path.Combine(AppContext.BaseDirectory, "SightPilot.Agent.exe"), "--press", $"{pid}"]);
