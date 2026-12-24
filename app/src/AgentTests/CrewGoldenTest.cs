@@ -190,11 +190,6 @@ public class CrewGoldenTest {
         temp.Put("p.png", Png);
         JsonNode? answer = null;
         Loop.Run(async () => answer = await new Play(q!.AsObject(), temp.Path).Run());
-        if (Environment.GetEnvironmentVariable("DUMPK") is { } dk) foreach (string f in Directory.GetFiles(temp.At("k"), "*.*", SearchOption.AllDirectories)) {
-            string to = Path.Combine(dk, Hash(Encoding.UTF8.GetBytes(PyJson.Write(q, ascii: true))), Path.GetRelativePath(temp.Path, f));
-            Directory.CreateDirectory(Path.GetDirectoryName(to)!);
-            File.Copy(f, to, true);
-        }
         return answer;
     }, 4);
 
