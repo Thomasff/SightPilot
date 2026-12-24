@@ -3,7 +3,10 @@ Run: .lab/env/office/Scripts/python.exe -m unittest experiments/tools/test_comma
 import ntpath
 from pathlib import Path
 import sys
+import threading
+import time
 import unittest
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import commands as C  # noqa: E402
@@ -56,6 +59,23 @@ DANGER = dict(
     own=[r"Set-Content C:\Users\me\.SightPilot\settings.json x", r"Copy-Item a D:\home\memory\rules\rules.json"],
 )
 BROKEN = ["gc a |", "a && b", "foo(", "'abc"]
+
+
+class CloseTest(unittest.TestCase):
+    def test_while_it_starts(self):
+        """As when the program ends right after it began."""
+        failed = []
+        with mock.patch.object(threading, "excepthook", failed.append):
+            for i in range(16):
+                p = C.Parser()
+                p.warm()
+                time.sleep(0.04*i)
+                p.close()
+                self.assertIsNone(p.proc)
+                with self.assertRaises(OSError):
+                    p("1")
+            time.sleep(0.5)
+        self.assertEqual(failed, [])
 
 
 class CommandsTest(unittest.TestCase):

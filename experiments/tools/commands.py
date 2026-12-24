@@ -25,7 +25,7 @@ class Parser:
     """parse.ps1, kept running. Called on worker threads."""
 
     def __init__(self):
-        self.proc, self.lock = None, threading.Lock()
+        self.proc, self.lock, self.closed = None, threading.Lock(), False
 
     def warm(self):
         """Start it before it is needed."""
@@ -40,6 +40,8 @@ class Parser:
         """The parts of a command, see parse.ps1. OSError if they cannot be had."""
         with self.lock:
             for _ in range(2):   # it may have died since
+                if self.closed:
+                    break
                 if self.proc is None:
                     self.proc = subprocess.Popen(
                         ["powershell.exe", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", str(Path(__file__).with_name("parse.ps1"))],
@@ -56,10 +58,18 @@ class Parser:
                     pass
                 finally:
                     timer.cancel()
-                self.close()
+                self._end()
         raise OSError("the command parser gave no answer")
 
     def close(self):
+        """For good. A call under way fails at once, and lets go of the process itself."""
+        self.closed = True
+        if proc := self.proc:
+            proc.kill()
+        with self.lock:
+            self._end()
+
+    def _end(self):
         if self.proc:
             self.proc.kill()
             self.proc.stdin.close()

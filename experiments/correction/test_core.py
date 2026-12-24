@@ -225,6 +225,23 @@ class CoreTest(unittest.TestCase):
             core.MAX_ACTIONS = saved
         self.assertEqual(ex.done, ["A", "B", "C", "D"])
 
+    def test_words_in_the_moment_the_wait_runs_out_are_answered(self):
+        import core
+        m = Model((slow(click("A")), 0), ('{"do":"done"}', 0), (slow(click("B")), 0), ('{"do":"done"}', 0))
+        ex, wait, said = FakeEx(), asyncio.wait_for, []
+        s = Session("做事", ex, m, idle_s=0.05)
+
+        async def late(what, timeout):
+            try:
+                return await wait(what, timeout)
+            except asyncio.TimeoutError:
+                if timeout == 0.05 and not said:
+                    said.append(s.say("再点 B"))   # the wait is over, the task does not know yet
+                raise
+        with mock.patch.object(core.asyncio, "wait_for", late):
+            self.assertEqual(run(s), "done")
+        self.assertEqual(ex.done, ["A", "B"])
+
     def test_blocked_action_stops_until_the_user_answers(self):
         m = Model((slow(click("T")), 0), (slow(click("R"), mark={"target": "T", "text": "要用终端吗？"}), 0),
                   (slow(click("T")), 0), ('{"do":"done"}', 0))

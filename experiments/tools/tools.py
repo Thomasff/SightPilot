@@ -390,12 +390,13 @@ class Tools:
             try:
                 with self._alone():
                     text, enc, ends, upto = make(p)
-                    self._keep(p, self.turn)
+                    turn = self.turn   # another one begins when the user speaks meanwhile
+                    self._keep(p, turn)
                     try:
                         os.makedirs(os.path.dirname(p), exist_ok=True)   # p is checked, so its parents are allowed too
                         _save(p, _join(text, ends), enc)
                     finally:
-                        self._done(p, self.turn)
+                        self._done(p, turn)
                     st = os.stat(p)
                     self.seen[os.path.normcase(p)] = (st.st_mtime_ns, st.st_size, upto)
                 return

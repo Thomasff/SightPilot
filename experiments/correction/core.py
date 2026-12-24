@@ -1343,7 +1343,7 @@ class Session:
                 await asyncio.wait_for(self.stirred(status != "error"), None if self.patient and status in ("waiting", "error") else self.idle_s)
                 self.asked = status == "waiting" and not self.wake.is_set()
             except asyncio.TimeoutError:
-                if not self.speaking and self.status is None:   # someone mid-sentence is not a quiet user
+                if not self.speaking and not self.inbox and self.status is None:   # someone mid-sentence is not a quiet user
                     self.status = status
             finally:
                 self.resting = False

@@ -96,6 +96,20 @@ class BackupTest(unittest.TestCase):
         self.b.redo(self.last())
         self.assertEqual(Path(p).read_bytes(), b"x")
 
+    def test_the_user_speaks_during_a_write(self):
+        import tools as T
+        p, save = str(self.root/"a.txt"), T._save
+
+        def late(*a):
+            save(*a)
+            self.t.turn = "t2"   # the words begin another turn
+        with mock.patch.object(T, "_save", late):
+            self.t.write(p, "1")
+            self.assertEqual(self.said(turn="t1"), [("a.txt", "new", "changed")])
+            self.t.turn = "t3"
+            self.t.edit(p, "1", "2")
+        self.assertEqual(self.said(turn="t3"), [("a.txt", "changed", "changed")])
+
     def test_what_the_user_changed_since_is_asked_about(self):
         p = self.f("a.txt", b"one\ntwo\n")
         self.t.read(p)
