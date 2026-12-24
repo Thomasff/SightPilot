@@ -87,6 +87,8 @@ namespace SightPilot.AgentTests;
         Assert.IsTrue(took < 5, $"{took} s");
     }
 
+    [TestMethod] public void AWindowThatIsGoneDoesNotHang() => Assert.IsTrue(new WindowReader(null, 0x7ffffff0, "").Answers(0x7ffffff0));
+
     /// <summary>The desktop thread waits for what is read under a click.</summary>
     [TestMethod] public void TextRecognitionThatHangsIsGivenUp() {
         using var dir = new TempFolder();
@@ -98,6 +100,17 @@ namespace SightPilot.AgentTests;
             """));
         r.Read(null);
         r.AnswerMs = 300;
+        double start = Clock.Now;
+        Assert.AreEqual(0, r.Read([1]).Count);
+        Assert.AreEqual(0, r.Read([1]).Count);
+        Assert.IsNotNull(r.Broken);
+        r.Close();
+        Assert.IsTrue(Clock.Now - start < 5, $"{Clock.Now - start} s");
+    }
+
+    [TestMethod] public void TextRecognitionThatIsNeverReadyIsGivenUp() {
+        using var dir = new TempFolder();
+        var r = new Reader(TestEnv.Python, dir.Put("hang.py", "import time\ntime.sleep(20)\n")) { AnswerMs = 300 };
         double start = Clock.Now;
         Assert.AreEqual(0, r.Read([1]).Count);
         Assert.AreEqual(0, r.Read([1]).Count);
