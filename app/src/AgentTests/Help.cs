@@ -58,7 +58,11 @@ public static class Golden {
         foreach (var (asked, wanted, got) in threads == 1 ? lines.Select(Answer) : lines.AsParallel().AsOrdered().WithDegreeOfParallelism(threads).Select(Answer)) {
             all++;
             if (got == wanted || off++ >= 5) continue;
-            shown.Add($"asked  {PyJson.Write(asked, ascii: true)}\nwanted {wanted}\ngot    {got}");
+            // Long ones: only what is around the first difference.
+            int at = wanted.Zip(got).TakeWhile(x => x.First == x.Second).Count(), from = Math.Max(0, at - 200);
+            string Near(string s) => s.Length <= 2000 ? s : "... " + s[Math.Min(from, s.Length)..Math.Min(from + 600, s.Length)];
+            string question = PyJson.Write(asked, ascii: true);
+            shown.Add($"line {all}, differs from {at} on\nasked  {question[..Math.Min(2000, question.Length)]}\nwanted {Near(wanted)}\ngot    {(at == 0 ? got : Near(got))}");
         }
         Assert.IsTrue(all > 0, "nothing recorded");
         Assert.IsTrue(off == 0, $"{off} of {all} differ\n{string.Join("\n\n", shown)}");
