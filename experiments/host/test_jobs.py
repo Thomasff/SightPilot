@@ -6,7 +6,10 @@ import json
 import os
 from pathlib import Path
 import re
+import subprocess
+import sys
 import tempfile
+import threading
 import time
 import unittest
 from unittest import mock
@@ -411,6 +414,62 @@ class JobTest(T.HostTest):
             self.host.stop()
             await self.host.jobs.close()
         self.host.later(out())
+
+
+class ShellGoneTest(unittest.TestCase):
+    maxDiff = None
+    """The core as a process of its own, whose shell crashes: both pipes break at once."""
+    CORE = """import asyncio, sys
+import test_jobs as T
+async def opened(desk, ui, target, s, model):
+    return T.JobEx(ui)
+script = T.Both(T.slow(dict(do="run", command=sys.argv[1], cwd=sys.argv[2], changes=[], bg=True)), *[(T.DONE, 30)]*9)
+def connect(s, note):
+    script.note = note
+    return script
+T.Desk.open, T.H.Desktop, T.H.connector = opened, T.Desk, lambda: connect
+T.H.Mic.serve = lambda mic: setattr(mic, "serving", asyncio.Future())
+asyncio.run(T.H.main())
+T.os._exit(0)"""
+
+    def test_a_command_is_ended(self):
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
+            home = Path(tmp).resolve()
+            work, began, over = home/"work", home/"work/began", home/"work/over"
+            for d in (home/".SightPilot/memory", home/".SightPilot/history", work):
+                d.mkdir(parents=True)
+            command = f"Set-Content '{began}' 1; Start-Sleep 5; Set-Content '{over}' 1"
+            p = subprocess.Popen([sys.executable, "-c", self.CORE, command, str(work)], cwd=Path(__file__).parent,
+                                 stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+            self.addCleanup(p.stderr.close)
+            self.addCleanup(p.kill)
+
+            def send(**m):
+                p.stdin.write((json.dumps(m)+"\n").encode("utf8"))
+                p.stdin.flush()
+            send(type="setup", home=str(home/".SightPilot/memory"), trustedDirs=[str(work)])
+            send(type="conversation", id="k1", items=[])
+            send(type="say", text="x")
+
+            timer = threading.Timer(20, p.kill)
+            timer.start()
+            for line in p.stdout:
+                m = json.loads(line)
+                for c in m["confirms"] if m["type"] == "confirms" else []:
+                    send(type="confirm", id=c["id"], yes=True)
+                if m["type"] == "runs" and m["runs"]:
+                    break
+            timer.cancel()
+            end = time.monotonic()+20
+            while not began.exists() and time.monotonic() < end:
+                time.sleep(0.05)
+            self.assertTrue(began.exists())
+            p.stdout.close()
+            p.stdin.close()
+            code = p.wait(20)
+            self.assertEqual((p.stderr.read().decode("utf8", "replace"), code), ("", 0))
+            time.sleep(6)
+            self.assertFalse(over.exists())
 
 
 if __name__ == "__main__":

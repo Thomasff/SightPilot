@@ -120,7 +120,7 @@ class HostTest(unittest.TestCase):
         """Run a host with user messages at their times until all is quiet; returns it. A time may also be a phase:
         shortly after it is first shown."""
         async def main():
-            self.sent, self.desk, self.model = [], Desk(), script
+            self.sent, self.desk, self.model, self.early = [], Desk(), script, False
             waiting = {at: m for at, m in timed if isinstance(at, str)}
 
             def do(m):
@@ -143,7 +143,7 @@ class HostTest(unittest.TestCase):
                     start = max(start, at)
             await asyncio.sleep(start+0.1)
             for _ in range(200):
-                if not h.busy() and not h.runs and not waiting:
+                if not h.busy() and not h.runs and not waiting and not self.early:
                     break
                 await asyncio.sleep(0.05)
             else:
@@ -163,8 +163,11 @@ class HostTest(unittest.TestCase):
 
     def yes(self, yes=True):
         def answer():
-            c = [m for m in self.sent if m["type"] == "confirms"][-1]["confirms"][0]
-            self.host.handle(dict(type="confirm", id=c["id"], yes=yes))
+            asked = [m["confirms"] for m in self.sent if m["type"] == "confirms"][-1:]
+            self.early = not (asked and asked[0])   # on a busy computer; unanswered it would hold the end of the test for good
+            if self.early:
+                return self.host.loop.call_later(0.05, answer)
+            self.host.handle(dict(type="confirm", id=asked[0][0]["id"], yes=yes))
         return answer
 
     SAY = dict(type="say", text="做事")

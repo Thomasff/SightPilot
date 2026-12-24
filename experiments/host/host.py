@@ -1194,17 +1194,22 @@ def connector():
 
 async def main():
     out, sys.stdout = sys.stdout.buffer, sys.stderr   # nothing else may write between the messages
-    lock = threading.Lock()
+    lock, gone = threading.Lock(), threading.Event()
 
     def send(m):
         with lock:
-            out.write((json.dumps(m, ensure_ascii=False)+"\n").encode("utf8", "replace"))
-            out.flush()
+            try:
+                out.write((json.dumps(m, ensure_ascii=False)+"\n").encode("utf8", "replace"))
+                out.flush()
+            except OSError:
+                if not gone.is_set():
+                    raise   # else the shell crashed: nobody reads, but commands still have to be ended
     loop, lines = asyncio.get_running_loop(), asyncio.Queue()
 
     def read():
         for line in sys.stdin.buffer:
             loop.call_soon_threadsafe(lines.put_nowait, line)
+        gone.set()
         loop.call_soon_threadsafe(lines.put_nowait, None)
     threading.Thread(target=read, daemon=True).start()
     host = Host(send, Desktop(), connector())
