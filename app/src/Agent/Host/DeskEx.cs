@@ -216,7 +216,7 @@ public partial class DeskEx : TaskExecutor {
     protected internal List<string> Images { get; set; } = [];
     /// <summary>"low", "mid" or "high" of the picture to take once the screen settles.</summary>
     protected internal string? WantShot { get; set; }
-    /// <summary>Everything sent, for the record.</summary>
+    /// <summary>The latest pictures sent. Only the tests look at them, and each takes some megabytes.</summary>
     protected internal List<(Rect At, Picture Image)> Shots { get; } = [];
     /// <summary>Actions done so far, other than switching and looking.</summary>
     protected internal int Worked { get; set; }

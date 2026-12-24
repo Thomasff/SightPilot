@@ -196,7 +196,13 @@ public sealed class Reader(params string[] command) : ITextReader {
     volatile string? broken;
     bool warming;
 
+    /// <summary>For one answer. The desktop thread may be waiting for it, and with it every task from then on.</summary>
+    internal int AnswerMs = 60000;
+
     public string? Broken => broken;
+
+    /// <summary>Ends the process unless disposed of in time. Its output ends with it, and so does the wait.</summary>
+    Timer Limit(Server s) => new(_ => Child.Kill(s.Process), null, AnswerMs, Timeout.Infinite);
 
     /// <summary>The one of this project, found from where the program lies: pixels.Reader() without arguments.</summary>
     public static Reader Local() {
@@ -221,6 +227,7 @@ public sealed class Reader(params string[] command) : ITextReader {
                 throw;
             }
         }
+        using var limit = Limit(server);
         if (!Replies.Truthy(PyJson.Parse(server.Output.ReadLine() ?? "{}")!.AsObject()["ready"])) throw new IOException("ocr server did not start");
     }
 
@@ -248,6 +255,7 @@ public sealed class Reader(params string[] command) : ITextReader {
             try {
                 if (server is null) Start();
                 if (png is null) return [];
+                using var limit = Limit(server!);
                 server!.Input.Write(Encoding.ASCII.GetBytes($"{{\"png\": \"{Convert.ToBase64String(png)}\"}}\n"));
                 reply = PyJson.Parse(server.Output.ReadLine() ?? """{"error": "ocr server ended"}""");
             } catch (Exception e) when (FileErrors.Any(e) || e is JsonException or ToolError or DecoderFallbackException or ObjectDisposedException) {

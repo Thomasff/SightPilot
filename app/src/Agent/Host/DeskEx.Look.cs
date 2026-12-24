@@ -14,6 +14,7 @@ public partial class DeskEx {
     public const int SparseLines = 15;
     /// <summary>Of the user's clicks, the latest this many are read from the picture.</summary>
     public const int TouchesRead = 8;
+    const int ShotsKept = 3;                      // pictures in Shots
     const int LooksKept = 6;                      // raw frames of the latest looks, to tell when another would show nothing new
     const int AroundX = 120, AroundY = 24;        // half width and height, in screen pixels, of the region read around a click point
     const int Near = 24;                          // a line of text this close beside the point (an icon next to its label) counts as under it
@@ -45,6 +46,7 @@ public partial class DeskEx {
         Pics[n] = new(at, (img.Width, img.Height), D.Hwnd);
         taken[n] = (Worked, D.FrameRect());
         Shots.Add((at, img));
+        if (Shots.Count > ShotsKept) Shots.RemoveAt(0);
         return (n, (img.Width, img.Height));
     }
 

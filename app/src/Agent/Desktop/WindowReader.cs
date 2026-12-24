@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 
 namespace SightPilot.Agent.Desktop;
@@ -108,6 +109,7 @@ public partial class WindowReader(IUIAutomation? uia, nint window, string me, Ha
         && r.Left < r.Right && r.Top < r.Bottom && p.Left <= r.Left && p.Top <= r.Top && r.Right <= p.Right && r.Bottom <= p.Bottom;
 
     void Walk(IUIAutomationElement el, Node? parent, int depth) {
+        RuntimeHelpers.EnsureSufficientExecutionStack();   // RecursionError there; running out ends the program here, and a page may be as deep as it likes
         var rect = el.CachedBoundingRectangle();
         // Office flags the items of an open drop-down list offscreen; trust them inside a focused list.
         if (depth > 0 && el.GetCachedPropertyValue(Offscreen) is true && !Inside(rect, parent)) return;

@@ -21,7 +21,10 @@ public partial class Window(Windows windows, Connection? shared, Halt halt, nint
         if (!windows.Alive(Hwnd)) throw new ToolError("这个窗口已经关了，未执行");
         if (Ahead(Foreground())) return;
         Halt.Check();
-        if (windows.Minimised(Hwnd)) ShowWindow(Hwnd, 9);   // SW_RESTORE
+        if (windows.Minimised(Hwnd)) {
+            if (!Answers(Hwnd)) throw new ToolError("没能把这个窗口切到前面，未执行");
+            ShowWindow(Hwnd, 9);   // SW_RESTORE
+        }
         for (int i = 0; i < 3; i++) {
             Nudge();   // any input of ours lets this process set the foreground
             SetForegroundWindow(Hwnd);

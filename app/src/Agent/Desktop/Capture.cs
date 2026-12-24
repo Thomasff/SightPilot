@@ -119,10 +119,18 @@ public partial class WindowReader {
         return 0;
     }
 
+    /// <summary>How long a program may be busy, a large sheet being worked out for example, before it counts as one that hangs.</summary>
+    internal int AnswerMs = 60000;
+
+    /// <summary>Whether the program of a window still takes messages. To draw or restore one that hangs would hold up the desktop
+    /// thread, and with it every task from then on, until that program is ended.</summary>
+    internal bool Answers(nint h) => SendMessageTimeoutW(h, 0, 0, 0, 0, (uint)AnswerMs, out _) != 0 || Marshal.GetLastPInvokeError() != 1460;   // WM_NULL, ERROR_TIMEOUT
+
     /// <summary>The pixels as they are, password fields and all: only for Capture.</summary>
     internal virtual (Picture Image, Rect At) Shoot(nint h) {
         var all = WindowRect(h);
         int w = all.Right - all.Left, high = all.Bottom - all.Top;
+        if (!Answers(h)) throw new ToolError("截图失败");
         var img = Drawn(w, high, dc => {
             if (!PrintWindow(h, dc, 2)) throw new ToolError("截图失败");   // PW_RENDERFULLCONTENT
         });
@@ -241,6 +249,7 @@ public partial class WindowReader {
     [LibraryImport("user32")] private static partial int GetSystemMetricsForDpi(int index, uint dpi);
     [LibraryImport("user32")] [return: MarshalAs(UnmanagedType.Bool)] private static partial bool ClientToScreen(nint h, ref Point p);
     [LibraryImport("user32")] [return: MarshalAs(UnmanagedType.Bool)] private static partial bool PrintWindow(nint h, nint dc, uint flags);
+    [LibraryImport("user32", SetLastError = true)] private static partial nint SendMessageTimeoutW(nint h, uint message, nint w, nint l, uint how, uint ms, out nint answer);
     [LibraryImport("user32")] internal static partial nint GetDC(nint h);
     [LibraryImport("user32")] internal static partial int ReleaseDC(nint h, nint dc);
     [LibraryImport("user32", StringMarshalling = StringMarshalling.Utf16)] private static partial int DrawTextW(nint dc, string text, int length, ref Rect area, uint format);

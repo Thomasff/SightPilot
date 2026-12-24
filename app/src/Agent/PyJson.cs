@@ -122,6 +122,9 @@ public static class PyJson {
 
     /// <param name="strict">Whether control characters within a string are refused.</param>
     sealed class Reader(string s, bool strict) {
+        const int Deepest = 1000;   // values within values; Python gives up at about 3000, but whatever goes through them here needs more of the stack
+        int nested;
+
         static JsonException Bad(string what, int at) => new($"{what} at {at}");
 
         char At(int i) => i < s.Length ? s[i] : '\0';
@@ -134,14 +137,14 @@ public static class PyJson {
         bool Is(string word, int i) => string.CompareOrdinal(s, i, word, 0, word.Length) == 0;
 
         public JsonNode? Value(int i, out int end) {
-            System.Runtime.CompilerServices.RuntimeHelpers.EnsureSufficientExecutionStack();   // RecursionError there; running out ends the program here
             switch (At(i)) {
                 case '"':
                     return JsonValue.Create(Text(i + 1, out end));
-                case '{':
-                    return Object(i + 1, out end);
-                case '[':
-                    return Array(i + 1, out end);
+                case '{' or '[':
+                    if (++nested > Deepest) throw new InsufficientExecutionStackException();   // RecursionError there; running out ends the program here
+                    JsonNode made = At(i) == '{' ? Object(i + 1, out end) : Array(i + 1, out end);
+                    nested--;
+                    return made;
             }
             foreach (var (word, value) in ((string, object?)[])[("null", null), ("true", true), ("false", false), ("NaN", double.NaN),
                                                                ("Infinity", double.PositiveInfinity), ("-Infinity", double.NegativeInfinity)])
