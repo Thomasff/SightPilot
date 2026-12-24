@@ -132,7 +132,7 @@ public static partial class PyPath {
     }
 
     /// <summary>Whether a reparse point stands for another file (IsReparseTagNameSurrogate).</summary>
-    static bool IsLink(string p) {
+    internal static bool IsLink(string p) {
         nint h = CreateFile(p, 0x80, 0, 0, 3, 0x02200000, 0);   // the reparse point itself
         if (h == -1) return true;
         try {

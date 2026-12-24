@@ -38,7 +38,7 @@ public readonly record struct FileStamp(long Time, long Size);
 /// <param name="own">See Commands.Look.</param>
 /// <param name="asks">The models in the order to try them; a call takes messages and returns the reply's text, or fails.</param>
 public sealed class Reviewer(Func<string, JsonObject> parse, Func<string, bool> trusted, IReadOnlyList<string> roots, IReadOnlyList<string> own,
-                             IReadOnlyList<(string Name, Func<JsonArray, Task<string?>> Ask)> asks) {
+                             IReadOnlyList<(string Name, Func<JsonArray, CancellationToken, Task<string?>> Ask)> asks) {
     const int ScriptChars = 20000;     // of all scripts together; more is for the user to decide
     const int LongPath = 260;          // from here on Windows opens a file only for programs that ask for it as .NET does; Python cannot read it
 
@@ -67,7 +67,15 @@ public sealed class Reviewer(Func<string, JsonObject> parse, Func<string, bool> 
     static readonly Regex OtherJob = PyRegex.Make($@"{WordStart}(?:npm|pnpm|yarn) run ([\w:.-]+)");
     const string WordStart = @"(?<!\w)", WordEnd = @"(?!\w)";   // \b next to a letter
 
+    /// <summary>asks. The host puts others in their place, so that the requests count for its task.</summary>
+    public IReadOnlyList<(string Name, Func<JsonArray, CancellationToken, Task<string?>> Ask)> Asks { get; set; } = asks;
+
     readonly Dictionary<string, Verdict> passed = [];   // what was let through, with the same words of the user
+
+    /// <summary>For models that cannot be called off.</summary>
+    public Reviewer(Func<string, JsonObject> parse, Func<string, bool> trusted, IReadOnlyList<string> roots, IReadOnlyList<string> own,
+                    IReadOnlyList<(string Name, Func<JsonArray, Task<string?>> Ask)> asks)
+        : this(parse, trusted, roots, own, [.. asks.Select(a => (a.Name, (Func<JsonArray, CancellationToken, Task<string?>>)((messages, _) => a.Ask(messages))))]) { }
 
     /// <summary>See Commands.Look. What cannot be taken apart counts as able to change things.</summary>
     public async Task<Look> Look(string command, string cwd) {
@@ -80,14 +88,15 @@ public sealed class Reviewer(Func<string, JsonObject> parse, Func<string, bool> 
 
     /// <param name="words">What the user said in this task, oldest first.</param>
     /// <param name="asking">Called before a model is asked.</param>
-    public async Task<Verdict> Judge(string command, string cwd, IReadOnlyList<string> words, string rules = "", Action? asking = null) {
+    /// <param name="cancel">Cancelled on the loop: no model is asked from then on, and nothing is remembered.</param>
+    public async Task<Verdict> Judge(string command, string cwd, IReadOnlyList<string> words, string rules = "", Action? asking = null, CancellationToken cancel = default) {
         var clock = Stopwatch.StartNew();
-        var v = await Decide(command, cwd, words, rules, asking);
+        var v = await Decide(command, cwd, words, rules, asking, cancel);
         v.Ms = (long)Math.Round(clock.Elapsed.TotalMilliseconds);
         return v;
     }
 
-    async Task<Verdict> Decide(string command, string cwd, IReadOnlyList<string> words, string rules, Action? asking) {
+    async Task<Verdict> Decide(string command, string cwd, IReadOnlyList<string> words, string rules, Action? asking, CancellationToken cancel) {
         var got = await Look(command, cwd);
         if (got.Error != "") return new Verdict { Error = got.Error };
         if (got.Danger is not null) return new Verdict { Why = Commands.Why[got.Danger], Reads = got.Reads };
@@ -102,17 +111,20 @@ public sealed class Reviewer(Func<string, JsonObject> parse, Func<string, bool> 
         string key = PyJson.Write(new JsonArray(command, cwd, rules, new JsonArray([.. words.Select(w => JsonValue.Create(w))]),
             new JsonArray([.. files.Select(f => new JsonArray(f.Key, f.Value?.Time, f.Value?.Size))])));
         if (passed.TryGetValue(key, out var before)) return before;
+        cancel.ThrowIfCancellationRequested();
         asking?.Invoke();
         string said = string.Join('\n', words.Select((w, i) => $"{i + 1}. {w}"));
         string text = $"用户说过的话（按时间）：\n{said}\n\n" + (rules != "" ? $"用户定的规则：\n{rules}\n\n" : "")
             + $"工作目录：{cwd}\n信任目录：{string.Join('、', roots)}\n\n命令：\n{command}" + (shown != "" ? $"\n\n命令会运行的脚本内容：\n{shown}" : "");
-        foreach (var (by, ask) in asks) {
+        foreach (var (by, ask) in Asks) {
             string? raw;
             try {
-                raw = await ask([new JsonObject { ["role"] = "system", ["content"] = Sys }, new JsonObject { ["role"] = "user", ["content"] = text }]);
+                raw = await ask([new JsonObject { ["role"] = "system", ["content"] = Sys }, new JsonObject { ["role"] = "user", ["content"] = text }], cancel);
             } catch (Exception e) when (e is not OperationCanceledException || e.InnerException is TimeoutException) {   // too slow, cut off, refused; but not called off
+                cancel.ThrowIfCancellationRequested();
                 continue;
             }
+            cancel.ThrowIfCancellationRequested();
             if (Answer(raw) is not var (ok, why)) continue;
             var v = new Verdict { Ok = ok ? true : null, Why = why ?? "没有说明原因", By = by, Reads = got.Reads, Files = files };
             if (ok) passed[key] = v;

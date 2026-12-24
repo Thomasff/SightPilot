@@ -11,7 +11,7 @@ namespace SightPilot.Agent.Work;
 /// <summary>One command. Reads: it changes nothing, so it may be ended at any moment. Away: it went on in the background.
 /// Told: the model knows how it ended. Full: the file with all of its output, null as long as that is short.</summary>
 public sealed class Run {
-    static readonly Dictionary<string, string> By = new() {
+    static readonly Dictionary<string, string> Enders = new() {
         ["user"] = "用户结束了它", ["model"] = "你结束了它", ["stop"] = "用户停止任务时结束了它", ["exit"] = "退出软件时结束了它" };
     internal static readonly UTF8Encoding Utf8 = new(false);
     internal static readonly Encoding Whole = Encoding.GetEncoding("utf-8", EncoderFallback.ReplacementFallback, new DecoderReplacementFallback(""));
@@ -46,6 +46,11 @@ public sealed class Run {
     public Task Over => over.Task;
     public string? Full { get; internal set; }
     public int Pid { get; private set; }
+    /// <summary>Who started it: "" for the main agent, else the id of a job. Turn: the instruction its changes are kept under.
+    /// Noted: done once they are, where it said what it changes; that may be after it ended.</summary>
+    public string By { get; internal set; } = "";
+    public string Turn { get; internal set; } = "";
+    public Task? Noted { get; internal set; }
     public uint? Code { get; internal set; }
 
     internal void Launch() {
@@ -149,7 +154,7 @@ public sealed class Run {
     /// <summary>How it stands, for the model.</summary>
     public string Tell(int most = FileText.OutChars) {
         string how = !Over.IsCompleted ? $"还在运行（{Id}，已 {Runs.Span(Seconds())}）"
-            : EndedBy is not null ? $"没跑完，{By[EndedBy]}" + (Reads ? "" : "，可能留下半成品。先检查，再跟用户说明，不要自己清理")
+            : EndedBy is not null ? $"没跑完，{Enders[EndedBy]}" + (Reads ? "" : "，可能留下半成品。先检查，再跟用户说明，不要自己清理")
             : $"退出码 {Code}";
         return PyText.RightStrip($"{how}\n{Output(most)}");
     }

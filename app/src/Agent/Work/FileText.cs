@@ -118,7 +118,7 @@ public static partial class FileText {
     /// <summary>Replaces or creates a file in one step. fill writes what it is to hold.</summary>
     public static void Put(string path, Action<Stream> fill) {
         bool old = PyPath.Exists(path);
-        string tmp = Path.Combine(PyPath.DirName(path), $"~{Guid.NewGuid():n}.tmp");
+        string tmp = Path.Combine(PyPath.DirName(path), $"~{Path.GetRandomFileName()[..8]}.tmp");   // short, as ReplaceFile takes no long paths
         var f = new FileStream(tmp, FileMode.CreateNew, FileAccess.Write);
         try {
             using (f) fill(f);   // what is still in its buffer may not fit on the disk either
