@@ -1,9 +1,10 @@
 import { ArrowUp, ChevronDown, ChevronUp, Layers, Mic as MicIcon, MicOff, Minus, Square, SquarePen, TriangleAlert } from "lucide-preact";
 import { signal } from "@preact/signals";
-import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
+import { useEffect, useLayoutEffect, useRef } from "preact/hooks";
 import { confirms, mic, onEvent, send, settings, status } from "../link";
 import type { Mic, Status } from "../protocol";
 import { Button, Dot, phaseNames } from "../ui";
+import { Flow } from "../ui/Flow";
 import {
   answering, background, beside, box, boxEntered, boxLeft, busiest, clickMic, doing, draft, end, explaining, fold, fresh, gripped, hasDraft, live, ongoing, openBox, opened, over, panelOpen, passing, reach, recognizing,
   near, resume, secondsLeft, setComposing, setDraft, shape, shrink, spoken, submit, talk, talkEnds, talking, typing, unfold,
@@ -251,16 +252,6 @@ function MicButton() {
         onClick={() => talked.current || clickMic()} />
     </span>
   );
-}
-
-/** Colours that come over the microphone while it hears someone, and go again. They are not there otherwise, so nothing turns unseen. */
-function Flow({ on }: { on: boolean }) {
-  const [there, setThere] = useState(false);
-  useLayoutEffect(() => {
-    if (on) setThere(true);
-  }, [on]);
-  if (!on && !there) return null;
-  return <span class={on ? "flow on" : "flow"} onTransitionEnd={() => on || setThere(false)}><i /><i /><i /></span>;
 }
 
 /** Light that spreads from the microphone while the user talks, by how loud it is. */

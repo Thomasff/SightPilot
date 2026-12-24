@@ -465,8 +465,11 @@ class Host:
         s.compose(busy)
         if not s.paused:   # nothing under way to hold
             self.desktop.free()
-        elif not busy and self.status.get("phase") == "paused":
-            self.patch(pause=dict(why="touched"))
+        elif self.status.get("phase") == "paused":
+            if not busy:
+                self.patch(pause=dict(why="touched"))
+            elif (self.status.get("pause") or {}).get("why") == "touched":   # by the very key that opened the box
+                self.patch(pause=dict(why="typing"))
 
     def stop(self):
         self.jobs.stop()
@@ -793,8 +796,9 @@ class Host:
         elif kind == "acted":
             self.step(e["ok"])
         elif kind == "watched":
-            self.patch(waiting=None)
-            self.step(e["end"] in ("met", "already", "moving"))
+            ok = e["end"] in ("met", "already", "moving")
+            self.step(ok)
+            self.patch(waiting=None, action="等到了，在想下一步" if ok else "在想下一步")   # it would look stuck otherwise
         elif kind == "mark":
             self.pending = (e.get("text") or "", len(self.ex.marks))
         elif kind == "grab":

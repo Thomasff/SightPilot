@@ -5,7 +5,7 @@
     display: flex; flex-direction: column; align-items: center; height: 100%; padding: clamp(28px, 13vh, 100px) var(--gap-5) var(--gap-5);
     overflow: hidden auto; background: var(--stage); font-family: var(--font-display); text-align: center;
   }
-  :scope:has(.greeted) { --from: 3.3s; }
+  :scope:has(.greeted) { --from: 1.9s; }
   :scope:has(.key) { --ball: clamp(88px, 20vh, 140px); }
   :scope:has(.many, .ideas) { --ball: 88px; padding-top: clamp(24px, 6vh, 44px); }
   :scope:has(.know) { --ball: 0px; padding-top: clamp(16px, 7vh, 64px); }
@@ -31,10 +31,10 @@
   .ball::before { content: ""; position: absolute; inset: 40% 4% -24%; border-radius: 50%; opacity: 0.75; filter: blur(38px); background: linear-gradient(90deg, var(--orb-green), var(--orb-violet), var(--orb-rose)); }
   .halo { position: absolute; inset: -10%; border-radius: 50%; opacity: 0; filter: blur(26px); background: conic-gradient(var(--orb-green), var(--orb-sky), var(--orb-violet), var(--orb-rose), var(--orb-green)); }
   .orb { position: absolute; inset: 0; border-radius: 50%; overflow: hidden; isolation: isolate; background: var(--orb-green); }
-  .orb i { position: absolute; inset: -20%; border-radius: 50%; animation: spin 16s linear infinite; }
-  .orb i:nth-child(1) { background: conic-gradient(var(--orb-green), var(--orb-sky), var(--orb-violet), var(--orb-rose), var(--orb-deep), var(--orb-green)); filter: blur(14px); }
-  .orb i:nth-child(2) { background: radial-gradient(circle at 72% 34%, var(--orb-violet), transparent 44%); animation-duration: 11s; animation-direction: reverse; }
-  .orb i:nth-child(3) { background: radial-gradient(circle at 30% 72%, var(--orb-rose), transparent 42%); animation-duration: 20s; }
+  .orb > i { position: absolute; inset: -20%; border-radius: 50%; animation: spin 16s linear infinite; }
+  .orb > i:nth-child(1) { background: conic-gradient(var(--orb-green), var(--orb-sky), var(--orb-violet), var(--orb-rose), var(--orb-deep), var(--orb-green)); filter: blur(14px); }
+  .orb > i:nth-child(2) { background: radial-gradient(circle at 72% 34%, var(--orb-violet), transparent 44%); animation-duration: 11s; animation-direction: reverse; }
+  .orb > i:nth-child(3) { background: radial-gradient(circle at 30% 72%, var(--orb-rose), transparent 42%); animation-duration: 20s; }
   /* Only the light answers to a voice; the ball keeps its size. */
   .glow { position: absolute; inset: -26%; border-radius: 50%; opacity: 0; filter: blur(26px); transition: opacity 0.22s ease-out; background: conic-gradient(var(--orb-green), var(--orb-sky), var(--orb-violet), var(--orb-rose), var(--orb-green)); animation: spin 9s linear infinite; }
   .ball.talking .glow { opacity: calc(0.25 + 0.75 * var(--level, 0)); }
@@ -47,7 +47,10 @@
   .ball.mic::before { opacity: 0.28; }
   .ball.on .orb b { background: var(--add-soft); }
   .ball.on::before { opacity: 0.55; }
-  .ball.on:is(.hearing, .talking) .orb b { opacity: 0; transition-duration: 0.6s; }
+  .orb .flow { --under: var(--stage); z-index: auto; }
+  .orb .flow i { filter: blur(12px); }
+  .ball.on .glow { background: conic-gradient(var(--flow-green), var(--flow-sky), var(--flow-violet), var(--flow-sky), var(--flow-green)); }
+  .ball.on:is(.hearing, .talking) .face svg + svg { color: var(--flow-ink); }
   .face { position: absolute; inset: 0; border: 0; border-radius: 50%; background: none; cursor: pointer; animation: show 0.6s ease-out; }
   .face:hover { background: rgb(255 255 255 / 0.1); }
   .face svg { position: absolute; inset: 0; width: 35%; height: 35%; margin: auto; color: var(--danger); transition: opacity 0.5s; }
@@ -63,7 +66,7 @@
   /* ---------- what is said ---------- */
 
   .words, .hello { margin: var(--gap-6) 0 0; padding-top: clamp(0px, 5vh, 40px); }
-  .hello { position: absolute; top: calc(clamp(28px, 13vh, 100px) + var(--ball)); font-size: var(--text-hello); font-weight: 300; line-height: 1.2; animation: hello 3.1s 0.6s ease-in-out both; }
+  .hello { position: absolute; top: calc(clamp(28px, 13vh, 100px) + var(--ball)); font-size: var(--text-hello); font-weight: 300; line-height: 1.2; animation: hello 1.7s 0.3s ease-in-out both; }
   .words > * { animation: rise var(--slow) calc(var(--from) + 0.15s) var(--glide) both; }
   h1 { margin: 0; font-size: var(--text-title); font-weight: 400; line-height: 1.25; animation-delay: var(--from) !important; }
   :is(.many, .know, .ideas) h1 { font-size: var(--text-title-s); text-wrap: balance; }
@@ -97,9 +100,9 @@
 
   /* ---------- the small screen ---------- */
 
-  .know { --t: 7s; }
-  .know.stop { --t: 5.5s; }
-  .know.call { --t: 7.5s; }
+  .words.know { --t: 7s; padding-top: 0; }
+  .words.know.stop { --t: 5.5s; }
+  .words.know.call { --t: 7.5s; }
   .know > .screen {
     position: relative; width: min(440px, 100%, 60vh); aspect-ratio: 16 / 10; margin: 0 auto; border-radius: var(--round-l); overflow: hidden; font: var(--text-xs)/1 var(--font); color: var(--ink);
     background: linear-gradient(130deg, var(--orb-green), var(--orb-sky) 40%, var(--orb-violet) 75%, var(--orb-rose)); box-shadow: 0 0 0 1px var(--line), 0 18px 40px -22px rgb(52 60 100 / 0.5);
@@ -137,11 +140,12 @@
   .call .then { animation: asks var(--t) both; }
 
   .words > .dots { display: flex; justify-content: center; gap: var(--gap-2); margin-top: var(--gap-5); }
-  .dots button { width: 44px; padding: var(--gap-2) 0; border: 0; background: none; cursor: pointer; }
-  .dots i { display: block; height: 4px; border-radius: var(--round-full); background: linear-gradient(var(--accent), var(--accent)) 0 / 0 no-repeat var(--line); }
-  .dots .past i, .dots .now i { background-size: 100%; }
+  .dots button { min-width: 64px; padding: var(--gap-2) 0; border: 0; background: none; color: var(--ink-3); font: var(--text-m)/1.5 var(--font); cursor: pointer; }
+  .dots button:hover, .dots .now { color: var(--ink); }
+  .dots i { display: block; height: 4px; margin-bottom: var(--gap-1); border-radius: var(--round-full); background: linear-gradient(var(--accent), var(--accent)) 0 / 0 no-repeat var(--line); }
+  .dots .now i { background-size: 100%; }
   .dots .now i { animation: fill var(--t) linear; }
-  .words.know > .next { margin-top: var(--gap-2); color: var(--ink-2); }
+  .words.know > .next { margin-top: var(--gap-3); }
 
   .key { width: min(420px, 100%); margin: var(--gap-5) auto 0; }
   .key .field { min-height: 44px; padding: 0 var(--gap-4); border-radius: var(--round-m); font-size: var(--text-l); }

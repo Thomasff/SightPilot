@@ -1,14 +1,15 @@
 import type { ComponentChildren } from "preact";
 import { effect, signal } from "@preact/signals";
-import { useEffect } from "preact/hooks";
+import { useEffect, useState } from "preact/hooks";
 import { send, settings, status } from "../link";
 import { changed, EXAMPLE, go, LESSON, since, sooner, tour } from "../tour";
 import { Button } from "../ui";
 import { keyText } from "../ui/keys";
-import { Know, THINGS } from "./Know";
+import { Know } from "./Know";
 import { Keys, Skip } from "./parts";
 
 const LEARNT_MS = 3500;
+const TOUCHED_MS = 700;   // the first press of the hotkey is a touch too
 
 /** How far they are. It stays when the user skips the rest, who may go on with it.
  *  before: the task there was as they asked to be taught; know: which of the things to know is told. */
@@ -34,7 +35,7 @@ export function Do() {
   if (at === "start") return <Start />;
   return (
     <>
-      {at === "know" ? <Know at={know} onGo={(n) => to(n < THINGS ? { know: n } : { at: "start" })} />
+      {at === "know" ? <Know at={know} onGo={(know) => to({ know })} onDone={() => to({ at: "start" })} />
         : taught && outcome === "ok" ? <Told key="learnt" lit h="就是这样" sub="想学别的软件，也可以这么说。" />
         : before ? <Told key="lesson" h="点我圈出来的地方" sub="你点了，我就圈下一处，不用告诉我。" />
         : over ? <Offer onLesson={() => (to({ before: { startedAt } }), send({ type: "say", text: LESSON }))} onNext={() => to({ at: "know" })} />
@@ -44,7 +45,7 @@ export function Do() {
   );
 }
 
-function Told(p: { h: string; sub: ComponentChildren; lit?: boolean }) {
+function Told(p: { h: ComponentChildren; sub: ComponentChildren; lit?: boolean }) {
   return (
     <div class={`words ${p.lit ? "called" : ""}`}>
       <h1>{p.h}</h1>
@@ -56,12 +57,22 @@ function Told(p: { h: string; sub: ComponentChildren; lit?: boolean }) {
 function Going() {
   const { phase, pause, task } = status.value;
   const { mic, hotkey } = settings.value!;
+  const touched = phase === "paused" && (pause?.why ?? "touched") === "touched";
+  const [rested, setRested] = useState(false);
+  useEffect(() => {
+    if (!touched) return;
+    const timer = setTimeout(() => setRested(true), TOUCHED_MS);
+    return () => (clearTimeout(timer), setRested(false));
+  }, [touched]);
+  const number = sooner(5);   // it goes on while the user reads this
   if (phase === "asking" || phase === "error") return <Told key="asks" h="我在等你" sub="看一下状态条。" />;
-  if (phase === "paused" && pause?.why === "typing") return <Told key="typing" lit h="我停下来等你了" sub="写好按回车，我接着做。" />;
-  if (phase === "paused" && (pause?.why ?? "touched") === "touched") return <Told key="touched" lit h="你一动，我就停手" sub="你停一会儿，我自己接着做。" />;
+  if (phase === "paused" && pause?.why === "typing") {
+    const ready = !mic.enabled && !changed.value && sooner(2);   // as suggest() in bar/state.ts
+    return <Told key="typing" lit h={<>按 <kbd>回车</kbd> 发出</>} sub={ready ? `我停下来等你了。“加到 ${ready} 就行”已经填好，也可以改成别的。` : "我停下来等你了。写下要改的，发出后我就按新的做。"} />;
+  }
+  if (touched && rested) return <Told key="touched" lit h="你一动，我就停手" sub="你停一会儿，我自己接着做。" />;
   if (changed.value) return <Told key="changed" lit h="听到了，按新的做" sub="不用从头说，也不用等我做完。" />;
   if (since.value.length === 0) return <Told key="begins" h="我开始做了" sub={task === EXAMPLE ? "先打开计算器。" : "你在旁边看着就行。"} />;
-  const number = sooner(5);   // it goes on while the user reads this
   return (
     <Told key="goes" h="不用等我做完" sub={mic.enabled ? `想改就直接说${number ? `“加到 ${number} 就行”` : "出来"}。`
       : <>{hotkey.kind === "double" ? "双击" : "按"} <Keys text={keyText(hotkey)} />，改个主意试试。</>} />

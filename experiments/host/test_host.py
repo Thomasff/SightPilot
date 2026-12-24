@@ -479,6 +479,23 @@ class HostTest(unittest.TestCase):
         self.assertEqual(self.desk.ex[0].clicks, ["A"])
         self.assertEqual(self.phases(), ["working", "paused", "working", "done"])
 
+    def test_the_key_that_opens_the_box_is_no_takeover(self):
+        self.play(Script((slow(click("A")), 0.6), slow(click("B")), DONE), (0, self.SAY), (0.1, lambda: self.desk.session.grab(None)),
+                  (0.2, dict(type="input", focused=True, text=False)), (0.4, dict(type="say", text="改成 B")))
+        paused = [m["status"]["pause"]["why"] for m in self.sent if m["type"] == "status" and m["status"].get("pause")]
+        self.assertEqual(list(dict.fromkeys(paused)), ["touched", "typing"])
+
+    def test_a_wait_that_is_over_is_not_shown_on(self):
+        for end, text in (("met", "等到了，在想下一步"), ("timeout", "在想下一步")):
+            async def wait_until(ex, a, stopped):
+                return end == "met", "说明", end
+            with mock.patch.object(Ex, "wait_until", wait_until, create=True):
+                self.play(Script(slow(dict(do="wait", until="change")), (slow(click("A")), 0.2), DONE), (0, self.SAY))
+            actions = [m["status"].get("action") for m in self.sent if m["type"] == "status"]
+            wait = next(a for a in actions if a and a.endswith("画面变化"))
+            self.assertEqual(list(dict.fromkeys(actions[actions.index(wait):]))[:3], [wait, text, "点击“A”"])
+            self.assertIn(("step", wait), self.items())
+
     def test_takeover_with_changes_waits_for_resume(self):
         def touch():
             self.desk.ex[0].extra = "用户改了"
