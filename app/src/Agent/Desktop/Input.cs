@@ -98,8 +98,8 @@ public static partial class Input {
         return (all[..vks.Length], all[vks.Length..]);
     }
 
-    /// <summary>The key that writes this character, as far as the keyboard has one.</summary>
-    internal static int KeyFor(string character) => VkKeyScanW((ushort)PyText.Chars(character)[0]) & 0xff;
+    /// <summary>The key that writes this character; null if this keyboard has none.</summary>
+    internal static int? KeyFor(char c) => VkKeyScanW(c) is var at and not -1 ? at & 0xff : null;
 
     /// <summary>desktop_rect(): all screens together.</summary>
     internal static Rect Screens() {

@@ -125,8 +125,8 @@ class ListedDesk(Halt halt, Connection? shared = null) : Desk(shared, halt, 1) {
         var f = new Focus { On = Field(false, "用户名") };
         void Refused(string combo, string why) => StringAssert.Contains(Assert.ThrowsException<ToolError>(() => f.D.Keys(combo)).Message, why);
         foreach (string combo in (string[])["a+enter", "enter+enter", "a+b", "ctrl+a+b"]) Refused(combo, "一次只能按一个键");
-        foreach (string combo in (string[])["\r", "ctrl+\n", "\t", "\x1b", "\x85"]) Refused(combo, "不认识的按键");
-        Assert.AreEqual((0, 5), (f.D.Sent.Count, f.D.Log.Count));   // two keys are refused before the window comes to the front
+        foreach (string combo in (string[])["\r", "ctrl+\n", "\t", "\x1b", "\x85", "\U0001000d", "ctrl+\U0001006d", "alt+\U00010009", "你"]) Refused(combo, "不认识的按键");
+        Assert.AreEqual((0, 9), (f.D.Sent.Count, f.D.Log.Count));   // two keys are refused before the window comes to the front
         foreach (string combo in (string[])["alt", "ctrl+shift+end", "ctrl+-", "?"]) f.D.Keys(combo);
         Assert.AreEqual(4, f.D.Sent.Count);
     }

@@ -327,7 +327,7 @@ public partial class Desk(Connection? shared, Halt halt, nint hwnd) : WindowRead
         Front();
         string key = parts[^1];
         if ((PyText.Len(key) == 1 || Input.Types.Contains(key)) && parts[..^1] is [] or ["shift"] && InPassword() is true) throw new ToolError(PasswordRefused);
-        int[] vks = [.. parts.Select(part => Input.Vk.TryGetValue(part, out int vk) ? vk : PyText.Len(part) == 1 && !Input.Control(part[0]) ? Input.KeyFor(part) : throw new ToolError($"不认识的按键：{part}"))];
+        int[] vks = [.. parts.Select(part => Input.Vk.TryGetValue(part, out int vk) ? vk : part.Length == 1 && !Input.Control(part[0]) && Input.KeyFor(part[0]) is { } own ? own : throw new ToolError($"不认识的按键：{part}"))];
         halt.Check();
         Send(Input.Keys(vks));
     }

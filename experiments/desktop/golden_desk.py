@@ -16,7 +16,7 @@ import hands  # noqa: E402
 import windows  # noqa: E402
 
 R = random.Random()
-KEYS = [*desk.VK, *desk.ALIASES, "a", "z", "7", "windows", "Ctrl", "SHIFT", "Alt", "Enter", "nokey", "", "f13", "=", "-", "`", " ", "\r", "\n", "\x1b", "\x85", "\xa0", "?"]
+KEYS = [*desk.VK, *desk.ALIASES, "a", "z", "7", "windows", "Ctrl", "SHIFT", "Alt", "Enter", "nokey", "", "f13", "=", "-", "`", " ", "\r", "\n", "\x1b", "\x85", "\xa0", "?", "你", "\U0001000d", "\U0001006d", "\ud83d"]
 SCREENS = [(0, 0, 1920, 1080), (-1920, 0, 1920, 1080), (-2560, -300, 3840, 2160), (0, 0, 2880, 1800)]
 NAMES = ["QQ", "QQ音乐", "QQ 音乐", "微信", "微信开发者工具", "Google Chrome", "Microsoft Edge", "PowerPoint", "Excel", "Visual Studio Code", "文件资源管理器",
          "记事本", "计算器", "画图", "卸载 QQ", "ÉCLAIR", "Paint 3D", "a²", "Foo_Bar", "Foo Bar", "bar", "😀 表情", "C++ 工具", "(x86) x", "İstanbul", "命令提示符", ""]

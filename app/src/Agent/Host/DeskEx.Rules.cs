@@ -24,13 +24,13 @@ public partial class DeskEx {
 
     static readonly Regex Invisible = new("[\u00ad\u034f\u115f\u1160\u180b-\u180e\u200b-\u200f\u202a-\u202e\u2060-\u2064\u2066-\u2069\u3164\ufe00-\ufe0f\ufeff\uffa0]");
     static readonly Regex Blank = PyRegex.Make(@"[\s⏎]+");
-    static readonly Regex Amid = new("(?<=[\u3400-\u9fff]) (?=[\u3400-\u9fff])");   // a space between two Chinese characters
+    static readonly Regex Amid = new("(?<=[\u3400-\u9fff])(?<![\u3400-\u9fff]{2}) (?=[\u3400-\u9fff](?![\u3400-\u9fff]))");   // a space between two Chinese characters that stand alone
 
     /// <summary>A name as the rules compare it: some pages put a space into a button of two characters, "删 除", or invisible ones.</summary>
     static string Plain(string name) => Amid.Replace(Blank.Replace(Invisible.Replace(name, ""), " "), "");
 
     /// <summary>One kind of line end, since any of them is typed as Enter.</summary>
-    static string Ends(string text) => text.Replace("\r\n", "\n").Replace('\r', '\n');
+    static string Ends(string text) => text.Replace("\r\n", "\n").Replace('\r', '\n').Replace('\v', '\n');   // Office has \v for a line break
 
     // Actions that cannot be undone or reach past the window ask the user first, whatever the task said: a user names a
     // goal, not its steps, so the words of the task neither allow nor forbid a step. The user can switch each off by its id

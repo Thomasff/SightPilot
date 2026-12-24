@@ -337,8 +337,8 @@ public abstract class VisionBase {
         Assert.AreEqual((6, 0), (e.Asks.Count, e.Desk.Typed.Count));
         e.Desk.Path = ["编辑器"];
         Assert.IsTrue(Act("""{"do":"key","keys":"ctrl+m"}""").Ok);
-        Assert.IsTrue(Act("""{"do":"type","text":"a\r\nb\rc\t"}""").Ok);
-        Same(["ctrl+m", "a\nb\nc\t"], e.Desk.Typed);
+        Assert.IsTrue(Act("""{"do":"type","text":"a\r\nb\rc\u000bd\t"}""").Ok);
+        Same(["ctrl+m", "a\nb\nc\nd\t"], e.Desk.Typed);
         Run(() => e.Act(A("""{"do":"type","text":"a\r\nb"}"""), []));
         Assert.AreEqual("a\nb", e.Typed);
         foreach (string c in (string[])["0003", "0008", "001b", "007f", "0085"])
@@ -348,12 +348,19 @@ public abstract class VisionBase {
         Has("用户定了规则", Act("""{"do":"key","keys":"ctrl+j"}""").Note);
     }
 
+    [TestMethod] public void APictureFileTooLargeToOpenEndsNothing() {
+        using var folder = new TempFolder();
+        string file = Path.Join(folder.Path, "a.png");
+        File.WriteAllBytes(file, Convert.FromBase64String("iVBORw0KGgoAAAANSUhEUgAATiAAAE4gAQAAAADLC3uUAAAACUlEQVR4nGMAAAABAAFe/335AAAAAElFTkSuQmCC"));   // says it is 20000 x 20000
+        Assert.ThrowsException<NoPicture>(() => ImageFile.Load(file));
+    }
+
     [TestMethod] public void SpacesInANameHideNothing() {
-        foreach (string name in (string[])["删 除", "删\u200b除", "发\u3000 送", "de\u00adlete", "Shut\u00a0 down", "关\n闭", "删⏎除", "shut⏎down", "删\u3164除", "删\ufe0f除"]) {
+        foreach (string name in (string[])["删 除", "删\u200b除", "发\u3000 送", "de\u00adlete", "Shut\u00a0 down", "关\n闭", "删⏎除", "shut⏎down", "删\u3164除", "删\ufe0f除", "重 新 启 动", "打开 发 送", "删 除(3)"]) {
             Answers(false);
             Assert.IsNotNull(e.Gate("点击", [name]), name);
         }
-        Assert.IsNull(e.Gate("点击", ["trun k"]));
+        foreach (string name in (string[])["trun k", "相关 机构", "开发 布局", "转发 送达"]) Assert.IsNull(e.Gate("点击", [name]), name);   // words stay apart here too
         Answers(false);
         Assert.IsNotNull(e.Gate("点击", ["x run y"]));   // words stay apart
         e.Rules = [A("""{"what":"空的","names":["\u200b"]}""")];
