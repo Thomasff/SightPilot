@@ -167,6 +167,7 @@ public abstract class HostPlay {
     protected List<JsonObject> sent = [];
     protected Script model = null!;
     protected Host host = null!;
+    bool early;   // an answer waits for its question
 
     public TestContext TestContext { get; set; } = null!;
 
@@ -176,7 +177,7 @@ public abstract class HostPlay {
     /// <summary>Runs a host with user messages at their times until all is quiet, and returns it.</summary>
     protected Host Play(Script script, IEnumerable<Timed> timed, bool key = true, JsonObject? setup = null) {
         Timed[] all = [.. timed];
-        (sent, model) = ([], script);
+        (sent, model, early) = ([], script, false);
         desk.All.Clear();
         desk.Log.Clear();
         Loop.Run(async () => {
@@ -229,7 +230,7 @@ public abstract class HostPlay {
             }
             await InOrder(all.Where(t => t.Once is null && t.Time is not null).OrderBy(t => t.Time));
             await Task.Delay(100);
-            for (double end = Clock.Now + 10; wrong is null && (h.Busy() || h.Running.Count > 0 || waiting.Count > 0 || unmet > 0); await Task.Delay(50))
+            for (double end = Clock.Now + 10; wrong is null && (h.Busy() || h.Running.Count > 0 || waiting.Count > 0 || unmet > 0 || early); await Task.Delay(50))
                 if (unmet > 0) end = Clock.Now + 10;
                 else if (Clock.Now > end) Assert.Fail($"still busy: {PyJson.Write(h.Status)}");
             if (wrong is not null) throw new AssertFailedException(wrong.ToString());
@@ -263,10 +264,17 @@ public abstract class HostPlay {
     /// <summary>The entries told, in whichever conversation.</summary>
     protected List<(string Kind, string? Text)> Items() => [.. Of("item").Select(m => (m["item"]!["kind"]!.GetValue<string>(), HostText.String(m["item"]!["text"])))];
 
-    /// <summary>Answers the confirmation that is open.</summary>
-    protected Action Yes(bool yes = true) => () => {
-        var c = Of("confirms")[^1]["confirms"]![0]!;
-        host.Handle(Msg("confirm", ("id", c["id"]!.DeepClone()), ("yes", yes)));
+    /// <summary>Answers the confirmation that is open, or the next one: on a busy computer it may not be there yet.</summary>
+    protected Action Yes(bool yes = true, bool also = false) => () => {
+        var open = Of("confirms").LastOrDefault()?["confirms"]!.AsArray();
+        early = open is not { Count: > 0 };
+        if (early) {
+            Loop.Here.Later(0.05, Yes(yes, also));
+            return;
+        }
+        var m = Msg("confirm", ("id", open![0]!["id"]!.DeepClone()), ("yes", yes));
+        if (also) m["also"] = true;
+        host.Handle(m);
     };
 
     // ---------- to compare ----------

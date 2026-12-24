@@ -135,6 +135,7 @@ sealed class ScriptModel(params (string Raw, double Delay)[] replies) : IModel {
     Host host = null!;
     Action<StandInEx>? made;
     int opens = 20;
+    bool early;   // an answer waits for its question
 
     static JsonObject Msg(string type, params (string, JsonNode?)[] more) => HostText.With(new() { ["type"] = type }, more);
     static JsonObject Say(string text) => Msg("say", ("text", text));
@@ -148,7 +149,7 @@ sealed class ScriptModel(params (string Raw, double Delay)[] replies) : IModel {
 
     /// <summary>Runs a host with the user's messages at their times until all is quiet. A time may also be a phase: shortly after it is first shown.</summary>
     void Play((string, double)[] replies, (object At, object Do)[] timed, bool key = true, JsonObject? setup = null, Action<ScriptModel>? also = null) => Loop.Run(async () => {
-        (sent, desk, model) = ([], new() { Made = made, Takes = opens }, new(replies));
+        (sent, desk, model, early) = ([], new() { Made = made, Takes = opens }, new(replies), false);
         also?.Invoke(model);
         Exception? wrong = null;
         var loop = Loop.Here;
@@ -177,7 +178,7 @@ sealed class ScriptModel(params (string Raw, double Delay)[] replies) : IModel {
                 start = Math.Max(start, s);
             }
         await Task.Delay((int)(1000 * (start + 0.1)));
-        for (int i = 0; host.Busy() || host.Running.Count > 0 || waiting.Count > 0; i++) {
+        for (int i = 0; host.Busy() || host.Running.Count > 0 || waiting.Count > 0 || early; i++) {
             Assert.IsTrue(i < 200, $"still busy: {host.Status}");
             await Task.Delay(50);
         }
@@ -196,7 +197,13 @@ sealed class ScriptModel(params (string Raw, double Delay)[] replies) : IModel {
     List<string> Phases => Runs(States.Select(s => S(s["phase"])));
     List<string> Items => [.. Of("item").Select(m => $"{S(m["item"]!["kind"])}:{S(m["item"]!["text"])}")];
     List<string> Whys => [.. States.Where(s => s["pause"] is JsonObject).Select(s => S(s["pause"]!["why"]))];
-    Action Answers(bool yes) => () => host.Handle(Msg("confirm", ("id", S(Of("confirms").Last()["confirms"]![0]!["id"])), ("yes", yes)));
+    /// <summary>Answers what is asked, or will be: on a busy computer it may not be there yet.</summary>
+    Action Answers(bool yes) => () => {
+        var open = Of("confirms").LastOrDefault()?["confirms"]!.AsArray();
+        early = open is not { Count: > 0 };
+        if (early) Loop.Here.Later(0.05, Answers(yes));
+        else host.Handle(Msg("confirm", ("id", S(open![0]!["id"])), ("yes", yes)));
+    };
     static void Same(IEnumerable<string> wanted, IEnumerable<string> got) => Assert.AreEqual(string.Join(" | ", wanted), string.Join(" | ", got));
 
     [TestMethod] public void FromStartToEnd() {

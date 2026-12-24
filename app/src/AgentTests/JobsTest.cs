@@ -345,11 +345,8 @@ namespace SightPilot.AgentTests;
     }
 
     [TestMethod] public void AFolderNotTrustedIsAskedFor() {
-        JsonNode card = null!;
-        Go(new([Hand(("task", "改端口"))], Read(), Edit(), "改好了"), [At(1.0, () => {
-            card = Of("confirms")[^1]["confirms"]![0]!;
-            host.Handle(Msg("confirm", ("id", card["id"]!.DeepClone()), ("yes", true), ("also", true)));
-        }), At(1.5, Nothing)], trusted: false);
+        Go(new([Hand(("task", "改端口"))], Read(), Edit(), "改好了"), [At(1.0, Yes(also: true)), At(1.5, Nothing)], trusted: false);
+        var card = Of("confirms").First(m => m["confirms"]!.AsArray().Count > 0)["confirms"]![0]!;
         Assert.AreEqual("port=81\n", Read(ini));
         Assert.IsTrue(Replies.Truthy(card["also"]));
         Has("后台：", card["object"]!.GetValue<string>());
