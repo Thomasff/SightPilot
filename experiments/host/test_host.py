@@ -893,6 +893,7 @@ class PasswordFieldsTest(unittest.TestCase):
 
         def read(w):
             read.of.append(w.hwnd)
+            w.unseen = [node(True, 0, 40, 10, 50)] if w.hwnd == 1 else []   # within what is left out of the view
             return nodes[w.hwnd]
         read.of = []
         frames = {3: (900, 0, 999, 99)}
@@ -900,7 +901,7 @@ class PasswordFieldsTest(unittest.TestCase):
                 mock.patch.object(W, "cloaked", lambda h: h == 4), mock.patch.object(W, "hung", lambda h: h == 5, create=True), \
                 mock.patch.object(W, "at", at), mock.patch.object(W.Window, "read", read), \
                 mock.patch.object(W.Window, "frame_rect", lambda w: frames.get(w.hwnd, (0, 0, 99, 99))):
-            self.assertEqual(W.password_fields(self.base, (0, 0, 100, 100), {9}), [(0, 0, 10, 10), (80, 0, 90, 10), (70, 0, 78, 10)])
+            self.assertEqual(W.password_fields(self.base, (0, 0, 100, 100), {9}), [(0, 0, 10, 10), (0, 40, 10, 50), (80, 0, 90, 10), (70, 0, 78, 10)])
         self.assertEqual(read.of, [1, 2])
 
 

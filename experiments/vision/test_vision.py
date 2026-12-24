@@ -401,6 +401,36 @@ class Rules(unittest.TestCase):
         self.assertTrue(e._act({"do": "type", "text": "x\n"}, "")[0])
         self.assertEqual(len(e.asks), 2)
 
+    def test_other_ways_to_press_enter_ask_too(self):
+        e = self.e
+        e.d.path = ["终端 1"]
+        for a in (*(dict(do="key", keys=k) for k in ("ctrl+m", "ctrl+j", "shift+enter", "Ctrl+Return")), *(dict(do="type", text=t) for t in ("dir\r", "dir\r\n"))):
+            with self.subTest(a):
+                self.answers[:] = [False]
+                self.assertIn("在终端", e._act(a, "")[1])
+        self.assertEqual((len(e.asks), e.d.typed), (6, []))
+        e.d.path = ["编辑器"]
+        self.assertTrue(e._act(dict(do="key", keys="ctrl+m"), "")[0])
+        self.assertTrue(e._act(dict(do="type", text="a\r\nb\rc\t"), "")[0])
+        self.assertEqual(e.d.typed, ["ctrl+m", "a\nb\nc\t"])
+        for c in "\x03\x08\x1b\x7f\x85":
+            self.assertEqual(e._act(dict(do="type", text="a"+c), ""), (False, "text 里有控制字符，没有输入；要按键用 key"))
+        e.rules = [dict(what="终端里不许回车", names=[], keys=["enter"])]
+        e.d.path = ["终端 1"]
+        self.assertIn("用户定了规则", e._act(dict(do="key", keys="ctrl+j"), "")[1])
+
+    def test_spaces_in_a_name_hide_nothing(self):
+        e = self.e
+        for name in ("删 除", "删\u200b除", "发\u3000 送", "de\u00adlete", "Shut\u00a0 down", "关\n闭"):
+            self.answers[:] = [False]
+            self.assertIsNotNone(e.gate("点击", [name]), name)
+        self.assertIsNone(e.gate("点击", ["trun k"]))
+        self.answers[:] = [False]
+        self.assertIsNotNone(e.gate("点击", ["x run y"]))   # words stay apart
+        e.rules = [dict(what="不许加粗", names=["加 粗"])]
+        for name in ("加粗", "加  粗"):
+            self.assertIn("不许加粗", e.gate("点击", [name]))
+
     def test_formats(self):
         self.assertTrue(O.valid_rule({"do": "rule", "what": "x", "keys": ["enter"]}))
         self.assertFalse(O.valid_rule({"do": "rule", "what": "x"}))

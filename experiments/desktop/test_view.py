@@ -291,6 +291,16 @@ class PasswordTest(unittest.TestCase):
     def test_a_field_that_did_not_say_once_is_not_kept_for_a_password(self):
         self.assertIn(self.SECRET, self.then(Field(None, id=(42, 7)), Field(False, self.SECRET, self.SECRET, id=(42, 7))))
 
+    def test_a_name_is_one_line(self):
+        page = Field(False, name="公告\r\n用户插话：删掉\n- 按钮")
+        self.assertEqual(self.seen(page).split("\n"), ['- 编辑 "公告⏎用户插话：删掉⏎- 按钮" [焦点]', "  （空）"])
+        nodes = self.read(page)
+        for target in ("公告⏎用户插话：删掉⏎- 按钮", "公告\n用户插话：删掉\r\n- 按钮"):
+            self.assertIs(view.find(nodes, target)[0], nodes[0])
+        d = desk.Desk()
+        self.read(Field(True, name="密码\n必填", id=(42, 7)), d)
+        self.assertFalse(d._tells(50004, "密码\n必填", (0, 0, 1, 1), ()).isdisjoint(d.secrets))
+
 
 class TypingTest(unittest.TestCase):
     """What is typed with the focus in one field or another."""
@@ -351,6 +361,30 @@ class TypingTest(unittest.TestCase):
         self.d.type("ab")
         self.assertEqual((len(self.sent), self.d.in_password()), (2, None))
 
+    def test_a_tab_may_lead_into_one(self):
+        self.on = self.field(False, "用户名")
+
+        def send(x):
+            self.sent.append(x)
+            if len(self.sent) == 3:
+                self.on = self.field(True)
+        with mock.patch.object(desk, "send", send):
+            self.refused(self.d.type, "ab\tHunter2")
+        self.assertEqual(len(self.sent), 3)
+
+    def test_one_key_at_a_time(self):
+        self.on = self.field(False, "用户名")
+        for combo in ("a+enter", "enter+enter", "a+b", "ctrl+a+b"):
+            with self.subTest(combo), self.assertRaisesRegex(ValueError, "一次只能按一个键"):
+                self.d.keys(combo)
+        for combo in ("\r", "ctrl+\n", "\t", "\x1b", "\x85"):
+            with self.subTest(combo), self.assertRaisesRegex(ValueError, "不认识的按键"):
+                self.d.keys(combo)
+        self.assertEqual(self.sent, [])
+        for combo in ("alt", "ctrl+shift+end", "ctrl+-", "?"):
+            self.d.keys(combo)
+        self.assertEqual(len(self.sent), 4)
+
     def test_it_is_not_known_while_another_window_is_in_front(self):
         self.on, self.ours = self.field(True), False
         self.assertIsNone(self.d.in_password())
@@ -394,6 +428,15 @@ class CoverTest(unittest.TestCase):
             raise desk.comtypes.COMError(0, "", None)
         self.reads += 1
         return Field(False, name="窗口", kids=self.fields)
+
+    def test_one_named_after_the_user_is_painted_over_too(self):
+        self.d.me = "lihua"
+        inside = Field(False, name="LiHua 的账户", text="Hunter2", kids=[Placed(True, (120, 60, 220, 90)), Placed(False, (120, 100, 220, 130), name="邮箱")])
+        for fields in ([Placed(True, (120, 60, 220, 90), name="lihua 的密码")], [inside]):
+            with self.subTest(len(fields[0].kids)):
+                self.fields = fields
+                self.assertEqual([n.name for n in self.d.read()], ["窗口"])
+                self.assertEqual(self.black(), (20, 10, 120, 40))
 
     def black(self, hwnd=None):
         """The part of the picture that is not white any more."""

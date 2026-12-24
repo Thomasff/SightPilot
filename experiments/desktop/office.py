@@ -229,6 +229,8 @@ CHAT_PAGES = re.compile(r"whatsapp|telegram|discord|slack|teams|messenger|outloo
 DELETE_KEYS = {"delete", "backspace", "shift+delete"}   # spelled as desk.canon gives them
 # UIA ListItem, TreeItem. Cells and text are not items: there Delete clears content, which undo brings back.
 ITEM_TYPES = {50007, 50024}
+INVISIBLE = re.compile("[\u00ad\u200b-\u200f\u202a-\u202e\u2060-\u2064\u2066-\u2069\ufeff]")
+AMID = re.compile("(?<=[\u3400-\u9fff]) (?=[\u3400-\u9fff])")   # a space between two Chinese characters
 CELL_ADDRESS = re.compile(r"^[A-Za-z]{1,3}[1-9]\d{0,6}$")
 NAME_BOX = {"名称框", "Name Box"}
 RULE_FILE = "rules/rules.json"   # under the memory folder; the file tools may not write there
@@ -438,7 +440,17 @@ def to_screen(shot, size, b):
 def title(h):
     buf = desk.ctypes.create_unicode_buffer(200)
     desk.user32.GetWindowTextW(h, buf, 200)
-    return buf.value
+    return desk.one_line(buf.value)
+
+
+def plain(name):
+    """A name as the rules compare it: some pages put a space into a button of two characters, "删 除", or invisible ones."""
+    return AMID.sub("", re.sub(r"\s+", " ", INVISIBLE.sub("", name)))
+
+
+def ends(text):
+    """One kind of line end, since any of them is typed as Enter."""
+    return text.replace("\r\n", "\n").replace("\r", "\n")
 
 
 def first_line(p):
@@ -694,22 +706,28 @@ class DeskEx:
             self.d.select(n, a["text"], a.get("nth"))
             return True, "已选中"
         combo = desk.canon(a["keys"]) if a["do"] == "key" else None
-        submits = "\n" in a["text"] if a["do"] == "type" else combo == "enter"
+        if a["do"] == "type":
+            text = ends(a["text"])
+            if any(desk.control(c) for c in text if c not in "\t\n"):
+                return False, "text 里有控制字符，没有输入；要按键用 key"
+            submits = "\n" in text
+        else:   # in a shell Enter works with other keys held as well, and has two more names
+            submits = combo.split("+")[-1] == "enter" or combo in ("ctrl+m", "ctrl+j")
         where = ["运行"] if submits and self.in_shell() else []   # Enter in a shell runs the command
         if a["do"] == "type":
             if submits and not where and self.judge and self.in_chat():
-                return self.type_lines(a["text"])
-            doing = ("在终端里运行" if where else "输入") + f"“{a['text'][:30]}”"
+                return self.type_lines(text)
+            doing = ("在终端里运行" if where else "输入") + f"“{text[:30]}”"
             if refusal := self.gate(doing, where, ["enter"] if submits else []):
                 return False, refusal
-            self.d.type(a["text"])
+            self.d.type(text)
             return True, "已输入"
-        doing = ("在终端里" if where else "") + f"按 {combo}"
+        shell, doing = bool(where), ("在终端里" if where else "") + f"按 {combo}"
         kind, names = self.d.focused() if combo in DELETE_KEYS else (None, [])
         if kind in ITEM_TYPES:   # on a list or tree item the key removes the items themselves: slides, files, messages
             said = "、".join(f"“{x}”" for x in names[:5]) + (f"等 {len(names)} 项" if len(names) > 5 else "")
             where, doing = where + ["删除"], f"按 {combo} 删除{said}" + (f"（共 {len(names)} 项）" if 1 < len(names) <= 5 else "")
-        if refusal := self.gate(doing, where, [combo]):
+        if refusal := self.gate(doing, where, [combo, "enter"] if shell else [combo]):
             return False, refusal
         for _ in range(a.get("times") or 1):
             self.d.keys(combo)
@@ -769,6 +787,7 @@ class DeskEx:
         """None to go ahead, else the refusal note. The user's own rules come before the defaults.
         dry: do not ask the user yet; where a rule would, return ("ask", *what put() is to be given) instead."""
         self.fresh()
+        names = [plain(x) for x in names if x]
         keys = {desk.canon(k) for k in keys}
         named = any(re.search(DEFAULT_RULES[0]["names"], x, re.I) for x in names if x)
         sends = named or bool(keys & SEND_KEYS) and self.in_chat()
@@ -779,7 +798,7 @@ class DeskEx:
         for r in self.rules:
             if r.get("off") is True or not self.concerns(r):
                 continue
-            if (any(w.lower() in x.lower() for w in r.get("names") or [] for x in names if x)
+            if (any(w.lower() in x.lower() for w in map(plain, r.get("names") or []) if w for x in names if x)
                     or any(desk.canon(k) in keys for k in r.get("keys") or [])):
                 if r.get("then") == "ask":
                     return ask(f"{doing}（规则：{r['what']}）")
@@ -1855,7 +1874,7 @@ class DeskEx:
         ok, note, terminal = await self.ui(a, words)
         if ok and isinstance(a, dict) and a.get("do") not in ("use", "look"):
             self.worked += 1
-            self.typed = a["text"] if a["do"] == "type" else ""
+            self.typed = ends(a["text"]) if a["do"] == "type" else ""
         if ok and check:   # the picture is taken once the screen settles, see picture()
             self.want_shot = "mid" if check is True else check
             said = f"“{a['say']}”" if isinstance(a.get("say"), str) and a["say"].strip() else "这一步想要的效果"
@@ -1979,7 +1998,7 @@ class DeskEx:
         return self.unplaced(m) if placed == "text" and isinstance(m.get("target"), str) and m["target"].strip() else None
 
     def unplaced(self, m):
-        name = m["target"].strip()
+        name = desk.one_line(m["target"].strip())
         if V.find(self.nodes, m["target"], m.get("in"))[0] is not None:   # there, but out of sight or the user is at it
             return None
         names = [n.name for n in self.nodes if V.shown(n) and n.name]

@@ -49,7 +49,7 @@ def render(nodes):
             lines.extend(f'{"  "*(d+1)}{x}' for x in doc_lines(doc))
             continue
         if n.value and n.value != n.name:
-            v = n.value.replace("\r\n", "⏎").replace("\r", "⏎").replace("\n", "⏎")
+            v = desk.one_line(n.value)
             s += f" = {v[:MAX_VALUE]}" + ("…" if len(v) > MAX_VALUE else "")
         if n.states:
             s += f' [{",".join(n.states)}]'
@@ -103,6 +103,7 @@ def find(nodes, target, within=None, nth=None):
     """Exact-name match among shown nodes; `within` must be the name of a named ancestor. `nth` (1-based) counts the
     same-named shown nodes from the top of the view, or of `within` when given: a model that writes both means "the
     nth inside `in`". Counted over the whole view, slide thumbnail 4 was the third slide, with no error. Returns (node, None) or (None, reason)."""
+    target, within = desk.one_line(target), within and desk.one_line(within)
     every = [n for n in nodes if shown(n) and n.name == target]
     inside = [n for n in every if within is None or within in ancestors(n)]
     if nth is not None and inside:

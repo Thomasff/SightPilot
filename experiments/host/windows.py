@@ -66,7 +66,7 @@ def last_input():
 def title(h):
     buf = ctypes.create_unicode_buffer(512)
     desk.user32.GetWindowTextW(h, buf, 512)
-    return buf.value
+    return desk.one_line(buf.value)
 
 
 def _class(h):
@@ -275,7 +275,7 @@ def password_fields(base, rect, mine):
         if desk.pid_of(h) in mine or max(l, rect[0]) >= min(r, rect[2]) or max(t, rect[1]) >= min(b, rect[3]) or cloaked(h) or hung(h):
             continue
         w.tops = lambda h=h: [h]
-        for l, t, r, b in (n.rect for n in w.read() if n.secret):
+        for l, t, r, b in (n.rect for n in [n for n in w.read() if n.secret] + w.unseen):
             spots = [(x, y) for x in (l+1, (l+r)//2, r-2) for y in (t+1, (t+b)//2, b-2)]
             if any((top := at(p)) == h or top and desk.pid_of(top) in mine for p in spots):
                 out.append((l, t, r, b))

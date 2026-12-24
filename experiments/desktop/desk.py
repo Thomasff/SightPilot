@@ -124,6 +124,7 @@ class Desk:
         self.app = self.doc = self.kind = None
         self.hwnd = None
         self.nodes = []
+        self.unseen = []   # password fields within what is left out of the view: only to be painted over
         self.focus = set()   # what had the focus when the window was last read in front, see _walk
         self.secrets = set()   # what tells the password fields seen so far, see _walk
         self.me = ME   # nodes that show the account name are left out; "" keeps them
@@ -247,7 +248,7 @@ class Desk:
 
     def read(self):
         """Walk the cached control view; returns all on-screen nodes in document order."""
-        self.nodes, self.seen = [], set()
+        self.nodes, self.unseen, self.seen = [], [], set()
         self.there = self.ahead(foreground())
         if self.there:
             self.focus = set()
@@ -263,7 +264,7 @@ class Desk:
 
     def _tells(self, ctype, name, rect, ident):
         """What a password field is known by later on, see _walk."""
-        return {(self.hwnd, ctype, (name or "").strip().strip("‪‬") or rect), tuple(ident or ())} - {()}
+        return {(self.hwnd, ctype, one_line((name or "").strip().strip("‪‬")) or rect), tuple(ident or ())} - {()}
 
     def in_password(self):
         """Whether the next key goes into a password field, asked fresh. None if another window has the focus, or it
@@ -281,24 +282,49 @@ class Desk:
         except (comtypes.COMError, ValueError):   # ValueError: a null pointer, nothing has the focus
             return None
 
-    def _walk(self, el, parent, depth):
+    def _node(self, el, parent, depth):
+        """What it is and whether it is a password field; None if it is not on screen."""
         g = el.GetCachedPropertyValue
         r = el.CachedBoundingRectangle
         rect = (r.left, r.top, r.right, r.bottom)
         if depth and g(P["offscreen"]) and not inside(rect, parent):
-            return   # Office flags the items of an open drop-down list offscreen; trust them inside a focused list
+            return None   # Office flags the items of an open drop-down list offscreen; trust them inside a focused list
         if g(P["ctype"]) in SKIP_TYPES:
-            return
+            return None
         n = Node()
         n.el, n.parent, n.depth = el, parent, depth
-        n.name = (g(P["name"]) or "").strip().strip("‪‬")
+        n.name = one_line((g(P["name"]) or "").strip().strip("‪‬"))
         n.type, n.ctype = g(P["type"]) or "", g(P["ctype"])
         # A password field whose text is shown says it is a plain one, and may be another control with the same name.
         said, tells = g(P["password"]), self._tells(n.ctype, n.name, rect, g(P["id"]))
         known = said is True or not self.secrets.isdisjoint(tells)
         if known:
             self.secrets |= tells
-        n.secret = secret = known or said is not False   # one that does not say is taken for a password field too
+        n.secret = known or said is not False   # one that does not say is taken for a password field too
+        n.rect = rect
+        return n
+
+    def _leave_out(self, n):
+        """Nothing of it is told, but a password field in it is on the pictures all the same."""
+        if n.secret:
+            self.unseen.append(n)
+            self._hide_around(n)
+            return
+        kids = n.el.GetCachedChildren()
+        for i in range(kids.Length if kids else 0):
+            if k := self._node(kids.GetElement(i), n, n.depth+1):
+                self._leave_out(k)
+
+    def _hide_around(self, n):
+        """What is inside may be named after the text, and the text of a page around it has it too."""
+        while n := n.parent:
+            n.doc, n.texty = None, False
+
+    def _walk(self, el, parent, depth):
+        n = self._node(el, parent, depth)
+        if n is None:
+            return
+        g, rect, secret = el.GetCachedPropertyValue, n.rect, n.secret
         v = HIDDEN if secret else g(P["value"])
         n.value = v.strip() if isinstance(v, str) and v.strip() else None
         if n.value and n.ctype == 50004:   # Edit: whether the last line is ended decides how to add another
@@ -327,17 +353,16 @@ class Desk:
         h = g(UIA.UIA_NativeWindowHandlePropertyId)
         if h:
             self.seen.add(h)
-        n.rect = rect
         if self.me and self.me in n.name.lower():   # account name in the title bar: never part of a view
+            self._leave_out(n)
             return
         if self.me and n.value and self.me in n.value.lower():   # e.g. a Chromium app's own install URL
             n.value = None
         if self.me and n.doc and n.doc[0] and self.me in n.doc[0].lower():
             n.doc = None
         self.nodes.append(n)
-        if secret:   # what is inside may be named after the text, and the text of a page around it has it too
-            while parent:
-                parent.doc, parent.texty, parent = None, False, parent.parent
+        if secret:
+            self._hide_around(n)
             return
         kids = el.GetCachedChildren()
         if kids:   # comtypes returns a NULL pointer, not None, for no children
@@ -428,6 +453,9 @@ class Desk:
         cover(img, boxes, rect)
         return img, rect
 
+    def secret_fields(self):
+        return [n for n in self.nodes if n.secret] + self.unseen
+
     def password_fields(self):
         """{(window, rect)} of the password fields of the last read, as they are now. The windows are those of tops()."""
         def now(n):
@@ -436,10 +464,10 @@ class Desk:
             except comtypes.COMError:
                 return None
             return (r.left, r.top, r.right, r.bottom) if (r.right-r.left, r.bottom-r.top) == (right-l, b-t) else None
-        found = [(n, now(n)) for n in self.nodes if n.secret]
+        found = [(n, now(n)) for n in self.secret_fields()]
         if not all(rect for _, rect in found):   # partly scrolled out, or another control took its place
             self.read()
-            found = [(n, n.rect) for n in self.nodes if n.secret]
+            found = [(n, n.rect) for n in self.secret_fields()]
         tops = self.tops() if found else []
         return {(top if (top := root_of(n)) in tops else self.hwnd, rect) for n, rect in found}
 
@@ -607,7 +635,7 @@ class Desk:
         self.front()
         for i, ch in enumerate(text):
             check_halt(f"输入了前 {i} 个字时用户开始自己操作，余下的没有输入" if i else None)
-            if (not i or text[i-1] == "\n") and self.in_password():
+            if (not i or text[i-1] in "\n\t") and self.in_password():
                 raise ValueError(PASSWORD + (f"（前 {i} 个字已经输入在别处）" if i else ""))
             if ch == "\n":
                 key(0x0D)
@@ -643,14 +671,16 @@ class Desk:
     def keys(self, combo):
         if system_key(combo):
             raise ValueError(SYSTEM_REFUSED)
-        self.front()
         vks, parts = [], canon(combo).split("+")
+        if sum(p not in MODIFIERS for p in parts) > 1:   # "a+enter" would get past every rule about Enter
+            raise ValueError("一次只能按一个键，可以加 ctrl、shift、alt；要按几个键就分开写")
+        self.front()
         if (len(parts[-1]) == 1 or parts[-1] in TYPES) and parts[:-1] in ([], ["shift"]) and self.in_password():
             raise ValueError(PASSWORD)
         for part in parts:
             if part in VK:
                 vks.append(VK[part])
-            elif len(part) == 1:
+            elif len(part) == 1 and not control(part):
                 vks.append(user32.VkKeyScanW(ord(part)) & 0xff)
             else:
                 raise ValueError(f"不认识的按键：{part}")
@@ -683,6 +713,15 @@ SYSTEM_REFUSED = "已拦截：系统快捷键（Win 键、切换窗口）会离�
 def system_key(combo):
     c = canon(combo)
     return "win" in c.split("+") or c in SWITCH_KEYS
+
+
+def control(ch):
+    return ch < " " or "\x7f" <= ch < "\xa0"
+
+
+def one_line(text):
+    """Of a name: a page could write lines of its own into what the model is told."""
+    return text.replace("\r\n", "⏎").replace("\r", "⏎").replace("\n", "⏎")
 
 
 def canon(combo):

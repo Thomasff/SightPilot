@@ -349,7 +349,18 @@ class JobTest(T.HostTest):
 
     def test_deleting_is_refused_while_a_command_runs(self):
         m = Both(slow(dict(do="run", command=f"Start-Sleep 1; Set-Content -LiteralPath '{self.ini}' new", cwd=str(self.work), changes=[str(self.ini)], bg=True)), DONE)
-        self.go(m, ("asking", self.yes()), (1.5, dict(type="job.close", conversation="k1", req=7)), (3.0, dict(type="job.close", conversation="k1", req=8)), (3.3, lambda: None), commands="ask")
+        steps = [lambda: self.host.commands.live(), lambda: 7 in self.answers() and not self.host.commands.live(), lambda: 8 in self.answers()]
+
+        def close(req=7):
+            if steps[0]():
+                steps.pop(0)
+                if steps:
+                    self.host.handle(dict(type="job.close", conversation="k1", req=req))
+                    req += 1
+            self.early = bool(steps)
+            if steps:
+                self.host.loop.call_later(0.05, close, req)
+        self.go(m, ("asking", self.yes()), (0.1, close), commands="ask")
         self.assertIn("还有命令在跑", self.answers()[7])
         self.assertIsNone(self.answers()[8])
 
