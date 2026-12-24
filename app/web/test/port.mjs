@@ -3,7 +3,7 @@ import { createServer } from "node:net";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-const artifacts = process.env.ARTIFACTS ?? join(dirname(fileURLToPath(import.meta.url)), "../../../.lab/frontend/artifacts");
+export const artifacts = process.env.ARTIFACTS ?? join(dirname(fileURLToPath(import.meta.url)), "../../../.lab/frontend/artifacts");
 
 /** A port nobody uses at the moment. */
 export const freePort = async () => {

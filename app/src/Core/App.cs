@@ -49,8 +49,10 @@ public sealed class App : IDisposable {
     }
 
     /// <summary>The real core as it is started from the repository.</summary>
-    public static string[] CoreIn(string root) =>
-        [Path.Combine(root, ".lab", "env", "office", "Scripts", "python.exe"), Path.Combine(root, "experiments", "host", "host.py")];
+    /// <param name="csharp">The one in C#, which lies next to this program, instead of the one in Python.</param>
+    public static string[] CoreIn(string root, bool csharp = false) => csharp
+        ? [Path.Combine(AppContext.BaseDirectory, "SightPilot.Agent.exe"), "--host"]
+        : [Path.Combine(root, ".lab", "env", "office", "Scripts", "python.exe"), Path.Combine(root, "experiments", "host", "host.py")];
 
     public void Dispose() => parts.ForEach(p => p.Dispose());
 }

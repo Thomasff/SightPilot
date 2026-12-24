@@ -13,6 +13,7 @@
     <EmbeddedResource Include="app.ico" LogicalName="app.ico" />
     <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.4402.50" />
     <ProjectReference Include="..\Core\Core.csproj" />
+    <ProjectReference Include="..\Agent\Agent.csproj" />
   </ItemGroup>
   <!-- The package brings its WPF half along, which clashes with WinForms' WindowsBase. -->
   <Target Name="DropWpf" BeforeTargets="ResolveAssemblyReferences">

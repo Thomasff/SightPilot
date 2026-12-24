@@ -1,14 +1,15 @@
 // Checks the side of the real core that is in C#: starting the process, passing messages, keeping the conversation and the
-// usage. The process is stub-core.mjs; the last test starts experiments\host itself, which does nothing without a key.
-// Run: npm test   (build first: dotnet build app\src\Serve)
+// usage. The process is stub-core.mjs; the last tests start experiments\host itself and the one
+// in C#, which do nothing without a key.
+// Run: npm test   (build first: dotnet build app\src\Serve, and app\src\Agent for the core in C#)
 import assert from "node:assert/strict";
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { basename, dirname, join } from "node:path";
 import { describe, test } from "node:test";
 import { fileURLToPath } from "node:url";
-import { serve } from "./port.mjs";
+import { artifacts, serve } from "./port.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = join(here, "../../..");
@@ -502,8 +503,9 @@ describe("the real core", { concurrency: true }, () => {
   });
 
   const python = join(root, ".lab/env/office/Scripts/python.exe");
-  test("the program itself starts, takes the messages and ends with the app", { skip: !existsSync(python) }, async (t) => {
-    const c = await app(t, { core: [python, join(root, "experiments/host/host.py")], key: null });
+  const csharp = join(artifacts, "bin/Agent/debug/SightPilot.Agent.exe");
+  for (const core of [[python, join(root, "experiments/host/host.py")], [csharp, "--host"]]) test(`the program itself starts, takes the messages and ends with the app: ${basename(core[0])}`, { skip: !existsSync(core[0]) }, async (t) => {
+    const c = await app(t, { core, key: null });
     c.send({ type: "input", focused: true, text: false });
     c.send({ type: "input", focused: false, text: false });
     c.send({ type: "target", hwnd: 1 });
@@ -511,7 +513,7 @@ describe("the real core", { concurrency: true }, () => {
     const gone = await c.ask({ type: "file.diff", conversation: c.conversation.id, id: "f1" });
     assert.match(gone.error ?? "", /没有这条改动的备份/);
     await new Promise((done) => setTimeout(done, 2000));
-    assert.ok(!c.log.includes("ended by itself") && !c.log.includes("Traceback"), c.log);
+    assert.ok(!c.log.includes("ended by itself") && !c.log.includes("Traceback") && !c.log.includes("Exception"), c.log);
   });
 
   test("a task the program died in is gone on with, also from another conversation", { skip: !existsSync(python) }, async (t) => {
