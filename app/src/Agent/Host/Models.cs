@@ -54,7 +54,7 @@ public sealed class Model(HttpClient client, string url, string key, string name
         return more;
     }
 
-    static readonly Encoding Utf8 = Encoding.GetEncoding("utf-8", new EncoderReplacementFallback("?"), DecoderFallback.ReplacementFallback);
+    static readonly Encoding Utf8 = Encoding.GetEncoding("utf-8", new EncoderReplacementFallback("?"), new DecoderReplacementFallback("\ufffd"));
 
     /// <summary>The bytes of a request. Half an emoji, which windows and models do write, becomes a question mark.</summary>
     internal static byte[] Sent(JsonNode body) {

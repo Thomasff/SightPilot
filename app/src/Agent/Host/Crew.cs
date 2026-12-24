@@ -119,7 +119,7 @@ public sealed partial class Crew {
     public Worker Dispatch(string task, IReadOnlyList<string>? files, string? then, IReadOnlyList<string>? words, string title = "") {
         Last++;
         string name = Clip(title, 2 * TitleChars);
-        var w = new Worker(this, $"a{Last}", task, files ?? [], then == "" ? null : then, words ?? [], name != "" ? name : Clip(task, TitleChars));
+        var w = new Worker(this, $"a{Last}", task, [.. files ?? []], then == "" ? null : then, [.. words ?? []], name != "" ? name : Clip(task, TitleChars));
         w.Found();
         Workers.Add(w);
         Queue(w);
