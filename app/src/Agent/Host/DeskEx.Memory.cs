@@ -218,6 +218,7 @@ public partial class DeskEx {
     public string? MemoryWrite(JsonObject a) {
         string? verb = Str(a["do"]);
         if (Home is null || verb is not ("write" or "edit")) return null;
+        if (Str(a["path"])!.Contains('\0')) throw new ToolError("stat: embedded null character in path");   // before the user is asked about it
         if (PartsUnder(PyPath.RealPath(Home), PyPath.RealPath(Str(a["path"])!)) is not { } parts) return null;
         string text = Str(a[verb == "write" ? "content" : "new"])!;
         if (PyText.Len(text) > 200) text = PyText.Slice(text, 0, 200) + "…";

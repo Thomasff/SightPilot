@@ -29,8 +29,10 @@ public sealed partial class RealDesktop(Halt halt, Windows windows, Apps apps) :
         return new(halt, windows, apps);
     }
 
-    /// <summary>What connects to UI Automation, on the desktop thread, and what makes the sound. No test makes one.</summary>
+    /// <summary>What connects to UI Automation, on the desktop thread, what hooks the input, and what makes the sound. No test does
+    /// any of it.</summary>
     internal Func<Connection> Connect = Connection.Start;
+    internal Func<Hands, Hands> Hook = hands => hands.Start();
     internal Action Ring = () => PlaySoundW("SystemExclamation", 0, 0x10001);   // SND_ALIAS | SND_ASYNC. Without a sound device it fails
 
     /// <summary>Text that never goes to the model. real.PRIVATE</summary>
@@ -86,7 +88,7 @@ public sealed partial class RealDesktop(Halt halt, Windows windows, Apps apps) :
             session.Grab(live.Touch(kind, info), live.Elsewhere(kind, info));
             if (!session.Paused) Free();   // resting: the user's hands are their own, ours are free again
         }
-        watching = new Hands(Loop.Here, halt, Touched, () => session.Stop(), null, point => windows.IsMine(point, mine)).Start();
+        watching = Hook(new Hands(Loop.Here, halt, Touched, () => session.Stop(), null, point => windows.IsMine(point, mine)));
         _ = Prompts(session, (guard = new()).Token);
     }
 

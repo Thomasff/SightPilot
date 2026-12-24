@@ -37,7 +37,7 @@ public sealed class TempFolder(string deep = "") : IDisposable {
 public static class Golden {
     /// <summary>Has C# answer what the Python core was asked. Each line of golden\[name].jsonl is [question, answer].</summary>
     /// <param name="threads">More than one if the answers do not depend on each other.</param>
-    public static void Check(string name, Func<JsonNode?, JsonNode?> ask, int threads = 1) {
+    public static void Check(string name, Func<JsonNode?, JsonNode?> ask, int threads = 1, int tries = 1) {
         string file = Path.Combine(AppContext.BaseDirectory, "golden", name + ".jsonl");
         if (!File.Exists(file)) Assert.Inconclusive($"no {name}.jsonl: record it first, see docs/csharp-port.md");
         int all = 0, off = 0;
@@ -45,11 +45,14 @@ public static class Golden {
         (JsonNode? Asked, string Wanted, string Got) Answer(string line) {
             var pair = PyJson.Parse(line)!.AsArray();
             string wanted = PyJson.Write(pair[1], ascii: true);
-            try {
-                return (pair[0], wanted, PyJson.Write(ask(pair[0]), ascii: true));
-            } catch (Exception e) {
-                return (pair[0], wanted, e.ToString());
-            }
+            string got = "";
+            for (int i = 0; i < tries && got != wanted; i++)
+                try {
+                    got = PyJson.Write(ask(pair[0]), ascii: true);
+                } catch (Exception e) {
+                    got = e.ToString();
+                }
+            return (pair[0], wanted, got);
         }
         var lines = File.ReadLines(file);
         foreach (var (asked, wanted, got) in threads == 1 ? lines.Select(Answer) : lines.AsParallel().AsOrdered().WithDegreeOfParallelism(threads).Select(Answer)) {
@@ -60,6 +63,12 @@ public static class Golden {
         Assert.IsTrue(all > 0, "nothing recorded");
         Assert.IsTrue(off == 0, $"{off} of {all} differ\n{string.Join("\n\n", shown)}");
     }
+}
+
+public static class Threads {
+    /// <summary>Each test that runs a Loop holds a thread of the pool, dozens at once. The pool adds more only slowly, and until then
+    /// every timer is seconds late.</summary>
+    [System.Runtime.CompilerServices.ModuleInitializer] internal static void Enough() => ThreadPool.SetMinThreads(200, 200);
 }
 
 public static class TestEnv {

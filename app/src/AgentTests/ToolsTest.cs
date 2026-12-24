@@ -413,7 +413,7 @@ public class ToolsTest {
     }
 
     /// <summary>It runs in the core itself, so it must not take all memory either, as (){4294967294} does in Python.</summary>
-    [TestMethod] public void ARegexWithHugeCounts() {
+    [TestMethod, DoNotParallelize] public void ARegexWithHugeCounts() {
         long before = GC.GetTotalMemory(true);
         var line = new string('a', 100);
         foreach (var (pattern, at) in ((string, int)[])[("(){4294967294}", 0), ("(?:a?){4294967294}", 0), ("a{4294967294}", -1), ("(?:(?:){9999}){9999}", 0), ("a{0,4294967294}$", 0)])

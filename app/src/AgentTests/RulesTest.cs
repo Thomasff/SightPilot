@@ -246,6 +246,12 @@ public abstract class RulesBase : IDisposable {
         Has("- 空单元格(Excel)必读.md：点空单元格\n- 空单元格(Excel)必读-自记.md（补充上一个文件）：新经验", DeskEx.AppMemory(home.Path, "excel"));
     }
 
+    [TestMethod] public void HalfACharacterDoesNotEmptyTheFile() {
+        home.Put("apps/excel/a.md", "表头在第 2 行\n");
+        Assert.ThrowsException<EncoderFallbackException>(() => Review(Make(tools: true), "apps/excel/a.md", "新经验\ud83d"));
+        Assert.AreEqual("表头在第 2 行\n", Read("apps/excel/a.md"));
+    }
+
     [TestMethod] public void GuidesComeWithTheWindowAndOnlyOnce() {
         static IReadOnlyList<KeyValuePair<string, string>> Guides(string app, string title) {   // one process may have windows of several kinds, and one kind several apps
             string? kind = app switch { "excel" or "et" => "sheets", "wps" => title.Contains(".ppt") ? "shapes" : "sheets", _ => null };

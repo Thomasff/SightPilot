@@ -55,12 +55,17 @@ public sealed class JsonFile(string path, Func<JsonNode?, bool> check) {
     }
 
     /// <summary>In one step, so a crash leaves either the old or the new file. FileErrors.Any if it cannot be, or if it changed
-    /// since it was loaded.</summary>
+    /// since it was loaded; ToolError if it is no text.</summary>
     public void Save(JsonNode value) {
         Directory.CreateDirectory(PyPath.DirName(path));
         string temp = PyPath.SplitExt(path).Root + ".core.tmp";   // the front-end's own is rules.json.tmp
         try {
-            File.WriteAllBytes(temp, new UTF8Encoding(false, true).GetBytes(PyJson.Write(value, indent: 1)));
+            string text = PyJson.Write(value, indent: 1);
+            try {
+                File.WriteAllBytes(temp, new UTF8Encoding(false, true).GetBytes(text));
+            } catch (EncoderFallbackException e) {   // half a character, as models write now and then; a ValueError there too
+                throw new ToolError($"'utf-8' codec can't encode character '\\u{(int)e.CharUnknown:x4}' in position {PyText.Len(text[..e.Index])}: surrogates not allowed", e);
+            }
             if (Now() != mark) throw new IOException("changed");
             Replace(temp, path);
         } finally {

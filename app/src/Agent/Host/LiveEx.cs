@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
@@ -341,8 +342,12 @@ public partial class LiveEx : DeskEx, IOverlay {
 
     (bool, string) Open(string name, bool another) {
         string page = PyText.Strip(name), flat = PyRegex.Flat(page);
-        if (Page.IsMatch(flat)) return Started(page, () => Windows.Browse(page), Windows.DefaultBrowser());
-        if (Settings.IsMatch(flat)) return Started(page, () => Windows.Browse(page), "systemsettings");
+        if (Page.IsMatch(flat)) return Started(page, Browse, Windows.DefaultBrowser());
+        if (Settings.IsMatch(flat)) return Started(page, Browse, "systemsettings");
+        void Browse() {
+            if (page.Contains('\0')) throw new ToolError("embedded null character");   // Windows would open what stands before it
+            Windows.Browse(page);
+        }
         var hits = apps.Find(name);
         if (hits.Count == 0) {
             var near = apps.Near(name);
@@ -449,6 +454,8 @@ public partial class LiveEx : DeskEx, IOverlay {
             } catch (ToolError e) {
                 return new(false, e.Message);
             } catch (Exception e) when (FileErrors.Any(e)) {
+                return new(false, "打开失败：" + TypeName(e));
+            } catch (Exception e) when (e is JsonException or DecoderFallbackException) {   // the list of the start menu makes no sense
                 return new(false, "打开失败：" + TypeName(e));
             }
             if (ok) {
