@@ -16,8 +16,9 @@ public partial class History {
     /// <param name="sample">Copied on the first run, to have something to show; null in the real product.</param>
     public History(string home, string? sample) {
         (folder, traces) = (Path.Combine(home, "history"), Path.Combine(home, "trace"));
-        if (sample is null || Directory.Exists(folder)) return;
-        Directory.CreateDirectory(folder);
+        if (Directory.Exists(folder)) return;
+        Directory.CreateDirectory(folder);   // the core notes nothing of a task without it, and may begin before the first save
+        if (sample is null) return;
         foreach (string f in Directory.GetFiles(sample)) File.Copy(f, Path.Combine(folder, Path.GetFileName(f)));
     }
 

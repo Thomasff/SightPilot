@@ -20,7 +20,7 @@ const asked = [];
 let refuse = 0;
 const titles = createServer((request, response) => {
   let body = "";
-  request.on("data", (d) => (body += d)).on("end", () => {
+  request.setEncoding("utf8").on("data", (d) => (body += d)).on("end", () => {
     if (body.includes("测试连接") && refuse) return void response.writeHead(refuse).end("sk-quick");
     asked.push(body);
     response.setHeader("Content-Type", "text/event-stream");
@@ -122,7 +122,7 @@ describe("the real core", { concurrency: true }, () => {
     const seen = [];
     const server = createServer((req, res) => {
       let body = "";
-      req.on("data", (d) => (body += d)).on("end", () => {
+      req.setEncoding("utf8").on("data", (d) => (body += d)).on("end", () => {
         const b = JSON.parse(body);
         seen.push(b);
         const { status = 200, delta = { content: "好" } } = b.tools ? answer : {};
