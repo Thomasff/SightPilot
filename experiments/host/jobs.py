@@ -12,6 +12,7 @@ import sys
 import tempfile
 import threading
 import time
+import traceback
 
 HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE), str(HERE.parent/"tools"), str(HERE.parent/"correction")]
@@ -329,7 +330,12 @@ class Jobs:
     def find_left(self, conversation):
         """Whether the main task there was not done. Not to be asked while one goes on."""
         folder = self.folder(conversation)
-        if main := folder and L.read(folder/"trace.jsonl"):
+        try:
+            main = folder and L.read(folder/"trace.jsonl")
+        except Exception:   # an entry lacks what it needs. A task that broke off asks here before it ends, and would never end
+            print(traceback.format_exc(), file=sys.stderr, flush=True)
+            main = None
+        if main:
             self.mains[conversation] = main
         else:
             self.mains.pop(conversation, None)

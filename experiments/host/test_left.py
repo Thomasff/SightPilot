@@ -1,5 +1,6 @@
 """A task that was not done when the core broke down, or the app was closed, and going on with it: see left.py. The host,
 session, trace and files are real, the model is scripted and the desktop is a stand-in."""
+import io
 import json
 import os
 from pathlib import Path
@@ -95,6 +96,18 @@ class LeftTest(B.JobTest):
         with mock.patch.object(B.T.HostTest, "SAY", lambda *_: None):
             self.go(B.Both())
         self.assertEqual(self.jobs(), [[("main", "left")]])
+
+    def test_a_damaged_trace_does_not_keep_a_failed_task_going(self):
+        self.trace().parent.mkdir()
+        self.trace().write_text(json.dumps(dict(task="t1", kind="start"))+"\n", "utf8")   # valid, but without its words
+
+        class Ex(B.JobEx):
+            def __init__(self, *_):
+                raise OSError("no window")
+        with mock.patch("sys.stderr", io.StringIO()) as err:
+            self.go(B.Both(), make=Ex)
+        self.assertEqual((self.host.status["phase"], self.host.status["outcome"], self.jobs()), ("done", "failed", []))
+        self.assertIn("KeyError", err.getvalue())
 
     def test_the_user_does_not_want_it(self):
         self.broken()
