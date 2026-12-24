@@ -1458,6 +1458,20 @@ class MicTest(HostTest):
         h = self.play(Script("是", '{"ignored":true,"act":null}'), (0, self.READY), (0.05, self.words("吃饭了")))
         self.assertEqual((self.mics()[-1]["ignored"], self.items(), self.phases(), h.status), (True, [], ["working", "idle"], dict(phase="idle")))
 
+    def test_only_shown_while_the_user_tries_it(self):
+        m = Script()
+        first = dict(type="setup", mic=dict(enabled=True, trying=True, soon=True))
+        self.play(m, (0, first), (0, self.READY), (0.05, self.ONSET), (0.1, self.words("点 A")), (0.3, self.ONSET), (0.35, dict(type="unclear")))
+        self.assertEqual((m.asked, self.items(), self.phases()), ([], [], []))
+        self.assertEqual(self.mics()[-3:], [dict(state="listening", heard="点 A"), dict(state="hearing"), dict(state="listening", unclear=True)])
+        self.assertIn(dict(warm=True), self.orders())   # loaded before it is needed
+        late = [(0, first), (0, self.READY), (0.05, self.ONSET), (0.1, dict(type="setup", mic=dict(enabled=True))), (0.2, self.words("点 A"))]
+        self.play(m, *late)   # begun before it was over
+        self.assertEqual((m.asked, self.items()), ([], []))
+        m = Script("是", slow(click("A")), DONE)   # and done again afterwards
+        self.play(m, (0, first), (0, self.READY), (0.05, dict(type="setup", mic=dict(enabled=True))), (0.1, self.words("点 A")))
+        self.assertEqual(self.items(), [("user", "点 A"), ("step", "点击“A”")])
+
     def test_nobody_to_ask(self):
         self.play(Script(), (0, self.READY), (0.05, self.words("点 A")), key=False)
         self.assertEqual((self.mics()[-1], self.phases()), (dict(state="listening", unjudged="点 A"), []))

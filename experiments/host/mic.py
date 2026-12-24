@@ -30,6 +30,8 @@ class Mic(Link):
         super().__init__(self.begin, self.shown, self.judge)
         self.host, self.ears = host, ears
         self.enabled = False
+        self.trying = False     # the first steps have the user try it: what is heard is shown, and not done
+        self.tried = False      # they did when what is being said, or was said last, began
         self.boxed = self.writing = False   # the caret is in our input box; and there is something in it
         self.other = None       # the name of another program that records, and is what the user talks to
         self.open = self.failed = self.hearing = False   # listening; broke down; someone is talking
@@ -46,9 +48,11 @@ class Mic(Link):
     # ---------- what the user does ----------
 
     def setup(self, m):
-        enabled = bool(m.get("enabled"))
+        enabled, self.trying = bool(m.get("enabled")), bool(m.get("trying"))
         if self.serving is None:
             self.serve()
+        if m.get("soon"):
+            self.send(warm=True)
         if enabled != self.enabled or self.told is None:
             self.enabled, self.failed = enabled, False
             self.listen()
@@ -143,7 +147,7 @@ class Mic(Link):
         if kind == "onset":
             self.spell()   # the words may have been changed
             if not self.hearing:
-                self.onset_at = self.host.loop.time()-ONSET_S
+                self.onset_at, self.tried = self.host.loop.time()-ONSET_S, self.trying
         self.hearing = kind in ("onset", "draft")
         if not self.host.busy():   # no task hears of it, but the work in the background waits for the words, too
             if kind == "onset":
@@ -256,6 +260,9 @@ class Mic(Link):
                 answer()
             if not self.running():
                 self._ask()   # what was heard before it
+        elif kind == "words" and (self.trying or self.tried) and not self.host.busy():
+            self.shown(e)
+            self.host.understood()
         else:
             if kind == "error":
                 self.broke(e["text"])

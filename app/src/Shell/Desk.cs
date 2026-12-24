@@ -31,6 +31,7 @@ public class Desk : ApplicationContext {
     int unsaved;   // changes to the memories the user has not decided on
     int running;   // commands in the background that may be changing something
     bool welcomed, touring, barReady, listens;
+    bool shown;    // the first steps are at one that only the manager shows
     readonly Dictionary<string, IDisposable> ways = [];   // where the core is clicking now
 
     /// <summary>For the executor, before it clicks.</summary>
@@ -74,6 +75,8 @@ public class Desk : ApplicationContext {
         hotkeys.Called += () => Call(toggle: true);
         hotkeys.TalkNear += on => {
             if (welcomed) Send(new() { ["type"] = "mic.near", ["on"] = on });
+            // Too short to count, which the first steps tell of.
+            if (!on && shown) manager.Page.Send(new() { ["type"] = "host.talk", ["on"] = false });
         };
         hotkeys.TalkStarted += waited => {
             if (!ReadyForUser()) return;
@@ -91,6 +94,10 @@ public class Desk : ApplicationContext {
         tray.Toured += () => {
             Send(new() { ["type"] = "settings.set", ["patch"] = new JsonObject { ["tour"] = "try", ["hints"] = new JsonArray() } });
             manager.Open(null, quiet: false);
+        };
+        manager.Shut += () => {
+            // They would go on unseen.
+            if (shown) Send(new() { ["type"] = "settings.set", ["patch"] = new JsonObject { ["tour"] = "off" } });
         };
         tray.Quit += Quit;
 
@@ -216,7 +223,9 @@ public class Desk : ApplicationContext {
     void OnSettings(JsonNode s) {
         theme = (string?)s["bar"]!["theme"] ?? "system";
         welcomed = (bool?)s["welcomed"] ?? false;
-        touring = (string?)s["tour"] is "try" or "say";
+        string? tour = (string?)s["tour"];
+        touring = tour is "try" or "hold" or "listen" or "say";
+        shown = tour is "try" or "hold" or "listen";
         manager.SetLook(Dark, FirstPages);
         bar.MoveTo(s["bar"]!["position"]!.DeepClone().AsObject());
         SetKeys(s["hotkey"]!, s["mic"]!["hold"]!);

@@ -259,6 +259,8 @@ class Microphone:
         if m.get("anyway") and self.others:
             self.others.allow()
             self._look()
+        if m.get("warm") and hasattr(self.recognize, "warm"):   # it is about to be needed for the first time
+            self.recognize.warm(self.names)
         if "near" in m:
             self.near = list(self.recent) if m["near"] else None
         if m.get("talk"):

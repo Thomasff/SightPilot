@@ -1,7 +1,7 @@
 import { X } from "lucide-preact";
 import { send, settings, status } from "../link";
 import { Button } from "../ui";
-import { again, holdText, keyText, press } from "../ui/keys";
+import { again, keyText, press } from "../ui/keys";
 import "./hints";
 import { draft, hasDraft, setDraft, shrink, touring, typing } from "./state";
 import { changed, EXAMPLE, go, hint, LESSON, sooner, taught, type Hint } from "./tour";
@@ -18,17 +18,10 @@ function skip() {
 }
 
 function Say() {
-  const { mic } = settings.value!;
-  const hold = holdText(mic.hold);
   return (
-    <section class="tour say" aria-label="首次引导">
-      <p>{draft.value === EXAMPLE ? "句子填好了，按回车发出。" : "写好要做的事，按回车发出。"}平时有三种说法，随时能换：</p>
-      <dl>
-        <dt>打字</dt><dd>写在这里，按回车</dd>
-        <dt>按住说</dt><dd>按住{hold ? `${hold} ` : "左边的麦克风"}说，松开变成文字，看过再发</dd>
-        <dt>一直听</dt><dd>{mic.enabled ? "正开着，点一下别处就能直接说。点左边的麦克风关掉" : "点一下左边的麦克风，直接说。再点就关掉"}</dd>
-      </dl>
-      <div class="options"><Button look="quiet" onClick={skip}>跳过</Button></div>
+    <section class="tour change" aria-label="首次引导">
+      <p>{draft.value === EXAMPLE ? "句子填好了，按回车发出。" : "写好要做的事，按回车发出。"}</p>
+      <Button look="quiet" onClick={skip}>跳过</Button>
     </section>
   );
 }

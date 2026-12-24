@@ -241,15 +241,19 @@ public sealed class RealCore : IService, IDisposable {
 
     JsonObject Setup() {
         static JsonNode? At(ModelAt? m) => m is null ? null : new JsonObject { ["url"] = m.Url, ["name"] = m.Name, ["key"] = m.Key };
+        string? tour = (string?)settings.Current["tour"];
         return new() {
             ["type"] = "setup", ["home"] = memory, ["guard"] = guard,
             ["trustedDirs"] = settings.Current["trustedDirs"]!.DeepClone(), ["notify"] = settings.Current["notify"]!.DeepClone(),
             ["commands"] = (string?)settings.Current["commands"],
             ["pids"] = new JsonArray(Environment.ProcessId),
             ["model"] = At(models.Main()), ["quick"] = At(models.Quick()),
-            ["mic"] = new JsonObject { ["enabled"] = (bool)settings.Current["mic"]!["enabled"]! },
+            // The first steps have the user try the microphone: what is heard then is only shown. It takes a while to be ready.
+            ["mic"] = new JsonObject {
+                ["enabled"] = (bool)settings.Current["mic"]!["enabled"]!, ["trying"] = tour is "hold" or "listen", ["soon"] = tour is "try" or "hold" or "listen",
+            },
             ["hotkey"] = settings.Current["hotkey"]!.DeepClone(), ["hold"] = settings.Current["mic"]!["hold"]!.DeepClone(),
-            ["tour"] = (string?)settings.Current["tour"] != "off",
+            ["tour"] = tour != "off",
         };
     }
 

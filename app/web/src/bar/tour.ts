@@ -52,16 +52,16 @@ export const stage = computed<"say" | "change" | "end" | undefined>(() => {
 });
 
 // Written or spoken, the task has begun.
-const begun = computed(() => tour.value === "say" && status.value.phase === "working");
+const begun = computed(() => ["hold", "listen", "say"].includes(tour.value) && status.value.phase === "working");
 effect(() => {
   if (begun.value) go("do");
 });
 
-// The app was closed in the middle.
+// The app was closed in the middle. Only the example itself is told without the manager's window.
 const stop = onEvent((e) => {
   if (e.type !== "settings") return;
   stop();
-  if (e.settings.tour === "do") go("off");
+  if (!["off", "say"].includes(e.settings.tour)) go("off");
 });
 
 // ---------- one line about what the user meets for the first time ----------

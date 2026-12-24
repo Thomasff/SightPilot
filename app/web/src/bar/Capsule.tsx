@@ -8,6 +8,7 @@ import {
   answering, background, beside, box, boxEntered, boxLeft, busiest, clickMic, doing, draft, end, explaining, fold, fresh, gripped, hasDraft, live, ongoing, openBox, opened, over, panelOpen, passing, reach, recognizing,
   near, resume, secondsLeft, setComposing, setDraft, shape, shrink, spoken, submit, talk, talkEnds, talking, typing, unfold,
 } from "./state";
+import { tour } from "./tour";
 
 /** The state in a word or two. */
 export function stateName(s: Status) {
@@ -236,7 +237,7 @@ function MicButton() {
   return (
     <span class="mic-spot">
       <Glow />
-      <Button look="quiet" class={`mic ${state}`} label={name} data-hint={state === "talking" || explaining.value ? undefined : name}
+      <Button look="quiet" class={`mic ${state} ${tour.value === "listen" ? "here" : ""}`} label={name} data-hint={state === "talking" || explaining.value ? undefined : name}
         icon={state === "failed" ? <TriangleAlert size={16} /> : state === "off" || state === "automuted" ? <MicOff size={16} /> : <><Flow on={state === "hearing"} /><MicIcon size={16} /></>}
         onPointerDown={(e) => {
           if (e.button !== 0) return;

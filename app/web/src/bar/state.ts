@@ -224,8 +224,11 @@ export function boxEntered() {
   return true;
 }
 
-/** What the first steps put in the box while the assistant works. Left there, it would hold up the task. */
+/** What the first steps put in the box while the assistant works, or the user said to try it. Left there, it would hold
+ *  up the task, or be in the way of the example. */
 let filled: string | undefined;
+/** The first steps have the user try to say something. */
+const trying = () => ["hold", "listen"].includes(tour.peek());
 
 /** The first steps have what to say in the box already. */
 function suggest() {
@@ -233,14 +236,27 @@ function suggest() {
   const empty = draft.peek() === "";
   if (tour.peek() === "try" && over.peek()) {
     if (ongoing.peek()) send({ type: "conversation.new" });
-    go("say");
-    if (empty) draft.value = EXAMPLE;
+    go("hold");
   } else if (touring.peek() === "say" && empty) draft.value = EXAMPLE;
   else if (touring.peek() === "change" && empty && !settings.peek()!.mic.enabled) {
     const number = sooner(2);
     if (number) draft.value = filled = `加到 ${number} 就行`;
   }
 }
+
+// They went on with the box still open.
+effect(() => {
+  const at = tour.value;
+  if (at === "do") return;
+  if (draft.peek() === filled) {
+    filled = undefined;
+    setDraft("");
+  }
+  if (at === "say" && typing.peek()) {
+    suggest();
+    tell();
+  }
+});
 
 // It was said instead of sent.
 effect(() => {
@@ -286,6 +302,12 @@ export function submit() {
   const text = draft.value.trim();
   const job = answering.value;
   if (!text) return;
+  if (trying() && filled !== undefined) {   // only said to try it
+    draft.value = "";
+    giveFocusBack();
+    if (tour.peek() === "hold") go("listen");
+    return;
+  }
   if (!job) return say(text);
   send({ type: "job.answer", conversation: job.conversation, id: job.id, text });
   draft.value = "";
@@ -404,11 +426,12 @@ export function talkEnds(cancel = false) {
 /** Puts what was said where the caret is, in place of what is selected, or of what the first steps had put there. */
 function insert(words: string) {
   const el = box.current!;
-  const { start, end } = touring.peek() && [EXAMPLE, filled].includes(el.value) ? { start: 0, end: el.value.length }
+  const { start, end } = (trying() || touring.peek()) && [EXAMPLE, filled].includes(el.value) ? { start: 0, end: el.value.length }
     : spot.text === el.value ? spot : { start: el.selectionStart, end: el.selectionEnd };
   const gap = (a: string, b: string) => (/[a-z0-9]{2}/i.test(a + b) ? " " : "");
   const [before, after] = [el.value.charAt(start - 1), el.value.charAt(end)];
   el.setRangeText(gap(before, words.charAt(0)) + words + gap(words.slice(-1), after), start, end, "end");
+  if (trying() && start === 0 && after === "") filled = el.value;
   setDraft(el.value);
 }
 
@@ -441,7 +464,7 @@ export function clickMic() {
     // Not off, but heard after all. What is in the box stays there.
     if (by) send({ type: "mic.anyway" });
     if (typing.peek() && written()) giveFocusBack();
-  } else if (enabled || known) listenAlways(!enabled);
+  } else if (enabled || known || tour.peek() === "listen") listenAlways(!enabled);   // the first steps have told it
   else explaining.value = !explaining.value;
 }
 

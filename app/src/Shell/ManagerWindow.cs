@@ -20,6 +20,9 @@ public class ManagerWindow : Form {
 
     public WebPage Page { get; }
 
+    /// <summary>The user closed it.</summary>
+    public event Action? Shut;
+
     public ManagerWindow(WebHost host, ForegroundWatch foreground, string home, bool dark) {
         this.foreground = foreground;
         this.dark = dark;
@@ -94,6 +97,7 @@ public class ManagerWindow : Form {
         if (e.CloseReason != CloseReason.UserClosing) return;
         e.Cancel = true;
         Dismiss();
+        Shut?.Invoke();
     }
 
     /// <param name="stage">The first pages are shown, whose ground goes on into the title bar.</param>

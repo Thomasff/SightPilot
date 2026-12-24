@@ -54,7 +54,7 @@ describe("settings", { concurrency: true }, () => {
       { bar: { colors: { asking: "#ffffff" }, position: { at: "custom", x: 0.25, y: 1 } } },
       { hotkey: { kind: "combo", keys: "Ctrl+Shift+Space" }, notify: { done: false }, mic: { enabled: true, hold: { kind: "combo", keys: "Ctrl+Alt+Space" } } },
       { trustedDirs: ["E:\\演示", "\\\\server\\share\\报表"], welcomed: true },
-      { tour: "say", hints: ["confirm", "stay"] }, { tour: "do" },
+      { tour: "hold" }, { tour: "listen" }, { tour: "say", hints: ["confirm", "stay"] }, { tour: "do" },
     ]) assert.equal((await c.set(patch)).error, undefined, JSON.stringify(patch));
     await c.quit();
     c = await core(t, home);

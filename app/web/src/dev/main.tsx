@@ -30,6 +30,7 @@ window.addEventListener("message", (e) => {
   if (e.data?.type === "host.size") size.value = e.data;
   if (e.data?.type === "host.manager") manager.value = e.data.page;
   if (e.data?.type === "host.close") manager.value = null;
+  if (e.data?.type === "host.bar") toBar({ type: "host.input" });
 });
 
 const toBar = (e: Event) => document.querySelector<HTMLIFrameElement>("#bar")!.contentWindow!.postMessage(e, location.origin);

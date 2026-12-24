@@ -293,7 +293,12 @@ describe("the real core", { concurrency: true }, () => {
     await c.until("listening again", () => c.mics.at(-1) === "listening");
     assert.deepEqual(c.mics, ["failed", "listening"]);
     const { quick, mic } = await c.echo("setup");
-    assert.deepEqual([quick.name, quick.key, mic.enabled], ["small", "sk-quick", true]);
+    assert.deepEqual([quick.name, quick.key, mic], ["small", "sk-quick", { enabled: true, trying: false, soon: false }]);
+    for (const [tour, trying, soon] of [["try", false, true], ["hold", true, true], ["listen", true, true], ["say", false, false]]) {
+      await c.ask({ type: "settings.set", patch: { tour } });
+      assert.deepEqual((await c.echo("setup")).mic, { enabled: true, trying, soon }, tour);
+    }
+    await c.ask({ type: "settings.set", patch: { tour: "off" } });
   });
 
   /** What the stand-in was sent, but for words: [type, whom it is about]. */

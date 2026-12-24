@@ -132,7 +132,7 @@ public partial class SettingsStore : IService {
         ["commands"] = v => Text(v) is "auto" or "ask",
         ["updates.auto"] = Bool,
         ["welcomed"] = Bool,
-        ["tour"] = v => Text(v) is "off" or "try" or "say" or "do",
+        ["tour"] = v => Text(v) is "off" or "try" or "hold" or "listen" or "say" or "do",
         ["hints"] = v => v is JsonArray a && a.All(h => Text(h) is { Length: > 0 and < 20 }),
     };
 

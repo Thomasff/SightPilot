@@ -26,7 +26,7 @@ onEvent((e) => {
 
 function Manager() {
   if (!settings.value) return null;
-  if (!settings.value.welcomed || ["try", "say"].includes(settings.value.tour)) return <First />;
+  if (!settings.value.welcomed || ["try", "hold", "listen", "say"].includes(settings.value.tour)) return <First />;
   const tab = { proposals: "memory", key: "settings" }[page.value.tab as string] ?? page.value.tab;
   return (
     <div class="manager">

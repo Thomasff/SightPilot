@@ -203,9 +203,12 @@ export interface Settings {
   /** False until the first-run page is finished. */
   welcomed: boolean;
   /** The first steps, with a real task as the example.
-   *  try  the manager's window asks the user to call the assistant; say  it came, and shows how to say something;
-   *  do   it works on the example, or has just done it */
-  tour: "off" | "try" | "say" | "do";
+   *  try     the manager's window asks the user to call the assistant
+   *  hold    it came, and they try to hold a key and talk; what they say is only shown
+   *  listen  the same with having it always listen, if they like
+   *  say     an example is in the box, to be sent
+   *  do      it works on the example, or has just done it */
+  tour: "off" | "try" | "hold" | "listen" | "say" | "do";
   /** What the user was told on meeting it for the first time, see bar/hints.ts. */
   hints: string[];
 }
@@ -303,7 +306,8 @@ export type Event =
   /** From the shell: the user called for the bar. With `toggle` by the hotkey, which also puts it away. */
   | { type: "host.input"; toggle?: true }
   /** From the shell: the key to talk was pressed or let go. */
-  /** waited: the key has been held long enough to be no slip. */
+  /** waited: the key has been held long enough to be no slip. The manager window only hears of it while it shows the first
+   *  steps, when the key was let go too soon to count. */
   | { type: "host.talk"; on: boolean; cancel?: boolean; waited?: boolean }
   /** From the shell: the keyboard could not be had, so nothing typed would arrive. */
   | { type: "host.unfocused" }

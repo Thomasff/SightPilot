@@ -222,6 +222,12 @@ class MicrophoneTest(unittest.TestCase):
     def kinds(self):
         return [e["type"] for e in self.events if e["type"] != "level"]
 
+    def test_made_ready_without_opening_it(self):
+        ready = []
+        self.mic.recognize.warm = ready.append
+        self.order(names=["A1"], warm=True)
+        self.assertEqual((ready, self.streams), ([["A1"]], []))
+
     def test_it_is_open_only_while_needed(self):
         self.order(names=["A1"])
         self.assertEqual(self.streams, [])

@@ -28,6 +28,25 @@
   .orb i:nth-child(1) { background: conic-gradient(var(--orb-green), var(--orb-sky), var(--orb-violet), var(--orb-rose), var(--orb-deep), var(--orb-green)); filter: blur(14px); }
   .orb i:nth-child(2) { background: radial-gradient(circle at 72% 34%, var(--orb-violet), transparent 44%); animation-duration: 11s; animation-direction: reverse; }
   .orb i:nth-child(3) { background: radial-gradient(circle at 30% 72%, var(--orb-rose), transparent 42%); animation-duration: 20s; }
+  /* Only the light answers to a voice; the ball keeps its size. */
+  .glow { position: absolute; inset: -26%; border-radius: 50%; opacity: 0; filter: blur(26px); transition: opacity 0.22s ease-out; background: conic-gradient(var(--orb-green), var(--orb-sky), var(--orb-violet), var(--orb-rose), var(--orb-green)); animation: spin 9s linear infinite; }
+  .ball.talking .glow { opacity: calc(0.25 + 0.75 * var(--level, 0)); }
+  .ball.hearing .glow { opacity: 0.7; transition-duration: 0.6s; }
+
+  /* The ball as the microphone: plain while off, green while it listens, and its colours come through as someone talks. */
+  .ball::before { transition: opacity 1s; }
+  .orb b { position: absolute; inset: 0; opacity: 0; background: var(--orb-off); transition: opacity 1s ease-in-out, background 0.7s; }
+  .ball.mic .orb b { opacity: 1; }
+  .ball.mic::before { opacity: 0.28; }
+  .ball.on .orb b { background: var(--add-soft); }
+  .ball.on::before { opacity: 0.55; }
+  .ball.on:is(.hearing, .talking) .orb b { opacity: 0; transition-duration: 0.6s; }
+  .face { position: absolute; inset: 0; border: 0; border-radius: 50%; background: none; cursor: pointer; animation: show 0.6s ease-out; }
+  .face:hover { background: rgb(255 255 255 / 0.1); }
+  .face svg { position: absolute; inset: 0; width: 35%; height: 35%; margin: auto; color: var(--danger); transition: opacity 0.5s; }
+  .face svg + svg { color: var(--add-ink); }
+  .ball.on .face svg:first-child, .ball:not(.on) .face svg + svg { opacity: 0; }
+
   .orb::after {
     content: ""; position: absolute; inset: 0; border-radius: 50%;
     background: radial-gradient(70% 46% at 50% 8%, rgb(255 255 255 / var(--orb-shine)), transparent 70%);
@@ -42,7 +61,13 @@
   h1 { margin: 0; font-size: var(--text-title); font-weight: 400; line-height: 1.25; animation-delay: var(--from) !important; }
   .many h1 { font-size: var(--text-title-s); }
   .sub { margin: var(--gap-3) 0 0; font-size: var(--text-sub); color: var(--ink-2); }
+  .sub span { display: inline-block; animation: swap 0.6s var(--glide); }
   .words > .next { min-height: 44px; margin-top: var(--gap-6); padding: 0 var(--gap-6); border-radius: var(--round-full); font-size: var(--text-l); animation-name: rise-hidden; animation-delay: calc(var(--from) + 0.6s); }
+  .words > .next.quiet { color: var(--ink-2); animation-delay: 1.4s; }
+  .note { margin: var(--gap-3) 0 0; font-size: var(--text-m); color: var(--ink-3); }
+  .words > .note { animation-delay: 0.4s; }
+  .quote { overflow-wrap: anywhere; text-wrap: balance; }
+  .quote.long { font-size: var(--text-title-s); }
   .skip { flex: none; margin-top: auto; border-radius: var(--round-full); color: var(--ink-2); font-family: var(--font); animation: show var(--slow) calc(var(--from) + 1.4s) ease-out both; }
   .words > .late { margin-top: var(--gap-5); font-size: var(--text-l); color: var(--ink-2); animation: show var(--slow) calc(var(--from) + 10s) ease-out both; }
   .late .button { margin-left: var(--gap-2); border-radius: var(--round-full); }
@@ -69,11 +94,14 @@
 .stage .press kbd { animation: 3.9s calc(var(--from) + 1.6s) ease-out infinite; }
 .stage .twice kbd { animation-name: tap-twice; }
 .stage .once kbd { animation-name: tap; }
+.stage .hold kbd { animation: tap-hold 4.8s 1.4s ease-out infinite; }
+.stage .hold.down kbd { animation: none; transform: translateY(3px); box-shadow: var(--key-down); }
 .stage:has(.press) .halo { animation: halo 3.9s calc(var(--from) + 1.6s) ease-out infinite; }
 .stage:has(.called) .halo { animation: halo-once 2.4s ease-out; }
 
 @keyframes spin { to { transform: rotate(1turn); } }
 @keyframes show { from { opacity: 0; visibility: hidden; } }
+@keyframes swap { from { opacity: 0; transform: translateY(8px); filter: blur(4px); } }
 @keyframes rise { from { opacity: 0; transform: translateY(18px); } }
 /* For what can be pressed: not before it is seen. */
 @keyframes rise-hidden { from { opacity: 0; transform: translateY(18px); visibility: hidden; } }
@@ -84,11 +112,12 @@
 }
 @keyframes tap { 0%, 5.5% { transform: none; } 1.5%, 3% { transform: translateY(3px); box-shadow: var(--key-down); } }
 @keyframes tap-twice { 0%, 5%, 7%, 12% { transform: none; } 1.5%, 3%, 8.5%, 10% { transform: translateY(3px); box-shadow: var(--key-down); } }
+@keyframes tap-hold { 0%, 42% { transform: none; } 3%, 38% { transform: translateY(3px); box-shadow: var(--key-down); } }
 @keyframes halo { 0%, 7% { opacity: 0; transform: scale(0.8); } 18% { opacity: 0.9; } 62%, 100% { opacity: 0; transform: scale(1.7) rotate(50deg); } }
 @keyframes halo-once { from { opacity: 0; transform: scale(0.8); } 20% { opacity: 0.9; } to { opacity: 0; transform: scale(1.7) rotate(50deg); } }
 
 @media (prefers-reduced-motion: reduce) {
   .stage:has(.greeted) { --from: 0s; }
   .stage .hello { display: none; }
-  .stage .ball, .stage .orb i, .stage .words > *, .stage kbd, .stage .halo { animation: none !important; }
+  .stage .ball, .stage .glow, .stage .orb i, .stage .words > *, .stage .sub span, .stage kbd, .stage .halo { animation: none !important; }
 }

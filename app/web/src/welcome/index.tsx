@@ -5,6 +5,7 @@ import { request, settings } from "../link";
 import { KeyInput, sendKey } from "../settings/key";
 import { Button } from "../ui";
 import { press } from "../ui/keys";
+import { Ball } from "./Ball";
 import { Hello, Skip } from "./parts";
 import { TryIt } from "./TryIt";
 import "./welcome.css";
@@ -16,10 +17,7 @@ export function First() {
   const met = useRef(!welcomed);   // it has said hello already when the user gets to their first call
   return (
     <main class="stage">
-      <div class="ball" aria-hidden="true">
-        <i class="halo" />
-        <div class="orb"><i /><i /><i /></div>
-      </div>
+      <Ball />
       {welcomed ? <TryIt greet={!met.current} /> : <Welcome />}
     </main>
   );
