@@ -1,6 +1,7 @@
 """The host as the shell will run it, on the real desktop: messages over stdin and stdout, real clicks, real model. Needs an idle
 desktop and the user's consent. Only a test window of ours and a Calculator it opens itself can be operated or looked at; the
-titles of the other windows are listed to the model. DEEPSEEK_KEY_NAME picks the key, see experiments/real/run.py."""
+titles of the other windows are listed to the model. DEEPSEEK_KEY_NAME picks the key, see experiments/real/run.py. LIVE_CORE is
+the path of another core to try instead, which has to hold itself to those windows as child() does: AgentCheck.exe."""
 import argparse
 import ctypes
 import json
@@ -80,7 +81,8 @@ class Trial:
         self.got, self.usage = queue.Queue(), []
         self.status, self.items, self.confirms, self.acts = {}, [], [], []
         env = dict(os.environ, PYTHONIOENCODING="utf8")
-        self.p = subprocess.Popen([sys.executable, __file__, "--child", self.ours(), str(folder)], env=env, stdin=subprocess.PIPE,
+        core = [os.environ["LIVE_CORE"], "--live"] if os.environ.get("LIVE_CORE") else [sys.executable, __file__, "--child"]
+        self.p = subprocess.Popen([*core, self.ours(), str(folder)], env=env, stdin=subprocess.PIPE,
                                   stdout=subprocess.PIPE, stderr=open(folder/"stderr.txt", "ab"), creationflags=subprocess.CREATE_NO_WINDOW)
         threading.Thread(target=self.read, daemon=True).start()
         self.until(lambda: self.ready, 20)
