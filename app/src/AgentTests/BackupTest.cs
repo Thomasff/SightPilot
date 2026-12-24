@@ -190,6 +190,16 @@ public sealed class BackupTest : IDisposable {
         Assert.AreEqual(4, b.Changes().Select(c => c.Id).Distinct().Count());
     }
 
+    [TestMethod] public void TheUserSpeaksDuringAWrite() {
+        string p = Path.Combine(root, "a.txt");
+        b.Step = _ => t.Turn = "t2";   // the words begin another turn
+        t.Write(p, "1");
+        Assert.AreEqual("a.txt/new/changed", Said("t1"));
+        t.Turn = "t3";
+        t.Edit(p, "1", "2");
+        Assert.AreEqual("a.txt/changed/changed", Said("t3"));
+    }
+
     [TestMethod] public void Commands() {
         string p = F("a.txt", "0"), q = F("same.txt", "0"), gone = F("gone.txt", "0"), made = Path.Combine(root, "new.txt");
         CollectionAssert.AreEqual(new[] { p, q, gone, made }, t.Before([p, q, gone, made], "t0"));

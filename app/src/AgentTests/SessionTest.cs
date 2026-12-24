@@ -326,6 +326,22 @@ public sealed class SessionTest : SessionTests {
     }
 
     [TestMethod]
+    public void Words_in_the_moment_the_wait_runs_out_are_answered() {
+        var m = Model((Slow(Click("A")), 0), (Over, 0), (Slow(Click("B")), 0), (Over, 0));
+        var ex = new FakeEx(Time);
+        var s = New(ex, m, 0.3);
+        bool said = false;
+        Pace.Sleep = async x => {
+            await Time.Sleep(x);
+            if (x != 0.3 || said) return;
+            said = true;
+            SynchronizationContext.Current!.Post(_ => s.Say("再点 B"), null);   // the wait is over, the task does not know yet
+        };
+        Assert.AreEqual("done", Run(s));
+        Same("A B", ex.Done);
+    }
+
+    [TestMethod]
     public void Invalid_output_is_bounded() {
         var bad = ("乱写", 0.0);
         var m = Model(bad, bad, bad, bad, bad);

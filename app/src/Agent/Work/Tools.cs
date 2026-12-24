@@ -319,12 +319,13 @@ public partial class Tools {
             try {
                 using (Alone()) {
                     var (text, encoding, ends, lines) = make(p);
-                    Keep(p, Turn);
+                    string turn = Turn;   // another may begin while the file is saved
+                    Keep(p, turn);
                     try {
                         MakeFolders(PyPath.DirName(p));   // p is checked, so its parents are allowed too
                         FileText.Save(p, FileText.Join(text, ends), encoding);
                     } finally {
-                        Done(p, Turn);
+                        Done(p, turn);
                     }
                     var st = Stat(p);
                     Seen[PyPath.NormCase(p)] = (st.Time, st.Size, lines);

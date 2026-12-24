@@ -630,7 +630,7 @@ public sealed partial class Session {
             // Until the user does something, or the background has something to tell.
             Task[] stirred = status != "error" ? [Wake.Wait(), Mail.Wait()] : [Wake.Wait()];
             if (await First(options.Patient && status is "waiting" or "error" ? null : options.IdleS, stirred)) Asked = status == "waiting" && !Wake.IsSet;
-            else if (!Speaking && Status is null) Status = status;   // someone mid-sentence is not a quiet user
+            else if (!Speaking && Inbox.Count == 0 && Status is null) Status = status;   // someone mid-sentence is not a quiet user
         } finally {
             Resting = false;
         }
