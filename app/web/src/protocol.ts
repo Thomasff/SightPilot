@@ -200,6 +200,8 @@ export interface Settings {
   commands: "auto" | "ask";
   /** Whether to look for a new version once a day. */
   updates: { auto: boolean };
+  /** Which of the two real cores runs, from the next start on. Only to be changed in settings.json. */
+  core: "python" | "csharp";
   /** False until the first-run page is finished. */
   welcomed: boolean;
   /** The first steps, with a real task as the example.

@@ -12,8 +12,10 @@ public sealed class App : IDisposable {
     /// <param name="core">The program of the real core and its arguments; null for the stand-in with its samples.</param>
     /// <param name="releases">Where to look for a newer version instead of GitHub, for tests.</param>
     /// <param name="guard">See <see cref="RealCore"/>.</param>
-    public App(string home, string source, string[]? core, string? releases = null, bool guard = false) {
+    /// <param name="csharp">Taken instead of core if the settings ask for the one in C#.</param>
+    public App(string home, string source, string[]? core, string? releases = null, bool guard = false, string[]? csharp = null) {
         Settings = new(Hub, home);
+        if (csharp is not null && (string?)Settings.Current["core"] == "csharp") core = csharp;
         var keys = new KeyStore(Settings, home);
         var models = new Models(Settings, keys);
         UsageLog? log = null;

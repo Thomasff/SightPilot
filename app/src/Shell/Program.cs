@@ -7,7 +7,7 @@ namespace SightPilot.Shell;
 // Usage: SightPilot.exe [--home <folder>] [--web <folder>] [--demo] [--play <scenario>] [--csharp] [--guard] [--capturable] [--selftest]
 //   --demo        the stand-in core, which plays scripts and touches nothing, with sample conversations and memories
 //   --play        plays a scenario of the stand-in core right away
-//   --csharp      the real core in C# instead of the one in Python
+//   --csharp      the real core in C# instead of the one in Python; "core": "csharp" in settings.json does the same
 //   --guard       trying things out: keeps text with the name of the Windows account from the model
 //   --capturable  debugging: the windows show up in screenshots, and the pages have developer tools
 //   --selftest    checks the parts that need no desktop; prints what failed, exit code 1 if anything did
@@ -41,7 +41,8 @@ static class Program {
             TaskScheduler.UnobservedTaskException += (_, e) => Log.Write(e.Exception);
             Native.Capturable = args.Contains("--capturable");
 
-            using var app = new App(home, Path.Combine(root, "app"), demo ? null : App.CoreIn(root, args.Contains("--csharp")), guard: args.Contains("--guard"));
+            string[] csharp = App.CoreIn(root, csharp: true);
+            using var app = new App(home, Path.Combine(root, "app"), demo ? null : args.Contains("--csharp") ? csharp : App.CoreIn(root), guard: args.Contains("--guard"), csharp: demo ? null : csharp);
             using var desk = new Desk(app, home, web, Option("--play"));
             var waiting = ThreadPool.RegisterWaitForSingleObject(wake, (_, _) => desk.Wake(), null, -1, false);
             Application.Run(desk);

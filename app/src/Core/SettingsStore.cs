@@ -24,6 +24,7 @@ public partial class SettingsStore : IService {
           "trustedDirs": [],
           "commands": "auto",
           "updates": { "auto": true },
+          "core": "python",
           "welcomed": false,
           "tour": "off",
           "hints": []
@@ -131,6 +132,7 @@ public partial class SettingsStore : IService {
         ["trustedDirs"] = v => v is JsonArray a && a.All(Folder),
         ["commands"] = v => Text(v) is "auto" or "ask",
         ["updates.auto"] = Bool,
+        ["core"] = v => Text(v) is "python" or "csharp",
         ["welcomed"] = Bool,
         ["tour"] = v => Text(v) is "off" or "try" or "hold" or "listen" or "say" or "do",
         ["hints"] = v => v is JsonArray a && a.All(h => Text(h) is { Length: > 0 and < 20 }),

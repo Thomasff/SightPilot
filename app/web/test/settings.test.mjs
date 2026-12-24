@@ -55,13 +55,13 @@ describe("settings", { concurrency: true }, () => {
       { bar: { show: { say: true }, theme: "dark", scale: 1.3, opacity: 0.8, colors: { working: "#12aBcd" } } },
       { bar: { colors: { asking: "#ffffff" }, position: { at: "custom", x: 0.25, y: 1 } } },
       { hotkey: { kind: "combo", keys: "Ctrl+Shift+Space" }, notify: { done: false }, mic: { enabled: true, hold: { kind: "combo", keys: "Ctrl+Alt+Space" } } },
-      { trustedDirs: ["E:\\演示", "\\\\server\\share\\报表"], welcomed: true },
+      { trustedDirs: ["E:\\演示", "\\\\server\\share\\报表"], welcomed: true, core: "csharp" },
       { tour: "hold" }, { tour: "listen" }, { tour: "say", hints: ["confirm", "stay"] }, { tour: "do" },
     ]) assert.equal((await c.set(patch)).error, undefined, JSON.stringify(patch));
     await c.quit();
     c = await core(t, home);
-    const { bar, hotkey, notify, mic, trustedDirs, welcomed, tour, hints } = c.settings;
-    assert.deepEqual([tour, hints], ["do", ["confirm", "stay"]]);
+    const { bar, hotkey, notify, mic, trustedDirs, welcomed, tour, hints, core: runs } = c.settings;
+    assert.deepEqual([tour, hints, runs], ["do", ["confirm", "stay"], "csharp"]);
     assert.deepEqual([bar.show.say, bar.show.step, bar.theme, bar.scale, bar.opacity], [true, true, "dark", 1.3, 0.8]);
     assert.deepEqual(bar.colors, { asking: "#ffffff" }, "colours are replaced whole");
     assert.deepEqual(bar.position, { at: "custom", x: 0.25, y: 1 });
@@ -87,7 +87,7 @@ describe("settings", { concurrency: true }, () => {
       { hotkey: { kind: "double", key: "Enter" } }, { hotkey: { kind: "combo", keys: "A" } }, { hotkey: { kind: "combo", keys: "Shift+A" } },
       { hotkey: { kind: "combo", keys: "Alt+Ctrl+A" } }, { hotkey: { kind: "combo", keys: "Ctrl+" } }, { hotkey: { kind: "combo", keys: "Alt+F4" } },
       { hotkey: { kind: "combo", keys: "Ctrl+A\n" } }, { hotkey: { kind: "combo", keys: "Ctrl+A", key: "Ctrl" } }, { hotkey: { kind: "double", keys: "Ctrl" } },
-      { notify: { done: 1 } }, { mic: { enabled: "yes" } }, { mic: true }, { mic: { hold: { kind: "key", keys: "Ctrl+K" } } }, { mic: { hold: { kind: "combo", keys: "Shift+A" } } }, { mic: { hold: "off" } }, { welcomed: 1 },
+      { notify: { done: 1 } }, { core: "java" }, { mic: { enabled: "yes" } }, { mic: true }, { mic: { hold: { kind: "key", keys: "Ctrl+K" } } }, { mic: { hold: { kind: "combo", keys: "Shift+A" } } }, { mic: { hold: "off" } }, { welcomed: 1 },
       { tour: true }, { tour: "on" }, { hints: "stay" }, { hints: [1] }, { hints: [""] }, { hints: null },
       { trustedDirs: "E:\\" }, { trustedDirs: [1] }, { trustedDirs: ["演示"] }, { trustedDirs: ["E:演示"] }, { trustedDirs: ["E:\\a\\..\\b"] },
       { trustedDirs: ["\\\\?\\E:\\a"] }, { trustedDirs: ["E:\\ok", ""] },
