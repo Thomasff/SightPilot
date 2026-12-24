@@ -1,0 +1,226 @@
+using System.Globalization;
+using System.Text;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
+using SightPilot.Agent.Work;
+
+namespace SightPilot.Agent.Host;
+
+/// <summary>The memory folder: what is told of it, and what is written to it after a task.</summary>
+public partial class DeskEx {
+    const int IndexMax = 50;
+    const int NotesMax = 30;             // of one file, the latest
+    const string Prefs = "偏好.md";      // global preferences under the memory folder, told in full
+    const int PrefsChars = 1500;
+    const string Proposals = "提案";     // under the memory folder: proposals wait here for the user; the client files them
+    const string Own = "-自记";          // what the model learns about a memory that came with the app goes to a file beside it, named so
+    static readonly HashSet<string> Kinds = ["经验", "偏好", "流程", "软件"];
+    /// <summary>Ends each note of the model's own, as in the front-end's Entries.cs.</summary>
+    static readonly Regex Signed = PyRegex.Make(@"\s*（模型自记[^）]*）[ \t]*(?:\r?\n|$)");
+
+    // ---------- paths as pathlib has them ----------
+
+    static string Under(string home, string sub) => PyPath.NormPath(PyPath.Join(home, sub));
+
+    static string[] Parts(string path) {
+        var (drive, root, tail) = PyPath.SplitRoot(path.Replace('/', '\\'));
+        string[] names = [.. tail.Split('\\').Where(x => x is not ("" or "."))];
+        return drive + root == "" ? names : [drive + root, .. names];
+    }
+
+    /// <summary>path.relative_to(home).parts; null if it is not under it. Upper and lower case do not count.</summary>
+    static string[]? PartsUnder(string home, string path) {
+        string[] top = Parts(home), all = Parts(path);
+        return all.Length >= top.Length && top.Zip(all).All(p => PyText.Lower(p.First) == PyText.Lower(p.Second)) ? all[top.Length..] : null;
+    }
+
+    static (string Stem, string Suffix) StemOf(string path) {
+        string name = PyPath.BaseName(path);
+        int dot = name.LastIndexOf('.');
+        return dot > 0 && dot < name.Length - 1 ? (name[..dot], name[dot..]) : (name, "");
+    }
+
+    static string WithName(string path, string name) => PyPath.Join(PyPath.DirName(path), name);
+
+    /// <summary>path.read_text("utf-8-sig"), with \n line ends.</summary>
+    /// <param name="strict">DecoderFallbackException for what is no UTF-8, instead of a sign in its place.</param>
+    static string ReadText(string path, bool strict = false) {
+        string text = new UTF8Encoding(false, strict).GetString(FileText.Bytes(path));
+        return (text.StartsWith('\ufeff') ? text[1..] : text).Replace("\r\n", "\n").Replace('\r', '\n');
+    }
+
+    static void WriteText(string path, string text) => File.WriteAllBytes(path, new UTF8Encoding(false, true).GetBytes(text));
+
+    // ---------- what is told of it ----------
+
+    internal static string FirstLine(string path) => PyText.Lines(ReadText(path)).Select(PyText.Strip).FirstOrDefault(x => x != "") ?? "";
+
+    /// <summary>The first line of each note in a file, as the front-end shows them; one for a file without the model's notes.</summary>
+    internal static List<string> NotesIn(string path) {
+        string[] parts = [.. Signed.Split(ReadText(path)).Select(PyText.Strip)];
+        if (parts.Length < 2) return [FirstLine(path)];
+        List<string> notes = [.. parts.Where(x => x != "").Select(x => PyText.Lines(x)[0].TrimStart('#', '-', '*', ' '))];
+        return notes.Count > 0 ? notes : [""];
+    }
+
+    /// <summary>The memories that came with the app, as lower-case paths under home; empty where no front-end keeps count.</summary>
+    internal static HashSet<string> Shipped(string home) {
+        try {
+            var state = PyJson.Parse(ReadText(Under(home, StatePath), true)) as JsonObject;
+            return state?["installed"] is JsonObject there ? [.. there.Select(p => PyText.Lower(p.Key))] : [];
+        } catch (Exception e) when (FileErrors.Any(e) || e is JsonException or DecoderFallbackException) {
+            return [];
+        }
+    }
+
+    /// <summary>The file that path, named with Own, adds to; else path itself.</summary>
+    internal static string NotedOn(string path) {
+        var (stem, suffix) = StemOf(path);
+        return stem.EndsWith(Own, StringComparison.Ordinal) && stem.Length > Own.Length ? WithName(path, stem[..^Own.Length] + suffix) : path;
+    }
+
+    static IEnumerable<string> FilesIn(string folder) {
+        List<string> inside;
+        try {
+            inside = [.. Directory.EnumerateFileSystemEntries(folder)];
+        } catch (UnauthorizedAccessException) {
+            yield break;
+        }
+        foreach (string path in inside) {
+            if (PyPath.IsFile(path)) yield return path;
+            else if (Directory.Exists(path) && !PyPath.IsSymlink(path))
+                foreach (string file in FilesIn(path)) yield return file;
+        }
+    }
+
+    /// <summary>Files under home\sub, one line each with the first line (and one per further note), grouped under their folder
+    /// written once as M\...: a shared prefix is not repeated on every line. Rules and app folders are left out of the top-level
+    /// listing.</summary>
+    public static string Listing(string home, string sub = "") {
+        string root = Under(home, sub);
+        // The model's notes right after the file they add to.
+        var files = (PyPath.IsDir(root) ? FilesIn(root) : []).Where(p => StemOf(p).Suffix != ".tmp")
+            .Select(p => (Path: p, Order: Parts(PyText.Lower(NotedOn(p))), Added: PyText.Lower(p) != PyText.Lower(NotedOn(p))))
+            .OrderBy(f => f.Order, Comparer<string[]>.Create(ComparePaths)).ThenBy(f => f.Added).Select(f => f.Path).ToList();
+        if (sub == "") files = [.. files.Where(p => PartsUnder(root, p)![0] is not ("rules" or "apps" or Proposals or Prefs))];
+        var rows = new List<string>();
+        string? folder = null, last = null;
+        foreach (string p in files.Take(IndexMax)) {
+            if (folder is null || PyText.Lower(PyPath.DirName(p)) != PyText.Lower(folder)) {
+                folder = PyPath.DirName(p);
+                rows.Add("M\\" + string.Concat(PartsUnder(Under(home, ""), folder)!.Select(x => x + "\\")) + "：");
+            }
+            var notes = NotesIn(p);
+            bool adds = last is not null && PyText.Lower(last) == PyText.Lower(NotedOn(p));
+            rows.Add($"- {PyPath.BaseName(p)}{(adds ? "（补充上一个文件）" : "")}：{PyText.Slice(notes[0], 0, 60)}");
+            rows.AddRange(notes.Skip(1).TakeLast(NotesMax).Select(x => $"  - {PyText.Slice(x, 0, 60)}"));
+            last = p;
+        }
+        if (files.Count > IndexMax) rows.Add($"…（共 {files.Count} 个，其余用 list 查看）");
+        return string.Join('\n', rows);
+    }
+
+    static int ComparePaths(string[] a, string[] b) {
+        for (int i = 0; i < Math.Min(a.Length, b.Length); i++)
+            if (PyText.Compare(a[i], b[i]) is var c and not 0) return c;
+        return a.Length - b.Length;
+    }
+
+    /// <summary>Preferences in full, then every other memory file but the apps' (see AppMemory). Fixed for the whole task, so it
+    /// sits in the system message without breaking the prefix cache.</summary>
+    public static string MemoryIndex(string? home) {
+        if (string.IsNullOrEmpty(home)) return "（暂无）";
+        string prefs = Under(home, Prefs), text = PyPath.IsFile(prefs) ? PyText.Strip(ReadText(prefs)) : "";
+        if (PyText.Len(text) > PrefsChars) text = PyText.Slice(text, 0, PrefsChars) + "\n…（以下省略，需要时 read）";
+        string told = string.Join('\n', new[] { text != "" ? $"M\\{Prefs}：\n{text}" : "", Listing(home) }.Where(x => x != ""));
+        return told != "" ? told : "（暂无）";
+    }
+
+    /// <summary>What is kept for one app, told the first time its window comes up in a task.</summary>
+    public static string AppMemory(string? home, string app) {
+        string rows = !string.IsNullOrEmpty(home) && app != "" ? Listing(home, $"apps/{app}") : "";
+        return $"软件：{app}。它的记忆：" + (rows != "" ? "\n" + rows : $"暂无，要记时写在 M\\apps\\{app}\\ 下");
+    }
+
+    /// <summary>The memory of d's app the first time it comes up in this task, and the guides to such a window not told yet; else
+    /// "". Appended where it comes up, so the prefix stays cached.</summary>
+    protected internal string Recall(Desktop.Desk d) {
+        string app = Windows.ExeOf(d.Hwnd);
+        if (Home is null || app == "") return "";
+        var told = new List<string>();
+        if (!Recalled.ContainsKey(app)) told.Add(Recalled[app] = AppMemory(Home, app));
+        foreach (var (what, text) in Guides?.Invoke(app, TitleOf(d.Hwnd)) ?? [])
+            if (Guided.TryAdd(what, text)) told.Add(text);
+        return string.Join("\n\n", told);
+    }
+
+    // ---------- after the task ----------
+
+    /// <summary>What the review is asked, with the memory of the apps used as it is now; null without a memory folder.</summary>
+    public override string? ReviewDoc => Home is null ? null
+        : OfficeText.ReviewDoc + (Recalled.Count > 0 ? string.Join('\n', Recalled.Keys.Select(app => AppMemory(Home, app))) : "（没有）");
+
+    /// <summary>The review's answer: experience is appended where the model said, marked as its own; anything else goes to the
+    /// proposals folder for the user to confirm. A note per item.</summary>
+    public override IReadOnlyList<string> Remember(JsonObject answer) {
+        if (answer["items"] is not JsonArray items) return ["复盘输出格式不对"];
+        var notes = new List<string>();
+        string home = PyPath.RealPath(Home!);
+        var stamp = DateTime.Now;
+        string Stamp(string format) => stamp.ToString(format, CultureInfo.InvariantCulture);
+        for (int i = 1; i <= items.Count; i++) {
+            var it = items[i - 1] as JsonObject;
+            string? kind = Str(it?["kind"]), path = Str(it?["path"]), text = Str(it?["text"]);
+            string[] parts = [];
+            string target = "";
+            if (kind is not null && Kinds.Contains(kind) && path is not null && PyText.Strip(path) != "" && text is not null && PyText.Strip(text) != "") {
+                path = PyText.Strip(path);
+                if (path.StartsWith("M\\", StringComparison.Ordinal) || path.StartsWith("M/", StringComparison.Ordinal)) path = path[2..];   // also as M\apps\...
+                target = PyPath.RealPath(PyPath.Join(home, path));
+                parts = PartsUnder(home, target) ?? [];
+            }
+            if (parts.Length > 2 && parts[0] == "apps") {   // filed by process name, whatever the model calls the app
+                string app = PyText.Lower(parts[1]);
+                parts[1] = AppExe.GetValueOrDefault(app, app);
+                target = PyPath.Join(home, parts);
+            }
+            if (parts.Length == 0 || parts[0] is "rules" or Proposals || kind == "经验" && parts[0] != "apps") {
+                notes.Add($"第 {i} 条不合要求，未写入");
+                continue;
+            }
+            if (kind == "经验") {
+                if (Shipped(home).Contains(PyText.Lower(string.Join('/', parts)))) {   // updates replace these, so nothing is added to them
+                    var (stem, suffix) = StemOf(target);
+                    target = WithName(target, parts[^1] = stem + Own + suffix);
+                }
+                Directory.CreateDirectory(PyPath.DirName(target));
+                string old = PyPath.Exists(target) ? ReadText(target, true) : "";
+                string note = PyText.Strip(Signed.Replace(text!, "\n")) + $"\n（模型自记，{Stamp("yyyy-MM-dd")}）\n";
+                WriteText(target, old + (old != "" && !old.EndsWith('\n') ? "\n" : "") + note);
+                notes.Add("经验写入 " + string.Join('/', parts));
+            } else {
+                string name = $"{Stamp("yyyyMMdd-HHmmss")}-{i}.md";
+                Directory.CreateDirectory(PyPath.Join(home, Proposals));
+                string why = PyText.Strip(Text(it!["why"]));
+                WriteText(PyPath.Join(home, Proposals, name), $"类别：{kind}\n位置：{string.Join('/', parts)}\n来源：{why}\n内容：\n{PyText.Strip(text!)}\n");
+                notes.Add($"提案 {name}（{kind} → {string.Join('/', parts)}）");
+            }
+            var kept = (JsonObject)it!.DeepClone();
+            kept["note"] = notes[^1];
+            Remembered.Add(kept);
+        }
+        return notes;
+    }
+
+    /// <summary>What the popup says when a write or edit lands in the memory folder during the task, else null. The review after
+    /// the task writes through Remember(), not here.</summary>
+    public string? MemoryWrite(JsonObject a) {
+        string? verb = Str(a["do"]);
+        if (Home is null || verb is not ("write" or "edit")) return null;
+        if (PartsUnder(PyPath.RealPath(Home), PyPath.RealPath(Str(a["path"])!)) is not { } parts) return null;
+        string text = Str(a[verb == "write" ? "content" : "new"])!;
+        if (PyText.Len(text) > 200) text = PyText.Slice(text, 0, 200) + "…";
+        return $"记住（写入 M\\{(parts.Length > 0 ? string.Join('\\', parts) : ".")}）：{text}";
+    }
+}

@@ -235,7 +235,7 @@ public sealed class Left {
     /// <summary>For another task, should the user mean this one.</summary>
     public string Brief() => "（上面最后这件事没做完，程序就中断了" + (Unknown() is { Length: > 0 } unknown ? $"。{unknown}，要接着做就先看界面" : "") + "）";
 
-    static string? Text(JsonNode? o) => o?.GetValueKind() == JsonValueKind.String ? o.GetValue<string>() : null;
+    internal static string? Text(JsonNode? o) => o?.GetValueKind() == JsonValueKind.String ? o.GetValue<string>() : null;
 
     static string? Kind(JsonObject e) => Text(e["kind"]);
 
@@ -245,14 +245,14 @@ public sealed class Left {
     static string? Raw(JsonNode? o) => Text(o) ?? (Replies.Truthy(o) ? throw new InvalidOperationException("no text") : null);
 
     /// <summary>What a for loop gets, as text.</summary>
-    static IEnumerable<string> Each(JsonNode? o) => o switch {
+    internal static IEnumerable<string> Each(JsonNode? o) => o switch {
         JsonArray a => a.Select(Str),
         JsonObject x => x.Select(p => p.Key),
         _ => PyText.Chars(Text(o) ?? throw new InvalidOperationException("no list")).Select(Char),
     };
 
     /// <summary>What a dictionary there tells a plain value by: 1, 1.0 and true are the same.</summary>
-    static object? Key(JsonNode? o) {
+    internal static object? Key(JsonNode? o) {
         switch (o?.GetValueKind()) {
             case null:
                 return null;
@@ -270,10 +270,10 @@ public sealed class Left {
     }
 
     /// <summary>type(o) is int</summary>
-    static bool Whole(JsonNode? o) => o?.GetValueKind() == JsonValueKind.Number && !PyJson.Write(o).AsSpan().ContainsAnyExcept("-0123456789");
+    internal static bool Whole(JsonNode? o) => o?.GetValueKind() == JsonValueKind.Number && !PyJson.Write(o).AsSpan().ContainsAnyExcept("-0123456789");
 
     /// <summary>str(o): the model may have written anything where a text belongs.</summary>
-    static string Str(JsonNode? o) => Text(o) ?? Repr(o);
+    internal static string Str(JsonNode? o) => Text(o) ?? Repr(o);
 
     static string Repr(JsonNode? o) => o switch {
         null => "None",

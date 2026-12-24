@@ -4,6 +4,7 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Microsoft.Win32.SafeHandles;
+using SightPilot.Agent.Host;
 using SightPilot.Agent.Work;
 
 namespace SightPilot.Agent.Desktop;
@@ -184,7 +185,7 @@ public static class Pixels {
 /// <summary>The child process for local text recognition (experiments/ocr/ocr_server.py), started on first use. Calls are
 /// serialised. If the environment is missing or the process fails, Broken says so and nothing is read from then on.</summary>
 /// <param name="command">The program and what it is given.</param>
-public sealed class Reader(params string[] command) {
+public sealed class Reader(params string[] command) : ITextReader {
     const int CloseMs = 5000;
 
     /// <summary>The process with our ends of its pipes.</summary>
@@ -196,6 +197,14 @@ public sealed class Reader(params string[] command) {
     bool warming;
 
     public string? Broken => broken;
+
+    /// <summary>The one of this project, found from where the program lies: pixels.Reader() without arguments.</summary>
+    public static Reader Local() {
+        const string Python = @".lab\env\rapidocr\Scripts\python.exe", Server = @"experiments\ocr\ocr_server.py";
+        var at = new DirectoryInfo(AppContext.BaseDirectory);
+        while (at.Parent is { } up && !File.Exists(Path.Combine(at.FullName, Server))) at = up;
+        return new(Path.Combine(at.FullName, Python), Path.Combine(at.FullName, Server));
+    }
 
     void Start() {
         if (!PyPath.Exists(command[0])) throw new IOException($"missing {command[0]}");
@@ -227,6 +236,8 @@ public sealed class Reader(params string[] command) {
             }
         }) { IsBackground = true }.Start();
     }
+
+    JsonArray ITextReader.Read(Picture picture) => broken is null ? Read(Shots.Png(picture)) : [];
 
     /// <summary>Lines of text in a picture: [{"text", "box", "score"}], boxes in its pixels. [] when unavailable.</summary>
     /// <param name="png">null: only have the process ready.</param>

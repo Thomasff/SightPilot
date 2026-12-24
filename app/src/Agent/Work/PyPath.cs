@@ -142,6 +142,17 @@ public static partial class PyPath {
         }
     }
 
+    /// <summary>os.path.islink: a junction is none.</summary>
+    public static bool IsSymlink(string p) {
+        nint h = CreateFile(p, 0x80, 0, 0, 3, 0x02200000, 0);   // the reparse point itself
+        if (h == -1) return false;
+        try {
+            return GetFileInformationByHandleEx(h, 9, out long info, 8) && (uint)(info >> 32) == 0xA000000C;   // IO_REPARSE_TAG_SYMLINK
+        } finally {
+            CloseHandle(h);
+        }
+    }
+
     /// <summary>pathlib's exists(): the error where Exists only says no because it could not look.</summary>
     public static bool ExistsOrThrow(string p) {
         if (Exists(p)) return true;

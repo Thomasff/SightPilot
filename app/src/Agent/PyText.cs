@@ -53,6 +53,34 @@ public static class PyText {
         return text.Replace("\u0130", "i\u0307").ToString();
     }
 
+    // Each letter with what it is folded to, where that is not its small letter.
+    static readonly Dictionary<char, string> Folds = ("\u00b5\u03bc \u00dfss \u0149\u02bcn \u017fs \u01f0j\u030c \u0345\u03b9 \u0390\u03b9\u0308\u0301 \u03b0\u03c5\u0308\u0301 "
+        + "\u03c2\u03c3 \u03d0\u03b2 \u03d1\u03b8 \u03d5\u03c6 \u03d6\u03c0 \u03f0\u03ba \u03f1\u03c1 \u03f5\u03b5 \u0587\u0565\u0582 "
+        + "\u1c80\u0432 \u1c81\u0434 \u1c82\u043e \u1c83\u0441 \u1c84\u0442 \u1c85\u0442 \u1c86\u044a \u1c87\u0463 \u1c88\ua64b "
+        + "\u1e96h\u0331 \u1e97t\u0308 \u1e98w\u030a \u1e99y\u030a \u1e9aa\u02be \u1e9b\u1e61 \u1e9ess \u1f50\u03c5\u0313 "
+        + "\u1f52\u03c5\u0313\u0300 \u1f54\u03c5\u0313\u0301 \u1f56\u03c5\u0313\u0342 \u1fb2\u1f70\u03b9 \u1fb3\u03b1\u03b9 "
+        + "\u1fb4\u03ac\u03b9 \u1fb6\u03b1\u0342 \u1fb7\u03b1\u0342\u03b9 \u1fbc\u03b1\u03b9 \u1fbe\u03b9 \u1fc2\u1f74\u03b9 "
+        + "\u1fc3\u03b7\u03b9 \u1fc4\u03ae\u03b9 \u1fc6\u03b7\u0342 \u1fc7\u03b7\u0342\u03b9 \u1fcc\u03b7\u03b9 "
+        + "\u1fd2\u03b9\u0308\u0300 \u1fd3\u03b9\u0308\u0301 \u1fd6\u03b9\u0342 \u1fd7\u03b9\u0308\u0342 \u1fe2\u03c5\u0308\u0300 "
+        + "\u1fe3\u03c5\u0308\u0301 \u1fe4\u03c1\u0313 \u1fe6\u03c5\u0342 \u1fe7\u03c5\u0308\u0342 \u1ff2\u1f7c\u03b9 "
+        + "\u1ff3\u03c9\u03b9 \u1ff4\u03ce\u03b9 \u1ff6\u03c9\u0342 \u1ff7\u03c9\u0342\u03b9 \u1ffc\u03c9\u03b9 \ufb00ff \ufb01fi "
+        + "\ufb02fl \ufb03ffi \ufb04ffl \ufb05st \ufb06st \ufb13\u0574\u0576 \ufb14\u0574\u0565 \ufb15\u0574\u056b \ufb16\u057e\u0576 "
+        + "\ufb17\u0574\u056d").Split(' ').ToDictionary(x => x[0], x => x[1..]);
+
+    /// <summary>s.casefold(): for comparing, also ß with ss and the like.</summary>
+    public static string CaseFold(string s) {
+        var text = new StringBuilder(s.Length);
+        foreach (char c in s.ToLowerInvariant())
+            _ = c switch {
+                >= '\u13f8' and <= '\u13fd' => text.Append((char)(c - 8)),   // Cherokee has its capitals for it
+                >= '\uab70' and <= '\uabbf' => text.Append((char)(c - 0xab70 + 0x13a0)),
+                >= '\u1f80' and <= '\u1faf' => text.Append((char)((c < '\u1f90' ? 0x1f00 : c < '\u1fa0' ? 0x1f20 : 0x1f60) + (c & 7))).Append('\u03b9'),
+                '\u0130' => text.Append("i\u0307"),
+                _ => Folds.TryGetValue(c, out string? fold) ? text.Append(fold) : text.Append(c),
+            };
+        return text.ToString();
+    }
+
     /// <summary>Whether the next letter that counts on this side is one with upper and lower case.</summary>
     static bool Cased(string s, int at, int step) {
         for (int i = at + step; i >= 0 && i < s.Length; i += step) {

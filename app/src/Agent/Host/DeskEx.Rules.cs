@@ -1,0 +1,305 @@
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
+using SightPilot.Agent.Desktop;
+using SightPilot.Agent.Work;
+
+namespace SightPilot.Agent.Host;
+
+/// <summary>What must not be done, or only once the user agreed: the user's own rules, the default ones, and messages to others.</summary>
+public partial class DeskEx {
+    // Under the memory folder; the file tools may not write there.
+    public const string RulePath = "rules/rules.json";
+    /// <summary>{"off": [ids]}: the default rules the user switched off.</summary>
+    public const string OffPath = "rules/defaults.json";
+    /// <summary>Kept by the front-end; "installed" has the paths of the memories that came with it.</summary>
+    public const string StatePath = "rules/state.json";
+
+    /// <param name="Dialogs">Whether it also counts within a dialog or popup of the app.</param>
+    sealed record DefaultRule(string Id, string What, Regex? Names, string[] Keys, string? App = null, bool Dialogs = true);
+
+    /// <summary>re.compile(pattern, re.I) for patterns that need no \b: (?&lt;!\w) and (?!\w) stand for it.</summary>
+    static Regex Any(string pattern) => PyRegex.Make(pattern, anyCase: true);
+    static bool Hits(Regex r, string text) => r.IsMatch(PyRegex.Flat(text));
+
+    // Actions that cannot be undone or reach past the window ask the user first, whatever the task said: a user names a
+    // goal, not its steps, so the words of the task neither allow nor forbid a step. The user can switch each off by its id
+    // (OffPath); app/src/Core/Memory/Rules.cs lists the same ones.
+    // Names only for running: F5 means different things per app.
+    static readonly DefaultRule Send = new("send", "发送", Any("发送|提交|发布|send|submit|publish"), []);
+    static readonly DefaultRule[] DefaultRules = [
+        Send,
+        new("delete", "删除", Any("删除|delete"), []),
+        new("close", "关闭、重启、重置或关机", Any("关闭|重启|重新启动|重置|关机|restart|relaunch|reset|close|shut ?down"),
+            ["alt+f4", "ctrl+w", "ctrl+f4"], Dialogs: false),   // closing a dialog is routine
+        // Opening or clicking into a terminal runs nothing; the Enter that submits a command does (see ActNow).
+        new("run", "运行或安装", Any(@"运行|调试|安装|(?<!\w)run(?!\w)|debug|install"), ["win+r"]),
+        // A key means this only in one app: in Excel Ctrl+- deletes cells or rows, elsewhere it zooms out.
+        new("excel-delete", "删除", null, ["ctrl+minus"], App: "excel"),
+    ];
+    /// <summary>The ids of the default rules, in order.</summary>
+    public static IReadOnlyList<string> DefaultRuleIds => [.. DefaultRules.Select(r => r.Id)];
+
+    // Enter or one of these may send what is written, to someone else, in chat and mail: known by the process, in a browser by
+    // a word of the page's title. Whether it does, and to whom, is read off the window, see Message().
+    static readonly HashSet<string> SendKeys = ["enter", "ctrl+enter", "alt+s"];
+    static readonly HashSet<string> Chats = ["weixin", "wechat", "qq", "wxwork", "dingtalk", "feishu", "whatsapp.root", "whatsapp", "telegram", "discord", "slack",
+        "ms-teams", "outlook", "olk", "foxmail"];
+    static readonly HashSet<string> Browsers = ["msedge", "chrome", "firefox", "brave", "opera", "vivaldi", "qqbrowser", "360se", "360chromex"];
+    static readonly Regex ChatPages = Any(@"whatsapp|telegram|discord|slack|teams|messenger|outlook|gmail|(?<!\w)mail(?!\w)|微信|飞书|钉钉|邮箱|邮件");
+    static readonly Regex Shells = Any(@"终端|命令行|命令提示符|控制台|terminal|powershell|(?<!\w)cmd(?!\w)|(?<!\w)shell(?!\w)|console");
+    static readonly Regex Members = PyRegex.Make(@"\s*[（(]\d+[）)]$");
+
+    /// <summary>Process names of apps that rules call something else (KnownApps.cs).</summary>
+    public static readonly IReadOnlyDictionary<string, string> AppExe = new Dictionary<string, string> {
+        ["word"] = "winword", ["powerpoint"] = "powerpnt", ["vs code"] = "code", ["visual studio code"] = "code",
+        ["visual studio"] = "devenv", ["edge"] = "msedge", ["文件资源管理器"] = "explorer", ["记事本"] = "notepad", ["画图"] = "mspaint",
+        ["终端"] = "windowsterminal", ["微信"] = "weixin", ["企业微信"] = "wxwork", ["钉钉"] = "dingtalk", ["飞书"] = "feishu",
+        ["计算器"] = "calculatorapp", ["设置"] = "systemsettings",
+    };
+
+    /// <summary>The refusal note for clicking node n (null if no node is known there), or null to go ahead.</summary>
+    protected internal string? Blocked(Node? n, string doing, params string[] names) => Gate(doing, [n?.Name ?? "", .. names], node: n);
+
+    /// <summary>Takes over what the user changed on the page. Rules that cannot be read leave the last good ones in force;
+    /// switches that cannot be read leave every default rule on.</summary>
+    protected internal void Fresh(bool again = false) {
+        if (RuleFile is null) return;
+        bool was = RuleFile.Bad;
+        RuleFile.Load(again);
+        OffFile!.Load();
+        if (!RuleFile.Bad) Rules = [.. (RuleFile.Value as JsonArray ?? []).Select(r => r!.AsObject())];
+        else if (!was) Notices.Add(RulesBad());
+        Off = OffFile is { Bad: false, Value: JsonObject o } ? [.. o["off"]!.AsArray().Select(x => Str(x)!)] : [];
+    }
+
+    string RulesBad() {
+        string kept = Rules.Count > 0 ? "仍按之前读到的规则执行" : "用户定的规则没有生效";
+        return $"规则文件 rules\\rules.json 读不出来（格式坏了或打不开），{kept}，内置规则照常。修好或删掉它就会重新读取";
+    }
+
+    /// <summary>Whether a rule for this app is for the current window, by a word of its title or by its process.</summary>
+    bool Concerns(string? app) {
+        app = PyText.Lower(PyText.Strip(app ?? ""));
+        return app == "" || PyText.Lower(TitleOf(D.Hwnd)).Contains(app) || AppExe.GetValueOrDefault(app, app) == Windows.ExeOf(D.Hwnd);
+    }
+
+    /// <summary>null to go ahead, else the refusal note. The user's own rules come before the defaults.</summary>
+    protected internal string? Gate(string doing, IReadOnlyList<string>? names = null, IReadOnlyList<string>? keys = null, Node? node = null) =>
+        Weigh(doing, names, keys, node) is not { } found ? null : found.Refusal ?? Put(found.What, found.Step, found.Sure);
+
+    /// <summary>gate(dry=True): null to go ahead, else a refusal or what Put() is to be given.</summary>
+    protected internal Weighed? Weigh(string doing, IReadOnlyList<string>? names = null, IReadOnlyList<string>? keys = null, Node? node = null) {
+        Fresh();
+        List<string> said = [.. (names ?? []).Where(x => x != "")];
+        HashSet<string> pressed = [.. (keys ?? []).Select(Input.Canon)];
+        bool named = said.Any(x => Hits(Send.Names!, x)), sends = named || pressed.Overlaps(SendKeys) && InChat();
+        Weighed AskFirst(string what, bool sure = true) => new(null, what, sends ? doing : "", sure);
+        foreach (var r in Rules) {
+            if (r["off"]?.GetValueKind() == JsonValueKind.True || !Concerns(Str(r["app"]))) continue;
+            if (!(r["names"] as JsonArray ?? []).Any(w => PyText.Lower(Str(w)!) is var word && said.Any(x => PyText.Lower(x).Contains(word)))
+                && !(r["keys"] as JsonArray ?? []).Any(k => pressed.Contains(Input.Canon(Str(k)!)))) continue;
+            return Str(r["then"]) == "ask" ? AskFirst($"{doing}（规则：{Str(r["what"])}）") : new($"已拦截：用户定了规则“{Str(r["what"])}”");
+        }
+        foreach (var r in DefaultRules) {
+            if (Off.Contains(r.Id) || !Concerns(r.App)) continue;
+            if (r == Send) {
+                if (sends) return AskFirst($"{doing}（{r.What}）", named);
+                continue;
+            }
+            if ((r.Names is not null && said.Any(x => Hits(r.Names, x)) || pressed.Overlaps(r.Keys)) && !(!r.Dialogs && node is not null && InPopup(node)))
+                return AskFirst($"{doing}（{r.What}）");
+        }
+        return null;
+    }
+
+    /// <summary>Product: a popup that says what is about to happen; yes allows this one action, "also" the next messages to the
+    /// same one as well. null to go ahead, else the refusal. Whoever overrides it adds to Asks. On the desktop thread or a worker,
+    /// never on the loop.</summary>
+    /// <param name="message">What it would send, see Message(); {} where that could not be read.</param>
+    protected internal virtual string? Ask(string what, JsonObject? message = null) {
+        var answer = Confirm?.Invoke(what) ?? Answer.No;
+        var asked = new JsonObject { ["what"] = what, ["ok"] = AsOk(answer) };
+        if (message is not null) asked["message"] = message.DeepClone();
+        Asks.Add(asked);
+        return answer != Answer.No ? null : $"已拦截：用户没有同意{what}";
+    }
+
+    /// <summary>What is noted as "ok" of an answer.</summary>
+    protected static JsonNode AsOk(Answer answer) => answer == Answer.Also ? "also" : answer == Answer.Yes;
+
+    /// <summary>Whether the window is for writing to others.</summary>
+    protected internal bool InChat() => Windows.ExeOf(D.Hwnd) is var exe && (Chats.Contains(exe) || Browsers.Contains(exe) && Hits(ChatPages, TitleOf(D.Hwnd)));
+
+    /// <summary>Whether the keyboard focus sits in a terminal or under one. Asked fresh: the focus state of the last view is
+    /// missing whenever another window was in front when it was read.</summary>
+    protected internal bool InShell() => D.FocusPath().Any(x => Hits(Shells, x));
+
+    /// <summary>Whether the node sits in a top-level window other than the main one: a dialog or popup of the app. Office nests
+    /// its dialogs under the main window in UIA, so ask Windows about each ancestor's handle.</summary>
+    protected internal virtual bool InPopup(Node? n) {
+        for (; n is not null; n = n.Parent)
+            if (WindowReader.HandleOf(n) is var h && h != 0 && h != D.Hwnd && Windows.RootOf(h) == h) return true;   // not a child window
+        return false;
+    }
+
+    /// <summary>Asks the user about what: null to go ahead, else the refusal note.</summary>
+    /// <param name="step">The action in words where it may send something; then they are asked about that message.</param>
+    /// <param name="sure">Ask also about a step that turns out to send nothing.</param>
+    /// <param name="read">Where the message was read already.</param>
+    protected internal string? Put(string what, string step = "", bool sure = true, (Picture Image, JsonObject? Message)? read = null) {
+        if (step == "") return Ask(what);
+        if (Judge is null) return Ask(what, []);
+        if (read is null) {
+            var now = Snap(true).Image;
+            read = (now, Message(step, now));
+        }
+        var (img, m) = read.Value;
+        if (m is null) return Ask(what, []);
+        if (!Truthy(m["sends"])) return sure ? Ask(what) : null;
+        string to = string.Join('、', m["to"]!.AsArray().Select(Str));
+        var whom = (Windows.ExeOf(D.Hwnd), to);
+        if (Agreed.Contains(whom)) return null;
+        if (Ask($"发给“{to}”", m) is { } refusal) return refusal;
+        // They may look around before they decide, and leave another chat open.
+        var then = Snap(true).Image;
+        var same = Pixels.Mask(Gray(img), Gray(then));
+        if (same is null || Pixels.Count(same) > Pixels.StillPx) {
+            var again = Message(step, then);
+            if (again is null || Truthy(again["sends"]) && !Same(again["to"], m["to"]))
+                return $"用户同意了发给“{to}”，但之后窗口里变了，现在对着的不是同一个人或群，或者看不清，未执行。先 look 看清现在的样子";
+        }
+        if (Str(Asks[^1]["ok"]) == "also") Agreed.Add(whom);
+        return null;
+    }
+
+    /// <summary>What a step would send: {"sends", "to", "text", "files", "cut"}, read off the picture by a model that does not
+    /// know the task (see OfficeText.SendAsk). null where that cannot be told. On the desktop thread, which waits for it: the call
+    /// itself runs on the loop.</summary>
+    protected internal virtual JsonObject? Message(string step, Picture img) {
+        string before = Typed != "" ? $"前一步刚输入了“{PyText.Slice(Typed, 0, 100)}”。" : "", said = before + OfficeText.SendStep["{before}".Length..].Replace("{step}", step);
+        JsonObject[] messages = [Told(OfficeText.SendAsk, [Scaled(img, "high").Uri], said)];
+        var here = loop ?? throw new InvalidOperationException("no running loop");
+        using var cancel = new CancellationTokenSource();
+        var call = new TaskCompletionSource<Reply>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var token = cancel.Token;
+        here.Soon(async () => {
+            try {
+                token.ThrowIfCancellationRequested();
+                call.TrySetResult(await Judge!(messages, "off", token));
+            } catch (Exception e) {
+                call.TrySetException(e);
+            }
+        });
+        double end = Clock.Now + Pace.SendReadS;
+        bool done = false;
+        try {
+            while (!(done = Task.WaitAny([call.Task], 50) == 0) && Clock.Now < end) Halt.Check();
+            Halt.Check();
+        } finally {
+            if (!done) cancel.Cancel();
+        }
+        Reply? reply = null;
+        JsonObject? m = null;
+        try {
+            if (!done) throw new TimeoutException();
+            reply = call.Task.GetAwaiter().GetResult();
+            var got = Inner(reply.Raw);
+            // A group is the same one with more members.
+            var names = got["to"] as JsonArray ?? [got["to"]?.DeepClone()];
+            List<string> to = [.. names.Select(x => PyText.Strip(Str(x) ?? "")).Where(x => x != "").Select(x => Members.Replace(x, ""))];
+            var sends = Need(got, "sends")?.GetValueKind();
+            if (sends == JsonValueKind.False || sends == JsonValueKind.True && to.Count > 0)
+                m = new() {
+                    ["sends"] = sends == JsonValueKind.True, ["to"] = new JsonArray([.. to]), ["text"] = PyText.Strip(Text(got["text"])),
+                    ["files"] = new JsonArray([.. Truthy(got["files"]) ? Left.Each(got["files"]) : []]), ["cut"] = got["cut"]?.GetValueKind() == JsonValueKind.True,
+                };
+        } catch (Exception) { }   // no answer in time, or none that makes sense: the user is asked without it
+        Record(new() { ["name"] = step, ["kind"] = "send", ["on"] = m?.DeepClone(), ["match"] = null, ["usage"] = reply?.Usage?.DeepClone(), ["ms"] = reply?.Ms });
+        return m;
+    }
+
+    /// <summary>One message of the user's: words, pictures, words.</summary>
+    internal static JsonObject Told(string before, IEnumerable<string> pictures, string after) => new() {
+        ["role"] = "user",
+        ["content"] = new JsonArray([
+            new JsonObject { ["type"] = "text", ["text"] = before },
+            .. pictures.Select(p => new JsonObject { ["type"] = "image_url", ["image_url"] = new JsonObject { ["url"] = p } }),
+            new JsonObject { ["type"] = "text", ["text"] = after },
+        ]),
+    };
+
+    /// <summary>json.loads(re.search(r"\{.*\}", raw, re.S)[0]). It throws where there is none.</summary>
+    internal static JsonObject Inner(string? raw) {
+        int from = raw?.IndexOf('{') ?? -1, to = raw?.LastIndexOf('}') ?? -1;
+        return from >= 0 && to > from ? PyJson.Parse(raw![from..(to + 1)])!.AsObject() : throw new JsonException("no object");
+    }
+
+    internal static JsonNode? Need(JsonObject o, string key) => o.TryGetPropertyValue(key, out var v) ? v : throw new KeyNotFoundException(key);
+
+    static GrayPicture Gray(Picture img) => Pixels.Gray(img.Data, img.Width, img.Height);
+
+    // ---------- the user's rules ----------
+
+    /// <summary>The rules as told to the model.</summary>
+    protected internal string RuleList() {
+        Listed = [.. Rules];
+        if (Rules.Count == 0) return "（暂无）";
+        return string.Join('\n', Rules.Select((r, i) => $"{i + 1}. {Str(r["what"])}{(r["off"]?.GetValueKind() == JsonValueKind.True ? "（已关闭）" : "")}"));
+    }
+
+    /// <summary>Where rule r, told to the model as number n, is now; null if it was deleted or edited. Switching it on or off
+    /// leaves it the same rule.</summary>
+    int? RuleAt(JsonObject r, long n) {
+        static JsonObject Bare(JsonObject x) {
+            x = (JsonObject)x.DeepClone();
+            x.Remove("off");
+            return x;
+        }
+        var bare = Bare(r);
+        return Enumerable.Range(0, Rules.Count).Where(i => Same(Bare(Rules[i]), bare)).Select(i => (int?)i)
+            .MinBy(i => (!Same(Rules[i!.Value], r), Math.Abs(i!.Value - n + 1)));
+    }
+
+    protected internal (bool Ok, string Note) Rule(JsonObject a) {
+        Fresh(true);
+        long n = 0;
+        JsonObject? r = null;
+        bool drop = a.ContainsKey("drop");
+        if (drop && RuleFile is not { Bad: true }) {
+            n = Int(a["drop"]);
+            if (n < 1 || n > Listed.Count) return (false, $"没有第 {PyJson.Write(a["drop"])} 条规则。现有规则：\n{RuleList()}");
+            r = Listed[(int)n - 1];
+            if (RuleAt(r, n) is not null) {
+                if (Ask($"删除规则“{Str(r["what"])}”") is { } refusal) return (false, refusal);   // the model may add rules, never loosen them alone
+                Fresh(true);   // the user may take their time, and change the rules meanwhile
+            }
+        }
+        if (RuleFile is { Bad: true }) return (false, "规则没有改动：" + RulesBad());
+        List<JsonObject> rules = [.. Rules], known = [.. Listed];
+        string note;
+        if (drop) {
+            if (RuleAt(r!, n) is not { } i) return (false, $"第 {n} 条规则“{Str(r!["what"])}”已被用户改过或删掉，没有删除。现有规则：\n{RuleList()}");
+            rules.RemoveAt(i);
+            known.RemoveAt((int)n - 1);
+            note = $"已删除规则“{Str(r!["what"])}”";
+        } else {
+            r = [];
+            foreach (string k in (string[])["what", "names", "keys", "app"])
+                if (Truthy(a[k])) r[k] = a[k]!.DeepClone();
+            r["then"] = Truthy(a["then"]) ? Str(a["then"]) : "block";
+            rules.Add(r);
+            known.Add(r);
+            note = $"已记下规则 {rules.Count}：{Str(r["what"])}";
+        }
+        if (RuleFile is not null)
+            try {
+                RuleFile.Save(new JsonArray([.. rules.Select(x => x.DeepClone())]));
+            } catch (Exception e) when (FileErrors.Any(e)) {
+                return (false, "规则没有改动：规则文件写不进去，可能是只读的，或正被用户或别的程序改动");
+            }
+        Rules = rules;
+        string told = RuleList();
+        return (true, rules.Count == known.Count && rules.Zip(known).All(p => Same(p.First, p.Second)) ? note : $"{note}。用户改过规则，现有规则：\n{told}");
+    }
+}
