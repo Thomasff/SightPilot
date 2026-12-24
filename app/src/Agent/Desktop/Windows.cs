@@ -274,13 +274,12 @@ public partial class Windows(Halt halt) {
     /// <summary>Open a page in the default browser, or one of the Windows settings.</summary>
     public virtual void Browse(string url) => StartFile(url);
 
-    /// <summary>os.startfile(what)</summary>
+    /// <summary>os.startfile(what). Without Child.Starting: what it starts gets no handles of ours, and it takes until the user has
+    /// answered if Windows asks them for permission.</summary>
     internal static void StartFile(string what) {
-        lock (Child.Starting) {
-            if (ShellExecuteW(0, null, what, null, null, 1) > 32) return;   // SW_SHOWNORMAL
-            var why = new Win32Exception(Marshal.GetLastPInvokeError());
-            throw new IOException(why.Message, unchecked((int)0x80070000) | why.NativeErrorCode);
-        }
+        if (ShellExecuteW(0, null, what, null, null, 1) > 32) return;   // SW_SHOWNORMAL
+        var why = new Win32Exception(Marshal.GetLastPInvokeError());
+        throw new IOException(why.Message, unchecked((int)0x80070000) | why.NativeErrorCode);
     }
 
     /// <summary>Wait for the window an app shows after it was started. 0 if none came or stop() said so.</summary>

@@ -62,6 +62,16 @@ namespace SightPilot.AgentTests;
         });
     }
 
+    /// <summary>Python prints what goes wrong in a hook and goes on. Here it would end the program.</summary>
+    [TestMethod] public unsafe void AnErrorInAHookEndsNothing() => Loop.Run(() => {
+        var halt = new Halt();
+        var h = new Hands(Loop.Here, halt, (_, _) => { }, () => { }, null, _ => throw new InvalidOperationException("just a test"));
+        long* info = stackalloc long[4];   // the key 0, or the point 0, 0, of the user's
+        new Span<long>(info, 4).Clear();
+        Assert.AreEqual((0, 0, false), (h.OnKey(0, 0x100, (nint)info), h.OnMouse(0, 0x201, (nint)info), halt.On));
+        return Task.CompletedTask;
+    });
+
     [TestMethod] public void ClosedBeforeItStartedIsNoError() => Loop.Run(() => {
         new Hands(Loop.Here, new Halt(), (_, _) => { }, () => { }).Dispose();
         return Task.CompletedTask;

@@ -151,6 +151,14 @@ namespace SightPilot.AgentTests;
         Assert.Inconclusive("the windows keep moving");
     }
 
+    /// <summary>Windows may ask for permission first, and answers only once the user has: no command is to wait for that.</summary>
+    [TestMethod] public void WhatIsOpenedKeepsNoOtherProgramWaiting() {
+        using var folder = new TempFolder();
+        string missing = folder.At("none.exe");
+        lock (Agent.Work.Child.Starting)
+            Assert.IsTrue(Task.Run(() => Assert.ThrowsException<IOException>(() => Windows.StartFile(missing))).Wait(5000));
+    }
+
     // ---------- waiting for the window of an app ----------
 
     sealed class Opening(Func<double, nint[]> open) : Windows(new Halt()) {

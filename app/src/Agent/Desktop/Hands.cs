@@ -72,15 +72,25 @@ public sealed partial class Hands(Loop loop, Halt halt, Action<string, Touch> to
         loop.Soon(() => touch(kind, info));
     }
 
-    // Hook procedures must return quickly; anything slow happens on the loop.
-    unsafe nint OnKey(int code, nint message, nint at) {
+    // Hook procedures must return quickly; anything slow happens on the loop. An error is only noted, as in Python: from here it
+    // would end the program.
+    internal unsafe nint OnKey(int code, nint message, nint at) {
         var k = (KeyInfo*)at;
-        return code == 0 && Key((int)message, k->Vk, k->Extra) ? 1 : CallNextHookEx(0, code, message, at);
+        try {
+            if (code == 0 && Key((int)message, k->Vk, k->Extra)) return 1;
+        } catch (Exception e) {
+            Console.Error.WriteLine(e);
+        }
+        return CallNextHookEx(0, code, message, at);
     }
 
-    unsafe nint OnMouse(int code, nint message, nint at) {
+    internal unsafe nint OnMouse(int code, nint message, nint at) {
         var m = (MouseInfo*)at;
-        if (code == 0) Mouse((int)message, m->At, m->Extra);
+        try {
+            if (code == 0) Mouse((int)message, m->At, m->Extra);
+        } catch (Exception e) {
+            Console.Error.WriteLine(e);
+        }
         return CallNextHookEx(0, code, message, at);
     }
 

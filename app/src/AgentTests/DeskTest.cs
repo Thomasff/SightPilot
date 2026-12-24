@@ -301,6 +301,27 @@ class ListedDesk(Halt halt, Connection? shared = null) : Desk(shared, halt, 1) {
         Assert.ThrowsException<InvalidOperationException>(() => { _ = pool.Run(() => 0); });
     }
 
+    /// <summary>As with asyncio: whoever waited goes on at once, and what has begun is brought to its end.</summary>
+    [TestMethod] public async Task WhatIsCalledOffWhileItIsDoneIsNotWaitedFor() {
+        using var pool = new DesktopThread();
+        using ManualResetEventSlim begun = new(), go = new();
+        using var off = new CancellationTokenSource();
+        bool done = false;
+        var hung = pool.Run(() => {
+            begun.Set();
+            go.Wait();
+            return done = true;
+        }, off.Token);
+        begun.Wait();
+        off.Cancel();
+        try {
+            await Assert.ThrowsExceptionAsync<TaskCanceledException>(() => hung.WaitAsync(TimeSpan.FromSeconds(5)));
+        } finally {
+            go.Set();
+        }
+        Assert.IsTrue(await pool.Run(() => done));
+    }
+
     [TestMethod] public void ARestIsAsLongAsItSays() {
         double start = Clock.Now;
         for (int i = 0; i < 10; i++) Input.Rest(0.02);

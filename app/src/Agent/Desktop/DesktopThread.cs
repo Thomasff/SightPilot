@@ -20,7 +20,7 @@ public sealed class DesktopThread : IDisposable {
         var done = new TaskCompletionSource<T>(TaskCreationOptions.RunContinuationsAsynchronously);
         var given = cancel.Register(() => done.TrySetCanceled(cancel));
         todo.Add(() => {   // InvalidOperationException once disposed of
-            given.Dispose();
+            using var ended = given;   // only then: whoever calls it off meanwhile does not wait for the end
             if (cancel.IsCancellationRequested) {
                 done.TrySetCanceled(cancel);
                 return;
