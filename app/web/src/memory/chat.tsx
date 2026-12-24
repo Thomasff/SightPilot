@@ -52,7 +52,7 @@ export function Chat({ at }: { at: PageId }) {
         {items.length > 0 && <Button look="quiet" icon={<SquarePen size={15} />} label="新对话" onClick={() => (made > 0 ? (sure.value = at) : startOver())} />}
         <Button look="quiet" icon={<PanelRightClose size={15} />} label="收起" onClick={() => ((chatOpen.value = false), refocus())} />
       </header>
-      {sure.value === at && <Sure text={`开始新对话会放弃这个对话里没保存的 ${made} 处改动。`} yes="放弃并开始" no="先不" onYes={startOver} onNo={() => (sure.value = null)} />}
+      {sure.value === at && <Sure text={`开始新对话会放弃这个对话里没保存的 ${made} 处改动。`} yes="放弃并开始" no="取消" onYes={startOver} onNo={() => (sure.value = null)} />}
       {items.length > 0 ? <Log key={at} items={items} follow doing={busy && items.at(-1)!.kind !== "reply" ? "思考中…" : undefined} /> : (
         <div class="m-hello">
           <p>可以问某个做法是从哪来的，商量该怎么定，或直接让它改。改动会先标在左边，你保存后才生效。</p>

@@ -1,26 +1,94 @@
-@scope (.welcome) {
-  :scope.settings { display: flex; flex-direction: column; }
-  :scope > .scroll { flex: 1; min-height: 0; }
-  :scope .body { max-width: 640px; margin: 0 auto; padding-top: var(--gap-6); padding-bottom: var(--gap-5); }
-  :scope h1 { margin: 0 0 var(--gap-1); font-size: var(--text-xl); font-weight: 600; }
-  :scope .cloud {
-    display: flex; gap: var(--gap-3); margin-bottom: var(--gap-4); padding: var(--gap-3) var(--gap-4);
-    border-radius: var(--round-m); background: var(--accent-soft);
+@scope (.stage) {
+  /* What there is to read begins at --from. */
+  :scope {
+    --from: 0s; --ball: clamp(120px, 31vh, 216px);
+    display: flex; flex-direction: column; align-items: center; height: 100%; padding: clamp(28px, 13vh, 100px) var(--gap-5) var(--gap-5);
+    overflow: hidden auto; background: var(--stage); font-family: var(--font-display); text-align: center;
   }
-  :scope .cloud h2 { margin-bottom: var(--gap-1); font-size: var(--text-l); }
-  :scope .cloud p:last-child { margin: 0; }
-  :scope .cloud svg { flex: none; margin-top: 2px; color: var(--accent); }
-  :scope .try { padding-top: 15vh; text-align: center; }
-  :scope .press { margin: var(--gap-6) 0 var(--gap-3); font-size: var(--text-xl); }
-  :scope .press kbd { display: inline-block; min-width: 2.2em; margin-left: 4px; padding: 6px 12px; border: 1px solid var(--line-strong); border-bottom-width: 3px; border-radius: var(--round-m); background: var(--surface); font: inherit; }
-  :scope .late { margin-top: var(--gap-6); color: var(--ink-2); transition: opacity var(--calm); }
-  :scope .late.unseen { visibility: hidden; opacity: 0; }
-  :scope .late .button { margin-left: var(--gap-2); }
-  :scope .part { flex-wrap: nowrap; align-items: flex-start; padding-block: var(--gap-3); }
-  :scope .part > svg { flex: none; color: var(--ink-2); }
-  :scope .part .field { margin-top: var(--gap-2); }
-  :scope footer { flex: none; border-top: 1px solid var(--line); background: var(--surface); }
-  :scope footer > div { display: flex; align-items: center; justify-content: space-between; gap: var(--gap-4); max-width: 640px; min-height: 56px; margin: 0 auto; padding: var(--gap-2) var(--gap-5); }
-  :scope footer p { margin: 0; color: var(--ink-2); }
-  :scope footer p.bad { color: var(--danger); }
+  :scope:has(.greeted) { --from: 3.3s; }
+  :scope:has(.key) { --ball: clamp(88px, 20vh, 140px); }
+  :scope:has(.many) { --ball: 88px; padding-top: clamp(24px, 6vh, 44px); }
+
+  @media (max-height: 560px) {
+    :scope { --ball: 96px !important; --text-title: 36px; --text-title-s: 28px; --text-hello: 48px; padding-top: 24px; padding-bottom: var(--gap-2); }
+    :scope:has(.many) { --ball: 40px !important; padding-top: var(--gap-3); }
+    :scope:has(.key) { --ball: 56px !important; }
+    .words, .hello { margin-top: var(--gap-3) !important; }
+    .words ul { gap: var(--gap-3); margin-top: var(--gap-4); }
+    .words .next { margin-top: var(--gap-4) !important; }
+  }
+
+  /* ---------- the ball ---------- */
+
+  .ball { flex: none; position: relative; width: var(--ball); height: var(--ball); animation: rise var(--slow) var(--glide) both; transition: width var(--slow) var(--glide), height var(--slow) var(--glide); }
+  .ball::before { content: ""; position: absolute; inset: 40% 4% -24%; border-radius: 50%; opacity: 0.75; filter: blur(38px); background: linear-gradient(90deg, var(--orb-green), var(--orb-violet), var(--orb-rose)); }
+  .halo { position: absolute; inset: -10%; border-radius: 50%; opacity: 0; filter: blur(26px); background: conic-gradient(var(--orb-green), var(--orb-sky), var(--orb-violet), var(--orb-rose), var(--orb-green)); }
+  .orb { position: absolute; inset: 0; border-radius: 50%; overflow: hidden; isolation: isolate; background: var(--orb-green); }
+  .orb i { position: absolute; inset: -20%; border-radius: 50%; animation: spin 16s linear infinite; }
+  .orb i:nth-child(1) { background: conic-gradient(var(--orb-green), var(--orb-sky), var(--orb-violet), var(--orb-rose), var(--orb-deep), var(--orb-green)); filter: blur(14px); }
+  .orb i:nth-child(2) { background: radial-gradient(circle at 72% 34%, var(--orb-violet), transparent 44%); animation-duration: 11s; animation-direction: reverse; }
+  .orb i:nth-child(3) { background: radial-gradient(circle at 30% 72%, var(--orb-rose), transparent 42%); animation-duration: 20s; }
+  .orb::after {
+    content: ""; position: absolute; inset: 0; border-radius: 50%;
+    background: radial-gradient(70% 46% at 50% 8%, rgb(255 255 255 / var(--orb-shine)), transparent 70%);
+    box-shadow: inset 0 0 0 1px rgb(255 255 255 / calc(var(--orb-shine) * 0.6)), inset 0 0 34px rgb(255 255 255 / calc(var(--orb-shine) * 0.6));
+  }
+
+  /* ---------- what is said ---------- */
+
+  .words, .hello { margin: var(--gap-6) 0 0; padding-top: clamp(0px, 5vh, 40px); }
+  .hello { position: absolute; top: calc(clamp(28px, 13vh, 100px) + var(--ball)); font-size: var(--text-hello); font-weight: 300; line-height: 1.2; animation: hello 3.1s 0.6s ease-in-out both; }
+  .words > * { animation: rise var(--slow) calc(var(--from) + 0.15s) var(--glide) both; }
+  h1 { margin: 0; font-size: var(--text-title); font-weight: 400; line-height: 1.25; animation-delay: var(--from) !important; }
+  .many h1 { font-size: var(--text-title-s); }
+  .sub { margin: var(--gap-3) 0 0; font-size: var(--text-sub); color: var(--ink-2); }
+  .words > .next { min-height: 44px; margin-top: var(--gap-6); padding: 0 var(--gap-6); border-radius: var(--round-full); font-size: var(--text-l); animation-name: rise-hidden; animation-delay: calc(var(--from) + 0.6s); }
+  .skip { flex: none; margin-top: auto; border-radius: var(--round-full); color: var(--ink-2); font-family: var(--font); animation: show var(--slow) calc(var(--from) + 1.4s) ease-out both; }
+  .words > .late { margin-top: var(--gap-5); font-size: var(--text-l); color: var(--ink-2); animation: show var(--slow) calc(var(--from) + 10s) ease-out both; }
+  .late .button { margin-left: var(--gap-2); border-radius: var(--round-full); }
+
+  ul { display: grid; gap: var(--gap-5); max-width: 520px; margin: var(--gap-6) auto 0; padding: 0; list-style: none; text-align: left; }
+  li { display: flex; gap: var(--gap-4); }
+  li svg { flex: none; margin-top: 3px; color: var(--accent); stroke-width: 1.5; }
+  h2 { margin: 0 0 2px; font-size: var(--text-l); font-weight: 600; }
+  li p { margin: 0; text-wrap: pretty; color: var(--ink-2); font-size: var(--text-m); }
+
+  .key { width: min(420px, 100%); margin: var(--gap-5) auto 0; }
+  .key .field { min-height: 44px; padding: 0 var(--gap-4); border-radius: var(--round-m); font-size: var(--text-l); }
+  .key p { min-height: 2lh; margin-top: var(--gap-2); font: var(--text-m)/1.5 var(--font); color: var(--ink-2); }
+  .key p.bad { color: var(--danger); }
+  .words > .key + .next { margin-top: var(--gap-3); }
+
+  kbd {
+    display: inline-block; margin: 0 0.12em; padding: 0.06em 0.42em 0.1em; border-radius: 0.28em; font: inherit; font-size: 0.82em; vertical-align: 0.04em;
+    background: linear-gradient(var(--key-top), var(--key-face)); box-shadow: var(--key-up);
+  }
+}
+
+/* The key shows how it is pressed, and the light answers. */
+.stage .press kbd { animation: 3.9s calc(var(--from) + 1.6s) ease-out infinite; }
+.stage .twice kbd { animation-name: tap-twice; }
+.stage .once kbd { animation-name: tap; }
+.stage:has(.press) .halo { animation: halo 3.9s calc(var(--from) + 1.6s) ease-out infinite; }
+.stage:has(.called) .halo { animation: halo-once 2.4s ease-out; }
+
+@keyframes spin { to { transform: rotate(1turn); } }
+@keyframes show { from { opacity: 0; visibility: hidden; } }
+@keyframes rise { from { opacity: 0; transform: translateY(18px); } }
+/* For what can be pressed: not before it is seen. */
+@keyframes rise-hidden { from { opacity: 0; transform: translateY(18px); visibility: hidden; } }
+@keyframes hello {
+  from { opacity: 0; transform: translateY(16px); filter: blur(6px); }
+  28%, 74% { opacity: 1; transform: none; filter: none; }
+  to { opacity: 0; transform: translateY(-14px); filter: blur(6px); visibility: hidden; }
+}
+@keyframes tap { 0%, 5.5% { transform: none; } 1.5%, 3% { transform: translateY(3px); box-shadow: var(--key-down); } }
+@keyframes tap-twice { 0%, 5%, 7%, 12% { transform: none; } 1.5%, 3%, 8.5%, 10% { transform: translateY(3px); box-shadow: var(--key-down); } }
+@keyframes halo { 0%, 7% { opacity: 0; transform: scale(0.8); } 18% { opacity: 0.9; } 62%, 100% { opacity: 0; transform: scale(1.7) rotate(50deg); } }
+@keyframes halo-once { from { opacity: 0; transform: scale(0.8); } 20% { opacity: 0.9; } to { opacity: 0; transform: scale(1.7) rotate(50deg); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .stage:has(.greeted) { --from: 0s; }
+  .stage .hello { display: none; }
+  .stage .ball, .stage .orb i, .stage .words > *, .stage kbd, .stage .halo { animation: none !important; }
 }

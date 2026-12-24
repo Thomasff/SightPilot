@@ -12,7 +12,6 @@
   :scope > .scroll { overflow-y: auto; }
   :scope .body { max-width: 712px; padding: var(--gap-4) var(--gap-5) 72px; }
 
-  /* Shared with the first-run page. */
   :scope h2 { margin: 0 0 var(--gap-3); font-size: var(--text-xl); font-weight: 600; line-height: 1.4; }
   :scope h3 { margin: var(--gap-5) 0 var(--gap-2); font-size: var(--text-m); font-weight: 600; }
   :scope p { margin-bottom: var(--gap-2); }

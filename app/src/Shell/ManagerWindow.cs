@@ -16,7 +16,7 @@ public class ManagerWindow : Form {
     readonly System.Windows.Forms.Timer resized = new() { Interval = 800 };
     bool quietly;
     JsonNode? page;       // for the page, once it says hello
-    bool ready, dark;
+    bool ready, dark, stage;
 
     public WebPage Page { get; }
 
@@ -43,7 +43,7 @@ public class ManagerWindow : Form {
     protected override void OnHandleCreated(EventArgs e) {
         base.OnHandleCreated(e);
         KeepOutOfCapture(Handle);
-        DarkTitle(Handle, dark);
+        ColourTitle();
     }
 
     // ---------- opening and closing ----------
@@ -96,9 +96,15 @@ public class ManagerWindow : Form {
         Dismiss();
     }
 
-    public void SetDark(bool on) {
-        dark = on;
-        if (IsHandleCreated) DarkTitle(Handle, on);
+    /// <param name="stage">The first pages are shown, whose ground goes on into the title bar.</param>
+    public void SetLook(bool dark, bool stage) {
+        (this.dark, this.stage) = (dark, stage);
+        if (IsHandleCreated) ColourTitle();
+    }
+
+    void ColourTitle() {
+        DarkTitle(Handle, dark);
+        TitleColour(Handle, !stage ? null : dark ? Color.FromArgb(0x0b, 0x0b, 0x0e) : Color.FromArgb(0xfb, 0xfb, 0xfd));   // --stage
     }
 
     /// <summary>Whether it is on screen, or would be if it had not stepped aside.</summary>

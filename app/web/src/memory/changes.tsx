@@ -77,7 +77,7 @@ export function ChangeBar({ at }: { at: string }) {
   if (sure.value && !busy)
     return (
       <div class="m-bar">
-        <Sure text={`放弃这 ${all.length} 处改动？`} yes="全部放弃" no="先不" onYes={() => (undo(), (sure.value = false), refocus())} onNo={() => (sure.value = false)} />
+        <Sure text={`放弃这 ${all.length} 处改动？`} yes="全部放弃" no="取消" onYes={() => (undo(), (sure.value = false), refocus())} onNo={() => (sure.value = false)} />
       </div>
     );
   return (

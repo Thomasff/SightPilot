@@ -7,6 +7,12 @@
   --text-m: 13px;
   --text-l: 15px;
   --text-xl: 20px;
+  /* The first pages alone, where one thing is said at a time. */
+  --font-display: "Segoe UI Variable Display", "Segoe UI", "Microsoft YaHei UI", sans-serif;
+  --text-sub: 18px;
+  --text-title-s: 34px;
+  --text-title: 46px;
+  --text-hello: 66px;
 
   --gap-1: 4px;
   --gap-2: 8px;
@@ -23,6 +29,8 @@
   --quick: 120ms;
   --calm: 200ms;
   --ease: cubic-bezier(0.2, 0, 0, 1);
+  --slow: 1000ms;
+  --glide: cubic-bezier(0.16, 1, 0.3, 1);
 
   /* Bar height at scale 1. */
   --bar-h: 40px;
@@ -72,6 +80,19 @@
   --flow-sky: #1c9ad0;
   --flow-violet: #5a6be6;
 
+  /* The first pages: their ground, the ball of light and a key of the keyboard. The shell has the ground too. */
+  --stage: #fbfbfd;
+  --orb-green: #a9e3cb;
+  --orb-sky: #a8d8ef;
+  --orb-violet: #c0c5f7;
+  --orb-rose: #f3cfe2;
+  --orb-deep: #8fcfb8;
+  --orb-shine: 0.75;
+  --key-top: #ffffff;
+  --key-face: #eff0f4;
+  --key-up: inset 0 1px 0 #fff, 0 0 0 1px rgb(0 0 0 / 0.07), 0 3px 0 -1px #bfc2cc, 0 8px 14px -6px rgb(52 60 100 / 0.26);
+  --key-down: inset 0 1px 0 #fff, 0 0 0 1px rgb(0 0 0 / 0.07), 0 0 0 -1px #bfc2cc, 0 3px 6px -4px rgb(52 60 100 / 0.26);
+
   /* Talking while something is held. */
   --voice: #1f9d55;
   --voice-rgb: 31 157 85;
@@ -115,6 +136,18 @@
   --chart-1: #338ced;
   --chart-2: #e76624;
   --chart-rest: #8b919c;
+
+  --stage: #0b0b0e;
+  --orb-green: #2f7d62;
+  --orb-sky: #2b6d8c;
+  --orb-violet: #4a4fa3;
+  --orb-rose: #7a4767;
+  --orb-deep: #1f5e49;
+  --orb-shine: 0.34;
+  --key-top: #3b3c43;
+  --key-face: #2b2c32;
+  --key-up: inset 0 1px 0 rgb(255 255 255 / 0.16), 0 0 0 1px rgb(255 255 255 / 0.1), 0 3px 0 -1px #101114, 0 8px 14px -6px rgb(0 0 0 / 0.7);
+  --key-down: inset 0 1px 0 rgb(255 255 255 / 0.16), 0 0 0 1px rgb(255 255 255 / 0.1), 0 0 0 -1px #101114, 0 3px 6px -4px rgb(0 0 0 / 0.7);
 
   --voice: #35c274;
   --voice-rgb: 53 194 116;

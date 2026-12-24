@@ -51,7 +51,7 @@ export function Below() {
           <p>打开后会一直听，不用按键就能说。旁人的话也可能转成文字发到云端。</p>
           <div class="options">
             <Button look="primary" onClick={() => listenAlways(true)}>打开</Button>
-            <Button onClick={() => (explaining.value = false)}>先不用</Button>
+            <Button onClick={() => (explaining.value = false)}>取消</Button>
           </div>
         </section>
       )}
@@ -112,7 +112,7 @@ function Inquiry({ job }: { job: Job }) {
       <p>{job.question}</p>
       <div class="options">
         {!answering.value && <Button onClick={() => answerTo(job)}>回答</Button>}
-        <Button onClick={() => postpone(job)}>先不答</Button>
+        <Button onClick={() => postpone(job)}>以后再答</Button>
       </div>
     </section>
   );

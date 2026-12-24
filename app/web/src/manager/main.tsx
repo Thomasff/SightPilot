@@ -8,8 +8,7 @@ import type { Page } from "../protocol";
 import { SettingsPage } from "../settings";
 import { SkillsPage } from "../skills";
 import "../ui";
-import { Welcome } from "../welcome";
-import { TryIt } from "../welcome/TryIt";
+import { First } from "../welcome";
 import "./manager.css";
 
 const TABS = [
@@ -27,8 +26,7 @@ onEvent((e) => {
 
 function Manager() {
   if (!settings.value) return null;
-  if (!settings.value.welcomed) return <Welcome />;
-  if (["try", "say"].includes(settings.value.tour)) return <TryIt />;
+  if (!settings.value.welcomed || ["try", "say"].includes(settings.value.tour)) return <First />;
   const tab = { proposals: "memory", key: "settings" }[page.value.tab as string] ?? page.value.tab;
   return (
     <div class="manager">

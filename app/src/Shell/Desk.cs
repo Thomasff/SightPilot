@@ -30,7 +30,7 @@ public class Desk : ApplicationContext {
     (string? modifier, bool holding, bool busy)? watched;
     int unsaved;   // changes to the memories the user has not decided on
     int running;   // commands in the background that may be changing something
-    bool welcomed, barReady, listens;
+    bool welcomed, touring, barReady, listens;
     readonly Dictionary<string, IDisposable> ways = [];   // where the core is clicking now
 
     /// <summary>For the executor, before it clicks.</summary>
@@ -68,7 +68,7 @@ public class Desk : ApplicationContext {
         bar.SystemChanged += () => {
             marks.ScreensChanged();
             tray.Show();
-            manager.SetDark(Dark);
+            manager.SetLook(Dark, FirstPages);
         };
         marks.Closed += id => Send(new() { ["type"] = "mark.closed", ["id"] = id });
         hotkeys.Called += () => Call(toggle: true);
@@ -112,6 +112,9 @@ public class Desk : ApplicationContext {
     }
 
     bool Dark => theme == "system" ? Theme.AppsDark : theme == "dark";
+
+    /// <summary>Whether the manager shows those, as in main.tsx.</summary>
+    bool FirstPages => !welcomed || touring;
 
     bool Busy => phase is "working" or "paused" or "asking" or "error";
 
@@ -213,7 +216,8 @@ public class Desk : ApplicationContext {
     void OnSettings(JsonNode s) {
         theme = (string?)s["bar"]!["theme"] ?? "system";
         welcomed = (bool?)s["welcomed"] ?? false;
-        manager.SetDark(Dark);
+        touring = (string?)s["tour"] is "try" or "say";
+        manager.SetLook(Dark, FirstPages);
         bar.MoveTo(s["bar"]!["position"]!.DeepClone().AsObject());
         SetKeys(s["hotkey"]!, s["mic"]!["hold"]!);
         // Whoever has it listen all the time has to see that it does.

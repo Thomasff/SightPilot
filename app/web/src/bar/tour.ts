@@ -6,7 +6,7 @@ import type { Settings } from "../protocol";
 // they are stands in the settings (`tour`), as the manager's window shows the start of it. Here is what the bar knows of
 // it by itself; what it looks like is in Steps.tsx.
 
-export const EXAMPLE = "用计算器从 1 加到 30，一个一个加";
+export const EXAMPLE = "用计算器从 1 加到 30，点按钮一个一个加";
 export const LESSON = "教我把计算器换成科学型，圈出来让我自己点";
 
 export const tour = computed(() => settings.value?.tour ?? "off");
@@ -30,10 +30,10 @@ const since = computed(() => {
 /** They spoke up in the middle, which is what the example is there for. */
 export const changed = computed(() => since.value.some((i) => i.kind === "user"));
 
-/** A number for the example to stop at instead, that much ahead of where it is; none so close to its end, or in a task of
- *  the user's own. */
+/** A number for the example to stop at instead, that much ahead of where it is; none so close to its end, when it cannot
+ *  be told how far it is, or in a task of the user's own. */
 export function sooner(ahead: number) {
-  if (status.value.task !== EXAMPLE) return undefined;
+  if (status.value.task !== EXAMPLE || since.value.some((i) => i.kind === "step" && /^输入.*…”$/.test(i.text))) return undefined;   // cut short
   const plus = (text: string) => (text.startsWith("点击“加") ? 1 : text.startsWith("输入") ? text.split("+").length - 1 : 0);
   const at = 1 + since.value.reduce((n, i) => n + (i.kind === "step" ? plus(i.text) : 0), 0);
   const to = Math.max(15, Math.ceil((at + ahead) / 5) * 5);
