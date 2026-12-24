@@ -132,6 +132,7 @@ METHODS = set("""substring gettype min max split trim trimstart trimend tostring
 TYPES = set("""string int int32 int64 long uint32 uint64 double float single decimal bool boolean datetime timespan math char array object pscustomobject
     psobject ordered hashtable regex version xml guid void console text.encoding""".split())
 ENCODING = re.compile(r"\[(system\.)?console\]::(out|in)putencoding", re.I)
+DEFAULTS = "psdefaultparametervalues"   # names files for commands that seem to have none
 GIT = {"status", "log", "diff", "show", "rev-parse", "branch"}
 GIT_BRANCH = {"--show-current", "-a", "--all", "-r", "-v", "-vv", "--list"}
 VERSION = dict(python=("--version", "-V"), py=("--version", "-V"), node=("--version", "-v"), npm=("--version", "-v"), git=("--version",),
@@ -160,7 +161,7 @@ def only_reads(c):
     if n == "git":
         if None in words or not words or words[0] not in GIT:
             return False
-        if any(w.startswith("--") and len(w) > 4 and any(x.startswith(w[2:].split("=")[0]) for x in ("output", "ext-diff", "textconv")) for w in words):
+        if any(w.startswith("--") and len(w) > 4 and any(x.startswith(w[2:].split("=")[0]) for x in ("output", "ext-diff", "textconv", "no-index")) for w in words):
             return False
         return words[0] != "branch" or set(words[1:]) <= GIT_BRANCH
     if n not in FILES | PLAIN or any(a.p is not None and is_remote(a.p) for a in c.args):
@@ -477,7 +478,7 @@ def look(parse, text, cwd, trusted, own=(), deep=0):
         return trusted(_fixed_part(full) if WILD & set(full) else full)
     kinds = [CALLS.get(m.lower(), "opaque" if not m else None) for m in r["calls"]]
     out.reads = not (r["files"] or r["odd"]) and all(m.lower() in METHODS for m in r["calls"]) and all(kind_ok(t) for t in r["types"]) \
-        and all("var" in s or ENCODING.fullmatch(s["raw"]) for s in r["sets"])
+        and all("var" in s and s["var"].lower().split(":")[-1] != DEFAULTS or ENCODING.fullmatch(s["raw"]) for s in r["sets"])
     out.inside = (out.cwd == cwd or out.cwd is not None and trusted(out.cwd)) and all(ok(d) for d in r["drives"]) and all(ok(s) for s in r["strings"] if DRIVE.search(s) or DOTS.search(s))
     for c in list(out.commands):   # not those added on the way, which were looked at
         if c is None:   # its name is only known when it runs
@@ -487,6 +488,8 @@ def look(parse, text, cwd, trusted, own=(), deep=0):
         kinds.append(danger(c))
         # An object made up on the way may name any file to the command it is passed to.
         reads, inside = only_reads(c), c.name not in FILES or reads_inside(c, ok) and not (r["hash"] and c.before)
+        if c.name == "git":   # it compares any two files too
+            inside = all(ok(w) for w in c.words if w and w[0] in "\\/")
         inner = shell_text(c)
         if inner is not None:
             kinds.append(text_danger(" ".join(inner)))

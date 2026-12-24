@@ -381,6 +381,11 @@ class Rules(unittest.TestCase):
         e.d.focused = lambda: (50007, ["幻灯片 本季亮点", "幻灯片 区域概览"])   # selected together with ctrl
         self.answers[:] = [False]
         self.assertIn("删除“幻灯片 本季亮点”、“幻灯片 区域概览”（共 2 项）", e._act({"do": "key", "keys": "delete"}, "")[1])
+        self.answers[:] = [False]
+        self.assertIn("（共 2 项），连按 5 次", e._act({"do": "key", "keys": "delete", "times": 5}, "")[1])
+        self.answers[:] = [False]
+        self.assertFalse(e._act({"do": "key", "keys": "shift+shift+delete"}, "")[0])
+        del e.asks[2:]
         e.d.focused = lambda: (50029, ["B2"])   # a cell: Delete clears it, undo brings it back
         self.assertTrue(e._act({"do": "key", "keys": "delete"}, "")[0])
         self.assertEqual(len(e.asks), 2)
@@ -421,7 +426,7 @@ class Rules(unittest.TestCase):
 
     def test_spaces_in_a_name_hide_nothing(self):
         e = self.e
-        for name in ("删 除", "删\u200b除", "发\u3000 送", "de\u00adlete", "Shut\u00a0 down", "关\n闭"):
+        for name in ("删 除", "删\u200b除", "发\u3000 送", "de\u00adlete", "Shut\u00a0 down", "关\n闭", "删⏎除", "shut⏎down", "删\u3164除", "删\ufe0f除"):
             self.answers[:] = [False]
             self.assertIsNotNone(e.gate("点击", [name]), name)
         self.assertIsNone(e.gate("点击", ["trun k"]))

@@ -82,4 +82,4 @@ class Link:
     def send(self, **order):
         """names=[...] or mute=True/False"""
         if self.proc is not None and self.proc.returncode is None:
-            self.proc.stdin.write((json.dumps(order, ensure_ascii=False)+"\n").encode())
+            self.proc.stdin.write((json.dumps(order, ensure_ascii=False)+"\n").encode("utf8", "replace"))

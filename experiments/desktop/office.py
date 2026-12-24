@@ -229,7 +229,7 @@ CHAT_PAGES = re.compile(r"whatsapp|telegram|discord|slack|teams|messenger|outloo
 DELETE_KEYS = {"delete", "backspace", "shift+delete"}   # spelled as desk.canon gives them
 # UIA ListItem, TreeItem. Cells and text are not items: there Delete clears content, which undo brings back.
 ITEM_TYPES = {50007, 50024}
-INVISIBLE = re.compile("[\u00ad\u200b-\u200f\u202a-\u202e\u2060-\u2064\u2066-\u2069\ufeff]")
+INVISIBLE = re.compile("[\u00ad\u034f\u115f\u1160\u180b-\u180e\u200b-\u200f\u202a-\u202e\u2060-\u2064\u2066-\u2069\u3164\ufe00-\ufe0f\ufeff\uffa0]")
 AMID = re.compile("(?<=[\u3400-\u9fff]) (?=[\u3400-\u9fff])")   # a space between two Chinese characters
 CELL_ADDRESS = re.compile(r"^[A-Za-z]{1,3}[1-9]\d{0,6}$")
 NAME_BOX = {"名称框", "Name Box"}
@@ -267,7 +267,7 @@ def mods_of(a):
     if w is None:
         return ()
     parts = desk.canon(w).split("+") if isinstance(w, str) else []
-    return tuple(parts) if parts and all(p in MOD_KEYS for p in parts) and len(set(parts)) == len(parts) else None
+    return tuple(parts) if parts and all(p in MOD_KEYS for p in parts) and len(parts) == len(w.split("+")) else None
 
 
 def valid_button(a):
@@ -445,7 +445,7 @@ def title(h):
 
 def plain(name):
     """A name as the rules compare it: some pages put a space into a button of two characters, "删 除", or invisible ones."""
-    return AMID.sub("", re.sub(r"\s+", " ", INVISIBLE.sub("", name)))
+    return AMID.sub("", re.sub(r"[\s⏎]+", " ", INVISIBLE.sub("", name)))
 
 
 def ends(text):
@@ -727,6 +727,7 @@ class DeskEx:
         if kind in ITEM_TYPES:   # on a list or tree item the key removes the items themselves: slides, files, messages
             said = "、".join(f"“{x}”" for x in names[:5]) + (f"等 {len(names)} 项" if len(names) > 5 else "")
             where, doing = where + ["删除"], f"按 {combo} 删除{said}" + (f"（共 {len(names)} 项）" if 1 < len(names) <= 5 else "")
+            doing += f"，连按 {a['times']} 次" if (a.get("times") or 1) > 1 else ""
         if refusal := self.gate(doing, where, [combo, "enter"] if shell else [combo]):
             return False, refusal
         for _ in range(a.get("times") or 1):

@@ -294,14 +294,14 @@ class Desk:
         n = Node()
         n.el, n.parent, n.depth = el, parent, depth
         n.name = one_line((g(P["name"]) or "").strip().strip("‪‬"))
-        n.type, n.ctype = g(P["type"]) or "", g(P["ctype"])
+        n.type, n.ctype = one_line(g(P["type"]) or ""), g(P["ctype"])   # a web page can write its own type too
         # A password field whose text is shown says it is a plain one, and may be another control with the same name.
         said, tells = g(P["password"]), self._tells(n.ctype, n.name, rect, g(P["id"]))
         known = said is True or not self.secrets.isdisjoint(tells)
         if known:
             self.secrets |= tells
         n.secret = known or said is not False   # one that does not say is taken for a password field too
-        n.rect = rect
+        n.rect, n.states, n.value, n.doc, n.texty = rect, [], None, None, False
         return n
 
     def _leave_out(self, n):
@@ -617,6 +617,7 @@ class Desk:
         check_halt()
         self.front()
         for attempt in range(2):
+            check_halt()
             try:
                 n.el.SetFocus()
             except comtypes.COMError:
@@ -706,13 +707,13 @@ MODIFIERS = ("ctrl", "shift", "alt", "win")
 
 # Keys that act outside the window: the Start menu and every Win shortcut (a baseline opened the Magnifier with
 # Win+=), and switching windows. Refused for every agent, ours and the baselines alike.
-SWITCH_KEYS = {"alt+tab", "alt+shift+tab", "ctrl+alt+tab", "alt+esc", "ctrl+esc", "ctrl+alt+delete", "ctrl+shift+esc"}
+SWITCH_KEYS = (("alt", "tab"), ("alt", "esc"), ("ctrl", "esc"), ("ctrl", "alt", "delete"))   # with others held as well
 SYSTEM_REFUSED = "已拦截：系统快捷键（Win 键、切换窗口）会离开这个窗口，只能操作当前窗口"
 
 
 def system_key(combo):
-    c = canon(combo)
-    return "win" in c.split("+") or c in SWITCH_KEYS
+    parts = canon(combo).split("+")
+    return "win" in parts or any(all(k in parts for k in keys) for keys in SWITCH_KEYS)
 
 
 def control(ch):
@@ -725,10 +726,10 @@ def one_line(text):
 
 
 def canon(combo):
-    """One spelling per key combination: lower case, aliases resolved, modifiers first in a fixed order."""
+    """One spelling per key combination: lower case, aliases resolved, modifiers first in a fixed order,
+    each once."""
     parts = [ALIASES.get(p, p) for p in combo.lower().replace(" ", "").split("+")]
-    mods = sorted((p for p in parts if p in MODIFIERS), key=MODIFIERS.index)
-    return "+".join(mods + [p for p in parts if p not in MODIFIERS])
+    return "+".join([m for m in MODIFIERS if m in parts] + [p for p in parts if p not in MODIFIERS])
 
 
 def offset(doc, r, which):

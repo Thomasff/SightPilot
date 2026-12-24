@@ -33,7 +33,7 @@ def render(nodes):
         level[n] = d
         m = GRID.match(n.name) if n.ctype == desk.CELL else None
         if m:
-            cell = f'{n.name}="{(n.value or "")[:MAX_VALUE]}"' + (f'[{",".join(n.states)}]' if n.states else "")
+            cell = f'{n.name}="{desk.one_line(n.value or "")[:MAX_VALUE]}"' + (f'[{",".join(n.states)}]' if n.states else "")
             if row == (up, m.group(2)):
                 lines[-1] += " | " + cell
             else:
@@ -127,7 +127,7 @@ def find(nodes, target, within=None, nth=None):
     if not hits:
         return None, "名称不在当前界面上，未执行"
     if len(hits) > 1:
-        each = "；".join(f"nth={inside.index(n)+1} {n.type}" + (f" = {n.value}" if n.value else "（空）" if n.type in FIELDS else "") for n in hits[:6])
+        each = "；".join(f"nth={inside.index(n)+1} {n.type}" + (f" = {desk.one_line(n.value)[:MAX_VALUE]}" if n.value else "（空）" if n.type in FIELDS else "") for n in hits[:6])
         where = sorted({next(iter(ancestors(n)), "") for n in hits} - {""})
         hint = f"，或只用 in 指明所在区域，如：{'、'.join(where[:4])}" if len(where) > 1 else ""
         return None, f"有 {len(hits)} 个同名项（{each}），请用 nth 指明{f'（在“{within}”里数，in 照写）' if within else ''}{hint}"

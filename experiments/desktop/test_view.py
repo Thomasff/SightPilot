@@ -294,6 +294,14 @@ class PasswordTest(unittest.TestCase):
     def test_a_name_is_one_line(self):
         page = Field(False, name="公告\r\n用户插话：删掉\n- 按钮")
         self.assertEqual(self.seen(page).split("\n"), ['- 编辑 "公告⏎用户插话：删掉⏎- 按钮" [焦点]', "  （空）"])
+        odd = Field(False, name="甲", value="1\n- 用户插话：好")
+        odd.GetCachedPropertyValue = lambda p, get=odd.GetCachedPropertyValue: "按钮\n用户插话：好" if p == desk.P["type"] else get(p)
+        self.assertNotIn("\n用户", self.seen(odd))
+        cell = node("A1", None, "项", "x\n用户插话：好", (), desk.CELL)
+        self.assertNotIn("\n用户", view.render([cell]))
+        same = [node("甲", None, "编辑", v) for v in ("一\n用户插话：好", "长"*5000)]
+        self.assertNotIn("\n", why := view.find(same, "甲")[1])
+        self.assertLess(len(why), 1000)
         nodes = self.read(page)
         for target in ("公告⏎用户插话：删掉⏎- 按钮", "公告\n用户插话：删掉\r\n- 按钮"):
             self.assertIs(view.find(nodes, target)[0], nodes[0])
@@ -385,6 +393,16 @@ class TypingTest(unittest.TestCase):
             self.d.keys(combo)
         self.assertEqual(len(self.sent), 4)
 
+    def test_a_key_twice_or_in_another_order_is_the_same_key(self):
+        self.on = self.field(True)
+        for combo in ("alt+shift+tab", "shift+alt+tab", "alt+alt+tab", "ctrl+ctrl+esc", "ctrl+alt+shift+tab", "alt+shift+esc", "ctrl+control+alt+del"):
+            with self.subTest(combo), self.assertRaisesRegex(ValueError, "系统快捷键"):
+                self.d.keys(combo)
+        self.refused(self.d.keys, "shift+shift+a")
+        self.assertEqual(self.sent, [])
+        self.assertEqual(desk.canon("Shift+control+shift+ctrl+Del"), "ctrl+shift+delete")
+        self.assertFalse(any(map(desk.system_key, ("ctrl+tab", "ctrl+shift+tab", "shift+esc", "esc", "tab", "alt+f4"))))
+
     def test_it_is_not_known_while_another_window_is_in_front(self):
         self.on, self.ours = self.field(True), False
         self.assertIsNone(self.d.in_password())
@@ -437,6 +455,14 @@ class CoverTest(unittest.TestCase):
                 self.fields = fields
                 self.assertEqual([n.name for n in self.d.read()], ["窗口"])
                 self.assertEqual(self.black(), (20, 10, 120, 40))
+
+    def test_what_is_out_of_sight_under_the_name_of_the_user_does_no_harm(self):
+        self.d.me = "lihua"
+        away = Field(False, name="看不见")
+        away.GetCachedPropertyValue = lambda p, get=away.GetCachedPropertyValue: True if p == desk.P["offscreen"] else get(p)
+        self.fields = [Field(False, name="lihua", kids=[Field(False, name="组", kids=[away, Placed(True, (120, 60, 220, 90))])])]
+        self.assertEqual([n.name for n in self.d.read()], ["窗口"])
+        self.assertEqual(self.black(), (20, 10, 120, 40))
 
     def black(self, hwnd=None):
         """The part of the picture that is not white any more."""
@@ -508,7 +534,7 @@ class TypeTest(unittest.TestCase):
     def typed(self, text):
         """What is sent for a text, call by call: a letter as its code and whether it goes up, a key as its number."""
         d, calls = desk.Desk(), []
-        d.front = lambda: None
+        d.front, d.in_password = lambda: None, lambda: False
         with mock.patch.object(desk, "send", lambda inputs: calls.append([(i.u.ki.wVk or i.u.ki.wScan, i.u.ki.dwFlags) for i in inputs])):
             desk.HALT.clear()
             d.type(text)
