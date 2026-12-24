@@ -16,7 +16,7 @@ public class ManagerWindow : Form {
     readonly ForegroundWatch foreground;
     readonly string file;
     readonly System.Windows.Forms.Timer resized = new() { Interval = 800 }, held = new() { Interval = 500 };
-    bool quietly;
+    bool quietly, pinned;
     JsonNode? page;       // for the page, once it says hello
     bool ready, dark, stage;
     (Rectangle bounds, bool maximized)? before;   // where it was, while it keeps clear of another window
@@ -76,16 +76,25 @@ public class ManagerWindow : Form {
         }
         if (WindowState == FormWindowState.Minimized) Unminimize(Handle, quiet);
         StepAside(false);
-        Raise(Handle);
+        if (!pinned) Raise(Handle);
         if (!quiet) Native.Activate(Handle);
     }
 
     /// <summary>Stays in front while another window is given the keyboard. That one comes to the front by it, only when it
     /// gets to it, so raising this one afterwards may be too early.</summary>
     public void HoldFront() {
+        if (pinned) return;
         OnTop(Handle, true);
         held.Stop();
         held.Start();
+    }
+
+    /// <summary>In front of all other windows until told otherwise. Raising it as each of them comes is not enough: a busy
+    /// one may come only after that.</summary>
+    public void Pin(bool on) {
+        if (on == pinned || !IsHandleCreated) return;
+        held.Stop();
+        OnTop(Handle, pinned = on);
     }
 
     /// <summary>The page is listening now, or again.</summary>

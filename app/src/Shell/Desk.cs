@@ -66,9 +66,13 @@ public class Desk : ApplicationContext {
         bar.Unfocused += () => bar.Page.Send(new() { ["type"] = "host.unfocused" });
         bar.Returning += () => {
             // The first steps are what the user looks at, whatever they were in before.
-            if (!touring || !manager.Covers || doing && !manager.KeepClear(foreground.Last)) return;
+            if (!touring || !manager.Covers) return;
+            if (doing) manager.KeepClear(foreground.Last);
             manager.HoldFront();
             Native.OnTop(bar.Handle, true);   // before it as ever
+        };
+        manager.Activated += (_, _) => {
+            if (doing) Native.OnTop(bar.Handle, true);
         };
         bar.Toggled += WatchPresses;
         menus.Toggled += WatchPresses;
@@ -206,7 +210,7 @@ public class Desk : ApplicationContext {
 
     /// <summary>The first steps stay in view through the first task, beside the window it is in.</summary>
     void Accompany() {
-        if (doing && manager.KeepClear(foreground.Last) && manager.Covers) Native.Raise(manager.Handle);
+        if (doing) manager.KeepClear(foreground.Last);
     }
 
     /// <summary>The bar comes when one of them has something new for the user to answer.</summary>
@@ -244,7 +248,11 @@ public class Desk : ApplicationContext {
         manager.SetLook(Dark, FirstPages);
         // Also as the task begins: the user's window has just come before it, with the keyboard back from the bar.
         if (touring && !toured || doing && !did) manager.Open(null, quiet: true);
-        if (doing) manager.KeepClear(foreground.Last);
+        manager.Pin(doing);
+        if (doing) {
+            manager.KeepClear(foreground.Last);
+            if (!did) Native.OnTop(bar.Handle, true);   // before it as ever
+        }
         if (toured && !touring) {
             manager.Dismiss();
             ShowBar();   // which tells how to go on with what was skipped
