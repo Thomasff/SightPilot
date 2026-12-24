@@ -1397,6 +1397,19 @@ class Patient(unittest.TestCase):
         self.assertEqual((ex.done, s.calls, kinds(s).count("failed"), s.invalid), (["A"], 2, 2, 0))
         self.assertEqual(m.asked[0], m.asked[2])   # the same request
 
+    def test_a_plan_left_without_an_action_or_a_word_is_asked_about_once(self):
+        ex = FakeEx()
+        m = self.model(slow(), slow(click("A")), slow(), '{"do":"done"}')
+        s = Session("做事", ex, m, idle_s=0.05, patient=True)
+        self.assertEqual(self.go(s), "done")
+        self.assertEqual(ex.done, ["A"])
+        self.assertIn("没写动作，也没对用户说话", m.asked[1][-1]["content"])
+        for replies, calls in (([slow(), slow()], 2), ([slow(None, dict(text="你说好了我再继续"))], 1)):
+            m = self.model(*replies)
+            s = Session("做事", FakeEx(), m, idle_s=0.05, patient=True)
+            self.go(s, (0.5, s.stop))
+            self.assertEqual(([e["status"] for e in s.log if e["kind"] == "idle"], len(m.asked)), (["waiting"], calls))
+
     def test_error_waits_for_retry(self):
         ex = FakeEx()
         m = self.model(*["network:ConnectError"]*3, slow(click("A")), '{"do":"done"}')

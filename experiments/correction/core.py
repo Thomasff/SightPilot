@@ -336,6 +336,7 @@ class Session:
         self.summary, self.stage_over, self.unasked, self.sum_after, self.sum_failed = None, False, REMIND_EVERY, 0, False
         self.words = list(words) if opening else [goal]   # everything the user said, for the executor's scope checks
         self.latest = [] if opening else [goal]   # of these, what no slow reply has taken up yet
+        self.silent = False   # the last slow reply neither did nor said anything, though its plan went on, see pause()
         self.inbox = []
         self.wake = asyncio.Event()
         self.version = 0
@@ -1155,13 +1156,20 @@ class Session:
             self.emit("loose_end")   # ended here, what the plan still says would never be done
             self.need_slow = f"{hired} 没写 then，plan 里却还有步骤。它做完后还要你操作界面，就现在单独用 wait 等它；没有就 plan 写 []、act 为 null"
             return
+        if self.patient and plan and not (asks or hired or obj.get("mark") or self.silent or self.shared == "agent"):
+            self.silent = True   # the user would be waited for and not know why; once is enough, it may insist
+            self.emit("loose_end")
+            self.need_slow = "上次没写动作，也没对用户说话，plan 里却还有步骤。" + (
+                "act 仍为 null，在 mark 里告诉用户卡在哪里并询问" if self.stuck else
+                "能接着做，就现在写出 act；真要等用户，包括用户让你先等等，就在 mark 里说一声在等什么")
+            return
         # No plan and nothing asked: a question was answered, or the user wanted it to stop. Nor is anything asked of them
         # by words on what came from the background, whatever the plan still says.
         return await self.rest("waiting" if asks or plan and not hired and self.shared != "agent" or not self.patient else "done")
 
     async def dispatch(self, steps, v, layer):
         """Start what a reply says to do."""
-        a = steps[0]
+        a, self.silent = steps[0], False
         if len(steps) == 1 and a.get("do") == "wait" and WAITS & set(a):
             return await self.watch(a, v)
         if len(steps) == 1 and a.get("do") in getattr(self.ex, "long_verbs", ()):

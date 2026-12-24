@@ -198,8 +198,8 @@ class Background(unittest.TestCase):
             async def away(self):
                 return True
         ex = Ex()
-        self.go(ex, slow(click("A")), slow(None), timed=[(0.01, lambda s: s.grab(None)), (0.3, lambda s: ex.post(s, "a1 做完了")),
-                                                         (1.2, lambda s: s.stop())])
+        self.go(ex, slow(click("A")), slow(None, mark=dict(text="等你用完")), timed=[(0.01, lambda s: s.grab(None)), (0.3, lambda s: ex.post(s, "a1 做完了")),
+                                                                                    (1.2, lambda s: s.stop())])
         self.assertEqual((ex.done, kinds(self.s).count("mail")), ([], 1))
         self.assertIn("用户在用别的窗口", self.m.requests[1][-3]["content"])
 
