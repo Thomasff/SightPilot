@@ -291,7 +291,7 @@ public sealed partial class Jobs(Host host) {
                 Mains[conversation!] = main;
                 return true;
             }
-        } catch (Exception e) when (e is KeyNotFoundException or InvalidOperationException) {   // an entry lacks what it needs. Not as in Python: a task that broke off asks here before it ends, and would never end
+        } catch (Exception e) {   // an entry lacks what it needs. A task that broke off asks here before it ends, and would never end
             Console.Error.WriteLine(e);
         }
         Mains.Remove(conversation ?? "");

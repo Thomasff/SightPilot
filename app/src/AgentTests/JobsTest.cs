@@ -511,10 +511,17 @@ namespace SightPilot.AgentTests;
         Same(["a1 left"], Jobs()[^1]);
     }
 
-    /// <summary>Not in Python, where the host would stay busy for good.</summary>
-    [TestMethod] public void ATaskThatBreaksOffOverABrokenTraceEnds() {
-        folder.Put(".SightPilot/history/k1/trace.jsonl", "{\"kind\": \"start\", \"task\": \"t0\"}\n");   // neither when nor what
-        Go(new([]), make: _ => throw new InvalidOperationException("x"));
+    [DataRow("""{"task": "t1", "kind": "start"}""")]   // valid, but without its words
+    [DataRow("""{"task": "t1", "kind": "start", "t": "x", "text": 5}""")]
+    [DataRow("""{"task": "t1", "kind": "start", "t": 1, "text": ["a", 5]}""")]
+    [DataRow("""{"task": "t1", "kind": "start", "t": 1, "text": null}""")]
+    [DataRow("""{"task": "t1", "kind": "start", "t": 1, "text": "做事", "opening": 7, "messages": [3, null], "items": "x"}""")]
+    [DataRow("""{"task": {"a": 1}, "kind": "start", "t": 1, "text": "做事"}""")]
+    [DataRow("[1, 2]")]
+    [DataRow("7")]
+    [TestMethod] public void ADamagedTraceDoesNotKeepAFailedTaskGoing(string line) {
+        folder.Put(".SightPilot/history/k1/trace.jsonl", line + "\n");
+        Go(new([]), make: _ => throw new IOException("no window"));
         Assert.AreEqual("failed", Outcome);
         Assert.IsTrue(Items().Exists(i => i.Text?.StartsWith("出错了") == true));
     }
