@@ -47,7 +47,7 @@ class ListedDesk(Halt halt, Connection? shared = null) : Desk(shared, halt, 1) {
         public Typing D;
 
         public Focus() {
-            Shared = new(Fake.Of<IUIAutomation2>((m, _) => m == "GetFocusedElement" ? On() : null));
+            Shared = new(Fake.Of<IUIAutomation>((m, _) => m == "GetFocusedElement" ? On() : null));
             D = new(Shared);
             D.Ready();
         }
@@ -86,13 +86,13 @@ class ListedDesk(Halt halt, Connection? shared = null) : Desk(shared, halt, 1) {
                 _ => null,
             });
             var request = Fake.Of<IUIAutomationCacheRequest>((_, _) => null);
-            new Alone(Fake.Of<IUIAutomation2>((m, _) => m switch { "CreateCacheRequest" => request, "ControlViewCondition" => (nint)0, "ElementFromHandleBuildCache" => root, _ => null }), f.Shared.Secrets).Read();
+            new Alone(Fake.Of<IUIAutomation>((m, _) => m switch { "CreateCacheRequest" => request, "ControlViewCondition" => (nint)0, "ElementFromHandleBuildCache" => root, _ => null }), f.Shared.Secrets).Read();
             Assert.AreEqual(2, f.Shared.Secrets.Count);
             f.Refused(() => f.D.Type("Hunter2"));
         }
     }
 
-    sealed class Alone(IUIAutomation2 uia, HashSet<object> secrets) : WindowReader(uia, 1, "", secrets) {
+    sealed class Alone(IUIAutomation uia, HashSet<object> secrets) : WindowReader(uia, 1, "", secrets) {
         public override List<nint> Tops() => [1];
         public override bool Ahead(nint h) => true;
     }
@@ -225,7 +225,7 @@ class ListedDesk(Halt halt, Connection? shared = null) : Desk(shared, halt, 1) {
 
     // ---------- the window ----------
 
-    sealed class Behind(IUIAutomation2 uia) : WindowReader(uia, 1, "") {
+    sealed class Behind(IUIAutomation uia) : WindowReader(uia, 1, "") {
         public nint InFront;
         public override List<nint> Tops() => [1, 2];
         public override bool Ahead(nint h) => h == 1;
@@ -242,7 +242,7 @@ class ListedDesk(Halt halt, Connection? shared = null) : Desk(shared, halt, 1) {
             _ => null,
         });
         IUIAutomationElement[] els = [El(1, "甲", 0), El(2, "乙", 20)];
-        var d = new Behind(Fake.Of<IUIAutomation2>((m, a) => m switch {
+        var d = new Behind(Fake.Of<IUIAutomation>((m, a) => m switch {
             "CreateCacheRequest" => request, "ControlViewCondition" => (nint)0, "ElementFromHandleBuildCache" => els[(int)(nint)a[0]! - 1], _ => null,
         }));
         void States(nint front, bool a, bool b, params bool[] wanted) {

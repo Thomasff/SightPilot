@@ -31,7 +31,7 @@ namespace SightPilot.AgentTests;
     }
 
     /// <summary>The window with these fields in it. Nothing of it is on the real screen.</summary>
-    sealed class Screen(IUIAutomation2 uia, HashSet<object>? secrets = null, nint window = 1) : WindowReader(uia, window, "", secrets) {
+    sealed class Screen(IUIAutomation uia, HashSet<object>? secrets = null, nint window = 1) : WindowReader(uia, window, "", secrets) {
         public List<Placed> Fields = [], Ever = [];
         public int Reads;
         public Rect At = Frame;
@@ -49,7 +49,7 @@ namespace SightPilot.AgentTests;
                 "GetCachedPropertyValue" => (int)a[0]! switch { 30005 => "窗口", 30004 => "窗口", 30003 => 50032, 30019 => false, _ => null },
                 _ => null,
             });
-            var uia = Fake.Of<IUIAutomation2>((m, a) => {
+            var uia = Fake.Of<IUIAutomation>((m, a) => {
                 if (m == "CreateCacheRequest") return request;
                 if (m == "ControlViewCondition") return (nint)0;
                 if (m != "ElementFromHandleBuildCache") return null;

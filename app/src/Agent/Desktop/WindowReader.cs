@@ -27,7 +27,7 @@ public class Node {
 /// <param name="me">Nodes that show this name are left out; "" keeps them.</param>
 /// <param name="secrets">What tells the password fields seen so far, see Walk. Hand the same set to the readers of all windows
 /// and tasks, so that a field stays one; they are to run on one thread then.</param>
-public partial class WindowReader(IUIAutomation2? uia, nint window, string me, HashSet<object>? secrets = null) {
+public partial class WindowReader(IUIAutomation? uia, nint window, string me, HashSet<object>? secrets = null) {
     const int Name = 30005, LocalType = 30004, Control = 30003, Enabled = 30010, Offscreen = 30022, Focus = 30008, Value = 30045, Toggle = 30086,
         Selected = 30079, Expand = 30070, Bounds = 30001, HasTextPattern = 30040, HasToggle = 30041, Handle = 30020, Password = 30019, Id = 30000;
     const int TextPattern = 10014, Edit = 50004, Thumb = 50027, ScrollBar = 50014, TitleBar = 50037, ElementAndSubtree = 7;
@@ -41,7 +41,7 @@ public partial class WindowReader(IUIAutomation2? uia, nint window, string me, H
     HashSet<nint> seen = [];
     List<Node> nodes = [];
 
-    static IUIAutomationCacheRequest Request(IUIAutomation2 uia) {
+    static IUIAutomationCacheRequest Request(IUIAutomation uia) {
         var r = uia.CreateCacheRequest();
         foreach (int p in (int[])[Name, LocalType, Control, Enabled, Offscreen, Focus, Value, Toggle, Selected, Expand, Bounds, HasTextPattern, HasToggle, Handle, Password, Id]) r.AddProperty(p);
         r.SetTreeScope(ElementAndSubtree);

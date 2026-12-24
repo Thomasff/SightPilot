@@ -49,71 +49,6 @@ public interface IUIAutomation {
     void AddFocusChangedEventHandler(IUIAutomationCacheRequest? request, IUIAutomationFocusChangedEventHandler handler);
 }
 
-[ComImport, Guid("34723AFF-0C9D-49D0-9896-7AB52DF8CD8A"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
-public interface IUIAutomation2 {
-    void _0();   // CompareElements
-    void _1();   // CompareRuntimeIds
-    void _2();   // GetRootElement
-    IUIAutomationElement ElementFromHandle(nint hwnd);
-    void _4();   // ElementFromPoint
-    IUIAutomationElement? GetFocusedElement();
-    void _6();   // GetRootElementBuildCache
-    IUIAutomationElement ElementFromHandleBuildCache(nint hwnd, IUIAutomationCacheRequest request);
-    void _8();   // ElementFromPointBuildCache
-    void _9();   // GetFocusedElementBuildCache
-    void _10();   // CreateTreeWalker
-    IUIAutomationTreeWalker ControlViewWalker();
-    void _12();   // ContentViewWalker
-    void _13();   // RawViewWalker
-    void _14();   // RawViewCondition
-    nint ControlViewCondition();
-    void _16();   // ContentViewCondition
-    IUIAutomationCacheRequest CreateCacheRequest();
-    void _18();   // CreateTrueCondition
-    void _19();   // CreateFalseCondition
-    IUIAutomationCondition CreatePropertyCondition(int property, [MarshalAs(UnmanagedType.Struct)] object value);
-    void _21();   // CreatePropertyConditionEx
-    IUIAutomationCondition CreateAndCondition(IUIAutomationCondition one, IUIAutomationCondition two);
-    void _23();   // CreateAndConditionFromArray
-    void _24();   // CreateAndConditionFromNativeArray
-    IUIAutomationCondition CreateOrCondition(IUIAutomationCondition one, IUIAutomationCondition two);
-    void _26();   // CreateOrConditionFromArray
-    void _27();   // CreateOrConditionFromNativeArray
-    void _28();   // CreateNotCondition
-    void _29();   // AddAutomationEventHandler
-    void _30();   // RemoveAutomationEventHandler
-    void _31();   // AddPropertyChangedEventHandlerNativeArray
-    void _32();   // AddPropertyChangedEventHandler
-    void _33();   // RemovePropertyChangedEventHandler
-    void _34();   // AddStructureChangedEventHandler
-    void _35();   // RemoveStructureChangedEventHandler
-    void AddFocusChangedEventHandler(IUIAutomationCacheRequest? request, IUIAutomationFocusChangedEventHandler handler);
-    void _37();   // RemoveFocusChangedEventHandler
-    void _38();   // RemoveAllEventHandlers
-    void _39();   // IntNativeArrayToSafeArray
-    void _40();   // IntSafeArrayToNativeArray
-    void _41();   // RectToVariant
-    void _42();   // VariantToRect
-    void _43();   // SafeArrayToRectNativeArray
-    void _44();   // CreateProxyFactoryEntry
-    void _45();   // ProxyFactoryMapping
-    void _46();   // GetPropertyProgrammaticName
-    void _47();   // GetPatternProgrammaticName
-    void _48();   // PollForPotentialSupportedPatterns
-    void _49();   // PollForPotentialSupportedProperties
-    void _50();   // CheckNotSupported
-    void _51();   // ReservedNotSupportedValue
-    void _52();   // ReservedMixedAttributeValue
-    void _53();   // ElementFromIAccessible
-    void _54();   // ElementFromIAccessibleBuildCache
-    void _55();   // AutoSetFocus
-    void _56();   // AutoSetFocus
-    uint GetConnectionTimeout();
-    void SetConnectionTimeout(uint ms);
-    uint GetTransactionTimeout();
-    void SetTransactionTimeout(uint ms);
-}
-
 [ComImport, Guid("D22108AA-8AC5-49A5-837B-37BBB3D7591E"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
 public interface IUIAutomationElement {
     void SetFocus();
@@ -278,6 +213,6 @@ public static class Uia {
     public static bool Failed(Exception e) => e is COMException or TimeoutException or InvalidOperationException or ArgumentException
         or NotImplementedException or UnauthorizedAccessException or InvalidCastException or NullReferenceException;
 
-    public static IUIAutomation2 Create() =>
-        (IUIAutomation2)Activator.CreateInstance(Type.GetTypeFromCLSID(new Guid("E22AD333-B25F-460C-83D0-0581107395C9"))!)!;
+    public static IUIAutomation Create() =>
+        (IUIAutomation)Activator.CreateInstance(Type.GetTypeFromCLSID(new Guid("FF48DBA4-60EF-4201-AA87-54103EEF594E"))!)!;
 }

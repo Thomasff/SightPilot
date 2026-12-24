@@ -9,10 +9,10 @@ public readonly record struct Spot(int X, int Y);
 /// <summary>What all windows share: the connection to UI Automation, the user's name that is left out of views ("" for none), and
 /// the password fields seen so far. Desk.start() of desk.py.</summary>
 /// <param name="uia">null only in tests.</param>
-public sealed class Connection(IUIAutomation2? uia = null) {
+public sealed class Connection(IUIAutomation? uia = null) {
     const int ListenMs = 1000;
 
-    public IUIAutomation2? Uia => uia;
+    public IUIAutomation? Uia => uia;
     public string Me { get; set; } = "";
     public HashSet<object> Secrets { get; } = [];
 

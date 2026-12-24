@@ -42,7 +42,7 @@ public class Fake : DispatchProxy {
         var request = Fake.Of<IUIAutomationCacheRequest>((_, _) => null);
         bool given = false;   // the other windows of that program show nothing
         var root = roots[0];
-        var uia = Fake.Of<IUIAutomation2>((m, _) => {
+        var uia = Fake.Of<IUIAutomation>((m, _) => {
             if (m == "CreateCacheRequest") return request;
             if (m == "ControlViewCondition") return (nint)0;
             if (m != "ElementFromHandleBuildCache") return null;
