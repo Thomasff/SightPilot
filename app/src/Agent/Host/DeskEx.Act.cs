@@ -32,7 +32,9 @@ public partial class DeskEx {
         if (ok && doing is not ("use" or "look")) {
             Worked++;
             Typed = doing == "type" ? Ends(Str(a["text"])!) : "";
-            if (doing != "type") line = default;
+            // A click just into a terminal changes nothing there; one with the right button pastes, and a file dropped writes its path.
+            if (doing is not ("type" or "key") && (doing == "drag" || Truthy(a["right"]) || lines.GetValueOrDefault(D.Hwnd).Text is { Length: > 0 }))
+                lines[D.Hwnd] = ("", true);
         }
         if (ok && Truthy(check)) {   // the picture is taken once the screen settles, see Picture()
             WantShot = Str(check) ?? "mid";
@@ -97,12 +99,15 @@ public partial class DeskEx {
                 if (into is { } b) return (false, $"焦点在“{V.OneLine(b.Name)}”按钮上，不在输入框，没有输入。先点输入框");   // the app may pass the text on to its input, which shows nothing yet to ask about
                 if (Judge is not null) return TypeLines(text);
             }
-            string stands = (line.Hwnd == D.Hwnd ? line.Text : "") + text;
-            if (Gate((runs ? "在终端里运行" : "输入") + $"“{PyText.Slice(text, 0, 30)}”" + press, Touched(runs, into), submits ? ["enter"] : [], on: into, command: runs ? stands : null) is { } refused)
+            var (before, gap) = lines.GetValueOrDefault(D.Hwnd);
+            string stands = before + text;
+            int had = Asks.Count;
+            if (Gate((runs ? "在终端里运行" : "输入") + $"“{PyText.Slice(text, 0, 30)}”" + press, Touched(runs, into), submits ? ["enter"] : [], on: into, command: runs ? (stands, gap) : null) is { } refused)
                 return (false, refused);
-            line = default;   // it may be cut off halfway
+            if (submits && Asks.Count > had && D.Pressed() != into) return (false, "用户同意了，但之后焦点变了，没有输入。先看清现在的焦点在哪");
+            lines[D.Hwnd] = ("", true);   // it may be cut off halfway
             D.Type(text);
-            line = (D.Hwnd, stands[(stands.LastIndexOf('\n') + 1)..]);
+            lines[D.Hwnd] = (stands[(stands.LastIndexOf('\n') + 1)..], !runs && (gap || submits));
             return (true, "已输入");
         }
         string combo = Input.Canon(Str(a["keys"])!);
@@ -121,17 +126,20 @@ public partial class DeskEx {
             doing = $"按 {combo} 删除{said}" + (names.Count is > 1 and <= 5 ? $"（共 {names.Count} 项）" : "") + often;
         }
         int asked = Asks.Count;
-        if (Gate(doing, where, shell ? [combo, "enter"] : [combo], on: on, command: !shell || on is not null ? null : line.Hwnd == D.Hwnd ? line.Text : "") is { } refusal) return (false, refusal);
+        string title = TitleOf(D.Hwnd);
+        if (Gate(doing, where, shell ? [combo, "enter"] : [combo], on: on, command: !shell || on is not null ? null : lines.GetValueOrDefault(D.Hwnd, ("", false))) is { } refusal) return (false, refusal);
         if (DeleteKeys.Contains(combo) && Asks.Count > asked) {   // they may look around before they decide, and select something else
             var (then, those) = D.Focused();
-            if (then != control || !those.SequenceEqual(names)) return (false, $"用户同意了{doing}，但之后选中的变了，未执行。先看清现在选中了什么");
+            if (then != control || !those.SequenceEqual(names) || TitleOf(D.Hwnd) != title) return (false, $"用户同意了{doing}，但之后选中的变了，未执行。先看清现在选中了什么");
         }
-        line = default;
+        if (presses && Asks.Count > asked && D.Pressed() != on) return (false, $"用户同意了{doing}，但之后焦点变了，未执行。先看清现在的焦点在哪");
+        lines[D.Hwnd] = ("", true);   // it may be cut off halfway
         for (long i = 0; i < all; i++) {
             if (i > 0 && presses && D.Pressed() is { } now && now != on)   // asked about for the first alone
                 return (false, $"按了 {i} 次后，焦点到了“{V.OneLine(now.Name)}”按钮上，余下的没有按");
             D.Keys(combo);
         }
+        if (shell && on is null && combo is "enter" or "ctrl+m") lines.Remove(D.Hwnd);   // with others held it may only begin another line
         return (true, "已按键");
     }
 

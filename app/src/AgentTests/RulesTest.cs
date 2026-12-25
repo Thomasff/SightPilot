@@ -66,7 +66,7 @@ public abstract class RulesBase : IDisposable {
     }
 
     [TestMethod] public void DefaultRulesSwitchedOff() {
-        Same(["send", "delete", "close", "run", "excel-delete"], DeskEx.DefaultRuleIds);
+        Same(["send", "delete", "close", "run", "excel-delete", "pay"], DeskEx.DefaultRuleIds);
         answer = false;
         var e = Make();
         Assert.IsNotNull(Named(e, "发送"));
@@ -79,6 +79,22 @@ public abstract class RulesBase : IDisposable {
             Assert.IsNotNull(Named(e, "发送"), bad);
             Assert.IsNotNull(Named(Make(), "发送"), bad);
         }
+    }
+
+    [TestMethod] public void AKindSwitchedOffTakesAllItsWordsAlong() {
+        answer = false;
+        var words = new Dictionary<string, string[]> {
+            ["send"] = ["发送", "发表", "Post", "傳送", "送出", "發佈"], ["delete"] = ["删除", "刪除", "清空", "抹掉", "不保存", "Don't Save", "格式化", "Erase"],
+            ["close"] = ["关闭", "關閉", "重新啟動"], ["run"] = ["运行", "卸载", "Uninstall", "執行", "安裝"], ["pay"] = ["支付", "立即支付", "确认付款", "转账", "Pay now"],
+        };
+        var e = Make();
+        foreach (string id in words.Keys) {
+            home.Put(DeskEx.OffPath, $$"""{"off":["{{id}}"]}""");   // as someone may have it from before there was "pay"
+            foreach (var (kind, names) in words)
+                foreach (string name in names) Assert.AreEqual(kind == id, Named(e, name) is null, $"{name} without {id}");
+        }
+        home.Put(DeskEx.OffPath, """{"off":["pay"]}""");
+        Assert.IsNotNull(Named(e, "确认付款并发送"));   // still sends
     }
 
     [TestMethod] public void AChangeOnThePageHoldsAtOnce() {

@@ -118,13 +118,13 @@ public partial class LiveEx : DeskEx, IOverlay {
 
     // ---------- the interface ----------
 
-    protected internal override string? Ask(string what, JsonObject? message = null, string? command = null) {
+    protected internal override string? Ask(string what, JsonObject? message = null, (string Text, bool Gap)? command = null) {
         Answer answer;
         if (message is not null) {
             var (detail, also) = MessageCard(what, message);
             answer = ui.Allow("action", what + "？", Name(D.Hwnd), detail, also);
-        } else if (command is not null) {
-            answer = ui.Allow("action", what + "？", Name(D.Hwnd), TypedCard(command));
+        } else if (command is { } typed) {
+            answer = ui.Allow("action", what + "？", Name(D.Hwnd), TypedCard(typed.Text, typed.Gap));
         } else if (what.StartsWith("记住（", StringComparison.Ordinal) && what.Contains("）：", StringComparison.Ordinal)) {
             var card = MemoryCard(what);
             answer = ui.Allow(card.Kind, card.Title, card.About, card.Detail, card.Also);
@@ -155,8 +155,10 @@ public partial class LiveEx : DeskEx, IOverlay {
     }
 
     /// <summary>What is shown of a command before a terminal runs it. Only what we typed is known, not the line it stands in.</summary>
-    static string TypedCard(string command) => command.Trim('\n') is { Length: > 0 } text
-        ? $"助手输入的是下面这些，终端里可能还有别的，也可能已经改过：\n\n{Host.Fenced(text)}" : "没看到要运行什么。先看一眼终端，再决定。";
+    static string TypedCard(string command, bool gap) {
+        if (command.Trim('\n') is not { Length: > 0 } text) return "没看到要运行什么。先看一眼终端，再决定。";
+        return (gap ? "助手后来输入的是下面这些，前面还有内容没列出。先看一眼终端，再决定：" : "助手输入的是下面这些，终端里可能还有别的，也可能已经改过：") + $"\n\n{Host.Fenced(text)}";
+    }
 
     /// <param name="what">See MemoryWrite().</param>
     internal static Card MemoryCard(string what) {

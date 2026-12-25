@@ -82,20 +82,23 @@
   <data name="RuleClose" xml:space="preserve"><value>关闭、重启、重置或关机前先问我</value></data>
   <data name="RuleCloseAlso" xml:space="preserve"><value>关掉弹出的小对话框不算</value></data>
   <data name="RuleCloseNames" xml:space="preserve"><value>关闭|重启|重置|关机</value></data>
-  <data name="RuleDelete" xml:space="preserve"><value>删除前先问我</value></data>
-  <data name="RuleDeleteAlso" xml:space="preserve"><value>在列表里选中文件、邮件、幻灯片等按 Delete 也算；清空单元格或文字不算</value></data>
-  <data name="RuleDeleteNames" xml:space="preserve"><value>删除</value></data>
+  <data name="RuleDelete" xml:space="preserve"><value>删除、清空或不保存前先问我</value></data>
+  <data name="RuleDeleteAlso" xml:space="preserve"><value>在列表里选中文件、邮件、幻灯片等按 Delete 也算，按 Delete 清空单元格或文字不算；名称正好是“格式化”的按钮也算</value></data>
+  <data name="RuleDeleteNames" xml:space="preserve"><value>删除|清空|抹掉|不保存</value></data>
   <data name="RuleExcel" xml:space="preserve"><value>用快捷键删除单元格或整行前先问我</value></data>
   <data name="RuleFileBroken" xml:space="preserve"><value>规则文件的格式坏了，读不出来。修好或删掉 rules\rules.json 后再试</value></data>
   <data name="RuleNoWhat" xml:space="preserve"><value>先写一句规则说明</value></data>
   <data name="RuleNone" xml:space="preserve"><value>没有这条规则</value></data>
   <data name="RuleNothing" xml:space="preserve"><value>至少写一个按钮名称或快捷键，否则助手不知道什么时候算碰到</value></data>
-  <data name="RuleRun" xml:space="preserve"><value>运行或安装程序前先问我</value></data>
+  <data name="RulePay" xml:space="preserve"><value>付款、转账前先问我</value></data>
+  <data name="RulePayAlso" xml:space="preserve"><value>支付宝、支付方式这类名称不算</value></data>
+  <data name="RulePayNames" xml:space="preserve"><value>立即支付|确认付款|转账</value></data>
+  <data name="RuleRun" xml:space="preserve"><value>运行、安装或卸载程序前先问我</value></data>
   <data name="RuleRunAlso" xml:space="preserve"><value>在终端里按回车执行命令也算</value></data>
-  <data name="RuleRunNames" xml:space="preserve"><value>运行|调试|安装</value></data>
+  <data name="RuleRunNames" xml:space="preserve"><value>运行|调试|安装|卸载</value></data>
   <data name="RuleSend" xml:space="preserve"><value>发送、提交、发布前先问我</value></data>
   <data name="RuleSendAlso" xml:space="preserve"><value>在聊天和邮件软件里按回车发出去也算</value></data>
-  <data name="RuleSendNames" xml:space="preserve"><value>发送|提交|发布</value></data>
+  <data name="RuleSendNames" xml:space="preserve"><value>发送|提交|发布|发表</value></data>
   <data name="SettingsNone" xml:space="preserve"><value>没有收到要改的设置</value></data>
   <data name="SettingsNotModel" xml:space="preserve"><value>这项设置不能直接改：model</value></data>
   <data name="SettingsWrong" xml:space="preserve"><value>设置的内容不对：{0}</value></data>

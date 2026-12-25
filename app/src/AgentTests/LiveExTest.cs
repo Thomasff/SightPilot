@@ -232,6 +232,71 @@ class LiveApps(Windows windows) : Apps(windows) {
         Has("没看到要运行什么", ui.Asked[^1].Detail ?? "");
     }
 
+    [TestMethod] public void ACommandNotKnownWholeIsNotShownAsIfItWere() {
+        const string Gap = "前面还有内容没列出";
+        var e = Ex();
+        Desk(e).Path = ["命令行"];
+        foreach (var between in (JsonObject[])[Key("end"), Key("ctrl+v")]) {
+            Act(e, Type(@"Remove-Item C:\work "));
+            Act(e, between);
+            Act(e, Type("-Force"));
+            Act(e, Key("enter"));
+            Has(Gap, ui.Asked[^1].Detail ?? "");
+            Has("-Force", ui.Asked[^1].Detail ?? "");
+            Act(e, Type("ls\n"));   // a new line, and all of it known
+            Lacks(Gap, ui.Asked[^1].Detail ?? "");
+        }
+        Act(e, Key("ctrl+v"));
+        Act(e, Type(" -Force\n"));
+        Has(Gap, ui.Asked[^1].Detail ?? "");
+    }
+
+    [TestMethod] public void NorAfterAClickOrAnEnterThatRanNothing() {
+        const string Gap = "前面还有内容没列出";
+        var e = Ex();
+        Desk(e).Path = ["命令行"];
+        Desk(e).Shows = () => [Node("A")];
+        e.Nodes = [Node("A")];
+        Assert.IsTrue(Act(e, Click("A")).Ok);
+        Act(e, Type("ls\n"));   // clicked into it, nothing typed yet
+        Lacks(Gap, ui.Asked[^1].Detail ?? "");
+
+        var right = Click("A");
+        right["right"] = true;   // pastes there
+        Assert.IsTrue(Act(e, right).Ok);
+        Act(e, Type("ls\n"));
+        Has(Gap, ui.Asked[^1].Detail ?? "");
+
+        Act(e, Type("rm -rf "));
+        Act(e, Key("shift+enter"));   // may only begin another line
+        Act(e, Type("x\n"));
+        Has(Gap, ui.Asked[^1].Detail ?? "");
+
+        Act(e, Type("rm -rf "));
+        Act(e, Click("A"));   // into the editor beside it, and back
+        Desk(e).Path = ["编辑器"];
+        Act(e, Key("enter"));
+        Act(e, Type("a\n"));
+        Act(e, Click("A"));
+        Desk(e).Path = ["命令行"];
+        Act(e, Type("x\n"));
+        Has(Gap, ui.Asked[^1].Detail ?? "");
+        Act(e, Type("ls\n"));
+        Lacks(Gap, ui.Asked[^1].Detail ?? "");
+    }
+
+    [TestMethod] public void WhatWasTypedElsewhereMeanwhileDoesNotHideTheCommand() {
+        var e = Ex();
+        Desk(e).Path = ["命令行"];
+        Act(e, Type("rm -rf"));
+        Act(e, Do("use", ("window", "a - ")));
+        Act(e, Type("note"));
+        Act(e, Do("use", ("window", "预算")));
+        Desk(e).Path = ["命令行"];
+        Act(e, Type(" x\n"));
+        Has("```powershell\nrm -rf x\n```", ui.Asked[^1].Detail ?? "");
+    }
+
     [TestMethod] public void AButtonInATerminalRunsNoCommand() {
         var e = Ex();
         Desk(e).Path = ["命令行"];

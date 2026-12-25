@@ -37,18 +37,43 @@ public partial class DeskEx {
     // (OffPath); app/src/Core/Memory/Rules.cs lists the same ones.
     // Names only for running: F5 means different things per app.
     static readonly DefaultRule Send = new("send", "发送", Any("发送|提交|发布|send|submit|publish"), []);
+    // The end of a whole name: a letter to press as in "支付(P)", dots.
+    const string End = @"(?: ?[(（]&?\w[)）])?(?:\.\.\.|…)? ?$";
+    // More words for sending, apart from Send: beside another rule, or one of the user's, they must not have a step count as a
+    // message, which is let through where messages to someone are agreed to.
+    static readonly DefaultRule SendToo = new("send", "发送", Any("發送|傳送|送出|發布|發佈"
+        + @"|(?<!\w)(?:立即|确认|確認)? ?(?:发表|發表)(?:评论|評論|回复|回覆|帖子|文章)?(?!\w)|^ ?post(?: (?:now|comment|reply))?" + End), []);
+    // Not the bare words within others: 支付宝, 支付方式 and PayPal pay nothing. What may follow: 并发送, 订单, an amount. 转账.xlsx is a file.
+    const string Paid = @"(?!(?!并|並|订单|訂單|定金|订金|訂金|押金|尾款|全款|给|給|到(?!账|帳|賬)|\d)\w|\.\w)";
+    const string Money = @"(?:[a-zA-Z]{1,3} ?)?[¥￥$€£]";
+    static readonly DefaultRule Pay = new("pay", "付款", Any("^ ?[“\"「]?(?:支付|付款|pay)[”\"」]?(?: ?(?:按钮|按鈕|button)| ?[(（]\\d+[)）])?" + End
+        + "|(?:立即|确认|確認|确定|確定|马上|馬上|去|继续|繼續|提交|并|並|一键|一鍵|免密|极速|極速) ?(?:支付|付款)" + Paid
+        + @"|(?<!\w)(?:支付|付款)(?:并|並|订单|訂單|定金|订金|訂金|押金|尾款|全款| ?\d+(?:[.,]\d+)*(?![\d年月]|[-/.]\d))"
+        + "|(?<![已待未需实實应應])(?:支付|付款) ?(?:" + Money + @"|\d+(?:[.,]\d+)* ?元)"   // 微信支付 ¥12; 待付款 ¥12 tells of an order
+        + @"|[¥￥$€£] ?\d[\d.,]* ?(?:元 ?)?(?:支付|付款|pay)(?!\w)"
+        + @"|(?<!\w)(?:(?:立即|确认|確認|确定|確定|继续|繼續) ?)?(?:转账|轉帳|轉賬|汇款|匯款)" + Paid
+        + "|(?:[并並]|向.{1,20}) ?(?:转账|轉帳|轉賬|汇款|匯款)" + Paid
+        + @"|(?<!\w)pay (?:(?:now|and|bills?|invoices?)(?!\w)|[&\d]|[a-zA-Z]{3} ?\d|" + Money + @")|(?<!\w)(?:and|&) pay(?!\w)"
+        + @"|(?<!\w)(?:confirm|make|complete|submit|send) (?:a |the )?(?:payment|purchase|transfer)(?!\w)"
+        + @"|(?<!\w)place (?:your |the )?order(?!\w)|(?<!\w)(?:transfer|send) (?:(?:money|funds)(?!\w)|" + Money + ")"), []);
     static readonly DefaultRule[] DefaultRules = [
         Send,
-        new("delete", "删除", Any("删除|delete"), []),
-        new("close", "关闭、重启、重置或关机", Any("关闭|重启|重新启动|重置|关机|restart|relaunch|reset|close|shut ?down"),
+        new("delete", "删除", Any("删除|刪除|delete"), []),
+        new("close", "关闭、重启、重置或关机", Any("关闭|重启|重新启动|重置|关机|關閉|重啟|重啓|重新啟動|重新啓動|重新開機|重設(?!大小)|關機|restart|relaunch|reset|close|shut ?down"),
             ["alt+f4", "ctrl+w", "ctrl+f4"], Dialogs: false),   // closing a dialog is routine
         // Opening or clicking into a terminal runs nothing; the Enter that submits a command does (see ActNow).
-        new("run", "运行或安装", Any(@"运行|调试|安装|(?<!\w)run(?!\w)|debug|install"), ["win+r"]),
+        new("run", "运行或安装", Any(@"运行|调试|安装|運行|執行(?!長|緒|檔(?!案)|摘要)|調試|偵錯|安裝|(?<!\w)run(?!\w)|debug|install"), ["win+r"]),
         // A key means this only in one app: in Excel Ctrl+- deletes cells or rows, elsewhere it zooms out.
         new("excel-delete", "删除", null, ["ctrl+minus"], App: "excel"),
+        // Python has no rules from here on. Those before go first, so that what they ask stays the same.
+        new("delete", "清空或不保存", Any("清空(?!(?:搜索|搜尋|输入|輸入|筛选|篩選|条件|條件|选择|選擇|选取|選取|选区|選區)(?:框|栏|欄|条件|條件|内容|內容)?" + End + ")|抹掉|抹除|(?<!从|從)不保存|(?<!从|從)不儲存|不要(?:保存|儲存)|^ ?格式化" + End
+            + @"|(?<!\w|create |new )empty (?:the )?(?:recycle bin|trash|bin|folder|junk|spam|cart)|(?<!\w)erase(?! border)(?!\w)|(?<!\w)(?:don['’]?t|do not) save(?!\w)"), []),
+        new("run", "卸载", Any("卸载(?!项目)|卸載(?!專案)"), []),
+        Pay,
+        SendToo,
     ];
     /// <summary>The ids of the default rules, in order.</summary>
-    public static IReadOnlyList<string> DefaultRuleIds => [.. DefaultRules.Select(r => r.Id)];
+    public static IReadOnlyList<string> DefaultRuleIds => [.. DefaultRules.Select(r => r.Id).Distinct()];
 
     // Enter or one of these may send what is written, to someone else, in chat and mail: known by the process, in a browser by
     // a word of the page's title. Whether it does, and to whom, is read off the window, see Message().
@@ -98,7 +123,7 @@ public partial class DeskEx {
     /// <param name="on">The button the keys press, see Desk.Pressed.</param>
     /// <param name="command">See Ask().</param>
     protected internal string? Gate(string doing, IReadOnlyList<string>? names = null, IReadOnlyList<string>? keys = null, Node? node = null, (string Name, bool Dialog)? on = null,
-                                    string? command = null) =>
+                                    (string Text, bool Gap)? command = null) =>
         Weigh(doing, names, keys, node, on) is not { } found ? null : found.Refusal ?? Put(found.What, found.Step, found.Sure, command: command);
 
     /// <summary>gate(dry=True): null to go ahead, else a refusal or what Put() is to be given.</summary>
@@ -108,27 +133,29 @@ public partial class DeskEx {
         HashSet<string> pressed = [.. (keys ?? []).Select(Input.Canon)];
         bool named = said.Any(x => Hits(Send.Names!, x)), sends = named || pressed.Overlaps(SendKeys) && InChat();
         Weighed AskFirst(string what, bool sure, bool may) => new(null, what, may ? doing : "", sure);
+        var rules = DefaultRules.Where(r => !Off.Contains(r.Id) && Concerns(r.App)).ToList();
+        bool pays = rules.Contains(Pay) && said.Any(x => Hits(Pay.Names!, x));   // asked about each time, even if it sends to someone agreed to
         foreach (var r in Rules) {
             if (r["off"]?.GetValueKind() == JsonValueKind.True || !Concerns(Str(r["app"]))) continue;
             if (!(r["names"] as JsonArray ?? []).Any(w => PyText.Lower(Plain(Str(w)!)) is { Length: > 0 } word && said.Any(x => PyText.Lower(x).Contains(word)))
                 && !(r["keys"] as JsonArray ?? []).Any(k => pressed.Contains(Input.Canon(Str(k)!)))) continue;
-            return Str(r["then"]) == "ask" ? AskFirst($"{doing}（规则：{Str(r["what"])}）", true, sends) : new($"已拦截：用户定了规则“{Str(r["what"])}”");
+            return Str(r["then"]) == "ask" ? AskFirst($"{doing}（规则：{Str(r["what"])}）", true, sends && !pays) : new($"已拦截：用户定了规则“{Str(r["what"])}”");
         }
-        var rules = DefaultRules.Where(r => !Off.Contains(r.Id) && Concerns(r.App)).ToList();
+        if (pays) return AskFirst($"{doing}（{Pay.What}）", true, false);
         var other = rules.Find(r => r != Send && (r.Names is not null && said.Any(x => Hits(r.Names, x)) || pressed.Overlaps(r.Keys))
             && !(!r.Dialogs && (on?.Dialog == true || node is not null && InPopup(node))));
         if (sends && (named || other is null || on is null) && rules.Contains(Send))   // a chat may look like a terminal
             return AskFirst($"{doing}（{(named || other is null ? Send : other).What}）", named || other is not null, sends);
         // Enter on a button that deletes sends nothing, so whether and to whom it sends does not matter.
-        return other is null ? null : AskFirst($"{doing}（{other.What}）", true, named);
+        return other is null ? null : AskFirst($"{doing}（{other.What}）", true, named || other == SendToo);
     }
 
     /// <summary>Product: a popup that says what is about to happen; yes allows this one action, "also" the next messages to the
     /// same one as well. null to go ahead, else the refusal. Whoever overrides it adds to Asks. On the desktop thread or a worker,
     /// never on the loop.</summary>
     /// <param name="message">What it would send, see Message(); {} where that could not be read.</param>
-    /// <param name="command">What was typed into the terminal that is to run it; "" where that is not known. Null: runs nothing there.</param>
-    protected internal virtual string? Ask(string what, JsonObject? message = null, string? command = null) {
+    /// <param name="command">What was typed into the terminal that is to run it, see lines; "" where that is not known. Null: runs nothing there.</param>
+    protected internal virtual string? Ask(string what, JsonObject? message = null, (string Text, bool Gap)? command = null) {
         var answer = Confirm?.Invoke(what) ?? Answer.No;
         var asked = new JsonObject { ["what"] = what, ["ok"] = AsOk(answer) };
         if (message is not null) asked["message"] = message.DeepClone();
@@ -154,12 +181,16 @@ public partial class DeskEx {
         return false;
     }
 
+    /// <summary>Whether the last yes was to a message in a chat or mail, and whom it goes to was still the same afterwards.</summary>
+    bool Addressed;
+
     /// <summary>Asks the user about what: null to go ahead, else the refusal note.</summary>
     /// <param name="step">The action in words where it may send something; then they are asked about that message.</param>
     /// <param name="sure">Ask also about a step that turns out to send nothing.</param>
     /// <param name="read">Where the message was read already.</param>
     /// <param name="command">See Ask().</param>
-    protected internal string? Put(string what, string step = "", bool sure = true, (Picture Image, JsonObject? Message)? read = null, string? command = null) {
+    protected internal string? Put(string what, string step = "", bool sure = true, (Picture Image, JsonObject? Message)? read = null, (string Text, bool Gap)? command = null) {
+        Addressed = false;
         if (step == "") return Ask(what, command: command);
         if (Judge is null) return Ask(what, []);
         if (read is null) {
@@ -176,12 +207,15 @@ public partial class DeskEx {
         // They may look around before they decide, and leave another chat open.
         var then = Snap(true).Image;
         var same = Pixels.Mask(Gray(img), Gray(then));
+        bool sends = true;
         if (same is null || Pixels.Count(same) > Pixels.StillPx) {
             var again = Message(step, then);
             if (again is null || Truthy(again["sends"]) && !Same(again["to"], m["to"]))
                 return $"用户同意了发给“{to}”，但之后窗口里变了，现在对着的不是同一个人或群，或者看不清，未执行。先 look 看清现在的样子";
+            sends = Truthy(again["sends"]);
         }
         if (Str(Asks[^1]["ok"]) == "also") Agreed.Add(whom);
+        Addressed = sends && InChat();   // elsewhere each row may have a button to publish it, all to the same place
         return null;
     }
 

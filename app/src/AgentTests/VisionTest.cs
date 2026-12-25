@@ -393,6 +393,47 @@ public abstract class VisionBase {
         }
     }
 
+    /// <summary>A file of the same name in another folder.</summary>
+    [TestMethod] public void TheSameNameElsewhereIsNotDeleted() {
+        string title = "旧的";
+        w.Titles = _ => title;
+        e.Desk.Focus = (50007, ["合同.docx"]);
+        e.Confirm = _ => {
+            title = "新的";
+            return Answer.Yes;
+        };
+        var (ok, note) = Act("""{"do":"key","keys":"delete"}""");
+        Assert.AreEqual((false, 0), (ok, e.Desk.Typed.Count), note);
+        Has("选中的变了", note);
+    }
+
+    [TestMethod] public void AnotherButtonThanTheOneAgreedToIsNotPressed() {
+        foreach (string keys in (string[])["enter", "space"]) {
+            e.Desk.Button = ("删除", false);
+            e.Confirm = _ => {
+                e.Desk.Button = ("全部删除", false);
+                return Answer.Yes;
+            };
+            var (ok, note) = Act($$"""{"do":"key","keys":"{{keys}}"}""");
+            Assert.AreEqual((false, 0), (ok, e.Desk.Typed.Count), note);
+            Has("之后焦点变了", note);
+        }
+    }
+
+    [TestMethod] public void NorByALineEndTyped() {
+        foreach (var (first, path) in (((string, bool)?, string)[])[(("删除", false), "窗口"), (null, "终端")]) {
+            e.Desk.Path = [path];
+            e.Desk.Button = first;
+            e.Confirm = _ => {
+                e.Desk.Button = ("付款", false);
+                return Answer.Yes;
+            };
+            var (ok, note) = Act("""{"do":"type","text":"npm test\n"}""");
+            Assert.AreEqual((false, 0), (ok, e.Desk.Typed.Count), note);
+            Has("之后焦点变了", note);
+        }
+    }
+
     [TestMethod] public void TypingIntoATerminalAsks() {
         e.Desk.Path = ["终端 1", "终端", "Visual Studio Code"];
         Answers(false);
@@ -469,6 +510,59 @@ public abstract class VisionBase {
         Assert.IsNull(e.Gate("点击", ["保存"]));
         e.Rules = [A("""{"what":"不许加粗","names":["加 粗"]}""")];
         foreach (string name in (string[])["加粗", "加  粗"]) Has("不许加粗", e.Gate("点击", [name])!);
+    }
+
+    /// <summary>Names in quotes, one kind of rule a row: what the popup says it is, and the buttons.</summary>
+    static IEnumerable<(string What, string Name)> Buttons(params (string What, string Names)[] rows) =>
+        rows.SelectMany(r => r.Names.Split('|').Select(name => (r.What, name)));
+
+    void AskedAbout(params (string What, string Names)[] rows) {
+        var wrong = new List<string>();
+        foreach (var (what, name) in Buttons(rows)) {
+            Answers(false);
+            if (e.Gate($"点击“{name}”", [name]) is not { } no || !no.Contains($"（{what}）", StringComparison.Ordinal)) wrong.Add($"{what}: {name}");
+        }
+        Assert.AreEqual("", string.Join('\n', wrong));
+    }
+
+    [TestMethod] public void PayingIsAsked() => AskedAbout(("付款", "立即支付|确认支付|确认付款|确定支付|去支付|马上付款|继续支付|確認付款|立即付款(P)|确认并支付|免密支付|一键支付|极速支付|立 即 支 付|立即 支付|立即支付订单|"
+        + "确认并转账|确认向张三转账|立即向张三转账|同意协议并转账|登录并转账|转账到银行卡|同意并转账|确认转账给张三|向张三转账|立即支付全款|微信支付 12.00元|支付 25/月|Pay USD 20.00|Transfer $20|支付 US$20.00|支付 €12.00|支付 HK$88|微信支付 ¥12|¥12.00 支付|合计 ¥99 付款|立即支付定金|立即支付尾款|确认支付定金|支付订单|付款(12)|支付按钮|“支付”按钮|"
+        + "支付|付款|Pay|PAY|支付(P)|付款(&P)|支付¥128.00|付款 ￥5|支付 128.00 元|立即支付 ¥25.00|立即支付25元|转账|转账(T)|“转账”按钮|确认转账|立即转账|轉帳|轉賬|汇款|確認匯款|"
+        + "Pay now|Pay US$20.00|Pay CN¥12.00|Pay invoice|Pay $12.00|Pay £5|Pay bill|Pay bills|Confirm and pay|Review & pay|Confirm payment|Make a payment|Submit payment|Complete purchase|Confirm the transfer|"
+        + "Place order|Place your order|Transfer money|Transfer funds|Send money|"
+        + "确认付款并发送|支付并提交|转账并发送|付款並傳送|Pay and send|删除并确认付款"));
+
+    [TestMethod] public void WhatIsAskedAboutSinceThen() => AskedAbout(
+        ("清空或不保存", "清空搜索记录|清空搜索历史|清空选中项|清空选择的文件|清空输入法词库|不要保存|清空|清空(C)|清空(&C)|清 空|清空回收站|清空聊天记录|清空购物车|全部清空|清空資源回收筒|抹掉|抹掉所有内容和设置|抹除磁碟|不保存|不保存(N)|退出且不保存|不儲存|不要儲存(N)|"
+            + "Don't Save|Don’t save|Do not save|Empty Recycle Bin|Empty the trash|Empty Trash now|Empty folder|Empty Spam|Erase|Erase all content|格式化|格式化(A)...|格式化…"),
+        ("卸载", "卸载|卸载(U)|卸载程序|卸載"),
+        ("发送", "发表|发表(P)|“发表”|發表|发表评论|发表回复|發表回覆|确认发表|Post|Post now|Post comment|Post reply"));
+
+    /// <summary>Each word of the first four kinds as it is written in Taiwan or Hong Kong.</summary>
+    [TestMethod] public void TheSameInTraditionalChinese() => AskedAbout(("发送", "發送|傳送|傳 送|傳送(S)|送出|提交|發布|發佈"), ("删除", "刪除|刪 除|刪除(D)"),
+        ("关闭、重启、重置或关机", "關閉|關 閉|重啟|重啓|重新啟動|重新啓動|重新開機|重設|重置|關機"), ("运行或安装", "運行|執行|執行檔案(R)|以系統管理員身分執行|調試|偵錯|安裝|解除安裝"));
+
+    [TestMethod] public void WhatWasAskedAboutIsAskedAboutTheSame() => AskedAbout(("发送", "发送|提交|提交订单|发布|Send|Submit|Publish|发送并删除|send now"), ("删除", "删除|Delete|deleted"),
+        ("关闭、重启、重置或关机", "关闭|重启|重新启动|重置|关机|Restart|Relaunch|Reset|Close|Shut down|shutdown|关闭并不保存"), ("运行或安装", "运行|调试|安装|Run|Debug|Install|Uninstall|卸载或安装|解除安装"));
+
+    [TestMethod] public void WordsLikeThoseAreNotAskedAbout() {
+        string[] names = [.. ("支付宝|支付方式|微信支付|付款码|付款方式|付款记录|待付款|已支付|待支付 ¥12|已付款 ¥12|实付款 ¥99|付款 2026-12|转账.xlsx|支付设置|免密支付设置|去支付宝|支付宝支付|支付寶|转账记录|转账到账通知|转账到账时间|转账须知|待转账|PayPal|Payment method|Payments|Paid|Payroll|"
+            + "Repay now|Transfer|File transfer|Order|Checkout|结算|立即购买|Buy now|充值|"
+            + "发表于 2026-1-1|某某发表讲话|我发表的|发表时间|已发表论文|Posts|New post|Post #3|Blog Post|"
+            + "清空搜索框|清空搜索|清空输入|清空输入框(C)|清空筛选|清空筛选条件|清空选择|清空選取|从不保存|從不儲存|Never save|Save|保存|另存新檔|格式|条件格式|格式化文档|Format|Format Cells|Clear|Clear All|清除内容|Discard|Eraser|Erase Border|"
+            + "Empty|(empty)|Empty workbook|卸载项目|移除|分享|執行長|執行緒|執行檔|執行摘要|重設大小|卸載專案|Create empty folder").Split('|')];
+        Answers();
+        foreach (string name in names) Assert.IsNull(e.Gate($"点击“{name}”", [name]), name);
+        Assert.AreEqual(0, e.Asks.Count);
+    }
+
+    [TestMethod] public void AskedAboutInADialogToo() {
+        e.Popups = () => true;
+        foreach (string name in (string[])["不保存(N)", "Don't Save", "确认付款", "支付", "清空", "卸载", "發表", "刪除", "傳送"]) {
+            Answers(false);
+            Assert.IsNotNull(e.Blocked(Node(name, StageDesk.Frame), $"点击“{name}”"), name);
+        }
+        Assert.IsNull(e.Blocked(Node("關閉", StageDesk.Frame), "点击“關閉”"));   // closing one is as routine as ever
     }
 
     [TestMethod] public void Formats() {
@@ -695,6 +789,48 @@ public abstract class VisionBase {
         Assert.AreEqual((true, 0), (Do(other, """{"do":"key","keys":"enter"}""").Single().Ok, said.Count));
     }
 
+    [TestMethod] public void PayingIsAskedAboutThoughMessagesToThemAreAgreedTo() {
+        foreach (string name in (string[])["确认付款并发送", "支付并提交", "提交付款", "Send payment", "转账"]) {
+            var e = Make([Note()], [Answer.No, Answer.No, Answer.No]);
+            e.ViewNow();
+            e.Agreed.Add((window.Exe, "张三"));
+            e.Nodes = [Node(name, new(110, 60, 150, 80))];
+            e.Desk.Button = (name, false);
+            said.Clear();
+            Assert.IsTrue(Do(e, PyJson.Write(new JsonObject { ["do"] = "click", ["target"] = name }), Enter).All(x => !x.Ok), name);
+            Same([$"点击“{name}”（付款）", $"按 enter，按下“{name}”（付款）"], said);
+            e.Rules = [A("""{"what":"付钱先问","names":["付款","支付","转账","payment"],"then":"ask"}""")];   // nor does a rule of the user's let it through
+            said.Clear();
+            Assert.IsNotNull(e.Gate("点击", [name]), name);
+            Same(["点击（规则：付钱先问）"], said);
+        }
+        Assert.AreEqual(0, asked.Count);
+    }
+
+    [TestMethod] public void ANewWordForSendingLetsNothingThrough() {
+        foreach (string name in (string[])["删除并傳送", "关闭 发表", "清空并送出"]) {   // asked about as what it does besides, whoever is agreed to
+            var e = Make([Note()], [Answer.No]);
+            e.Agreed.Add((window.Exe, "张三"));
+            said.Clear();
+            Assert.IsNotNull(e.Gate("点击", [name]), name);
+            Assert.AreEqual((1, 0), (said.Count, asked.Count), name);
+        }
+        var own = Make([Note()], [Answer.No]);
+        own.Agreed.Add((window.Exe, "张三"));
+        own.Rules = [A("""{"what":"发表先问","names":["发表"],"then":"ask"}""")];
+        said.Clear();
+        Assert.IsNotNull(own.Gate("点击", ["发表"]));
+        Same(["点击（规则：发表先问）"], said);
+    }
+
+    [TestMethod] public void TheButtonInTraditionalChineseTellsTheMessage() {
+        var e = Make([Note(), Note(), Note(null, "", false)], [Answer.Also]);
+        e.ViewNow();
+        e.Nodes = [Node("傳送", new(110, 60, 150, 80)), Node("发表", new(110, 90, 150, 110))];
+        Do(e, """{"do":"click","target":"傳送"}""", """{"do":"click","target":"傳送"}""", """{"do":"click","target":"发表"}""");
+        Same(["发给“张三”", "点击“发表”（发送）"], said);
+    }
+
     [TestMethod] public void AChatThatLooksLikeATerminalStillTellsTheMessage() {
         var e = Make(Note());
         e.Desk.Path = ["输入框", "#console - Slack"];
@@ -706,6 +842,38 @@ public abstract class VisionBase {
         said.Clear();
         Assert.IsFalse(Do(e, """{"do":"key","keys":"enter"}""").Single().Ok);
         Has("运行", said[0]);
+    }
+
+    /// <summary>The popup named whom it goes to, and that was read again after the yes: a list of chats beside it may change.</summary>
+    [TestMethod] public void ANewMessageBesideDoesNotStopTheSending() {
+        foreach (bool agreed in (bool[])[false, true]) {
+            var e = Make("""{"on":"发送按钮","match":true}""", Note(), Note());
+            e.Look();
+            e.Pictured();
+            if (agreed) e.Agreed.Add((window.Exe, "张三"));
+            asked.Clear();
+            said.Clear();
+            e.Desk.Framed = img => {
+                if (asked.Count > 1) Ink.Green.Fill(img, new(200, 550, 400, 570));   // once the message was read
+            };
+            var (ok, note) = Do(e, """{"do":"click_at","img":1,"x":500,"y":280,"name":"发送按钮"}""").Single();
+            Assert.IsTrue(ok, note);
+            Same(agreed ? [] : ["发给“张三”"], said);
+        }
+        // Drafts, one a row, all for the same account: that it goes there says nothing of which one. Nor if it sends nothing any more.
+        foreach (var (exe, again) in ((string, string)[])[("other", Note()), ("weixin", Note(null, "", false))]) {
+            w.Exes = _ => exe;
+            var e = Make("""{"on":"发布","match":true}""", Note(), again);
+            e.Look();
+            e.Pictured();
+            asked.Clear();
+            e.Desk.Framed = img => {
+                if (asked.Count > 1) Ink.Green.Fill(img, new(200, 550, 400, 570));
+            };
+            var (ok, note) = Do(e, """{"do":"click_at","img":1,"x":500,"y":280,"name":"发布"}""").Single();
+            Assert.IsFalse(ok, note);
+            Same([], e.Desk.Done);
+        }
     }
 
     [TestMethod] public void ATabBeforeTheLineEndMayLeadToAButton() {
@@ -1445,6 +1613,111 @@ public abstract class VisionBase {
         (ok, note, _) = Steps(e, Delete.With("double", false))[0];   // seen, so not judged again
         Assert.IsFalse(ok, note);
         Assert.AreEqual(1, e.Desk.Done.Count);
+    }
+
+    static Ink Turning(int n) => n % 2 == 0 ? Ink.Red : Ink.Blue;
+
+    /// <summary>A list in which each row has the same button: another row is at that place by the time the user agrees.</summary>
+    [TestMethod] public void TheSameButtonOfAnotherRowIsNotClicked() {
+        foreach (var (judged, away) in ((string[], bool)[])[([Yes], true), ([Yes], false), ([No, Yes], true)]) {
+            var e = Lit(judged.Length > 1 ? Ink.White : Ink.Red, Ink.Blue, e => {
+                if (!away) e.Desk.Hover(1150, 600);
+                e.Desk.Framed = img => Ink.Green.Fill(img, new(200, 545, 400, 555));   // the name at its start
+            }, judged);
+            var (ok, note, _) = e.Do(Delete);
+            Assert.IsFalse(ok, note);
+            Has("用户同意了，但这时点位处的画面已经变了", note);
+            Same([], e.Desk.Done);
+        }
+    }
+
+    /// <summary>报告1 and 报告2 differ by some 30 pixels.</summary>
+    [TestMethod] public void AnotherRowIsToldByASingleDigit() {
+        var name = new Rect(600, 545, 606, 550);
+        var e = Lit(Ink.Red, Ink.Blue, e => e.Desk.Framed = img => Ink.Green.Fill(img, name), Yes);
+        Assert.IsFalse(e.Do(Delete).Ok);
+        Same([], e.Desk.Done);
+    }
+
+    [TestMethod] public void SomethingTurningInTheRowHidesNoOtherRow() {
+        int n = 0;
+        bool other = false;
+        var e = Lit(Ink.Red, Ink.Blue, _ => other = true, Yes);
+        e.Desk.Framed = img => {
+            Turning(n++).Fill(img, new(200, 545, 220, 555));
+            if (other) Ink.Green.Fill(img, new(600, 545, 606, 550));
+        };
+        Assert.IsFalse(e.Do(Delete).Ok);
+        Same([], e.Desk.Done);
+    }
+
+    [TestMethod] public void ARowAllInMotionIsNotTakenForTheSame() {
+        int n = 0;
+        bool other = false;
+        var e = Lit(Ink.Red, Ink.Blue, _ => other = true, Yes);
+        e.Desk.Framed = img => {
+            if (!other)
+                for (int x = 0; x < 2000; x += 100) Turning(n).Fill(img, new(x, 545, x + 10, 548));
+            else Ink.Green.Fill(img, new(600, 545, 800, 555));
+            n++;
+        };
+        var (ok, note, _) = e.Do(Delete);
+        Assert.IsFalse(ok, note);
+        Same([], e.Desk.Done);
+    }
+
+    [TestMethod] public void AButtonOverAFilmIsStillClicked() {
+        int n = 0;
+        var e = Lit(Ink.Red, Ink.Blue, null, Yes);
+        e.Desk.Framed = img => {
+            for (int x = 0; x < 2000; x += 100) Turning(n).Fill(img, new(x, 545, x + 10, 548));
+            n++;
+        };
+        var (ok, note, _) = e.Do(Delete);
+        Assert.IsTrue(ok, note);
+        Assert.AreEqual(1, e.Asks.Count);
+    }
+
+    /// <summary>While our own windows step aside, just before the click.</summary>
+    [TestMethod] public void ARowThatMovesInTheLastMomentIsNotClicked() {
+        var e = Lit(Ink.Red, Ink.Blue, null, Yes);
+        e.Desk.Aways = () => e.Desk.Framed = img => Ink.Green.Fill(img, new(600, 545, 800, 555));
+        Assert.IsFalse(e.Do(Delete).Ok);
+        Same([], e.Desk.Done);
+    }
+
+    [TestMethod] public void ABlinkingCaretInTheRowDoesNotStopTheClick() {
+        for (int late = 0; late < 10; late++) {
+            int n = late;
+            var e = Lit(Ink.Red, Ink.Blue, null, Yes);
+            e.Desk.Framed = img => {
+                if (n++ / 5 % 2 == 0) Ink.Green.Fill(img, new(600, 540, 602, 560));
+            };
+            var (ok, note, _) = e.Do(Delete);
+            Assert.IsTrue(ok, $"{late}: {note}");
+        }
+    }
+
+    [TestMethod] public void ARowThatKeepsChangingDoesNotStopTheClick() {
+        int n = 0;
+        var e = Lit(Ink.Red, Ink.Blue, null, Yes);
+        e.Desk.Framed = img => Turning(n++).Fill(img, new(200, 545, 400, 555));
+        Assert.IsTrue(e.Do(Delete).Ok);
+        Same(["at 1150 600"], e.Desk.Done);
+    }
+
+    [TestMethod] public void ASpotJudgedBeforeIsComparedOnceTheUserAgreesToo() {
+        bool changes = false;
+        var e = Lit(Ink.Red, Ink.Blue, e => {
+            if (!changes) return;
+            e.Desk.Hovered = null;
+            e.Desk.Paint = [(Ink.Green, Spot)];
+        }, Yes);
+        Assert.IsTrue(e.Do(Delete).Ok);
+        e.Desk.Hover(1150, 600);
+        changes = true;
+        Assert.IsFalse(e.Do(Delete).Ok);
+        Assert.AreEqual((1, 1), (asked.Count, e.Desk.Done.Count));   // it was not judged again
     }
 
     [TestMethod] public void AChangeWhileTheUserIsAskedStopsTheClick() {

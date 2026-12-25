@@ -650,6 +650,11 @@ describe("rules", { concurrency: 4 }, () => {
     assert.deepEqual([await on("app:excel", "send"), await on("app:excel", "excel-delete")], [false, false]);
     await c.ask("rule.default", { id: "send", on: true });
     assert.equal(await on("prefs", "send"), true);
+    // Someone who switched others off before there was this one has it on.
+    assert.equal(await on("prefs", "pay"), true);
+    await c.ask("rule.default", { id: "pay", on: false });
+    assert.deepEqual([JSON.parse(c.read("rules/defaults.json")), await on("prefs", "pay")], [{ off: ["excel-delete", "pay"] }, false]);
+    assert.deepEqual((await c.open("prefs")).rules.filter((r) => r.id).map((r) => r.id), ["send", "delete", "close", "run", "pay"]);
     assert.ok((await c.raw("rule.default", { id: "x", on: false })).error);
     c.write("rules/defaults.json", "{ 坏的");
     assert.equal(await on("app:excel", "excel-delete"), true, "a broken file switches nothing off");

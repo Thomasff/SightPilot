@@ -18,6 +18,9 @@ public partial class DeskEx {
     const int AimHalf = 60;
     /// <summary>Half side, in screen pixels, of what must not change between the aim and the click.</summary>
     const int AimCore = 12;
+    /// <summary>Changed pixels all across the window that make it another row: 报告1 and 报告2 differ by some 30.</summary>
+    const int RowPx = 16;
+    const string AgreedLate = "用户同意了，但这时点位处的画面已经变了，未执行。先 look 看清现在的样子";
 
     /// <summary>A step being judged ahead of its turn. Shot: null if it needs no judge.</summary>
     sealed record Ahead(Aimed C, (Marking Whole, Marking Close)? Shot, Task<(string? On, bool? Match)>? Asked, bool First);
@@ -45,17 +48,42 @@ public partial class DeskEx {
     protected internal (bool Ok, string Note) ClickNow(JsonObject a, Aimed c) {
         var p = c.Pts[0];
         string changed = "核对之后点位处的画面变了，未执行。先 look 看清现在的样子";
+        Func<bool>? stays = null;   // whether it is still the same row, where the user was asked
         if (c.Verdict is { } about) {
             if (!Still(c)) return (false, changed);
+            var row = Row(p);
+            bool[] busy;   // where it keeps changing by itself
+            bool all;      // too much of it to tell one row from another
+            for (int i = 0; ; i++) {   // it may only just come to rest
+                var then = row;
+                busy = Busy(then, row = Row(p));
+                int n = busy.Count(x => x);
+                all = n > busy.Length / 2;
+                if (n == 0 || i >= (all ? 8 : 2)) break;
+            }
+            int asked = Asks.Count;
             if (Put(about.What, about.Step, about.Sure) is { } refusal) return (false, refusal);
-            if (!Still(c)) {   // it may show only under the pointer, which the user took away to agree
+            // Another row may have come here meanwhile, with the same button.
+            // With a film behind it there is no row to tell; but what moved then and rests now was a list on its way.
+            bool Same() => Row(p) is var now && (all ? Busy(now, Row(p)).Contains(true) : !Other(row, now, busy) || c.Row is { } bare && !Other(bare, now, busy));
+            // Whom a message goes to was read again already, and nothing took time where nobody was asked.
+            if (Asks.Count > asked && !Addressed) stays = () => {
+                for (int i = 0; !Same(); i++)   // long enough for a caret to blink
+                    if (i == 8) return false;
+                return true;
+            };
+            if (!Still(c) || stays is not null && !Same()) {   // it may show only under the pointer, which the user took away to agree
                 D.Hover(p.X, p.Y);
                 Sleep(Pace.AimWaitS);
                 Rest(c);   // it may fade in
+                if (stays?.Invoke() == false) return (false, AgreedLate);
             }
-            changed = "用户同意了，但这时点位处的画面已经变了，未执行。先 look 看清现在的样子";   // they may take their time
+            if (Asks.Count > asked) changed = AgreedLate;   // they may take their time
         }
-        D.ClickAt(p.X, p.Y, Truthy(a["double"]), Truthy(a["right"]), ModsOf(a), () => CheckStill(c, changed));
+        D.ClickAt(p.X, p.Y, Truthy(a["double"]), Truthy(a["right"]), ModsOf(a), () => {
+            CheckStill(c, changed);
+            if (stays?.Invoke() == false) throw new ToolError(changed);   // our own windows may have taken a while to step aside
+        });
         string done = Clicked(a) + Landed(c.Node, c.Said) + c.Note;
         return (true, Truthy(a["check"]) ? done : done + "。效果未核对");   // "已执行" only means the click was sent
     }
@@ -129,6 +157,37 @@ public partial class DeskEx {
         return Gray(img.Crop(x - AimCore, y - AimCore, x + AimCore + 1, y + AimCore + 1));
     }
 
+    /// <summary>The same all across the window.</summary>
+    GrayPicture Row(Spot p, (Picture Image, Rect At)? frame = null) {
+        var (img, at) = frame ?? Snap(true);
+        return Gray(img.Crop(0, p.Y - at.Top - AimCore, img.Width, p.Y - at.Top + AimCore + 1));
+    }
+
+    /// <summary>The columns in which two looks at a row differ, and those near them.</summary>
+    static bool[] Busy(GrayPicture was, GrayPicture now) {
+        var busy = new bool[now.Width];
+        if (Pixels.Mask(was, now) is not { } m) return busy;
+        for (int x = 0; x < m.Width; x++)
+            for (int y = 0; y < m.Height; y++)
+                if (m.Row(y)[x] != 0) {
+                    busy.AsSpan(Math.Max(0, x - AimHalf)..Math.Min(m.Width, x + AimHalf + 1)).Fill(true);
+                    break;
+                }
+        return busy;
+    }
+
+    /// <summary>Whether it is another row now, apart from the busy columns.</summary>
+    static bool Other(GrayPicture was, GrayPicture now, bool[] busy) {
+        if (busy.Length != now.Width || Pixels.Mask(was, now) is not { } m) return true;
+        int n = 0;
+        for (int y = 0; y < m.Height; y++) {
+            var line = m.Row(y);
+            for (int x = 0; x < line.Length; x++)
+                if (line[x] != 0 && !busy[x]) n++;
+        }
+        return n > RowPx;
+    }
+
     static bool Moved(GrayPicture was, GrayPicture now) => Pixels.Mask(was, now) is not { } m || Pixels.Count(m) > Pixels.StillPx;
 
     /// <summary>Whether the pixels at the aimed points are as they were when the judge saw them.</summary>
@@ -175,7 +234,7 @@ public partial class DeskEx {
         List<GrayPicture> first = Cores(before), then = Cores(was), now = Cores(frame);
         static bool Differ(List<GrayPicture> one, List<GrayPicture> two) => one.Zip(two).Any(x => Moved(x.First, x.Second));
         bool moving = Differ(then, now);
-        (c.Core, c.Bare) = moving ? (null, null) : (now, first);
+        (c.Core, c.Bare, c.Row) = moving ? (null, null, null) : (now, first, Row(c.Pts[0], before));
         if (moving) c.Note = "。点位处画面一直在变，没核对之前有没有变";
         c.After = Differ(first, now) ? frame : null;
     }
@@ -212,7 +271,7 @@ public partial class DeskEx {
     /// <param name="asked">Already on its way.</param>
     async Task<(bool Go, string Note)> AimJudged(JsonObject a, Aimed c, (Marking Whole, Marking Close) shot, Task<(string? On, bool? Match)>? asked = null) {
         var (on, match) = await (asked ?? AskJudge(a, shot));
-        if (match != true) c.Bare = null;
+        if (match != true) (c.Bare, c.Row) = (null, null);
         if (match == false && c.After is { } after) {
             var again = await AskJudge(a, await On(() => Marked(a, c, after)));
             if (again.Match == true) (on, match) = again;
@@ -304,7 +363,7 @@ public partial class DeskEx {
         foreach (var (a, c) in placed) {
             Compare(c, before, was, frame);
             bool judge = !(CloseUp(Int(a["img"])) || Str(a["do"]) == "click_at" && Seen(a, c));
-            if (!judge) c.Bare = null;
+            if (!judge) (c.Bare, c.Row) = (null, null);
             all.Add((a, c, judge ? Marked(a, c, before) : null));
         }
         return all;
