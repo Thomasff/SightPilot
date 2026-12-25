@@ -157,6 +157,17 @@ public abstract class CommandPlay : HostPlay {
         Assert.IsFalse(There("five.txt"));
     }
 
+    [TestMethod] public void AfterRetryTheNewModelsReview() {
+        Reviews old = new("http-401"), now = new(Slow(Run("New-Item eight.txt")), DONE) { Quick = PASS };
+        connect = (setup, _) => S(setup["model"]!["name"]) == "old" ? old : now;
+        JsonObject Both(string name) => Obj(("model", Obj(("name", name))), ("quick", Obj(("name", name))));
+        Go(now, [At("error", () => {
+            host.Handle(HostText.With(Both("new"), ("type", "setup")));
+            host.Handle(Msg("retry"));
+        })], [.. Both("old").Select(p => (p.Key, p.Value?.DeepClone()))]);
+        Assert.AreEqual((0, 1, 0, true), (old.Said.Count, now.Said.Count, Cards().Count, There("eight.txt")));
+    }
+
     [TestMethod] public void WordsDuringTheReviewUndoIt() {
         var m = new Reviews([Slow(Run("New-Item six.txt")), .. Refused]) { Quick = PASS, PaceS = 1 };
         Go(m, [Once(() => m.Said.Count > 0, Say("先别建"), 0.2)]);

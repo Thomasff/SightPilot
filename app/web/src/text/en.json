@@ -813,7 +813,7 @@
     "lead": "The assistant uses an AI model to read the screen and plan its steps. It runs on your own API key, and the provider bills you.",
     "main": "Main model",
     "broken": "The key in use can't be decrypted. It may have been copied from another computer or account. Click “···” on the right, choose “Change” and enter it again.",
-    "switch": "Click a name to switch to it. This applies from the next task.",
+    "switch": "Click a name to switch to it. This applies from the next task. If a task stopped with an error, switch and click “Try again” to go on with the new one.",
     "quick": "Quick model (optional)",
     "quickMore": "The main model still does the work on the computer. If the quick model is from another provider, the text it needs is sent there, but no screenshots.",
     "quickAbout": "Cheaper and faster, for small jobs such as naming chats.",
@@ -845,8 +845,8 @@
     "about": {
       "quick": "Cheap. Tested for telling whether you're talking to the assistant and for reviewing commands. The text needed goes to Alibaba Cloud, but no screenshots",
       "main": "Tested for reading the screen and using the computer",
-      "otherQuick": "Must be compatible with the OpenAI format",
-      "other": "Must be compatible with the OpenAI format and able to see images. Untested models may miss when clicking"
+      "otherQuick": "Must be compatible with the OpenAI format. Connections follow the proxy settings in Windows",
+      "other": "Must be compatible with the OpenAI format and able to see images. Untested models may miss when clicking. Connections follow the proxy settings in Windows"
     },
     "other": "Other",
     "model": "Model name",

@@ -53,11 +53,17 @@ public static class ModelClient {
     /// <summary>Between two lines. A busy service sends empty ones to say that it is still there.</summary>
     static readonly TimeSpan Silence = TimeSpan.FromSeconds(60);
 
-    // Straight to the address, as the core in Python does, and no further: a redirect would take the key elsewhere.
-    static readonly HttpClient Http = new(new SocketsHttpHandler {
-        AllowAutoRedirect = false, UseProxy = false, UseCookies = false,
+    static readonly HttpClient Straight = Client(proxy: false), Proxied = Client(proxy: true);
+
+    // To the address and no further: a redirect would take the key elsewhere.
+    static HttpClient Client(bool proxy) => new(new SocketsHttpHandler {
+        AllowAutoRedirect = false, UseProxy = proxy, UseCookies = false,
         ConnectTimeout = TimeSpan.FromSeconds(15), PooledConnectionLifetime = TimeSpan.FromMinutes(5),
     }) { Timeout = Timeout.InfiniteTimeSpan };
+
+    /// <summary>Whether a service is asked without the proxy of Windows: one on this computer, and those we name ourselves.
+    /// As app/src/Agent/Host/Models.cs.</summary>
+    static bool Direct(Uri at) => at.IsLoopback || at.Host.EndsWith("deepseek.com") || at.Host.EndsWith("aliyuncs.com");
 
     /// <summary>Stays on the queue it is called from. A failure is a <see cref="ModelError"/>.</summary>
     /// <param name="note">Hears of every request, those that failed or were stopped included.</param>
@@ -87,7 +93,9 @@ public static class ModelClient {
                 Content = new StringContent(Body(model, request).ToJsonString(Hub.Json), Encoding.UTF8, "application/json"),
             };
             message.Headers.TryAddWithoutValidation("Authorization", "Bearer " + model.Key);
-            using var answer = await Http.SendAsync(message, HttpCompletionOption.ResponseHeadersRead, quiet.Token);
+            var http = Direct(model.Address) ? Straight : Proxied;
+            // Not on the queue: which proxy to take is looked up before anything is awaited, and may take seconds.
+            using var answer = await Task.Run(() => http.SendAsync(message, HttpCompletionOption.ResponseHeadersRead, quiet.Token), quiet.Token);
             if (answer.StatusCode != HttpStatusCode.OK) throw Refused((int)answer.StatusCode);
             using var lines = new StreamReader(await answer.Content.ReadAsStreamAsync(quiet.Token));
             while (await lines.ReadLineAsync(quiet.Token) is { } line) {

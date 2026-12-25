@@ -77,6 +77,7 @@ public sealed partial class Host {
     internal string Wanted = "";                    // what the task waits for the user to leave to it
     internal string? UncoveredTo;                   // the action shown before Windows asked for permission
     internal string? Waited;                        // the action shown for the wait under way
+    internal Func<bool>? Renew;                     // has the task go on with the models the settings name now; false without a key
     readonly Queue<(long Tokens, long Ms)> speeds = [];
     int lastId;
     internal bool Unread;                           // the user said something the assistant has not understood yet
@@ -169,6 +170,9 @@ public sealed partial class Host {
                 Typing = false;
                 Mic.Resume();
                 s?.GoOn();
+                break;
+            case "retry" when Text(Status["phase"]) == "error" && Renew?.Invoke() == false:
+                Patch(("error", NoKey(canRetry: true)));
                 break;
             case "retry":
                 s?.Retry();

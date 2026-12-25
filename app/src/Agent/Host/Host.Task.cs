@@ -81,6 +81,31 @@ public sealed partial class Host {
 
     // ---------- a task ----------
 
+    /// <summary>The model of a task: that of the settings when it began, or when it was last renewed.</summary>
+    sealed class TaskModel(IModel first, Func<IModel?> connect) : IModel {
+        IModel now = first;
+
+        public string Url => now.Url;
+        public string Name => now.Name;
+
+        /// <summary>False, with the one before kept, if there is no key.</summary>
+        public bool Renew() {
+            if (connect() is not { } model) return false;
+            now = model;
+            return true;
+        }
+
+        public Task<Reply> Ask(IReadOnlyList<JsonObject> messages, string think, Action<string>? sink = null, string? purpose = null, CancellationToken cancel = default) =>
+            now.Ask(messages, think, sink, purpose, cancel);
+        public Task<ChatReply> Chat(IReadOnlyList<JsonObject> messages, JsonArray? tools, int maxTokens = 16000, string purpose = "work", string think = "high", CancellationToken cancel = default) =>
+            now.Chat(messages, tools, maxTokens, purpose, think, cancel);
+    }
+
+    static JsonObject NoKey(bool canRetry) => new() { ["kind"] = "key", ["text"] = "还没有填模型密钥", ["canRetry"] = canRetry };
+
+    /// <summary>Tokens the model takes, if the user told.</summary>
+    int? Room() => (int?)HostText.Number((Setup["model"] as JsonObject)?["context"]);
+
     /// <param name="left">Goes on with this one. It stays the same task, so that what was changed before it broke off is listed at the end, too.</param>
     /// <param name="opening">With one it is a job in the background that starts it, see SessionOptions.Opening. words are the user's that job had.</param>
     public void Start(string text, bool voice = false, Left? left = null, string? opening = null, IReadOnlyList<string>? words = null, bool? accepted = null) {
@@ -90,10 +115,10 @@ public sealed partial class Host {
         if (left is not null) (opening, words) = (left.Opening(), left.Words);
         string? conversation = Conversation;
         About = new() { ["task"] = ident, ["conversation"] = conversation };
-        var model = Connect(Setup, r => Note(HostText.With(r, ("task", ident), ("conversation", conversation)), over));
-        if (model is null) {
+        IModel? To() => Connect(Setup, r => Note(HostText.With(r, ("task", ident), ("conversation", conversation)), over));
+        if (To() is not { } model) {
             Understood();
-            Status = new() { ["phase"] = "error", ["task"] = text, ["error"] = new JsonObject { ["kind"] = "key", ["text"] = "还没有填模型密钥", ["canRetry"] = false } };
+            Status = new() { ["phase"] = "error", ["task"] = text, ["error"] = NoKey(canRetry: false) };
             TellStatus();
             return;
         }
@@ -112,17 +137,18 @@ public sealed partial class Host {
             ["tokens"] = new JsonObject { ["input"] = 0, ["output"] = 0, ["cached"] = 0, ["cachedOf"] = 0 },
         };
         TellStatus();
-        Later(Soon(() => Run(text, voice, past, model, before, over, ident, at, left, opening ?? "", words ?? [], accepted, tour)), last: false);
+        Later(Soon(() => Run(text, voice, past, new(model, To), before, over, ident, at, left, opening ?? "", words ?? [], accepted, tour)), last: false);
     }
 
-    async Task Run(string text, bool voice, List<string> past, IModel model, Signal before, Signal over, string task, JsonNode? at, Left? left,
+    async Task Run(string text, bool voice, List<string> past, TaskModel model, Signal before, Signal over, string task, JsonNode? at, Left? left,
                    string opening, IReadOnlyList<string> words, bool? accepted, bool tour) {
         Session? s = null;
         TaskExecutor? ex = null;
         try {
             await before.Wait();   // the task before this one may still be ending its last action
             if (!Live(over)) return;
-            ex = await desktop.Open(new Ui(this, over), Target, Setup, model);
+            var ui = new Ui(this, over);
+            ex = await desktop.Open(ui, Target, Setup, model);
             if (!Live(over)) return;   // stopped meanwhile
             var trace = new Trace(Setup, Conversation, task);
             if (left is not null) {
@@ -157,13 +183,19 @@ public sealed partial class Host {
             s = new Session(text, ex, Ask, new() {
                 Hook = Heard, IdleS = IdleS, Listen = true, Voice = voice, Past = past, Patient = true, Opening = opening, Words = words,
                 Touched = opening != "" ? desktop.Touched() : null,
-            }, Pace) { Accepted = accepted, Reviews = !tour, Room = (int?)HostText.Number((Setup["model"] as JsonObject)?["context"]) };
+            }, Pace) { Accepted = accepted, Reviews = !tour, Room = Room() };
             if (left is not null)   // the user wants it, as if they had just asked for it
                 (s.Shared, s.NeedSlow, s.Said) = (null, "程序中断过，接着做", [.. left.Said.Select(line => new Said(null, line.Text))]);
             if (ex.Tools is { } tools) tools.Turn = $"{task}.0";
             if (Jobs.Here() is not null) Jobs.RulesFrom(Conversation!, ex.RulesTold);
             var early = Early!;
             (Early, Session, Ex) = (null, s, ex);
+            Renew = () => {
+                if (!model.Renew()) return false;
+                s.Room = Room();
+                ui.Renew();
+                return true;
+            };
             foreach (var (more, spoken) in early) s.Say(more, spoken);
             desktop.Watch(s, ex, Asking);
             if (Typing || !string.IsNullOrEmpty(Mic.Held)) Hold();
@@ -273,6 +305,7 @@ public sealed partial class Host {
                 Patch(("phase", "working"), ("error", null));
                 break;
             case "user":
+                if (Text(Status["phase"]) == "error") Renew?.Invoke();   // as good as saying to retry
                 LastTold = "";
                 Untell(new(null));   // what still comes of a reply under way is out of date
                 if (ex.Tools is { } tools) tools.Turn = $"{Changed}.{s.Version}";
@@ -316,7 +349,7 @@ public sealed partial class Host {
         Settle();
         Mic.Forget();
         Mic.OnScreen([], null);
-        (Session, Early) = (null, null);
+        (Session, Early, Renew) = (null, null, null);
         if (Ex is not null) Ex.Crew = null;   // it may still be waiting, and must not take a message with it
         EndStay();
         desktop.Unwatch();

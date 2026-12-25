@@ -18,6 +18,7 @@ public static class HostText {
         ["http-401"] = ("key", "模型不接受这个密钥，请在设置里检查"), ["http-403"] = ("key", "这个密钥没有使用该模型的权限"),
         ["http-402"] = ("quota", "模型账户余额不足"), ["http-429"] = ("quota", "请求太频繁，或额度用完了"),
         ["network:incomplete"] = ("network", "模型的回答传到一半断了，请检查网络"), ["network:stream"] = ("other", "模型服务答到一半出错了"),
+        ["network:ProxyError"] = ("network", "系统代理连不上，请检查代理软件"),
         ["invalid"] = ("other", "模型连续几次的回答都看不懂"),
     };
 

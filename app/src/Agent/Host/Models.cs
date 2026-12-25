@@ -209,7 +209,8 @@ public sealed class Model(HttpClient client, string url, string key, string name
     /// <param name="tools">Whether a tool call counts as the first of the answer.</param>
     async Task<JsonNode?> Send(JsonObject body, Call call, bool tools, Action<JsonObject> take, CancellationToken cancel) {
         using var request = Request(Sent(body));
-        using var r = await client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancel);
+        // Not on the loop: which proxy to take is looked up before anything is awaited, and may take seconds.
+        using var r = await Task.Run(() => client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancel), cancel);
         cancel.ThrowIfCancellationRequested();
         if (r.StatusCode != HttpStatusCode.OK) {
             (call.Refused, call.Result, call.Error, call.After) = (true, "error", $"{(int)r.StatusCode}", After(r.Headers));
@@ -292,13 +293,21 @@ public sealed class Model(HttpClient client, string url, string key, string name
 
     // ---------- the connection ----------
 
-    /// <summary>host.connector(): one client for all, with its connections kept 55 s and no proxy, redirect or cookies.</summary>
+    /// <summary>Whether a service is asked without the proxy of Windows: one on this computer, and those we name ourselves.
+    /// As app/src/Core/ModelClient.cs.</summary>
+    internal static bool Direct(string url) => !Uri.TryCreate(url, UriKind.Absolute, out var at) || at.IsLoopback
+        || at.Host.EndsWith("deepseek.com", StringComparison.Ordinal) || at.Host.EndsWith("aliyuncs.com", StringComparison.Ordinal);
+
+    /// <summary>host.connector(): one client for all that are asked directly and one for the others, with connections kept 55 s and no
+    /// redirect or cookies.</summary>
     public static Connect Connector() {
         // The user pauses for longer than the 5 s a connection is kept by default there; DeepSeek closes it after 60.
-        var client = Client(120, 55);
+        HttpClient direct = Client(120, 55), proxied = Client(120, 55, proxy: true);
         return (setup, note) => {
             var m = OrEmpty(setup["model"]);
-            return Replies.Truthy(m["key"]) ? new Model(client, m["url"]!.GetValue<string>(), m["key"]!.GetValue<string>(), m["name"]!.GetValue<string>(), note) : null;
+            if (!Replies.Truthy(m["key"])) return null;
+            string url = m["url"]!.GetValue<string>();
+            return new Model(Direct(url) ? direct : proxied, url, m["key"]!.GetValue<string>(), m["name"]!.GetValue<string>(), note);
         };
     }
 
@@ -306,14 +315,16 @@ public sealed class Model(HttpClient client, string url, string key, string name
     /// <param name="limit">Seconds for connecting, for each write and for each read, not for the whole.</param>
     /// <param name="idle">Seconds a connection is kept with nothing to do.</param>
     /// <param name="through">Puts something before it, for tests.</param>
-    internal static HttpClient Client(double limit, double idle, Func<HttpMessageHandler, HttpMessageHandler>? through = null) {
+    /// <param name="proxy">Goes by the proxy settings of Windows, as they are at each request.</param>
+    internal static HttpClient Client(double limit, double idle, Func<HttpMessageHandler, HttpMessageHandler>? through = null, bool proxy = false) {
         var handler = new SocketsHttpHandler {
-            AllowAutoRedirect = false, UseProxy = false, UseCookies = false,
+            AllowAutoRedirect = false, UseProxy = proxy, UseCookies = false,
             AutomaticDecompression = DecompressionMethods.GZip | DecompressionMethods.Deflate,
             ConnectTimeout = TimeSpan.FromSeconds(limit), PooledConnectionIdleTimeout = TimeSpan.FromSeconds(idle),
             MaxResponseDrainSize = 0,   // an answer nobody reads to its end takes its connection with it
-            ConnectCallback = (c, cancel) => Connected(c.DnsEndPoint, cancel),
-            PlaintextStreamFilter = (c, _) => ValueTask.FromResult<Stream>(new Timed(c.PlaintextStream, TimeSpan.FromSeconds(limit))),
+            ConnectCallback = (c, cancel) => proxy ? Reached(c, cancel) : Connected(c.DnsEndPoint, cancel),
+            // What goes through a tunnel is timed at its end; two on top of each other would run out at the same moment.
+            PlaintextStreamFilter = (c, _) => ValueTask.FromResult(Tunnel(c.InitialRequestMessage) ? c.PlaintextStream : new Timed(c.PlaintextStream, TimeSpan.FromSeconds(limit))),
         };
         var client = new HttpClient(through is null ? handler : through(handler)) { Timeout = Timeout.InfiniteTimeSpan };
         client.DefaultRequestHeaders.TryAddWithoutValidation("Accept", "*/*");
@@ -335,10 +346,23 @@ public sealed class Model(HttpClient client, string url, string key, string name
             InvalidDataException => "DecodingError",
             OperationCanceledException => "ConnectTimeout",   // the only time limit that is not Timed's
             HttpRequestException { HttpRequestError: HttpRequestError.NameResolutionError or HttpRequestError.ConnectionError or HttpRequestError.SecureConnectionError } => "ConnectError",
+            HttpRequestException { HttpRequestError: HttpRequestError.ProxyTunnelError } => "ProxyError",
             HttpRequestException or HttpIOException => "RemoteProtocolError",
             IOException => "ReadError",
             _ => e.GetType().Name,
         };
+    }
+
+    /// <summary>Whether this only asks a proxy for a connection to the service.</summary>
+    static bool Tunnel(HttpRequestMessage request) => request.Method == HttpMethod.Connect;
+
+    /// <summary>Connected(), but tells a proxy that is not there from a service that is not.</summary>
+    static async ValueTask<Stream> Reached(SocketsHttpConnectionContext c, CancellationToken cancel) {
+        try {
+            return await Connected(c.DnsEndPoint, cancel).ConfigureAwait(false);
+        } catch (Failure e) when (Tunnel(c.InitialRequestMessage) || c.InitialRequestMessage.RequestUri!.IdnHost != c.DnsEndPoint.Host) {
+            throw new Failure("ProxyError", e);
+        }
     }
 
     /// <summary>As anyio.connect_tcp: one address of the host after the other, each a quarter of a second after the one before unless

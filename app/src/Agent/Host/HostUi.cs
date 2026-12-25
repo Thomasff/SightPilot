@@ -9,6 +9,7 @@ namespace SightPilot.Agent.Host;
 public sealed class Ui(Host host, Signal over) : IUi {
     readonly string? owner = host.Conversation;
     string? action;   // what the checking of a command stands in for
+    Shell? shell;
 
     /// <summary>Asks the user and waits for as long as they take.</summary>
     public Answer Allow(string kind, string title, string about, string? detail = null, string? also = null) => Allow(new(kind, title, about, detail, also));
@@ -34,9 +35,14 @@ public sealed class Ui(Host host, Signal over) : IUi {
 
     /// <summary>See Shell. Its models' requests count for the task.</summary>
     public Shell Shell(Tools tools) {
-        var shell = host.Jobs.Shell(owner, tools);
-        shell.Reviewer.Asks = host.Reviewers(r => host.Note(HostText.With(r, [.. host.About.Select(p => (p.Key, p.Value))]), over));
+        shell = host.Jobs.Shell(owner, tools);
+        Renew();
         return shell;
+    }
+
+    /// <summary>Commands are reviewed by the models the settings name now.</summary>
+    public void Renew() {
+        if (shell is not null) shell.Reviewer.Asks = host.Reviewers(r => host.Note(HostText.With(r, [.. host.About.Select(p => (p.Key, p.Value))]), over));
     }
 
     public Tools Tools() => host.Jobs.Tools(owner, this);

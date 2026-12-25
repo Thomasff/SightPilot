@@ -32,10 +32,10 @@ const titles = createServer((request, response) => {
 await new Promise((done) => titles.listen(0, "127.0.0.1", done));
 titles.unref();
 
-async function app(t, { core = STUB, key = "sk-test", before = () => {} } = {}) {
+async function app(t, { core = STUB, key = "sk-test", before = () => {}, env = {} } = {}) {
   const home = mkdtempSync(join(tmpdir(), "sightpilot-"));
   before(home);
-  const { child, port, log } = await serve(["--home", home, "--core", ...core]);
+  const { child, port, log } = await serve(["--home", home, "--core", ...core], { env: { ...process.env, ...env } });
   const c = { home, items: [], confirms: [], log: log() };
   child.stderr.on("data", (d) => (c.log += d));
   const socket = new WebSocket(`ws://localhost:${port}/ws`, { headers: { Origin: "http://localhost" } });
@@ -160,6 +160,29 @@ describe("the real core", { concurrency: true }, () => {
     }
     assert.ok(seen.every((b) => !("thinking" in b) && !("enable_thinking" in b) && !("max_tokens" in b)), "it may not know these");
     assert.deepEqual((await c.echo("setup")).model, { url, name: "own", key: "sk-own", context: 64000 });
+  });
+
+  test("a service of the user's is asked through the proxy of the system, one on this computer is not", async (t) => {
+    const seen = [];
+    const proxy = createServer((req, res) => (seen.push(req.url), res.writeHead(502).end()));
+    proxy.on("connect", (req, socket) => (seen.push(req.url + JSON.stringify(req.rawHeaders)), socket.on("error", () => {}).end("HTTP/1.1 502 X\r\nContent-Length: 0\r\n\r\n")));
+    const near = createServer((req, res) => {
+      res.writeHead(200, { "content-type": "text/event-stream" });
+      res.end(`data: ${JSON.stringify({ choices: [{ delta: { content: "好" }, finish_reason: "stop" }] })}\n\n`);
+    });
+    for (const s of [proxy, near]) {
+      await new Promise((done) => s.listen(0, "127.0.0.1", done));
+      t.after(() => s.close());
+    }
+    const at = `http://127.0.0.1:${proxy.address().port}`;
+    const c = await app(t, { env: { HTTPS_PROXY: at, HTTP_PROXY: at, NO_PROXY: "" } });
+    await c.ask({ type: "settings.quick", name: "near", url: `http://127.0.0.1:${near.address().port}`, key: "sk-near" });
+    const good = await c.ask({ type: "settings.test", quick: true });
+    assert.ok(good.data?.ms >= 0, JSON.stringify(good));
+    assert.deepEqual(seen, []);
+    await c.ask({ type: "settings.key", name: "own", url: "https://model.invalid/v1", key: "sk-own" });
+    assert.match((await c.ask({ type: "settings.test", quick: false })).error, /请检查网络或代理/);
+    assert.ok(seen.length > 0 && seen.every((x) => x.startsWith("model.invalid:443") && !x.includes("sk-own")), seen.join());
   });
 
   test("a title is made once, and never in place of the user's", async (t) => {

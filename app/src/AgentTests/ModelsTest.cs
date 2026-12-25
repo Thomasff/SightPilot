@@ -1,6 +1,9 @@
 using System.Net;
 using System.Net.Http.Headers;
+using System.Net.Security;
 using System.Net.Sockets;
+using System.Security.Cryptography;
+using System.Security.Cryptography.X509Certificates;
 using System.Text;
 using System.Text.Json.Nodes;
 using SightPilot.Agent;
@@ -336,6 +339,106 @@ public class ModelsTest {
             await connect(Setup("k2"), notes.Add)!.Ask([User("x")], "off");
             Assert.AreEqual((2, 1), (notes.Count, service.Opened));   // all share the connections
         });
+    }
+
+    // ---------- the proxy of Windows ----------
+
+    /// <summary>For everything, this computer too: whoever does not want that has to see to it.</summary>
+    sealed class ForAll(string? url) : IWebProxy {
+        public ICredentials? Credentials { get; set; }
+        public Uri? GetProxy(Uri to) => url is null ? null : new(url);
+        public bool IsBypassed(Uri to) => url is null;
+    }
+
+    /// <summary>Has Windows name this proxy meanwhile, null for none.</summary>
+    static void WithProxy(string? url, Func<Task> act) {
+        var before = HttpClient.DefaultProxy;
+        HttpClient.DefaultProxy = new ForAll(url);
+        try {
+            Loop.Run(act);
+        } finally {
+            HttpClient.DefaultProxy = before;
+        }
+    }
+
+    [TestMethod] public void WhichServicesAreAskedDirectly() {
+        foreach (string url in (string[])["https://api.deepseek.com", "https://dashscope.aliyuncs.com/compatible-mode/v1", "http://localhost:11434/v1", "http://127.0.0.1:1", "http://127.8.8.8/v1", "http://[::1]:8080"])
+            Assert.IsTrue(Model.Direct(url), url);
+        foreach (string url in (string[])["https://api.example.com/v1", "https://deepseek.com.example.com", "https://192.168.1.2/v1"]) Assert.IsFalse(Model.Direct(url), url);
+    }
+
+    [TestMethod, DoNotParallelize] public void OtherServicesGoThroughTheProxy() {
+        var heads = new List<string>();
+        using var here = new Service(Http(Stop));
+        using var proxy = new Service(async (head, _, to) => {
+            lock (heads) heads.Add(head);
+            await to.WriteAsync(Encoding.ASCII.GetBytes(Http("", "502 X")));
+            return true;
+        });
+        WithProxy(proxy.Url, async () => {
+            var connect = Model.Connector();
+            async Task<string?> Finish(string url) =>
+                (await connect(new() { ["model"] = new JsonObject { ["url"] = url, ["name"] = "m", ["key"] = "sk-secret" } }, _ => { })!.Ask([User("x")], "off")).Finish;
+            Assert.AreEqual(("stop", 0), (await Finish(here.Url), heads.Count));
+            Assert.AreEqual("network:ProxyError", await Finish("https://model.invalid/v1"));
+        });
+        Assert.IsTrue(heads.Count > 0);
+        foreach (string head in heads) {
+            StringAssert.StartsWith(head, "CONNECT model.invalid:443 ");
+            Assert.IsFalse(head.Contains("sk-secret", StringComparison.Ordinal));
+        }
+    }
+
+    [TestMethod, DoNotParallelize] public void WhatIsWrongWithTheProxyIsTold() {
+        void Fails(string? proxy, string finish) => WithProxy(proxy, async () => {
+            using var client = Model.Client(30, 55, proxy: true);
+            Assert.AreEqual(finish, (await new Model(client, "https://model.invalid/v1", "k", "m").Ask([User("x")], "off")).Finish);
+        });
+        foreach (string status in (string[])["407 X", "502 X"]) {
+            using var service = new Service(Http("", status));
+            Fails(service.Url, "network:ProxyError");
+        }
+        string url;
+        using (var gone = new Service("")) url = gone.Url;   // nobody there
+        Fails(url, "network:ProxyError");
+        Fails(null, "network:ConnectError");   // there is none: it is the service that is not there
+        Assert.AreEqual("系统代理连不上，请检查代理软件", S(HostText.ErrorOf("network:ProxyError")["text"]));
+    }
+
+    /// <summary>All the way to the service, with the time limits there are without a proxy.</summary>
+    [TestMethod, DoNotParallelize] public void AnsweredThroughTheProxy() {
+        using var rsa = RSA.Create(2048);
+        using var made = new CertificateRequest("CN=model.invalid", rsa, HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1)
+            .CreateSelfSigned(DateTimeOffset.Now.AddDays(-1), DateTimeOffset.Now.AddDays(1));
+        using var own = X509CertificateLoader.LoadPkcs12(made.Export(X509ContentType.Pfx), null);   // Windows serves with none that is only in memory
+        var keys = new List<string?>();
+        using var proxy = new Service(async (_, _, to) => {
+            await to.WriteAsync("HTTP/1.1 200 OK\r\n\r\n"u8.ToArray());
+            using var tls = new SslStream(to, true);
+            await tls.AuthenticateAsServerAsync(own);
+            using var lines = new StreamReader(tls, Encoding.Latin1);
+            while (await lines.ReadLineAsync() is { } first) {
+                string head = first;
+                while (await lines.ReadLineAsync() is { Length: > 0 } line) head += "\r\n" + line;
+                await lines.ReadBlockAsync(new char[int.Parse(Service.Header(head, "content-length")!)]);
+                lock (keys) keys.Add(Service.Header(head, "authorization"));
+                if (first.StartsWith("POST /never/", StringComparison.Ordinal)) continue;
+                await tls.WriteAsync(Encoding.UTF8.GetBytes(Http(Stop)));
+            }
+            return false;
+        });
+        WithProxy(proxy.Url, async () => {
+            using var client = Model.Client(4, 55, real => {
+                ((SocketsHttpHandler)real).SslOptions.RemoteCertificateValidationCallback = (_, _, _, _) => true;
+                return real;
+            }, proxy: true);
+            Task<Reply> Ask(string way) => new Model(client, $"https://model.invalid/{way}", "k", "m").Ask([User("x")], "off");
+            for (int i = 0; i < 2; i++) Assert.AreEqual("1", (await Ask("v1")).Raw);
+            Assert.AreEqual(1, proxy.Opened);
+            var late = await Ask("never");
+            Assert.IsTrue(late is { Finish: "network:ReadTimeout", Ms: >= 3900 and < 20_000 }, $"{late.Finish} {late.Ms}");
+        });
+        CollectionAssert.AreEqual((string[])["Bearer k", "Bearer k", "Bearer k"], keys);
     }
 
     // ---------- what .NET does by itself and must not, or the other way round ----------

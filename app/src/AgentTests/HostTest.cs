@@ -1,3 +1,4 @@
+using System.Text;
 using System.Text.Json.Nodes;
 using SightPilot.Agent;
 using SightPilot.Agent.Host;
@@ -178,6 +179,92 @@ namespace SightPilot.AgentTests;
             Assert.IsTrue(States().SelectMany(s => (string?[])[S(s["notice"]), S(s["error"]?["text"])]).Contains(told));
             Same(["A"], desk.Ex[0].Clicks);
         }
+    }
+
+    /// <summary>Keeps the model it is given, as the one that checks before a click does.</summary>
+    sealed class Keeping : Desk {
+        public IModel? Model;
+        public override Task<TaskExecutor> Open(IUi ui, nint? target, JsonObject setup, IModel model) {
+            Model = model;
+            return base.Open(ui, target, setup, model);
+        }
+    }
+
+    /// <summary>A service that takes the key k2 only, and has a click done with it. heard: the port, key and model of each request.</summary>
+    static Service Locked(List<(int Port, string? Key, string? Model)> heard) {
+        var replies = new Queue<string>([Slow(Click("A")), DONE]);
+        Service? its = null;
+        return its = new(async (head, body, to) => {
+            string? key = Service.Header(head, "authorization");
+            string status = "401 Unauthorized", said = "{}";
+            lock (heard) {
+                heard.Add((its!.Port, key, S(PyJson.Parse(Encoding.UTF8.GetString(body))!["model"])));
+                if (key == "Bearer k2")
+                    (status, said) = ("200 OK", $"data: {PyJson.Write(Obj(("choices", new JsonArray(Obj(("delta", Obj(("content", replies.Dequeue()))), ("finish_reason", "stop"))))))}\n\n");
+            }
+            await to.WriteAsync(Encoding.UTF8.GetBytes($"HTTP/1.1 {status}\r\nContent-Length: {Encoding.UTF8.GetByteCount(said)}\r\n\r\n{said}"));
+            return true;
+        });
+    }
+
+    static JsonObject ModelAt(Service at, string key, string name = "m1", int? context = null) => Obj(("url", at.Url), ("name", name), ("key", key), ("context", context));
+    static JsonObject Settings(JsonObject? model) => Msg("setup", ("model", model));
+
+    [TestMethod] public void RetryGoesByTheSettingsOfThatMoment() {
+        connect = Model.Connector();
+        foreach (bool moved in (bool[])[false, true]) {   // another key only, or another service and model too
+            var heard = new List<(int, string?, string?)>();
+            using Service first = Locked(heard), second = Locked(heard);
+            var (to, name) = moved ? (second, "m2") : (first, "m1");
+            var kept = new Keeping();
+            desk = kept;
+            Play(new(), [At(0, SAY), At("error", () => {
+                host.Handle(Settings(ModelAt(to, "k2", name, 100_000)));
+                host.Handle(Msg("retry"));
+            })], setup: Obj(("model", ModelAt(first, "k1"))));
+            Same(["working", "error", "working", "done"], Phases());
+            Same(["A"], desk.Ex[0].Clicks);
+            Same([(first.Port, "Bearer k1", "m1"), (to.Port, "Bearer k2", name), (to.Port, "Bearer k2", name)], heard);
+            Assert.AreEqual((to.Url + "/chat/completions", name), (kept.Model!.Url, kept.Model.Name));
+            Assert.AreEqual(100_000, desk.Session!.Room);
+            var records = Of("usage.record").Select(m => m["record"]!).ToList();
+            Same(["m1", name, name], records.Select(r => S(r["model"])));
+            Assert.AreEqual(1, records.Select(r => S(r["task"])).Distinct().Count());
+        }
+    }
+
+    [TestMethod] public void WithoutAKeyTheTaskWaitsForOne() {
+        connect = Model.Connector();
+        var heard = new List<(int, string?, string?)>();
+        using var service = Locked(heard);
+        const string none = "还没有填模型密钥";
+        JsonObject? error = null;
+        int asked = 0;
+        Play(new(), [At(0, SAY), At("error", () => {
+            host.Handle(Settings(null));
+            host.Handle(Msg("retry"));
+        }), Once(() => S(host.Status["error"]?["text"]) == none, () => {
+            (error, asked) = (host.Status["error"]!.AsObject(), heard.Count);
+            host.Handle(Settings(ModelAt(service, "k2")));
+            host.Handle(Msg("retry"));
+        }, 0.3)], setup: Obj(("model", ModelAt(service, "k1"))));
+        SameJson(Obj(("kind", "key"), ("text", none), ("canRetry", true)), error);
+        Assert.AreEqual(1, asked);
+        Same(["working", "error", "working", "done"], Phases());
+        Same(["A"], desk.Ex[0].Clicks);
+    }
+
+    [TestMethod] public void WordsAfterAnErrorGoByTheNewSettingsToo() {
+        connect = Model.Connector();
+        var heard = new List<(int, string?, string?)>();
+        using var service = Locked(heard);
+        Play(new(), [At(0, SAY), At("error", () => {
+            host.Handle(Settings(ModelAt(service, "k2")));
+            host.Handle(Say("好了，接着做"));
+        })], setup: Obj(("model", ModelAt(service, "k1"))));
+        Same(["Bearer k1", "Bearer k2", "Bearer k2"], heard.Select(h => h.Item2));
+        Same(["working", "error", "working", "done"], Phases());
+        Same(["A"], desk.Ex[0].Clicks);
     }
 
     [TestMethod] public void ACrashEndsTheTaskNotTheHost() {

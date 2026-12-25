@@ -161,6 +161,8 @@ public abstract class HostPlay {
     /// <summary>What test_host.py sets in core.py. A new one for each host: it may be changed.</summary>
     protected Pace pace = new() { SettleMs = 100, FirstMs = 100, PollMs = 20, QuietS = 0.2, RetryS = [0.02, 0.02] };
     protected Func<Host, Mic> makeMic = h => new StillMic(h);
+    /// <summary>null: the script, whatever the settings.</summary>
+    protected Connect? connect;
 
     // ---------- what came of it ----------
 
@@ -216,10 +218,10 @@ public abstract class HostPlay {
                 sent.Add(m);
                 if (Type(m) == "status" && waiting.Remove(Phase(m), out var more)) loop.Later(0.05, () => Act(more));
             }
-            host = h = new Host(Send, desk, (_, note) => {
+            host = h = new Host(Send, desk, connect ?? ((_, note) => {
                 script.Note = note;
                 return key ? script : null;
-            }, makeMic) { Pace = pace, IdleS = 0.2 };
+            }), makeMic) { Pace = pace, IdleS = 0.2 };
             Prepare(h);
             var first = Msg("setup", ("notify", Obj(("done", true), ("needed", true))));
             foreach (var (name, value) in setup ?? []) first[name] = value?.DeepClone();
