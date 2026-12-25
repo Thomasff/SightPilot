@@ -27,9 +27,8 @@
 .history .list [role="group"]:hover:has(.begin) .folder { padding-right: 34px; }
 .history .list .begin[aria-disabled="true"] { color: var(--ink-3); }
 /* One group is dragged, the others make room below it. */
-.history .list[data-sorting] [data-group] { transition: transform var(--calm) var(--ease); }
+.history .list[data-sorting] [data-group]:not([data-held=""]) { transition: transform var(--calm) var(--ease); }
 .history .list [data-held] { z-index: 1; }
-.history .list [data-held=""] { transition: none; }
 .history [data-held]::before {
   content: ""; position: absolute; inset: 0 0 var(--gap-3); z-index: -1; border-radius: var(--round-s);
   background: var(--glass); box-shadow: var(--glass-edge); backdrop-filter: var(--blur);
