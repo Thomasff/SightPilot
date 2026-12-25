@@ -1,4 +1,4 @@
-import { ArrowRight, Check, CircleCheck, Ellipsis, FileX, Folder, FolderInput, GitFork, ListChecks, Minus, Pencil, Pin, PinOff, Plus, Search, Trash2 } from "lucide-preact";
+import { ArrowRight, Check, ChevronDown, ChevronRight, CircleCheck, Ellipsis, FileX, Folder, FolderInput, GitFork, ListChecks, Minus, Pencil, Pin, PinOff, Plus, Search, SquarePen, Trash2 } from "lucide-preact";
 import type { ComponentProps } from "preact";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { conversation, jobs, onEvent, request, send, status } from "../link";
@@ -7,6 +7,7 @@ import { t } from "../text";
 import { clock, date } from "../text/format";
 import { Button, Dot, Marble } from "../ui";
 import { Log } from "./Entries";
+import { arranged, drag, fold, inOrder } from "./groups";
 import { type Choice, Menu, Sure } from "./Menu";
 import "./history.css";
 
@@ -47,6 +48,9 @@ export function HistoryPage({ first }: { first?: string }) {
   const [done, setDone] = useState<{ text: string; at: number }>();
   const list = useRef<HTMLDivElement>(null);
   const wasOpen = useRef(false);
+  /** Ends the dragging of a group. */
+  const putDown = useRef<() => void>(undefined);
+  const dragged = useRef(false);
 
   const load = () => request<Listed[]>("history.list").then(setSaved, (e: Error) => setError(e.message));
   // The open conversation is followed through its own events; the others only change when it is another one's turn.
@@ -74,7 +78,6 @@ export function HistoryPage({ first }: { first?: string }) {
   const wanted = search.trim().toLowerCase();
   const found = all.filter((c) => c.title.toLowerCase().includes(wanted));
   const groups = byFolder(found);
-  const rows = groups.flatMap((g) => g.list);
   const id = found.some((c) => c.id === picked) ? picked : found[0]?.id;
   const current = id !== undefined && id === now?.id;
   const broken = found.find((c) => c.id === id && c.broken);
@@ -83,6 +86,16 @@ export function HistoryPage({ first }: { first?: string }) {
   const chosen = ticked ? all.filter((c) => ticked.has(c.id) && !stays(c)) : [];
   const open = found.filter((c) => !stays(c));
   const every = open.length > 0 && open.every((c) => chosen.includes(c));
+  // A search shows all it finds. Otherwise a folded group shows what is picked in it, which is never out of sight.
+  const folded = (g: Group) => !wanted && arranged.value.folded.includes(g.key);
+  const seen = (g: Group) => (folded(g) ? g.list.filter((c) => (ticked ? chosen.includes(c) : c.id === id)) : g.list);
+  const rows = groups.flatMap(seen);
+  // What is dragged was measured among the others as they were.
+  const shape = groups.map((g) => `${g.key} ${seen(g).length}`).join("\n");
+  useLayoutEffect(() => () => putDown.current?.(), [shape]);
+  useLayoutEffect(() => {
+    if (made && made === now?.id) list.current?.querySelector(`[data-id="${made}"]`)?.scrollIntoView({ block: "nearest" });
+  }, [made, now?.id]);
 
   useEffect(() => {
     if (!id || current || broken) return;
@@ -130,7 +143,7 @@ export function HistoryPage({ first }: { first?: string }) {
     const copy = await change("history.fork", { id: c.id });
     if (copy) setPicked(copy as string);
   };
-  const begin = async (workspace: string) => {
+  const begin = async (workspace: string | null) => {
     const fresh = await change("conversation.new", { workspace });
     if (!fresh) return;
     setSearch("");
@@ -213,18 +226,30 @@ export function HistoryPage({ first }: { first?: string }) {
           <Search size={14} aria-hidden="true" />
           <input class="field" type="search" placeholder={t("history.search")} aria-label={t("history.search")} value={search} onInput={(e) => setSearch(e.currentTarget.value)} />
         </label>
+        <button type="button" class="new" aria-disabled={busy || !!ticked} data-hint={busy ? t("history.busy") : undefined} onClick={() => !busy && !ticked && void begin(null)}>
+          <SquarePen size={15} aria-hidden="true" />{t("common.newChat")}
+        </button>
         <div class="list" ref={list} role="listbox" aria-multiselectable={!!ticked} aria-label={t("tabs.history")} onKeyDown={move}>
           {groups.map((g) => (
-            <div key={g.key} role="group" aria-label={g.path ?? g.name}>
-              <p class="folder" aria-hidden="true" data-hint={g.path}>
+            <div key={g.key} role="group" aria-label={g.path ?? g.name} data-group={g.pinned ? undefined : g.key}>
+              <button type="button" class="folder" data-line data-hint={g.path} aria-expanded={wanted ? undefined : !folded(g)}
+                onPointerDown={(e) => {
+                  dragged.current = false;
+                  if (!wanted) putDown.current = drag(e, list.current!, () => (dragged.current = true));
+                }}
+                onClick={() => {
+                  if (!wanted && !dragged.current) fold(g.key);
+                  dragged.current = false;
+                }}>
                 {g.pinned ? <Pin size={13} /> : g.path && <Folder size={13} />}<span>{g.name}</span>{g.within && <small>{g.within}</small>}
-              </p>
-              {g.path && !ticked && (
-                <Button look="quiet" class="begin" icon={<Plus size={16} />} label={busy ? t("history.busy") : t("history.newHere")} aria-label={t("history.newIn", { name: g.name })}
-                  aria-disabled={busy} onClick={() => !busy && void begin(g.path!)} />
+                {!wanted && (folded(g) ? <ChevronRight size={14} /> : <ChevronDown size={14} />)}
+              </button>
+              {!g.pinned && !ticked && (
+                <Button look="quiet" class="begin" icon={<Plus size={16} />} label={busy ? t("history.busy") : g.path ? t("history.newHere") : t("history.newWithout")}
+                  aria-label={g.path ? t("history.newIn", { name: g.name }) : t("history.newWithout")} aria-disabled={busy} onClick={() => !busy && void begin(g.path ?? null)} />
               )}
-              {g.list.map((c) => (
-                <div key={c.id} class={ticked ? "one several" : menu?.of.id === c.id ? "one open" : "one"} role="presentation" onContextMenu={(e) => {
+              {seen(g).map((c) => (
+                <div key={c.id} class={ticked ? "one several" : menu?.of.id === c.id ? "one open" : "one"} role="presentation" data-line onContextMenu={(e) => {
                   if (naming === c.id) return;
                   e.preventDefault();
                   if (!ticked) setMenu({ of: c, x: e.clientX, y: e.clientY });
@@ -324,7 +349,7 @@ interface Group { key: string; pinned?: boolean; path?: string; name: string; wi
 
 const parts = (path: string) => path.split(/[\\/]/).filter(Boolean);
 
-/** The pinned conversations, then the others by workspace. They come newest first, so the groups do too: each stands where its newest one was. */
+/** The pinned conversations, then the others by workspace. They come newest first, so the groups do too, until the user puts them in an order. */
 function byFolder(all: Listed[]): Group[] {
   const groups = new Map<string, Group>();
   for (const c of all) {
@@ -334,7 +359,7 @@ function byFolder(all: Listed[]): Group[] {
     if (!groups.has(key)) groups.set(key, { key, path: c.workspace || undefined, name: way.at(-1) ?? t("history.noWorkspace"), list: [] });
     groups.get(key)!.list.push(c);
   }
-  const found = [...groups.values()];
+  const found = inOrder([...groups.values()]);
   // Folders of the same name are told apart by the one they are in.
   for (const g of found)
     if (g.path && found.some((o) => o !== g && o.path && o.name.toLowerCase() === g.name.toLowerCase()))

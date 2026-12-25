@@ -432,6 +432,7 @@
     "deleteChosen": "删除选中的 {{count}} 个对话？",
     "deleted": "删除成功",
     "newHere": "在这个工作区新建对话",
+    "newWithout": "新建不带工作区的对话",
     "newIn": "在“{{name}}”新建对话",
     "several": "批量操作",
     "all": "全选",
