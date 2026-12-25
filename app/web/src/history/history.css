@@ -26,6 +26,13 @@
 .history .one:is(:hover, .open, :has([aria-selected="true"])) .more { visibility: visible; }
 .history .one:is(:hover, .open, :has([aria-selected="true"])) [role="option"] { padding-right: 34px; }
 .history .one.open .more { background: var(--press); }
+.history .one.several [role="option"] { padding-right: var(--gap-2); }
+.history .one.several [aria-disabled="true"] { opacity: 0.45; }
+.history .tick {
+  display: inline-grid; place-items: center; width: 16px; height: 16px; margin: -2px var(--gap-2) -2px 0; vertical-align: -2px;
+  border: 1.5px solid var(--line-strong); border-radius: 4px; background: var(--surface); color: transparent;
+}
+.history [aria-selected="true"] .tick { border-color: transparent; background: var(--accent); color: var(--on-accent); }
 .history .one .field { min-height: 30px; padding: 4px 7px; }
 .history .none { padding: var(--gap-3) var(--gap-2); color: var(--ink-3); overflow-wrap: anywhere; }
 .history footer {
@@ -33,6 +40,9 @@
   padding: var(--gap-1) var(--gap-1) var(--gap-1) var(--gap-4);
   font-size: var(--text-s); color: var(--ink-3);
 }
+.history footer .several { display: flex; gap: var(--gap-1); margin-left: auto; }
+.history footer .several .button { padding: 0 var(--gap-3); }
+.history footer .danger { background: var(--danger-soft); }
 .history footer > .button { color: var(--ink-2); padding: 0 var(--gap-2); }
 
 .history > section { flex: 1; min-width: 0; display: flex; flex-direction: column; }
@@ -80,4 +90,15 @@ dialog.sure::backdrop { background: rgb(0 0 0 / 0.25); }
 dialog.sure h2 { margin: 0 0 var(--gap-2); font-size: var(--text-l); font-weight: 600; }
 dialog.sure p { font-size: var(--text-m); color: var(--ink-2); }
 dialog.sure .which { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; margin-bottom: var(--gap-2); color: var(--ink); overflow-wrap: anywhere; }
+dialog.sure ul { max-height: 132px; margin: 0 0 var(--gap-2); padding: 0; overflow-y: auto; list-style: none; }
+dialog.sure li { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 22px; }
 dialog.sure .choices { display: flex; justify-content: flex-end; gap: var(--gap-2); margin-top: var(--gap-5); }
+
+/* Said where the question was. */
+.deleted {
+  position: fixed; inset: 0; z-index: 3; display: flex; align-items: center; gap: var(--gap-2); width: max-content; height: max-content; margin: auto;
+  padding: var(--gap-3) var(--gap-5); border-radius: var(--round-full); font-size: var(--text-l); pointer-events: none;
+  animation: deleted 1.8s var(--ease) both;
+}
+.deleted svg { color: var(--done); }
+@keyframes deleted { 0%, 100% { opacity: 0; } 12%, 80% { opacity: 1; } }

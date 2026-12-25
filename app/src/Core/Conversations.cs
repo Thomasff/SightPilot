@@ -5,7 +5,7 @@ namespace SightPilot.Core;
 /// <summary>
 /// The conversation the user is in, and what they do to it and to the past ones. The core adds to it.
 ///   "conversation.new", "conversation.open" { id }, "workspace" { path }
-///   "history.list", "history.get" { id }, "history.delete" { id, item? }, "history.rename" { id, title },
+///   "history.list", "history.get" { id }, "history.delete" { id, item? } or { ids }, "history.rename" { id, title },
 ///   "history.pin" { id, on }, "history.fork" { id }, "history.clear"
 /// Besides the fields of Conversation in protocol.ts a file may have "named": true, once its title is more than the first
 /// words of the user: it was given by the user or by <see cref="Name"/>.
@@ -60,6 +60,7 @@ public class Conversations(Hub hub, SettingsStore settings, History history) : I
             case "conversation.open": Open((string)m["id"]!); break;
             case "history.list": result = history.List(); break;
             case "history.get": result = history.Load((string)m["id"]!); break;
+            case "history.delete" when m["ids"] is JsonArray ids: await Delete([.. ids.Select(i => (string)i!)]); break;
             case "history.delete": await Delete((string)m["id"]!, (string?)m["item"]); break;
             case "history.rename":
                 string title = string.Join(' ', ((string)m["title"]!).Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
@@ -104,6 +105,20 @@ public class Conversations(Hub hub, SettingsStore settings, History history) : I
         } finally {
             closing.Remove(id);
         }
+    }
+
+    /// <summary>Several conversations. One that cannot be deleted does not hold up the others.</summary>
+    async Task Delete(string[] ids) {
+        if (ids.Contains((string?)Current["id"])) IdleOnly();
+        UserError? failed = null;
+        foreach (string id in ids) {
+            try {
+                await Remove(id);
+            } catch (UserError e) {
+                failed ??= e;
+            }
+        }
+        if (failed is not null) throw failed;
     }
 
     async Task Delete(string id, string? item) {

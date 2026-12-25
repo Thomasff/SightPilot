@@ -443,6 +443,24 @@ describe("the stand-in core", { concurrency: true }, () => {
     assert.notEqual(c.state.conversation.id, id);
   });
 
+  test("several conversations are deleted at once, whatever becomes of one", async (t) => {
+    const c = await core(t, { samples: true });
+    const list = async () => (await c.ask({ type: "history.list" })).data.map((d) => d.id);
+    play(c, "long");
+    await c.phase("working");
+    const { id } = c.state.conversation;
+    // The one being worked on: nothing goes.
+    assert.ok((await c.ask({ type: "history.delete", ids: ["sample-chart", id] })).error);
+    assert.equal((await list()).length, 5);
+    assert.ok((await c.ask({ type: "history.delete", ids: ["sample-chart", "..", "sample-agenda"] })).error);
+    assert.deepEqual((await list()).sort(), [id, "sample-invite", "sample-report"].sort());
+    c.send({ type: "stop" });
+    await c.phase("done");
+    assert.equal((await c.ask({ type: "history.delete", ids: [id, "sample-report"] })).error, undefined);
+    assert.deepEqual(await list(), ["sample-invite"]);
+    assert.notEqual(c.state.conversation.id, id);
+  });
+
   test("choosing a workspace trusts it", async (t) => {
     const c = await core(t);
     c.send({ type: "workspace", path: "E:\\演示" });

@@ -190,7 +190,7 @@
       "unseen": "Others can't see SightPilot's windows",
       "unseenWhat": "The bar, the marks and this window don't show up in screenshots. They don't appear when you take a screenshot, record or share your screen either.",
       "history": "Deleting history",
-      "historyHow": "By default, a chat's name comes from the first thing you said. Deleting that entry doesn't change the name. To change it, right-click the chat and rename it."
+      "historyHow": "To delete several chats at once, right-click one and choose “Select multiple”. By default, a chat's name comes from the first thing you said. Deleting that entry doesn't change the name. To change it, right-click the chat and rename it."
     },
     "nav": "Settings pages",
     "missing": "Missing",
@@ -432,6 +432,12 @@
       "title": "Delete this chat?",
       "about": "Chats are kept only on this computer. A deleted chat can't be recovered."
     },
+    "deleteChosen_one": "Delete the selected chat?",
+    "deleteChosen_other": "Delete {{count}} selected chats?",
+    "deleted": "Deleted",
+    "several": "Select multiple",
+    "chosen_one": "1 selected",
+    "chosen_other": "{{count}} selected",
     "unpin": "Unpin",
     "pin": "Pin",
     "rename": "Rename",

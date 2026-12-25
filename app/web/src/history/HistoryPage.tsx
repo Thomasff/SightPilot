@@ -1,4 +1,4 @@
-import { ArrowRight, Ellipsis, FileX, Folder, GitFork, Pencil, Pin, PinOff, Search, Trash2 } from "lucide-preact";
+import { ArrowRight, Check, CircleCheck, Ellipsis, FileX, Folder, GitFork, ListChecks, Pencil, Pin, PinOff, Search, Trash2 } from "lucide-preact";
 import type { ComponentProps } from "preact";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { conversation, jobs, onEvent, request, send, status } from "../link";
@@ -14,6 +14,7 @@ import "./history.css";
 //   history.list {}            -> Listed[], newest first
 //   history.get {id}           -> Conversation
 //   history.delete {id, item?} one entry, or the whole conversation, whose jobs are ended first
+//   history.delete {ids}       several conversations
 //   history.rename {id, title}
 //   history.pin {id, on}
 //   history.fork {id}          -> the id of the copy
@@ -38,6 +39,10 @@ export function HistoryPage({ first }: { first?: string }) {
   const [menu, setMenu] = useState<{ of: Listed; x: number; y: number }>();
   const [naming, setNaming] = useState<string>();
   const [asking, setAsking] = useState<Omit<ComponentProps<typeof Sure>, "onClose">>();
+  /** While several are chosen: those that are. */
+  const [ticked, setTicked] = useState<Set<string>>();
+  /** Counts what was deleted, for as long as that is being said. */
+  const [deleted, setDeleted] = useState(0);
   const list = useRef<HTMLDivElement>(null);
   const wasOpen = useRef(false);
 
@@ -70,6 +75,9 @@ export function HistoryPage({ first }: { first?: string }) {
   const id = found.some((c) => c.id === picked) ? picked : found[0]?.id;
   const current = id !== undefined && id === now?.id;
   const broken = found.find((c) => c.id === id && c.broken);
+  const stays = (c: Listed) => busy && c.id === now?.id;
+  // Also those the search does not show now.
+  const chosen = ticked ? all.filter((c) => ticked.has(c.id) && !stays(c)) : [];
 
   useEffect(() => {
     if (!id || current || broken) return;
@@ -83,11 +91,12 @@ export function HistoryPage({ first }: { first?: string }) {
   useEffect(() => setTold(undefined), [id, working]);
   const shown = current ? now! : other?.id === id && !broken ? other : undefined;
 
-  const change = async (type: string, args: object) => {
+  const change = async (type: string, args: object, done?: () => void) => {
     setError("");
     let result: unknown;
     try {
       result = await request(type, args);
+      done?.();
     } catch (e) {
       setError((e as Error).message);
     }
@@ -116,6 +125,15 @@ export function HistoryPage({ first }: { first?: string }) {
     const copy = await change("history.fork", { id: c.id });
     if (copy) setPicked(copy as string);
   };
+  const sayDeleted = () => setDeleted((n) => n + 1);
+  const tick = (c: Listed) => {
+    if (stays(c)) return;
+    setTicked((was) => {
+      const next = new Set(was);
+      if (!next.delete(c.id)) next.add(c.id);
+      return next;
+    });
+  };
   /** What else goes when these are deleted. */
   const losses = (gone: Listed[]) => (
     <>
@@ -124,8 +142,13 @@ export function HistoryPage({ first }: { first?: string }) {
     </>
   );
   const askDelete = (c: { id: string; title: string }) => setAsking({
-    title: t("history.delete.title"), yes: t("common.delete"), onYes: () => void change("history.delete", { id: c.id }),
+    title: t("history.delete.title"), yes: t("common.delete"), onYes: () => void change("history.delete", { id: c.id }, sayDeleted),
     about: <><p class="which">{c.title}</p><p>{t("history.delete.about")}</p>{losses(all.filter((a) => a.id === c.id))}</>,
+  });
+  const askDeleteChosen = () => setAsking({
+    title: t("history.deleteChosen", { count: chosen.length }), yes: t("common.delete"),
+    onYes: () => void change("history.delete", { ids: chosen.map((c) => c.id) }, () => (setTicked(undefined), sayDeleted())),
+    about: <><ul>{chosen.map((c) => <li key={c.id}>{c.title}</li>)}</ul><p>{t("history.delete.about")}</p>{losses(chosen)}</>,
   });
   const choices = (c: Listed): Choice[] => [
     ...(c.broken ? [] : [
@@ -133,7 +156,8 @@ export function HistoryPage({ first }: { first?: string }) {
       { name: t("history.rename"), icon: <Pencil size={15} />, key: "r", go: () => setNaming(c.id) },
       { name: t("history.fork"), icon: <GitFork size={15} />, key: "f", go: () => void fork(c) },
     ]),
-    { name: t("common.delete"), icon: <Trash2 size={15} />, key: "Backspace", danger: true, not: busy && c.id === now?.id ? t("history.stopFirst") : undefined, go: () => askDelete(c) },
+    { name: t("history.several"), icon: <ListChecks size={15} />, key: "s", go: () => (setTicked(new Set(stays(c) ? [] : [c.id])), focus(c.id)) },
+    { name: t("common.delete"), icon: <Trash2 size={15} />, key: "Backspace", danger: true, not: stays(c) ? t("history.stopFirst") : undefined, go: () => askDelete(c) },
   ];
   const goOn = async () => {
     // The one that is open is only shown again: opening is refused while it is being worked on.
@@ -148,11 +172,13 @@ export function HistoryPage({ first }: { first?: string }) {
     setTold(id);
   };
   const move = (e: KeyboardEvent) => {
+    if (ticked && e.key === "Escape") return setTicked(undefined);
     const step = e.key === "ArrowDown" ? 1 : e.key === "ArrowUp" ? -1 : 0;
-    const next = rows[rows.findIndex((c) => c.id === id) + step];
+    const from = ticked ? (document.activeElement as HTMLElement).dataset.id : id;
+    const next = rows[rows.findIndex((c) => c.id === from) + step];
     if (!step || !next) return;
     e.preventDefault();
-    setPicked(next.id);
+    if (!ticked) setPicked(next.id);
     list.current!.querySelector<HTMLElement>(`[data-id="${next.id}"]`)!.focus();
   };
 
@@ -164,32 +190,35 @@ export function HistoryPage({ first }: { first?: string }) {
           <Search size={14} aria-hidden="true" />
           <input class="field" type="search" placeholder={t("history.search")} aria-label={t("history.search")} value={search} onInput={(e) => setSearch(e.currentTarget.value)} />
         </label>
-        <div class="list" ref={list} role="listbox" aria-label={t("tabs.history")} onKeyDown={move}>
+        <div class="list" ref={list} role="listbox" aria-multiselectable={!!ticked} aria-label={t("tabs.history")} onKeyDown={move}>
           {groups.map((g) => (
             <div key={g.key} role="group" aria-label={g.path ?? g.name}>
               <p class="folder" aria-hidden="true" data-hint={g.path}>
                 {g.pinned ? <Pin size={13} /> : g.path && <Folder size={13} />}<span>{g.name}</span>{g.within && <small>{g.within}</small>}
               </p>
               {g.list.map((c) => (
-                <div key={c.id} class={menu?.of.id === c.id ? "one open" : "one"} role="presentation" onContextMenu={(e) => {
+                <div key={c.id} class={ticked ? "one several" : menu?.of.id === c.id ? "one open" : "one"} role="presentation" onContextMenu={(e) => {
                   if (naming === c.id) return;
                   e.preventDefault();
-                  setMenu({ of: c, x: e.clientX, y: e.clientY });
+                  if (!ticked) setMenu({ of: c, x: e.clientX, y: e.clientY });
                 }}>
                   {naming === c.id ? <Title now={c.title} onDone={(title, here) => void rename(c, title, here)} /> : (
                     <>
-                      <button type="button" role="option" data-id={c.id} aria-selected={c.id === id} aria-haspopup="menu" tabIndex={c.id === id ? 0 : -1}
-                        data-hint={[c.title, g.pinned && c.workspace, day(c.updatedAt)].filter(Boolean).join("\n")} onClick={() => setPicked(c.id)}>
+                      <button type="button" role="option" data-id={c.id} aria-selected={ticked ? chosen.includes(c) : c.id === id} aria-haspopup={ticked ? undefined : "menu"}
+                        aria-disabled={ticked && stays(c)} tabIndex={ticked || c.id === id ? 0 : -1}
+                        data-hint={[c.title, g.pinned && c.workspace, day(c.updatedAt), ticked && stays(c) && t("history.stopFirst")].filter(Boolean).join("\n")}
+                        onClick={() => (ticked ? tick(c) : setPicked(c.id))}>
+                        {ticked && <span class="tick" aria-hidden="true"><Check size={12} strokeWidth={3} /></span>}
                         {c.id === now?.id && working && <Dot phase={status.value.phase} />}{c.title}
                       </button>
                       {/* A press here while its menu is open has already closed it. */}
-                      <Button look="quiet" class="more" icon={<Ellipsis size={16} />} label={t("common.more")} aria-label={t("common.moreOf", { name: c.title })} tabIndex={-1}
+                      {!ticked && <Button look="quiet" class="more" icon={<Ellipsis size={16} />} label={t("common.more")} aria-label={t("common.moreOf", { name: c.title })} tabIndex={-1}
                         onPointerDown={() => (wasOpen.current = menu?.of.id === c.id)}
                         onClick={(e: MouseEvent) => {
                           const r = (e.currentTarget as Element).getBoundingClientRect();
                           if (!wasOpen.current) setMenu({ of: c, x: r.left, y: r.bottom + 2 });
                           wasOpen.current = false;
-                        }} />
+                        }} />}
                     </>
                   )}
                 </div>
@@ -199,10 +228,15 @@ export function HistoryPage({ first }: { first?: string }) {
           {found.length === 0 && all.length > 0 && <p class="none">{t("history.notFound", { words: search.trim() })}</p>}
         </div>
         <footer>
-          <p>{t("history.kept")}</p>
-          {all.length > 0 && (
+          <p>{ticked ? t("history.chosen", { count: chosen.length }) : t("history.kept")}</p>
+          {ticked ? (
+            <div class="several">
+              <Button look="quiet" onClick={() => setTicked(undefined)}>{t("common.cancel")}</Button>
+              <Button look="danger" icon={<Trash2 size={14} />} disabled={chosen.length === 0} onClick={askDeleteChosen}>{t("common.delete")}</Button>
+            </div>
+          ) : all.length > 0 && (
             <Button look="quiet" icon={<Trash2 size={14} />} disabled={busy} data-hint={busy ? t("history.busy") : undefined} onClick={() => setAsking({
-              title: t("history.clear.title", { count: all.length }), yes: t("history.clear.yes"), onYes: () => void change("history.clear", {}),
+              title: t("history.clear.title", { count: all.length }), yes: t("history.clear.yes"), onYes: () => void change("history.clear", {}, sayDeleted),
               about: <><p>{t("history.clear.about")}</p>{losses(all)}</>,
             })}>{t("history.clear.yes")}</Button>
           )}
@@ -246,6 +280,9 @@ export function HistoryPage({ first }: { first?: string }) {
       </section>
       {menu && <Menu key={`${menu.of.id} ${menu.x} ${menu.y}`} label={menu.of.title} at={menu} choices={choices(menu.of)} onClose={() => setMenu((m) => (m === menu ? undefined : m))} />}
       {asking && <Sure {...asking} onClose={() => setAsking(undefined)} />}
+      {deleted > 0 && (
+        <p key={deleted} class="deleted glass" role="status" onAnimationEnd={() => setDeleted(0)}><CircleCheck size={18} aria-hidden="true" />{t("history.deleted")}</p>
+      )}
     </div>
   );
 }
