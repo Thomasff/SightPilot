@@ -36,7 +36,12 @@ class LiveWindows(Halt halt) : Windows(halt) {
     public override bool Flyout(nint h) => Menu;
     public override bool ClickThrough(nint h) => false;
     public override Rect DesktopRect() => new(0, 0, 1600, 800);
-    public override bool Alive(nint h) => Open.ContainsKey(h) || h != 0 && h == Popup;
+    /// <summary>The desktop, unless 0.</summary>
+    public nint Behind;
+    public override nint DesktopWindow() => Behind;
+    public string Product = "";
+    public override string ProductOf(nint h) => Product;
+    public override bool Alive(nint h) => Open.ContainsKey(h) || h != 0 && (h == Popup || h == Behind);
     public override nint NewMenu(IReadOnlySet<nint> before, IReadOnlySet<int> mine) => before.Contains(Popup) ? 0 : Popup;
     public override Desk MenuWindow(Connection shared, nint h) => Window(shared, h);
     public override bool Exists(nint h) => Open.ContainsKey(h);
@@ -66,6 +71,7 @@ class LiveDesk(Halt halt, nint h) : Desk(null, halt, h) {
     public List<Spot> ClickedAt = [];
     public IReadOnlyList<string> Path = [];
     public (string, bool)? Button;
+    public bool Closed;
 
     public override void Front() { }
     public override void Type(string text) { }
@@ -76,13 +82,16 @@ class LiveDesk(Halt halt, nint h) : Desk(null, halt, h) {
     public override List<nint> Tops() => [Hwnd];
     public override (Picture Image, Rect At) Capture(nint popup = 0) => (Shots.Plain(10, 10, 9, 9, 9), FrameRect());
     public override bool Ahead(nint h) => h == Hwnd;
-    public override void Keys(string combo) { }
+    public override void Keys(string combo) {
+        if (Input.SystemKey(combo)) throw new ToolError(Input.SystemRefused);
+    }
     public override IReadOnlyList<string> FocusPath() => Path;
     public override (int Control, IReadOnlyList<string> Names) Focused() => (0, []);
     public override (string Name, bool Dialog)? Pressed() => Button;
     public override void ClickAt(int x, int y, bool twice = false, bool right = false, IReadOnlyList<string>? mods = null, Action? last = null) =>
         ClickedAt.Add(new(x, y));
     public override string Click(Node n, bool twice = false, bool right = false, IReadOnlyList<string>? mods = null) {
+        if (Closed) throw new ToolError("菜单已经关了，未执行");
         Clicked.Add(n.Name);
         return "mouse";
     }
@@ -448,6 +457,104 @@ class LiveApps(Windows windows) : Apps(windows) {
         (w.Front, w.Focus) = (() => 8, 8);
         e.ViewNow();
         Assert.AreEqual(8, e.D.Hwnd);
+    }
+
+    /// <summary>From wherever the task is.</summary>
+    [TestMethod] public void TheTaskbarCanBeGoneTo() {
+        w.Behind = 9;
+        w.Open[4] = ("桌面整理 - 记事本", "notepad");
+        var e = Ex();
+        Has("5. “桌面和任务栏”（），任务栏和托盘图标也在里面", Act(e, Do("windows")).Note);
+        foreach (string name in (string[])["托盘", "任务栏", "桌面", "桌面和任务栏", "Program Manager"]) {
+            Act(e, Do("use", ("window", "预算")));
+            Has("已切换到“桌面和任务栏”", Act(e, Do("use", ("window", name))).Note);
+            Assert.AreEqual(9, e.D.Hwnd);
+        }
+        Has("（当前），任务栏", Act(e, Do("windows")).Note);
+        Assert.IsTrue(Act(e, Do("use", ("window", "桌面整理"))).Ok);
+        Assert.AreEqual(4, e.D.Hwnd);
+        Has(LiveText.DesktopHint, Act(e, Key("win+b")).Note);
+        w.Behind = 0;
+        Assert.IsFalse(Act(e, Do("use", ("window", "托盘"))).Ok);
+    }
+
+    /// <summary>One that was open already does not count as new elsewhere, for the user may have it beside the other.</summary>
+    [TestMethod] public void AWindowBroughtUpFromTheTaskbarIsFollowed() {
+        w.Behind = 9;
+        var e = Ex(9);
+        w.InFront = 9;
+        Act(e, Click("开始"));
+        e.ViewNow();
+        Assert.AreEqual(9, e.D.Hwnd);
+        (w.Front, w.InFront) = (() => 2, 2);
+        Act(e, Click("记事本"));
+        e.ViewNow();
+        Assert.AreEqual(2, e.D.Hwnd);
+        (w.Front, w.InFront) = (() => 3, 3);
+        Act(e, Click("A"));
+        e.ViewNow();
+        Assert.AreEqual(2, e.D.Hwnd);
+    }
+
+    /// <summary>A player has the song for a title, and a menu has none.</summary>
+    [TestMethod] public void ARuleKnowsTheProgramByItsProduct() {
+        w.Open[1] = ("歌名 - 歌手", "qqmusic");
+        var e = Ex();
+        e.Rules = [new() { ["what"] = "不要退出", ["names"] = new JsonArray("退出"), ["app"] = "QQ音乐", ["then"] = "block" }];
+        Assert.IsNull(e.Gate("点击“退出”", ["退出"]));
+        w.Product = "qq音乐\nqq音乐 听我想听";
+        Has("不要退出", e.Gate("点击“退出”", ["退出"])!);
+        w.Product = "";
+        Act(e, Click("图标"));
+        w.Popup = 7;
+        e.ViewNow();
+        Assert.AreEqual(7, e.D.Hwnd);
+        Assert.IsNull(e.Gate("点击“退出”", ["退出"]));   // of another program
+        w.Product = "qq音乐";
+        Has("不要退出", e.Gate("点击“退出”", ["退出"])!);
+    }
+
+    /// <summary>Answering takes the focus, and the menu closes: the user is not asked the same again and again.</summary>
+    [TestMethod] public void WhatWasAgreedToInAMenuIsAskedOnce() {
+        var e = Ex();
+        var menu = new LiveDesk(halt, 7) { Shows = () => [Node("删除")], Closed = true };
+        w.Make = h => h == 7 ? menu : new LiveDesk(halt, h) { Shows = () => [Node("图标"), Node("别的")] };
+        e = Ex();
+        void Unfold(string from) {
+            w.Popup = 0;
+            e.ViewNow();
+            Assert.IsTrue(Act(e, Do("click", ("target", from), ("right", true))).Ok);
+            w.Popup = 7;
+            e.ViewNow();
+            Assert.AreEqual(7, e.D.Hwnd);
+        }
+        Unfold("图标");
+        var done = Act(e, Click("删除"));
+        Assert.IsFalse(done.Ok);
+        Has("不会再问", done.Note);
+        Assert.AreEqual(1, ui.Asked.Count);
+        menu.Closed = false;
+        Unfold("图标");
+        Assert.IsTrue(Act(e, Click("删除")).Ok);
+        Assert.AreEqual((1, 1), (ui.Asked.Count, menu.Clicked.Count));
+        Unfold("图标");   // done with: that was for the one time
+        Assert.IsTrue(Act(e, Click("删除")).Ok);
+        Assert.AreEqual(2, ui.Asked.Count);
+
+        menu.Closed = true;
+        Unfold("图标");
+        Act(e, Click("删除"));
+        menu.Closed = false;
+        Unfold("别的");   // would delete something else
+        Act(e, Click("删除"));
+        Assert.AreEqual(4, ui.Asked.Count);
+
+        ui.Answer = Answer.No;
+        Unfold("图标");
+        Lacks("不会再问", Act(e, Click("删除")).Note);
+        Unfold("图标");
+        Act(e, Click("删除"));
+        Assert.AreEqual(6, ui.Asked.Count);
     }
 
     /// <summary>A splash screen may look like a menu.</summary>

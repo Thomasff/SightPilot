@@ -1,4 +1,6 @@
+using System.Collections.Concurrent;
 using System.ComponentModel;
+using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Text.RegularExpressions;
 using Microsoft.Win32;
@@ -44,25 +46,49 @@ public partial class Windows(Halt halt) {
     /// Store apps all show in windows of one process: theirs is the one of the window inside.</summary>
     public virtual string ExeOf(nint h) {
         string name = Process(h);
-        if (name != StoreFrame) return name;
+        return name != StoreFrame ? name : Inside(h) is var own and not 0 ? Process(own) : "";
+    }
+
+    /// <summary>The window of the store app in the frame h, or 0.</summary>
+    nint Inside(nint h) {
         nint own = FindWindowExW(h, 0, StoreWindow, null);
         if (own == 0 && Title(h) is { Length: > 0 } title) own = FindWindowW(StoreWindow, title);   // not in its frame: minimized, suspended or just started
-        return own != 0 ? Process(own) : "";
+        return own;
     }
 
     internal virtual string Process(nint h) {
+        string name = PyText.Lower(PathOf(h).Split('\\')[^1]);
+        return name.EndsWith(".exe", StringComparison.Ordinal) ? name[..^4] : name;
+    }
+
+    /// <summary>The file of its program; "" if it cannot be read.</summary>
+    string PathOf(nint h) {
         nint process = OpenProcess(0x1000, false, PidOf(h));   // PROCESS_QUERY_LIMITED_INFORMATION
         if (process == 0) return "";
         try {
             var path = new char[520];
             int size = path.Length;
-            if (!QueryFullProcessImageNameW(process, 0, path, ref size)) return "";
-            string name = PyText.Lower(new string(path, 0, size).Split('\\')[^1]);
-            return name.EndsWith(".exe", StringComparison.Ordinal) ? name[..^4] : name;
+            return QueryFullProcessImageNameW(process, 0, path, ref size) ? new(path, 0, size) : "";
         } finally {
             CloseHandle(process);
         }
     }
+
+    /// <summary>What a user calls the program, by its file: product and description, lower case; "" if there are none. The title may be
+    /// something else altogether, as that of the song a player plays, and a menu has none.</summary>
+    public virtual string ProductOf(nint h) {
+        string path = PathOf(Process(h) == StoreFrame ? Inside(h) : h);
+        return path == "" ? "" : products.GetOrAdd(path, static path => {
+            try {
+                var told = FileVersionInfo.GetVersionInfo(path);
+                return PyText.Lower($"{told.ProductName}\n{told.FileDescription}").Trim();
+            } catch (Exception e) when (FileErrors.Any(e)) {
+                return "";
+            }
+        });
+    }
+
+    readonly ConcurrentDictionary<string, string> products = [];
 
     /// <summary>desk.foreground: 0 for a moment while it changes.</summary>
     public virtual nint Foreground() => WindowReader.GetForegroundWindow();
@@ -124,6 +150,10 @@ public partial class Windows(Halt halt) {
         return Title(h) != "" && !Shell.Contains(ClassOf(h)) && Alive(h);
     }
 
+    /// <summary>The desktop, 0 if there is none. The taskbar and the notification area count as its popups: they are of the same process,
+    /// and belong to no window. No main window, for nobody has it open.</summary>
+    public virtual nint DesktopWindow() => GetShellWindow();
+
     /// <summary>Front to back.</summary>
     public virtual List<nint> MainWindows(IReadOnlySet<int> mine) => [.. All().Where(h => IsMain(h) && !mine.Contains(PidOf(h)))];
 
@@ -142,7 +172,7 @@ public partial class Windows(Halt halt) {
     public virtual nint MainOf(nint h) {
         nint root = OwnerOf(h);
         if (root != 0 && IsMain(root)) return root;
-        if (Shell.Contains(ClassOf(h))) return h;
+        if (Shell.Contains(ClassOf(h))) return DesktopWindow() is var desktop and not 0 && PidOf(desktop) == PidOf(h) ? desktop : h;
         return All().Find(x => PidOf(x) == PidOf(h) && IsMain(x)) is var main and not 0 ? main : h;
     }
 
@@ -315,7 +345,8 @@ public partial class Windows(Halt halt) {
     }
 
     /// <summary>windows.Window(base, h)</summary>
-    public virtual Desk Window(Connection shared, nint h) => new Window(this, shared, Halt, h) { Send = Send };
+    public virtual Desk Window(Connection shared, nint h) =>
+        h != 0 && h == DesktopWindow() ? new DesktopWindow(this, shared, Halt, h) { Send = Send } : new Window(this, shared, Halt, h) { Send = Send };
 
     /// <summary>One that NewMenu() found.</summary>
     public virtual Desk MenuWindow(Connection shared, nint h) => new MenuWindow(this, shared, Halt, h) { Send = Send };
@@ -345,6 +376,7 @@ public partial class Windows(Halt halt) {
     [LibraryImport("user32", StringMarshalling = StringMarshalling.Utf16)] private static partial nint FindWindowExW(nint parent, nint after, string? kind, string? title);
     [LibraryImport("user32", StringMarshalling = StringMarshalling.Utf16)] private static partial nint FindWindowW(string? kind, string? title);
     [LibraryImport("user32")] private static partial nint GetWindow(nint h, uint which);
+    [LibraryImport("user32")] private static partial nint GetShellWindow();
     [LibraryImport("user32")] private static partial nint WindowFromPoint(Spot p);
     [LibraryImport("user32")] [return: MarshalAs(UnmanagedType.Bool)] private static partial bool IsWindow(nint h);
     [LibraryImport("user32")] [return: MarshalAs(UnmanagedType.Bool)] private static partial bool IsIconic(nint h);

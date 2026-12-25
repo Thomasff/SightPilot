@@ -41,6 +41,14 @@ public partial class Window(Windows windows, Connection? shared, Halt halt, nint
     [LibraryImport("user32")] [return: MarshalAs(UnmanagedType.Bool)] private static partial bool ShowWindow(nint h, int how);
 }
 
+/// <summary>The desktop with the taskbar and the notification area, see Windows.DesktopWindow(). The one window that stays behind the others
+/// even when it has the focus.</summary>
+public sealed class DesktopWindow(Windows windows, Connection? shared, Halt halt, nint hwnd) : Window(windows, shared, halt, hwnd) {
+    protected override void Reach(Spot at) {
+        if (!Ahead(Windows.At(at))) throw new ToolError("这个位置被别的窗口挡着，未执行。桌面上的图标被挡住时，先点任务栏最右端的“显示桌面”；要开软件或文件，也可以直接 open 或用命令打开");
+    }
+}
+
 /// <summary>A menu that is worked in by itself, see Windows.NewMenu(). It closes once anything else is brought to the front, itself
 /// included.</summary>
 public sealed class MenuWindow(Windows windows, Connection? shared, Halt halt, nint hwnd) : Window(windows, shared, halt, hwnd) {

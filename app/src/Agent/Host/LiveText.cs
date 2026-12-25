@@ -21,6 +21,7 @@ Windows 的权限确认弹窗（问是否允许应用对设备进行更改）你
     public const string OwnDoc = """
 
 
+任务栏、右下角的托盘图标和桌面图标，都在“{desktop}”这个窗口里，随时可以用 {"do":"use","window":"{desktop}"} 切换过去，在别的窗口里看不到也点不到它们。托盘里没露出来的图标，先点任务栏上的“显示隐藏的图标”。右键图标弹出的菜单会自动切换过去，直接点就行，不用截整个屏幕。用户说从托盘或任务栏做，就照这样做，不要换成别的办法。
 {"do":"settings","page":"模型 API"} 打开 SightPilot 自己的窗口，停在 page 那一页给用户看。page 只能写：{pages}
 SightPilot 自己的设置（模型、语言、快捷键等）只能用户自己改，你改不了。用户要看、要改，或问在哪里时，先看 skill 里 SightPilot 的指南，再用 settings 打开那一页（要单独用，不放进动作列表），打开后用 mark 写清改哪一项、怎么改。
 SightPilot 的 API 密钥和密码一样：不问用户要，不替他填，也不在 mark 里写出来。用户已经把密钥发给你的，告诉他这把已经发到云端、留在对话记录里，最好到服务商网站删掉，换一把新的，自己粘贴到设置里
@@ -43,6 +44,10 @@ SightPilot 的 API 密钥和密码一样：不问用户要，不替他填，也�
 - 它正在改的文件，你不要同时去改。
 - 用户说的话和后台正在做的事有关，就补充或叫停；无关就不写 agent。
 """;
+
+    /// <summary>What the window of Windows.DesktopWindow() is called.</summary>
+    public const string Desktop = "桌面和任务栏";
+    public const string DesktopHint = "任务栏、托盘图标和桌面图标在“" + Desktop + "”里，用 use 切换过去";
 
     /// <summary>In place of a view.</summary>
     public const string None = "（现在没有可以操作的窗口。用 windows 看有哪些，或用 open 打开软件）";

@@ -103,13 +103,58 @@ namespace SightPilot.AgentTests;
             var every = w.All();
             nint front = w.FrontWindow(None);
             bool fits = now.All(h => w.Alive(h) && w.Title(h) != "" && w.Window(new(), h).Tops().Contains(h) && w.MainOf(h) is var main && now.Contains(main))
-                && (front == 0 || now.Contains(front)) && every.All(h => w.MainOf(h) is var main && (main == h || now.Contains(main)))
+                && (front == 0 || now.Contains(front)) && every.All(h => w.MainOf(h) is var main && (main == h || main == w.DesktopWindow() || now.Contains(main)))
                 && w.FrontWindow(now.Select(w.PidOf).ToHashSet()) == 0;
             if (fits) break;
             if (left == 0 || now.SequenceEqual(w.MainWindows(None)) && left < 10) Assert.Fail("what is told of the windows does not fit together");
             Thread.Sleep(50);
         }
         Assert.IsFalse(w.Alive(0) || w.Alive(1));
+    }
+
+    /// <summary>The real ones, only looked at.</summary>
+    [TestMethod] public void TheTaskbarBelongsToTheDesktop() {
+        var w = new Windows(new Halt());
+        nint desktop = w.DesktopWindow(), bar = FindWindowW("Shell_TrayWnd", null);
+        if (desktop == 0 || bar == 0) Assert.Inconclusive("no desktop here");
+        Assert.AreEqual(desktop, w.MainOf(bar));
+        var d = w.Window(new(), desktop);
+        Assert.IsTrue(d is DesktopWindow && d.Ahead(bar) && d.Tops().Contains(bar));
+        Assert.IsFalse(w.MainWindows(None).Exists(d.Ahead));
+        Assert.IsTrue(w.ProductOf(desktop).Contains("windows"));
+        Assert.AreEqual("explorer", w.ExeOf(desktop));
+        Assert.AreEqual("", w.ProductOf(0));
+    }
+
+    sealed class Covered : Windows {
+        public nint Under;
+        public Covered() : base(new Halt()) { }
+        public override nint At(Spot? point = null) => Under;
+        public override nint Foreground() => 1;
+        public override bool Alive(nint h) => true;
+        public override int PidOf(nint h) => h < 5 ? 1 : 2;
+        internal override nint OwnerOf(nint h) => h;
+        internal override bool IsMain(nint h) => h == 3;
+    }
+
+    /// <summary>The desktop stays behind the others: what covers an icon would get the click.</summary>
+    [TestMethod] public void OnTheDesktopOnlyWhatIsInSightIsClicked() {
+        var w = new Covered();
+        var sent = new List<InputEvent[]>();
+        var d = new DesktopWindow(w, new(), new Halt(), 1) { Send = sent.Add };
+        foreach (nint cover in (nint[])[3, 5, 0]) {   // a folder, another program
+            w.Under = cover;
+            Assert.ThrowsException<ToolError>(() => d.ClickAt(10, 10));
+            Assert.ThrowsException<ToolError>(() => d.Drag(10, 10, 20, 20));
+            Assert.ThrowsException<ToolError>(() => d.Wheel(10, 10, 1));
+            Assert.ThrowsException<ToolError>(() => d.Hover(10, 10));
+        }
+        Assert.AreEqual(0, sent.Count);
+        foreach (nint own in (nint[])[1, 2]) {
+            w.Under = own;
+            d.ClickAt(10, 10);
+        }
+        Assert.AreEqual(2, sent.Count);
     }
 
     sealed class Stacked : Windows {
@@ -212,6 +257,7 @@ namespace SightPilot.AgentTests;
     [LibraryImport("user32", StringMarshalling = StringMarshalling.Utf16)]
     private static partial nint CreateWindowExW(uint ex, string kind, string title, uint style, int x, int y, int width, int height, nint parent, nint menu, nint instance, nint with);
     [LibraryImport("user32")] private static partial int DestroyWindow(nint h);
+    [LibraryImport("user32", StringMarshalling = StringMarshalling.Utf16)] private static partial nint FindWindowW(string kind, string? title);
 
     // ---------- waiting for the window of an app ----------
 

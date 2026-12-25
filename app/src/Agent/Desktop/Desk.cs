@@ -111,6 +111,9 @@ public partial class Desk(Connection? shared, Halt halt, nint hwnd) : WindowRead
         });
     }
 
+    /// <summary>Right before mouse input at a point: a ToolError if something else than this window would get it.</summary>
+    protected virtual void Reach(Spot at) { }
+
     /// <summary>A real click at a screen point. last is called right before it, when nothing more is waited for: it throws if
     /// the click must not go out after all.</summary>
     public virtual void ClickAt(int x, int y, bool twice = false, bool right = false, IReadOnlyList<string>? mods = null, Action? last = null) {
@@ -126,6 +129,7 @@ public partial class Desk(Connection? shared, Halt halt, nint hwnd) : WindowRead
     public virtual void Wheel(int x, int y, int notches, bool sideways = false, IReadOnlyList<string>? mods = null) {
         Front();
         Clear([new(x, y)], false, () => {
+            Reach(new(x, y));
             halt.Check();
             var (on, off) = Input.Held(mods);
             var turn = Input.Mouse(sideways ? 0x1000u : 0x0800, data: notches > 0 ? 120 : -120);
@@ -136,6 +140,7 @@ public partial class Desk(Connection? shared, Halt halt, nint hwnd) : WindowRead
     public virtual void Hover(int x, int y) {
         Front();
         Clear([new(x, y)], true, () => {
+            Reach(new(x, y));
             halt.Check();
             Send([Input.Move(x, y, Screens())]);
         });
@@ -154,6 +159,7 @@ public partial class Desk(Connection? shared, Halt halt, nint hwnd) : WindowRead
     /// between cannot shift the click. The pointer stays where it clicked.</summary>
     /// <param name="mods">Modifier keys held around the click, in the same SendInput.</param>
     void ClickPoint(Spot at, bool twice, bool right, IReadOnlyList<string>? mods) {
+        Reach(at);
         halt.Check();
         InputEvent down = Input.Mouse(right ? 8u : 2), up = Input.Mouse(right ? 0x10u : 4);
         var (on, off) = Input.Held(mods);
@@ -164,6 +170,8 @@ public partial class Desk(Connection? shared, Halt halt, nint hwnd) : WindowRead
     /// <summary>Press at one point, move in steps, release at the other. Unlike a click this takes several SendInputs; when the
     /// user takes over halfway, Esc cancels the drag (in apps that take it) and the button is released back at the start.</summary>
     void DragPoints(Spot from, Spot to, IReadOnlyList<string>? mods) {
+        Reach(from);
+        Reach(to);
         halt.Check();
         var (on, off) = Input.Held(mods);
         var all = Screens();

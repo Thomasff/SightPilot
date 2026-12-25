@@ -108,6 +108,7 @@ namespace SightPilot.AgentTests;
         public override bool Flyout(nint h) => B(w.Get(h, "menu"));
         public override bool ClickThrough(nint h) => false;
         public override Rect DesktopRect() => new(0, 0, 640, 400);
+        public override nint DesktopWindow() => 0;
         public override bool Alive(nint h) => w.There(h);
         public override bool Exists(nint h) => w.There(h);
         public override bool Minimised(nint h) => false;

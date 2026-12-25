@@ -113,10 +113,12 @@ public partial class DeskEx {
         return $"规则文件 rules\\rules.json 读不出来（格式坏了或打不开），{kept}，内置规则照常。修好或删掉它就会重新读取";
     }
 
-    /// <summary>Whether a rule for this app is for the current window, by a word of its title or by its process.</summary>
+    /// <summary>Whether a rule for this app is for the current window, by a word of its title, by its process, or by a word of what its
+    /// program is called.</summary>
     bool Concerns(string? app) {
         app = PyText.Lower(PyText.Strip(app ?? ""));
-        return app == "" || PyText.Lower(TitleOf(D.Hwnd)).Contains(app) || AppExe.GetValueOrDefault(app, app) == Windows.ExeOf(D.Hwnd);
+        return app == "" || PyText.Lower(TitleOf(D.Hwnd)).Contains(app) || AppExe.GetValueOrDefault(app, app) == Windows.ExeOf(D.Hwnd)
+            || Windows.ProductOf(D.Hwnd).Contains(app);
     }
 
     /// <summary>null to go ahead, else the refusal note. The user's own rules come before the defaults.</summary>

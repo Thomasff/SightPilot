@@ -40,7 +40,11 @@ public partial class LiveEx : DeskEx, IOverlay {
         ["用量"] = ("settings", "usage"), ["信任的文件夹"] = ("settings", "folders"), ["隐私"] = ("settings", "privacy"), ["关于"] = ("settings", "about"),
         ["对话"] = ("history", null), ["记忆与规则"] = ("memory", null), ["Skill"] = ("skills", null),
     };
-    internal static readonly string OwnDoc = LiveText.OwnDoc.Replace("{pages}", string.Join('、', OwnPages.Keys));
+    internal static readonly string OwnDoc = LiveText.OwnDoc.Replace("{pages}", string.Join('、', OwnPages.Keys)).Replace("{desktop}", LiveText.Desktop);
+
+    /// <summary>What else the desktop may be asked for by.</summary>
+    static readonly HashSet<string> DesktopNames =
+        [LiveText.Desktop, "桌面", "任务栏", "托盘", "系统托盘", "通知区域", "任务栏和桌面", "program manager", "desktop", "taskbar", "system tray"];
 
     /// <summary>When the latest input of ours was, and the main windows and all windows then.</summary>
     internal sealed record Input(double At, HashSet<nint> Windows, HashSet<nint> All);
@@ -56,8 +60,16 @@ public partial class LiveEx : DeskEx, IOverlay {
     readonly ConcurrentDictionary<nint, bool> above = [];
     /// <summary>What is to be told of a window that took the place of one that closed.</summary>
     string late = "";
-    /// <summary>The menu that was followed, its process, and the window to go back to once it closes.</summary>
-    (nint Menu, int Pid, Desk From)? unfolded;
+    /// <summary>A menu that was followed: its process, the window to go back to once it closes, and the click it came from if the same one
+    /// would bring it up again.</summary>
+    sealed record Unfold(nint Menu, int Pid, Desk From, JsonObject? By);
+    Unfold? unfolded;
+    /// <summary>What the user agreed to in a menu, which may close as they answer: it is not asked about again when the same menu is opened
+    /// once more for it. At: Clock.Now.</summary>
+    sealed record Consent(string What, Unfold Menu, double At);
+    Consent? agreed;
+    const double AgreedS = 60;
+    JsonObject? latest;   // the action done last
 
     /// <summary>See Follow().</summary>
     internal Input? Since { get; set; }
@@ -131,7 +143,13 @@ public partial class LiveEx : DeskEx, IOverlay {
             var card = MemoryCard(what);
             answer = ui.Allow(card.Kind, card.Title, card.About, card.Detail, card.Also);
         } else {
+            var menu = unfolded is { } u && u.Menu == D.Hwnd ? u : null;
+            if (menu is not null && agreed is { } yes) {
+                agreed = null;
+                if (yes.What == what && yes.Menu.Pid == menu.Pid && yes.Menu.From == menu.From && menu.By is not null && Same(yes.Menu.By, menu.By) && Clock.Now - yes.At < AgreedS) return null;
+            }
             answer = ui.Allow(what.StartsWith("删除规则", StringComparison.Ordinal) ? "rule" : "action", what + "？", Name(D.Hwnd));
+            if (menu is not null && answer != Answer.No) agreed = new(what, menu, Clock.Now);
         }
         Asks.Add(new() { ["what"] = what, ["ok"] = AsOk(answer) });
         return answer != Answer.No ? null : $"已拦截：用户没有同意{what}";
@@ -235,13 +253,19 @@ public partial class LiveEx : DeskEx, IOverlay {
         if (Ask("截整个屏幕（会拍到别的窗口）") is { } refusal) return (false, refusal);
         var (n, (w, h)) = Keep(img, at, detail);
         return (true, $"已截图：图 {n}（整个屏幕，{detail}，宽 {w} 高 {h}），是问用户之前的样子，菜单现在可能已经关了。" +
-            "图上只能点当前窗口，别的窗口先用 use 切换过去再截图");
+            "图上只能点当前窗口，别的窗口先用 use 切换过去再截图" + WhereDesktop());
     }
 
     // ---------- windows ----------
 
-    /// <summary>A menu has none of its own.</summary>
-    protected internal override string TitleOf(nint h) => h != 0 && unfolded?.Menu == h ? $"{Windows.ExeOf(h)} 的菜单" : base.TitleOf(h);
+    /// <summary>To go with a refusal: how to get at the taskbar. "" when there already.</summary>
+    string WhereDesktop() => Windows.DesktopWindow() is var h && h != 0 && h != D.Hwnd ? "。" + LiveText.DesktopHint : "";
+
+    bool IsDesktop(nint h) => h != 0 && h == Windows.DesktopWindow();
+
+    /// <summary>A menu has none of its own, and that of the desktop says nothing.</summary>
+    protected internal override string TitleOf(nint h) =>
+        h != 0 && unfolded?.Menu == h ? $"{Windows.ExeOf(h)} 的菜单" : IsDesktop(h) ? LiveText.Desktop : base.TitleOf(h);
 
     public override string Name(nint h) {
         string text = h != 0 ? PyText.Slice(TitleOf(h), 0, TitleChars) : "";
@@ -295,7 +319,8 @@ public partial class LiveEx : DeskEx, IOverlay {
             return false;
         }
         nint h = Windows.FrontWindow(mine);
-        if (h == 0 || h == D.Hwnd || since.Windows.Contains(h)) return Unfolded(since);
+        // A click in the taskbar brings up one that was open already.
+        if (h == 0 || h == D.Hwnd || since.Windows.Contains(h) && !(IsDesktop(D.Hwnd) && Windows.At() == h)) return Unfolded(since);
         Since = null;
         string name = Named(h);
         if (Locked(h)) {
@@ -321,7 +346,7 @@ public partial class LiveEx : DeskEx, IOverlay {
             return false;
         }
         var from = unfolded is { } u && u.Menu == D.Hwnd ? u.From : D;
-        (unfolded, open[h]) = ((h, Windows.PidOf(h), from), menu);
+        (unfolded, open[h]) = (new(h, Windows.PidOf(h), from, latest is { } by && Text(by["do"]) == "click" && Text(by["target"]) is not null ? by : null), menu);
         string shot = Vision ? $"附图 {Pics.Count + 1}（菜单，mid）。" : "";
         late = $"弹出了菜单，现在操作的是它，直接点要选的那一项，不选就按 esc。菜单关掉后会自动回到原来的窗口。{shot}" + Switch(menu, front: false);
         if (Vision) WantShot = "mid";
@@ -343,7 +368,7 @@ public partial class LiveEx : DeskEx, IOverlay {
 
     /// <summary>There is nothing to tell the model of what the user does in other windows.</summary>
     public override string? Touch(string kind, Touch info) {
-        Since = null;   // what comes up from here on is theirs
+        (Since, agreed) = (null, null);   // what comes up from here on is theirs
         return Elsewhere(kind, info) ? null : base.Touch(kind, info);
     }
 
@@ -367,6 +392,7 @@ public partial class LiveEx : DeskEx, IOverlay {
 
     string List() {
         var rows = InOrder().Select((h, i) => $"{i + 1}. {Named(h)}{(h == D.Hwnd ? "（当前）" : "")}{(Locked(h) ? LiveText.LockedTag : "")}").ToList();
+        if (Windows.DesktopWindow() is var desktop and not 0) rows.Add($"{rows.Count + 1}. {Named(desktop)}{(desktop == D.Hwnd ? "（当前）" : "")}，任务栏和托盘图标也在里面");
         return rows.Count > 0 ? "打开的窗口：\n" + string.Join('\n', rows) : "没有打开的窗口";
     }
 
@@ -374,6 +400,7 @@ public partial class LiveEx : DeskEx, IOverlay {
         string want = PyText.Lower(PyText.Strip(name));
         var now = InOrder();
         var hits = now.FindAll(h => PyText.Lower(Windows.Title(h)) == want);
+        if (hits.Count == 0 && DesktopNames.Contains(want) && Windows.DesktopWindow() is var desktop and not 0) hits = [desktop];
         if (hits.Count == 0) hits = now.FindAll(h => PyText.Lower(Windows.Title(h)).Contains(want, StringComparison.Ordinal) || want == Windows.ExeOf(h));
         if (hits.Count == 0) return (false, $"没有标题或软件名含“{name}”的窗口。{List()}");
         if (hits.Count > 1 && !(nth >= 1 && nth <= hits.Count))
@@ -471,7 +498,15 @@ public partial class LiveEx : DeskEx, IOverlay {
             } else if (verb is "use" or "open") {
                 Since = null;
             }
+            var before = agreed;
+            if (ours) latest = a;
             done = await Do(verb, a, words);
+            if (agreed is { } yes && yes != before) {   // asked about in this step
+                if (done.Ok) agreed = null;
+                else if (yes.Menu.By is not null) done = done with { Note = done.Note + "。用户已经同意这一步，菜单可能在问的时候关了：用刚才同样的点击重新打开它，再点同一项，不会再问" };
+                else done = done with { Note = done.Note + "。用户已经同意这一步，但菜单可能一问就会关。不要反复试，告诉用户自己点这一项" };
+            }
+            if (!done.Ok && done.Note.Contains(Desktop.Input.SystemRefused, StringComparison.Ordinal)) done = done with { Note = done.Note + WhereDesktop() };
             if (ours && Since is { } since) Since = since with { At = Clock.Now };   // judging and asking the user take a while: count from the input
         }
         Tell();
