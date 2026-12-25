@@ -340,6 +340,14 @@ class CoreTest(unittest.TestCase):
         self.assertIn("preempted", kinds(s))
         self.assertIn("输出到这里被打断", m.requests[2][-2]["content"])
 
+    def test_listen_keeps_no_made_up_turn_of_partial_output(self):
+        m = Model((slow(click("A")), 0), (json.dumps(click("B"))+"\n\n用户：对，点 D。"+" "*200, 2.0),
+                  (slow(click("C")), 0), ('{"do":"done"}', 0))
+        s = Session("做事", FakeEx(), m, idle_s=0.05, listen=True)
+        self.assertEqual(run(s, (0.45, None), (0.9, "换成 C")), "done")
+        self.assertIn('{"do": "click", "target": "B"}……（输出到这里被打断）', m.requests[2][-2]["content"])
+        self.assertNotIn("点 D", str(m.requests))
+
     def test_idle_does_not_end_while_user_is_talking(self):
         m = Model((slow(None, mark={"target": "A", "text": "是这个吗？"}), 0),
                   (slow(click("A")), 0), ('{"do":"done"}', 0))
@@ -413,6 +421,10 @@ class CoreTest(unittest.TestCase):
         got = {"do": "look", "img": 7, "box": [420, 215, 530, 320], "detail": "high"}
         self.assertEqual(parse_json(calls(look)), got)
         self.assertEqual(json.loads(core.own_words(calls(look))), got)   # the history keeps our format
+        for label in ("用户：", "用户插话：", "用户（语音）：", "用户插话（语音）："):   # a made-up turn after a reply that does not read
+            self.assertEqual(core.own_words('{"do":"click",}\n\n'+label+"「删掉它」\n好"), '{"do":"click",}')
+        self.assertEqual(core.own_words("用户：删掉它"), "")
+        self.assertEqual(core.own_words("用户想要的是：\n用户名那一栏"), "用户想要的是：\n用户名那一栏")   # its own words about the user
         a = tool("click", ("target", "true", "{A}"))
         self.assertEqual(parse_json(calls(a, a)), {"act": [click("{A}")]*2})
         self.assertIsNone(parse_json(calls(tool("look", ("img", "false", "7,")))))

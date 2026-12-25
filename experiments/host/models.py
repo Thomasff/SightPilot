@@ -5,6 +5,7 @@ from urllib.parse import urlsplit
 
 FAST_TOKENS = SLOW_TOKENS = 4000
 WORK_TOKENS = 16000
+MADE_UP = "\n用户"   # how a turn of the user begins that the model writes itself after its action; in JSON a line break is escaped
 
 
 def counts(usage):
@@ -65,9 +66,11 @@ class Model:
     async def ask(self, messages, think, sink=None, purpose=None):
         """As core.Session wants it: dict(raw, finish, ms, usage). A failure is a reply too: finish "http-503" or
         "network:ReadTimeout", without raw, and after, see after()."""
-        off = think == "off"
+        off, purpose = think == "off", purpose or purpose_of(messages)
         body = dict(model=self.name, messages=messages, stream=True, stream_options=dict(include_usage=True),
                     **asked(urlsplit(self.url).hostname or "", not off, FAST_TOKENS if off else SLOW_TOKENS, think))
+        if off and purpose in ("slow", "fast") and "max_tokens" in body:   # not with thoughts, which may well speak of the user
+            body["stop"] = [MADE_UP]
         at, start, first = round(1000*time.time()), time.perf_counter(), None
         text, finish, usage, result, error, wait = [], None, None, "cut", None, None
         try:
@@ -100,7 +103,7 @@ class Model:
             text, finish, result, error = [], "network:"+type(err).__name__, "error", type(err).__name__
         finally:
             ms = round(1000*(time.perf_counter()-start))
-            self.note(dict(at=at, purpose=purpose or purpose_of(messages), host=urlsplit(self.url).hostname, model=self.name,
+            self.note(dict(at=at, purpose=purpose, host=urlsplit(self.url).hostname, model=self.name,
                            **counts(usage), images=pictures(messages),
                            firstMs=round(1000*(first-start)) if first else None, ms=ms, result=result, error=error))
         return dict(raw="".join(text), finish=finish, ms=ms, usage=usage, after=wait)

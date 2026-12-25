@@ -1645,10 +1645,12 @@ class ModelTest(unittest.TestCase):
                 for host in ("api.deepseek.com", "dashscope.aliyuncs.com", "api.example.com"):
                     for think in ("off", "low"):
                         await models.Model(client, f"https://{host}/v1", "k", "m1").ask([dict(role="user", content="【快层】")], think)
+                await models.Model(client, "https://api.deepseek.com/v1", "k", "m1").ask([dict(role="user", content="【总结】")], "off")   # may tell of the user
         asyncio.run(main())
         self.assertEqual(got, {
-            "api.deepseek.com": [dict(thinking=dict(type="disabled"), max_tokens=4000, temperature=0), dict(thinking=dict(type="enabled"), reasoning_effort="low", max_tokens=4000)],
-            "dashscope.aliyuncs.com": [dict(enable_thinking=False, max_tokens=4000, temperature=0), dict(enable_thinking=True, max_tokens=4000)],
+            "api.deepseek.com": [dict(thinking=dict(type="disabled"), max_tokens=4000, temperature=0, stop=["\n用户"]), dict(thinking=dict(type="enabled"), reasoning_effort="low", max_tokens=4000),
+                                 dict(thinking=dict(type="disabled"), max_tokens=4000, temperature=0)],
+            "dashscope.aliyuncs.com": [dict(enable_thinking=False, max_tokens=4000, temperature=0, stop=["\n用户"]), dict(enable_thinking=True, max_tokens=4000)],
             "api.example.com": [{}, {}]})
 
     def test_failures(self):

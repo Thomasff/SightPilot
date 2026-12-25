@@ -380,7 +380,7 @@ public sealed partial class Session {
             Emit("stale", ("layer", layer), ("v", v), ("raw", raw));
         } else {
             Drop(cancel);
-            if (options.Listen && sink.Count > 0) Kept = string.Concat(sink) + "……（输出到这里被打断）";
+            if (options.Listen && sink.Count > 0) Kept = Replies.OwnWords(string.Concat(sink)) + "……（输出到这里被打断）";
             Emit("preempted", ("layer", layer), ("v", v), ("raw", options.Listen ? string.Concat(sink) : null));
         }
         return null;
@@ -409,7 +409,7 @@ public sealed partial class Session {
 
     async Task Handle(string layer, Reply reply, int v) {
         string raw = reply.Raw ?? "";
-        if (raw != "") Add("assistant", Replies.OwnWords(raw));   // reasoning is never written back
+        if (Replies.OwnWords(raw) is { Length: > 0 } said) Add("assistant", said);   // reasoning is never written back
         var obj = Replies.Parse(raw);
         bool think = false;
         string by = layer;

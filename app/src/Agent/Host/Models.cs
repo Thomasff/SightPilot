@@ -14,6 +14,8 @@ namespace SightPilot.Agent.Host;
 /// <param name="note">Hears of every request.</param>
 public sealed class Model(HttpClient client, string url, string key, string name, Action<JsonObject>? note = null) : IModel {
     const int FastTokens = 4000, SlowTokens = 4000, WorkTokens = 16000;
+    /// <summary>How a turn of the user begins that the model writes itself after its action; in JSON a line break is escaped.</summary>
+    const string MadeUp = "\n用户";
 
     public string Url { get; } = url.TrimEnd('/') is var u && u.EndsWith("/chat/completions", StringComparison.Ordinal) ? u : u + "/chat/completions";
     public string Name => name;
@@ -76,8 +78,10 @@ public sealed class Model(HttpClient client, string url, string key, string name
     public async Task<Reply> Ask(IReadOnlyList<JsonObject> messages, string think, Action<string>? sink = null, string? purpose = null, CancellationToken cancel = default) {
         cancel.ThrowIfCancellationRequested();
         bool off = think == "off";
+        purpose ??= PurposeOf(messages);
         var body = new JsonObject { ["model"] = name, ["messages"] = Copy(messages), ["stream"] = true, ["stream_options"] = new JsonObject { ["include_usage"] = true } };
         Add(body, Asked(HostOf(Url) ?? "", !off, off ? FastTokens : SlowTokens, think));
+        if (off && purpose is ("slow" or "fast") && body.ContainsKey("max_tokens")) body["stop"] = new JsonArray(MadeUp);   // not with thoughts, which may well speak of the user
         var call = new Call();
         var text = new List<JsonNode?>();
         string? finish = null;
@@ -106,7 +110,7 @@ public sealed class Model(HttpClient client, string url, string key, string name
             finish = "network:" + call.Error;
         } finally {
             ms = call.Ms();
-            Note(call, purpose ?? PurposeOf(messages), HostOf(Url), messages, ms);
+            Note(call, purpose, HostOf(Url), messages, ms);
         }
         return new(Join(text), finish, ms, call.Usage as JsonObject, call.After);
     }

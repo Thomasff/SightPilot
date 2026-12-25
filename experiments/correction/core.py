@@ -256,8 +256,8 @@ def parse_json(raw):
 
 def own_words(raw):
     """What goes back into the history for a reply: only its JSON object. Text after it once held a made-up
-    user turn that the next call took as real; a reply without valid JSON is kept whole so a rewrite can see it."""
-    return _first_json(raw)[1] or (raw or "")
+    user turn that the next call took as real; a reply without valid JSON is kept up to such a turn, so a rewrite can see it."""
+    return _first_json(raw)[1] or re.sub(r"(?:^|\n)\s*用户(?:插话)?(?:（语音）)?[：:].*", "", raw or "", flags=re.S)
 
 
 def subject(a):
@@ -1114,7 +1114,7 @@ class Session:
         else:
             call.cancel()
             if self.listen and sink:
-                self.kept = "".join(sink) + "……（输出到这里被打断）"
+                self.kept = own_words("".join(sink)) + "……（输出到这里被打断）"
             self.emit("preempted", layer=layer, v=v, raw="".join(sink) if self.listen else None)
         return None
 
@@ -1135,8 +1135,8 @@ class Session:
 
     async def handle(self, layer, reply, v):
         raw = reply.get("raw") or ""
-        if raw:
-            self.add("assistant", own_words(raw))   # reasoning is never written back
+        if said := own_words(raw):
+            self.add("assistant", said)   # reasoning is never written back
         obj = parse_json(raw)
         think, by = False, layer
         if isinstance(obj, dict):   # said beside whatever else there is to do

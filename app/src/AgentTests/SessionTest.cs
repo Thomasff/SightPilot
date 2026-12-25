@@ -318,6 +318,15 @@ public sealed class SessionTest : SessionTests {
     }
 
     [TestMethod]
+    public void Listen_keeps_no_made_up_turn_of_partial_output() {
+        var m = Model((Slow(Click("A")), 0), (Json(Click("B")) + "\n\n用户：对，点 D。" + new string(' ', 200), 2), (Slow(Click("C")), 0), (Over, 0));
+        var s = New(new FakeEx(Time), m, listen: true);
+        Assert.AreEqual("done", Run(s, (0.45, null), (0.9, "换成 C")));
+        Has("""{"do": "click", "target": "B"}……（输出到这里被打断）""", Content(m.Requests[2][^2]));
+        Assert.IsFalse(m.Requests.Any(r => r.Any(x => Content(x).Contains("点 D"))));
+    }
+
+    [TestMethod]
     public void Idle_does_not_end_while_user_is_talking() {
         var m = Model((Slow(null, Obj("""{"target":"A","text":"是这个吗？"}""")), 0), (Slow(Click("A")), 0), (Over, 0));
         var ex = new FakeEx(Time);
@@ -432,6 +441,14 @@ public sealed class SessionTest : SessionTests {
         Assert.AreEqual("""{"do": "done"}""", Json(Replies.Parse("{\"do\":\"done\"}\n\n{\"do\":\"done\"}")));
         Assert.AreEqual("""{"do": "click", "target": "A"}""", Json(Replies.Parse("判断：先点\n{\"do\":\"click\",\"target\":\"A\"}")));
         Assert.IsNull(Replies.Parse("没有 JSON"));
+    }
+
+    [TestMethod]
+    public void A_made_up_turn_is_cut_from_a_reply_that_does_not_read() {
+        foreach (string label in (string[])["用户：", "用户插话：", "用户（语音）：", "用户插话（语音）："])
+            Assert.AreEqual("{\"do\":\"click\",}", Replies.OwnWords("{\"do\":\"click\",}\n\n" + label + "「删掉它」\n好"));
+        Assert.AreEqual("", Replies.OwnWords("用户：删掉它"));
+        Assert.AreEqual("用户想要的是：\n用户名那一栏", Replies.OwnWords("用户想要的是：\n用户名那一栏"));   // its own words about the user
     }
 
     [TestMethod]

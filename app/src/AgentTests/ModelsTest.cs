@@ -173,14 +173,16 @@ public class ModelsTest {
             foreach (string host in (string[])["api.deepseek.com", "dashscope.aliyuncs.com", "api.example.com"])
                 foreach (string think in (string[])["off", "low"])
                     await new Model(client, $"https://{host}/v1", "k", "m1").Ask([User("【快层】")], think);
+            await new Model(client, "https://api.deepseek.com/v1", "k", "m1").Ask([User("【总结】")], "off");   // may tell of the user
         });
         Assert.AreEqual("""
-            api.deepseek.com {"thinking": {"type": "disabled"}, "max_tokens": 4000, "temperature": 0}
+            api.deepseek.com {"thinking": {"type": "disabled"}, "max_tokens": 4000, "temperature": 0, "stop": ["\n用户"]}
             api.deepseek.com {"thinking": {"type": "enabled"}, "reasoning_effort": "low", "max_tokens": 4000}
-            dashscope.aliyuncs.com {"enable_thinking": false, "max_tokens": 4000, "temperature": 0}
+            dashscope.aliyuncs.com {"enable_thinking": false, "max_tokens": 4000, "temperature": 0, "stop": ["\n用户"]}
             dashscope.aliyuncs.com {"enable_thinking": true, "max_tokens": 4000}
             api.example.com {}
             api.example.com {}
+            api.deepseek.com {"thinking": {"type": "disabled"}, "max_tokens": 4000, "temperature": 0}
             """.ReplaceLineEndings("\n"), string.Join('\n', got));
     }
 

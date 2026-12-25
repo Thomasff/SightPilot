@@ -19,6 +19,8 @@ public static partial class Replies {
     private static partial Regex Parameter();
     [GeneratedRegex(""" "do"\s*:\s*"check"\s*: """, RegexOptions.IgnorePatternWhitespace)]
     private static partial Regex CheckSlip();
+    [GeneratedRegex(@"(?:^|\n)\s*用户(?:插话)?(?:（语音）)?[：:].*", RegexOptions.Singleline)]
+    private static partial Regex MadeUp();
 
     /// <summary>The lines that went (- ) and came (+ ), in order; null when that is no shorter than the text after, or
     /// when that keeps too few of its lines: a new page reads better whole.</summary>
@@ -110,8 +112,8 @@ public static partial class Replies {
     public static JsonObject? Parse(string? raw) => First(raw).Read;
 
     /// <summary>What goes back into the history for a reply: only its JSON object. Text after it once held a made-up user
-    /// turn that the next call took as real; a reply without valid JSON is kept whole so a rewrite can see it.</summary>
-    public static string OwnWords(string? raw) => First(raw).Text is { Length: > 0 } text ? text : raw ?? "";
+    /// turn that the next call took as real; a reply without valid JSON is kept up to such a turn, so a rewrite can see it.</summary>
+    public static string OwnWords(string? raw) => First(raw).Text is { Length: > 0 } text ? text : MadeUp().Replace(raw ?? "", "");
 
     internal static string? Said(JsonNode? o) => o?.GetValueKind() == JsonValueKind.String ? o.GetValue<string>() : null;
 
