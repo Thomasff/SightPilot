@@ -255,6 +255,7 @@
       "pick": "Choose, or type an answer",
       "correct": "Add or correct",
       "listening": "Listening",
+      "silent": "Mic muted?",
       "say": "Say something",
       "sayOrType": "Speak, or type here",
       "last": "Continue the last chat",
@@ -299,8 +300,10 @@
     "mic": {
       "off": "Click for always listening, hold to talk",
       "failed": "Microphone error, so it stopped listening. Click to try again",
+      "retrying": "Microphone error, not listening. It will keep trying. Click to try now",
       "automuted": "Not listening while you type. Click to leave the box and listen again",
       "listening": "Listening. Click to turn off",
+      "silent": "No sound is coming in. Check the mute key. Click to turn off",
       "hearing": "Listening. Click to turn off",
       "talking": "Let go to end",
       "recognizing": "Transcribing",
@@ -354,6 +357,7 @@
     "youChanged": "You made changes",
     "cut": "Missed the beginning. Please say it again",
     "unclear": "Didn't catch that. Please say it again",
+    "micRetrying": "Mic error, trying again",
     "micFailed": "Mic error, stopped listening"
   },
   "numbers": {

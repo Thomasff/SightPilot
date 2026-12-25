@@ -17,6 +17,8 @@ public class Mic : Link, IListener {
     // For the tests to change.
     internal double UnclearS = 4;      // for the user to say it again
     internal double AfterTalkS = 0.5;  // for the page to say that there is text in the box now
+    internal double RetryS = 5;        // before it tries to listen again after it broke down
+    internal double SoundS = 2.5;      // that long it has to work then: without any sound it breaks down again after 2 s
     const double OnsetS = 0.25;        // by when someone has been talking as the process tells of it
     const double JudgeS = 8;           // for one model to say whether words were meant for the assistant
     const string GoOn = "继续";
@@ -29,12 +31,18 @@ public class Mic : Link, IListener {
     bool boxed, writing;     // the caret is in our input box; and there is something in it
     string? other;           // the name of another program that records, and is what the user talks to
     bool open, failed, hearing;   // listening; broke down; someone is talking
+    bool silent;             // nothing but silence comes
+    IDisposable? retry;      // it broke down and goes on by itself: the timer for the next step of that
     string? held;
+    int talks;               // how many the process was told of
+    readonly List<(int Number, double? Since)> due = [];   // those let go whose text has not come yet, and when they began
+    JsonNode? missed;        // one before the last was not made out: see Talked()
     bool doubt;              // after a task could not make out what was said
     IDisposable? doubted;    // the timer; none while someone talks again
     long? until;             // when it is over
     bool recording;          // the first sound of what is held has come
     double? nearAt, since;   // when the key went down; the same for the last talk
+    double? wroteAt;         // when words last went into the box
     double? onsetAt;         // when what is being said, or was said last, began
     List<string> names = [];
     JsonObject? told;
@@ -68,7 +76,7 @@ public class Mic : Link, IListener {
             : [Path.Combine(root, @".lab\env\voice\Scripts\python.exe"), Path.Combine(root, @"experiments\voice\ears.py"), .. with];
     }
 
-    /// <summary>"talking", then "recognizing", while the user holds to talk.</summary>
+    /// <summary>"talking" while the user holds to talk, then "recognizing" until the text of all they said has come.</summary>
     public virtual string? Held => held;
     /// <summary>When words on their way into the box were begun.</summary>
     public virtual double? Spoken { get; set; }
@@ -93,6 +101,11 @@ public class Mic : Link, IListener {
         switch (m["type"]!.GetValue<string>()) {
             case "mic.restart":
                 failed = false;
+                if (held is not null) {   // what was recorded is gone with the process
+                    due.Clear();
+                    held = "recognizing";
+                    Over(true);
+                }
                 Serve();
                 Listen();
                 break;
@@ -101,7 +114,7 @@ public class Mic : Link, IListener {
                 break;
             case "mic.near":
                 nearAt = on ? Clock.Now : null;
-                if (held is null) Send("near", on);
+                if (held != "talking") Send(on && due.Count > 0 ? new() { ["done"] = true, ["near"] = true } : new() { ["near"] = on });
                 break;
             case "mic.talk":
                 if (on) Talk();
@@ -135,22 +148,27 @@ public class Mic : Link, IListener {
     }
 
     void Listen() {
-        open = hearing = false;
+        open = hearing = silent = false;
         other = null;
+        retry?.Dispose();
+        retry = null;
         Send("listen", enabled && !failed);
         Tell();
     }
 
+    /// <summary>A sentence held before may still be on its way.</summary>
     void Talk() {
-        if (held is not null) return;
+        if (held == "talking") return;
         if (Serving is null || Serving.IsCompleted) {   // it broke down before
             Serve();
             Listen();
         }
         (held, recording) = ("talking", false);
-        (since, nearAt, Spoken) = (nearAt ?? Clock.Now, null, null);
+        (since, nearAt) = (nearAt ?? Clock.Now, null);
+        if (wroteAt is null || Clock.Now > wroteAt + AfterTalkS) Spoken = null;   // else the page may not have told of those words yet
         Spell();
-        Send("talk", true);
+        talks++;
+        Send(due.Count > 0 ? new() { ["done"] = true, ["talk"] = true } : new() { ["talk"] = true });
         Tell();
         host.Hold();
     }
@@ -158,12 +176,25 @@ public class Mic : Link, IListener {
     void LetGo(bool cancel) {
         if (held != "talking") return;
         Send(new() { ["talk"] = false, ["cancel"] = cancel });
-        if (cancel) Talked();
+        if (!cancel) due.Add((talks, since));
+        held = "recognizing";
+        Over();
+    }
+
+    /// <summary>One of those held is done with. What was not made out is told after the last: before that it is shown that they talk,
+    /// or that there is more to come.</summary>
+    /// <param name="unclear">See Talked().</param>
+    void Over(JsonNode? unclear = null) {
+        missed = unclear ?? missed;
+        if (held == "talking" || due.Count > 0) Tell();
         else {
-            held = "recognizing";
-            Tell();
+            Talked(missed);
+            missed = null;
         }
     }
+
+    /// <summary>Gives up the one an error tells of, unless that is done already.</summary>
+    bool Lost(JsonObject e) => due.RemoveAll(d => d.Number == e["talk"]?["number"]?.GetValue<int>()) > 0;
 
     /// <param name="unclear">true, or "cut" if its start is missing.</param>
     void Talked(JsonNode? unclear = null) {
@@ -182,11 +213,13 @@ public class Mic : Link, IListener {
 
     /// <summary>tell(**more)</summary>
     public virtual void Tell(params (string Key, JsonNode? Value)[] more) {
-        string? now = held != "talking" || recording ? held : null;   // the microphone may still have to be opened
+        string? now = held != "talking" || recording ? held : due.Count > 0 ? "recognizing" : null;   // the microphone may still have to be opened
         string? state = now ?? (!enabled ? "off" : failed ? "failed" : writing || !string.IsNullOrEmpty(other) ? "automuted" : hearing ? "hearing" : open ? "listening" : null);
         if (state is null) return;   // not open yet, which takes a moment
         var mic = new JsonObject { ["state"] = state };
         if (!string.IsNullOrEmpty(other) && state == "automuted") mic["by"] = other;
+        if (retry is not null && state == "failed") mic["retrying"] = true;
+        if (silent && state == "listening") mic["silent"] = true;
         foreach (var (key, value) in more) mic[key] = value;
         if (more.Length == 0 && JsonNode.DeepEquals(mic, told)) return;
         told = mic;
@@ -286,26 +319,38 @@ public class Mic : Link, IListener {
             }
             host.Send(new() { ["type"] = "mic.level", ["level"] = e["level"]?.DeepClone() });
         } else if (kind == "ready") {
+            silent = false;
+            if (retry is not null) {
+                retry.Dispose();
+                retry = host.Loop.Later(SoundS, Works);
+                return;
+            }
             open = enabled;
+            Tell();
+        } else if (kind == "silent") {
+            silent = True(e["on"]);
             Tell();
         } else if (kind == "others") {
             other = String(e["app"]);
             Tell();
         } else if (kind == "text") {
-            if (held != "recognizing") return;
+            if (due.Count == 0) return;
+            double? began = due[0].Since;   // not since: they may hold again already
+            due.RemoveAt(0);
             string text = Text(e);
-            bool missing = Missing(e, since);
+            bool missing = Missing(e, began);
             if (!host.Words && host.Stops(text)) {   // not one to wait for Enter
-                Talked();
-                Taken();
+                Over();
+                if (held is null) Taken();   // else there is more to come into the box
                 host.Stop();
                 return;
             }
             if (text != "" && !missing) {
-                Spoken = since;
+                Spoken ??= began;   // with words before these on their way, too, those count: the box is as old as the first of them
+                wroteAt = Clock.Now;
                 host.Send(new() { ["type"] = "mic.text", ["text"] = text });
             }
-            Talked(missing ? "cut" : text == "" ? true : null);
+            Over(missing ? "cut" : text == "" ? true : null);
         } else if (kind == "words" && doubt && PyText.WordsOnly(Text(e)) == GoOn) {
             Show(e);
             Taken();
@@ -333,9 +378,17 @@ public class Mic : Link, IListener {
         } else if (kind == "words" && (trying || tried) && !host.Busy()) {
             Show(e);
             host.Understood();
+        } else if (kind == "error" && True(e["talk"]?["recorded"])) {   // the microphone works
+            Console.Error.WriteLine("mic: " + Text(e));
+            if (!Lost(e)) return;
+            Over(true);
+            host.Toast("needed", "没能录音", Text(e));
         } else {
-            if (kind == "error") Broke(Text(e));
-            On(e);
+            if (kind == "onset" && retry is not null) Works();
+            bool again = kind == "error" && failed;
+            if (kind == "error") Broke(e);
+            if (again) Tell();   // it only still does not work: what was heard before would be judged each time
+            else On(e);
         }
     }
 
@@ -343,13 +396,31 @@ public class Mic : Link, IListener {
     bool Missing(JsonObject e, double? since) =>
         True(e["cut"]) && host.Chosen(Text(e), since) is not null && host.Buttons().Answers[PyText.WordsOnly(Text(e))] != Answer.No;
 
-    void Broke(string why) {
-        Console.Error.WriteLine("mic: " + why);
-        (open, failed) = (false, enabled);
+    /// <summary>The microphone is gone, or the whole process is ("ended"). Then it is not started again by itself: it may end each time.</summary>
+    void Broke(JsonObject e) {
+        string why = Text(e);
+        bool ended = e.ContainsKey("ended"), talking = held == "talking";
+        if (!failed) Console.Error.WriteLine("mic: " + why);
+        (open, failed, silent) = (false, enabled, false);
         Send("listen", false);
+        retry?.Dispose();
+        retry = enabled && !ended ? host.Loop.Later(RetryS, () => Send("listen", true)) : null;
         if (held is null) return;
-        Talked(true);
+        bool lost = Lost(e) || talking || ended;
+        if (ended) due.Clear();
+        else if (talking) Send(new() { ["talk"] = false, ["cancel"] = true });   // it may not have come to this one yet
+        if (!lost) return;   // what was recorded before is still recognized
+        held = "recognizing";
+        Over(true);
         host.Toast("needed", "没能录音", why);
+    }
+
+    /// <summary>It listens again.</summary>
+    void Works() {
+        retry?.Dispose();
+        retry = null;
+        (open, failed) = (enabled, false);
+        Tell();
     }
 
     protected override bool Judges => true;
@@ -405,6 +476,8 @@ public class Mic : Link, IListener {
         stop?.Cancel();
         stop = new();
         proc = null;
+        talks = 0;
+        due.Clear();
         Waiting = [new() { ["mute"] = writing }, new() { ["names"] = Listed(names) }];
         Serving = Serve(stop.Token);
     }
@@ -440,7 +513,7 @@ public class Mic : Link, IListener {
         }
         if (cancel.IsCancellationRequested) return;
         (proc, Waiting) = (null, []);
-        if (enabled || held is not null) Event(new() { ["type"] = "error", ["text"] = why });
+        if (enabled || held is not null) Event(new() { ["type"] = "error", ["text"] = why, ["ended"] = true });
     }
 
     /// <summary>str(OSError)</summary>
@@ -449,6 +522,7 @@ public class Mic : Link, IListener {
     public virtual async Task Close() {
         Forget();
         Drop();
+        retry?.Dispose();
         if (stop is null) return;
         stop.Cancel();
         await Task.WhenAny(Serving!, Task.Delay(2000));

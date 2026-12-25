@@ -528,7 +528,7 @@ effect(() => {
 });
 const failed = computed(() => mic.value.state === "failed");
 effect(() => {
-  if (failed.value) once(() => t("bar.micFailed"));
+  if (failed.value) once(() => t(mic.value.retrying ? "bar.micRetrying" : "bar.micFailed"));
 });
 const ignored = computed(() => mic.value.ignored);
 effect(() => {

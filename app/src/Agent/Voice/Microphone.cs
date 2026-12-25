@@ -7,10 +7,13 @@ namespace SightPilot.Agent.Voice;
 
 /// <summary>
 /// Both uses of the microphone, listening and holding to talk. It is open only while one of them needs it. The orders are
-/// those of ears.py.
+/// those of ears.py and one more: "done" ends at once what was let go and is still recorded on, for the user holds again.
+/// It also tells more: "silent" when only zeros come while listening, and with an error "talk", if it is the end of a talk:
+/// the "number" of that one among all orders to talk, and "recorded" if it only was not recognized and the microphone works.
 /// Threads: Order(), Sound() and End() may be called from any, and only put things in one queue; everything happens in
 /// order on the thread in Run(): opening and closing the source, Ears.Feed() and Mute(), Others, warm. What was said while
-/// held is recognized on a thread of its own each time, beside that of Ears, so recognize and emit must bear two at once.
+/// held is recognized on a thread of its own each time, one after the other, but beside that of Ears, so recognize and emit
+/// must bear two at once.
 /// </summary>
 /// <param name="source">Opens the microphone. The stream gives the action blocks of Ears.Block samples, each an array of
 /// its own, from whatever thread, until it is disposed of. What it throws is told to the user.</param>
@@ -22,6 +25,7 @@ public sealed class Microphone(Func<Action<float[]>, IDisposable> source, Func<I
     const double BeforeS = 0.3;     // with the microphone open anyway a talk has this much from before the key: many speak as they press it
     const int NearS = 2;            // a talk that did not follow by then does not come any more
     const double TailS = 0.25;      // recorded on after the user lets go: the last sound is still on its way
+    const int ZeroS = 10;           // a microphone that works always has some noise: nothing but zeros for so long is one that is muted
     const int LevelBlocks = 3;      // one level for this many blocks, 0.1 s
     const int LookBlocks = 3;       // and one look at who else records
     const int FaintDb = -50, FullDb = -15;   // shown as 0 and 1
@@ -41,6 +45,10 @@ public sealed class Microphone(Func<Action<float[]>, IDisposable> source, Func<I
     Others? beside;
     string? other;                  // the name of the program that records beside us
     long n;                         // blocks while listening
+    int zeros;                      // how many of the newest while listening were nothing but zeros
+    bool silent;                    // it was told that only those come
+    int talks;                      // orders to talk so far
+    Task written = Task.CompletedTask;   // when the last talk is recognized
 
     internal int SilentMs = 2000;
     internal Action<Action> Begin = Daemon.Start;
@@ -98,8 +106,10 @@ public sealed class Microphone(Func<Action<float[]>, IDisposable> source, Func<I
             Look();
         }
         if (True(m["warm"])) warm?.Invoke(names);   // it is about to be needed for the first time
+        if (True(m["done"]) && held is not null && more is not null) Finish();
         if (m.TryGetPropertyValue("near", out var soon)) near = True(soon) ? [.. recent] : null;
         if (True(m["talk"])) {
+            talks++;
             (held, near, more) = (near is { Count: > 0 } ? near : [.. recent], null, null);
         } else if (m.ContainsKey("talk") && held is not null) {
             if (True(m["cancel"])) held = null;
@@ -125,6 +135,7 @@ public sealed class Microphone(Func<Action<float[]>, IDisposable> source, Func<I
         bool need = listening || held is not null || near is not null;
         if (listening && !told) other = null;
         if (need) warm?.Invoke(names);
+        if (!listening) (zeros, silent) = (0, false);
         if (listening) ears ??= new Ears(detector, recognize, emit, Begin);
         if (ears is not null) {
             ears.Names = names;
@@ -148,11 +159,14 @@ public sealed class Microphone(Func<Action<float[]>, IDisposable> source, Func<I
 
     void Fail(string text) {
         stream?.Dispose();
+        var error = new JsonObject { ["type"] = "error", ["text"] = text };
+        if (held is not null) error["talk"] = new JsonObject { ["number"] = talks };
         (stream, held, near) = (null, null, null);
         recent.Clear();
         listening = told = false;
+        (zeros, silent) = (0, false);
         ears?.Mute(true);
-        emit(new JsonObject { ["type"] = "error", ["text"] = text });
+        emit(error);
     }
 
     void Look() {
@@ -163,7 +177,17 @@ public sealed class Microphone(Func<Action<float[]>, IDisposable> source, Func<I
         Settle();
     }
 
+    /// <summary>Tells when nothing but zeros has come for a while, and when that is over.</summary>
+    void Zeros(float[] block) {
+        zeros = block.AsSpan().ContainsAnyExcept(0f) ? 0 : zeros + 1;
+        bool now = zeros > 0 && (silent || (long)zeros * Ears.Block >= ZeroS * Ears.Rate);
+        if (now == silent) return;
+        silent = now;
+        emit(new JsonObject { ["type"] = "silent", ["on"] = now });
+    }
+
     void Hear(float[] block) {
+        if (listening) Zeros(block);
         recent.Enqueue(block);
         if (recent.Count > Before) recent.Dequeue();
         if (listening && beside is not null && ++n % LookBlocks == 0) Look();
@@ -187,21 +211,36 @@ public sealed class Microphone(Func<Action<float[]>, IDisposable> source, Func<I
             return;
         }
         if (--more > 0) return;
-        var (sound, with) = (Samples.Join(CollectionsMarshal.AsSpan(held)), names);
-        held = null;
-        recent.Clear();   // it is not to come in twice
-        Begin(() => Write(sound, with));
+        Finish();
         Settle();
     }
 
-    void Write(float[] sound, IReadOnlyList<string> names) {
+    /// <summary>Has what was held recognized. The texts come in the order it was said.</summary>
+    void Finish() {
+        // There may be no sound yet: opening the microphone takes longer than a short press.
+        var (sound, with, number) = (held!.Count > 0 ? Samples.Join(CollectionsMarshal.AsSpan(held)) : [], names, talks);
+        held = null;
+        recent.Clear();   // it is not to come in twice
+        var (before, done) = (written, new TaskCompletionSource());
+        written = done.Task;
+        Begin(() => {
+            before.Wait();
+            try {
+                Write(sound, with, number);
+            } finally {
+                done.SetResult();
+            }
+        });
+    }
+
+    void Write(float[] sound, IReadOnlyList<string> names, int number) {
         try {
-            string text = string.Concat(Ears.Parts(sound).ConvertAll(x => Ears.Spell(recognize, x, x.Length / (double)Ears.Rate, names)));
+            string text = sound.Length == 0 ? "" : string.Concat(Ears.Parts(sound).ConvertAll(x => Ears.Spell(recognize, x, x.Length / (double)Ears.Rate, names)));
             var said = new JsonObject { ["type"] = "text", ["text"] = text };
             if (text != "" && Cut(sound)) said["cut"] = true;
             emit(said);
         } catch (Exception e) {
-            emit(new JsonObject { ["type"] = "error", ["text"] = $"识别失败：{Ears.Kind(e)}" });
+            emit(new JsonObject { ["type"] = "error", ["text"] = $"识别失败：{Ears.Kind(e)}", ["talk"] = new JsonObject { ["number"] = number, ["recorded"] = true } });
         }
     }
 

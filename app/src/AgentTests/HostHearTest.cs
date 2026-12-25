@@ -132,6 +132,48 @@ public abstract class MicPlay : HostPlay {
         Same([true, false], seen!);
     }
 
+    static readonly JsonObject Failed = State("failed", ("retrying", true));
+
+    /// <summary>As Hear(), but it does not take long to try again.</summary>
+    /// <param name="soundS">How long it has to work then.</param>
+    void Broken(double soundS, params Timed[] then) {
+        makeMic = h => new StillMic(h) { RetryS = 0.1, SoundS = soundS };
+        Hear(new(), [Ready(), Ear(0.1, "error", ("text", "拔掉了")), .. then]);
+    }
+
+    List<bool> Listens() => [.. Orders("listen").Select(o => o["listen"]!.GetValue<bool>())];
+
+    [TestMethod] public void TriesAgainByItself() {
+        string? seen = null;
+        Broken(0.2, Ear(0.4, "error", ("text", "打不开")), Ready(0.7), At(0.7, () => seen = S(Mics()[^1]["state"])), At(1.2, () => { }));
+        Same([true, false, true, false, true], Listens());
+        Assert.AreEqual("failed", seen);   // there may be no sound yet
+        SameAll([State("listening"), Failed, State("listening")], Mics());   // told once
+    }
+
+    [TestMethod] public void ItWorksAgainOnceSomeoneIsHeard() {
+        Broken(30, Ready(0.4), Onset(0.5), Ear(0.6, "nothing"));
+        SameAll([State("listening"), Failed, State("listening"), State("hearing"), State("listening")], Mics());
+    }
+
+    [TestMethod] public void BreaksDownAgainWithoutASound() {
+        Broken(30, Ready(0.4), Ear(0.5, "error", ("text", "没有声音")), At(0.9, () => { }));
+        SameAll([State("listening"), Failed], Mics());
+        Same([true, false, true, false, true], Listens());
+    }
+
+    [TestMethod] public void TurnedOffItDoesNotTryAgain() {
+        Broken(30, At(0.1, Msg("setup", ("mic", Obj(("enabled", false))))), At(0.5, () => { }));
+        Same([true, false, false], Listens());
+        SameAll([State("listening"), Failed, State("off")], Mics());
+    }
+
+    [TestMethod] public void NothingButSilenceIsShown() {
+        Hear(new(), [Ready(), Ear(0.05, "silent", ("on", true)), Ear(0.1, "silent", ("on", false)), Onset(0.15), Ear(0.2, "nothing"), Ear(0.25, "silent", ("on", true)), Ear(0.3, "error", ("text", "拔掉了"))]);
+        var silent = State("listening", ("silent", true));
+        SameAll([State("listening"), silent, State("listening"), State("hearing"), State("listening"), silent, Failed], Mics());
+    }
+
     [TestMethod] public void AnotherProgramRecords() {
         Hear(new(), [Ready(), Onset(0.05), Ear(0.1, "others", ("app", "微信输入法")), Ear(0.1, "nothing"), At(0.15, Box(true, true)), At(0.2, Msg("mic.anyway")),
             Ear(0.25, "others", ("app", null)), At(0.3, Box(true))]);

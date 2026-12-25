@@ -93,6 +93,7 @@ public class MicTest {
         await Until(() => Told(sent).Count == 4);
         mic.Handle(M("mic.near", true));   // it ends by itself
         await Until(() => State(sent) == "failed");
+        Assert.IsNull(sent.Last(m => S(m["type"]) == "mic")["mic"]!["retrying"]);   // only the user starts it again
         Assert.IsTrue(mic.Serving!.IsCompleted);
         string first = Told(sent)[0];
         sent.Clear();

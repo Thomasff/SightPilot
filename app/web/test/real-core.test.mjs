@@ -392,6 +392,27 @@ describe("the real core", { concurrency: true }, () => {
     await c.ask({ type: "settings.set", patch: { tour: "off" } });
   });
 
+  test("nothing is listened to while the computer is locked", async (t) => {
+    const c = await app(t);
+    const enabled = async () => (await c.echo("setup")).mic.enabled;
+    const lock = (on) => c.send({ type: "mic.locked", on });
+    const listen = (on) => c.ask({ type: "settings.set", patch: { mic: { enabled: on } } });
+    await listen(true);
+    await c.until("listening", () => c.mic.state === "listening");
+    lock(true);
+    await c.until("off", () => c.mic.state === "off");
+    c.mics = [];
+    await c.say("die");
+    assert.equal(await enabled(), false);   // nor by a new process
+    assert.ok(c.mics.every((s) => s === "off"), c.mics.join());
+    lock(false);
+    await c.until("listening again", () => c.mic.state === "listening");
+    lock(true);
+    await listen(false);
+    lock(false);
+    assert.equal(await enabled(), false);   // it was turned off
+  });
+
   /** What the stand-in was sent, but for words: [type, whom it is about]. */
   const told = async (c) => (await c.say("told"), JSON.parse(c.items.at(-1).text));
   const states = (items) => items.find((i) => i.kind === "result").files.map((f) => f.state);

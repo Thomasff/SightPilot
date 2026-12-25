@@ -1,4 +1,5 @@
 using System.Text.Json.Nodes;
+using Microsoft.Win32;
 using SightPilot.Core;
 
 namespace SightPilot.Shell;
@@ -32,6 +33,7 @@ public class Desk : ApplicationContext {
     int unsaved;   // changes to the memories the user has not decided on
     int running;   // commands in the background that may be changing something
     bool welcomed, barReady, listens;
+    bool locked;           // the computer is
     bool touring, doing;   // the first steps are under way; they are at the first task
     readonly Dictionary<string, IDisposable> ways = [];   // where the core is clicking now
 
@@ -85,12 +87,12 @@ public class Desk : ApplicationContext {
         marks.Closed += id => Send(new() { ["type"] = "mark.closed", ["id"] = id });
         hotkeys.Called += () => Call(toggle: true);
         hotkeys.TalkNear += on => {
-            if (welcomed) Send(new() { ["type"] = "mic.near", ["on"] = on });
+            if (welcomed && !(on && locked)) Send(new() { ["type"] = "mic.near", ["on"] = on });
             // Too short to count, which the first steps tell of.
             if (!on && touring) manager.Page.Send(new() { ["type"] = "host.talk", ["on"] = false });
         };
         hotkeys.TalkStarted += waited => {
-            if (!ReadyForUser()) return;
+            if (locked || !ReadyForUser()) return;
             ShowBar();
             bar.Page.Send(new() { ["type"] = "host.talk", ["on"] = true, ["waited"] = waited });
         };
@@ -115,6 +117,7 @@ public class Desk : ApplicationContext {
 
         foreground.Changed += TellTarget;
         foreground.Changed += Accompany;
+        SystemEvents.SessionSwitch += OnSession;   // comes on this thread
 
         app.Hub.Failed += Log.Write;
         app.Hub.Event += FromCore;
@@ -410,6 +413,15 @@ public class Desk : ApplicationContext {
 
     // ---------- from the user ----------
 
+    /// <summary>Nothing is listened to while the computer is locked, and what is being held then is thrown away: letting go of the key
+    /// may not be seen any more.</summary>
+    void OnSession(object sender, SessionSwitchEventArgs e) {
+        if (e.Reason is not (SessionSwitchReason.SessionLock or SessionSwitchReason.SessionUnlock)) return;
+        locked = e.Reason == SessionSwitchReason.SessionLock;
+        if (locked) bar.Page.Send(new() { ["type"] = "host.talk", ["on"] = false, ["cancel"] = true });
+        Send(new() { ["type"] = "mic.locked", ["on"] = locked });
+    }
+
     /// <summary>Another start of the app. May be called from any thread.</summary>
     public void Wake() => ui.Post(_ => {
         if (welcomed) ShowBar();
@@ -482,6 +494,7 @@ public class Desk : ApplicationContext {
     protected override void Dispose(bool disposing) {
         if (disposing) {
             app.Hub.Event -= FromCore;
+            SystemEvents.SessionSwitch -= OnSession;
             foreground.Changed -= TellTarget;
             foreground.Changed -= Accompany;
             tray.Dispose();

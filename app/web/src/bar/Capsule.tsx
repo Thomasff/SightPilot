@@ -146,7 +146,7 @@ function placeholder(s: Status, brief: boolean) {
   if (by && !typing.value) return t("bar.box.inUse", { app: by });
   if (!fresh.value) return t("bar.box.goOn");
   const listens = state === "listening" || state === "hearing";
-  if (!typing.value) return listens ? t("bar.box.listening") : t("bar.box.say");
+  if (!typing.value) return mic.value.silent ? t("bar.box.silent") : listens ? t("bar.box.listening") : t("bar.box.say");
   if (listens) return t("bar.box.sayOrType");
   return ongoing.value ? t("bar.box.last") : t("bar.box.what");
 }
@@ -222,8 +222,8 @@ function Beginning() {
 
 /** Held, it takes what is said into the box. A click has it always listen, or no more. */
 function MicButton() {
-  const { state, by } = mic.value;
-  const name = by ? t("bar.mic.inUse", { app: by }) : t(`bar.mic.${state}`);
+  const { state, by, retrying, silent } = mic.value;
+  const name = by ? t("bar.mic.inUse", { app: by }) : t(`bar.mic.${retrying ? "retrying" : silent ? "silent" : state}`);
   const timer = useRef<number | undefined>(undefined);
   const talked = useRef(false);
   return (

@@ -76,6 +76,10 @@ export interface Mic {
   state: "off" | "failed" | "automuted" | "listening" | "hearing" | "talking" | "recognizing";
   /** While "automuted": the program that records, by the name the user knows it by: 微信输入法. */
   by?: string;
+  /** While "failed": it tries again by itself. */
+  retrying?: boolean;
+  /** While "listening": nothing but silence comes, as from a microphone that is muted. */
+  silent?: boolean;
   /** While "hearing": what was made out so far. More of it, or the words themselves, take its place. */
   draft?: string;
   /** The last words recognized. */

@@ -30,6 +30,66 @@ namespace SightPilot.AgentTests;
         Assert.IsTrue(sent.Exists(m => HostText.Same(m, Msg("toast", ("title", "没能录音"), ("text", "打不开")))));
     }
 
+    // ---------- held again before the words have come ----------
+
+    /// <summary>The first is let go, and the second already held.</summary>
+    static readonly string[] Both = ["listening", "talking", "recognizing", "talking"];
+    Timed[] Again => [Ready(), Hold(0.05, true), Level(0.1), Hold(0.15, false), Hold(0.25, true), Level(0.3)];
+    static JsonObject Number(int n, bool recorded = false) => recorded ? Obj(("number", n), ("recorded", true)) : Obj(("number", n));
+    List<string?> Texts() => [.. Of("mic.text").Select(m => S(m["text"]))];
+
+    [TestMethod] public void HeldAgainAtOnce() {
+        Hear(new(), [.. Again, At(0.2, Msg("mic.near", ("on", true))), Written(0.35, "第一句"), Hold(0.45, false), Written(0.5, "第二句")]);
+        Same(["第一句", "第二句"], Texts());
+        Same([.. Both, "recognizing", "listening"], StatesOf(Mics()));
+        SameAll([Obj(("talk", true)), Obj(("talk", false), ("cancel", false)), Obj(("done", true), ("talk", true)), Obj(("talk", false), ("cancel", false))], Orders("talk"));
+        SameAll([Obj(("done", true), ("near", true))], Orders("near"));
+        Hear(new(), [.. Again, Hold(0.35, false), Written(0.4, "第一句"), Written(0.5, "第二句")]);   // both let go
+        Same(["第一句", "第二句"], Texts());
+        Same([.. Both, "recognizing", "listening"], StatesOf(Mics()));
+    }
+
+    [TestMethod] public void TheSecondIsThrownAway() {
+        Hear(new(), [.. Again, Hold(0.35, false, cancel: true), Written(0.4, "第一句")]);
+        Same(["第一句"], Texts());
+        Same([.. Both, "recognizing", "listening"], StatesOf(Mics()));
+    }
+
+    [TestMethod] public void OnlyTheFirstIsNotRecognized() {
+        string? seen = null;
+        Hear(new(), [.. Again, Ear(0.35, "error", ("text", "识别失败"), ("talk", Number(1, true))), At(0.4, () => seen = S(Mics()[^1]["state"])), Hold(0.45, false), Written(0.5, "第二句")]);
+        Assert.AreEqual("talking", seen);
+        Same(["第二句"], Texts());
+        SameJson(State("listening", ("unclear", true)), Mics()[^1]);   // told once nothing else is going on
+        Assert.IsTrue(sent.Exists(m => HostText.Same(m, Msg("toast", ("title", "没能录音"), ("text", "识别失败")))));
+        SameAll([Obj(("listen", true))], Orders("listen"));   // it listens as before
+    }
+
+    [TestMethod] public void TheMicrophoneIsGoneDuringTheSecond() {
+        Hear(new(), [.. Again, Ear(0.35, "error", ("text", "拔掉了"), ("talk", Number(2))), Written(0.45, "第一句")]);
+        Same(["第一句"], Texts());   // that was recorded before
+        SameJson(Obj(("talk", false), ("cancel", true)), Orders("talk")[^1]);
+        SameJson(State("failed", ("retrying", true), ("unclear", true)), Mics()[^1]);
+    }
+
+    [TestMethod] public void TheMicrophoneIsGoneAfterLettingGo() {
+        string? held = "";
+        Hear(new(), [Ready(), Hold(0.05, true), Level(0.1), Hold(0.15, false), Ear(0.2, "error", ("text", "拔掉了"), ("talk", Number(1))), At(0.25, () => held = host.Mic.Held)]);
+        Assert.IsNull(held);   // nothing more to wait for
+        Assert.IsTrue(Mics().Exists(m => Replies.Truthy(m["unclear"])));
+        Hear(new(), [Ready(), Hold(0.05, true), Level(0.1), Hold(0.15, false), Ear(0.2, "error", ("text", "拔掉了")), Written(0.3, "第一句")]);
+        Same(["第一句"], Texts());   // it was recorded whole
+    }
+
+    [TestMethod] public void StoppedByTheFirst() {
+        (int, string?)? seen = null;
+        var h = Hear(new((Slow(Click("A")), 0.6), DONE), [At(0, SAY), .. Again, At(0.07, Box(true)), Written(0.35, "停"), At(0.4, () => seen = (Taken(), host.Mic.Held)),
+            Hold(0.45, false), Written(0.5, "点 B"), At(0.55, Box(false))]);
+        Assert.AreEqual((0, "talking"), seen);   // the box is still needed
+        Assert.AreEqual("stopped", S(h.Status["outcome"]));
+        Same(["点 B"], Texts());
+    }
+
     [TestMethod] public void SaidFromTheEmptyBox() {
         Hear(new("是", Slow(Click("A")), DONE), [Ready(), At(0.05, Box(true)), Onset(0.1), Words(0.2, "点 A")]);
         var kinds = sent.Select(Type).ToList();
@@ -171,6 +231,31 @@ namespace SightPilot.AgentTests;
         Assert.IsTrue(Mics().Exists(m => S(m["unclear"]) == "cut"));   // and the user is told why
         // a no is a no without its start as well
         Answer(false, [.. Talked("不同意。", cut: true), At(2.05, Box(true, true)), .. Enter(2.3, "不同意。")]);
+    }
+
+    /// <summary>A first sentence begun before they could read the question, and a second begun when they could.</summary>
+    Timed[] EarlyAndLate => [Hold(0.3, true), Level(0.4), Hold(0.5, false), Hold(1.3, true), Level(1.4)];
+
+    [TestMethod] public void ALaterSentenceMakesNoEarlierOneAnAnswer() {
+        Answer(false, [.. EarlyAndLate, Written(1.5, "同意"), At(1.55, Box(true, true)), Hold(1.6, false), Written(1.7, ""), .. Enter(1.9), At(2.4, Yes(false))]);
+        Assert.IsTrue(Held("同意"));
+        // both on their way before the page tells of the first
+        Answer(false, [.. EarlyAndLate, Hold(1.5, false), Written(1.6, "同意"), Written(1.6, "。"), At(1.6, Box(true, true)), .. Enter(1.9, "同意。"), At(2.4, Yes(false))]);
+        Assert.IsTrue(Held("同意。"));
+        // held again just then
+        Answer(false, [Hold(0.3, true), Level(0.4), Hold(0.5, false), Written(1.3, "同意"), Hold(1.3, true), At(1.3, Box(true, true)), Hold(1.5, false, cancel: true), .. Enter(1.9), At(2.4, Yes(false))]);
+        Assert.IsTrue(Held("同意"));
+    }
+
+    [TestMethod] public void EachSentenceIsCheckedByItself() {
+        Timed[] Both() => [Hold(1.2, true), Level(1.25), Hold(1.4, false), Hold(1.5, true), Level(1.55)];
+        // the first lost its start, the second is whole
+        Answer(true, [.. Both(), Ear(1.6, "text", ("text", "同意"), ("cut", true)), Hold(1.7, false), Written(1.8, "同意"), At(1.85, Box(true, true)), .. Enter(2.1)]);
+        Assert.AreEqual(1, Of("mic.text").Count);
+        // the other way round
+        Answer(false, [.. Both(), Written(1.6, ""), Hold(1.7, false), Ear(1.8, "text", ("text", "同意"), ("cut", true)), At(2.1, Yes(false))]);
+        Assert.AreEqual(0, Of("mic.text").Count);
+        Assert.IsTrue(Mics().Exists(m => S(m["unclear"]) == "cut"));
     }
 
     [TestMethod] public void AnsweredFromTheBoxByHand() {

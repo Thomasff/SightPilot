@@ -17,6 +17,7 @@ public class MicrophoneTest {
     readonly List<(double Seconds, string[] Names)> heard = [];
     readonly List<string> ready = [];
     volatile bool broken;
+    Func<float, string> text = _ => "好";   // by the loudest sample
     int writing;
     Microphone mic;
 
@@ -29,7 +30,7 @@ public class MicrophoneTest {
             return streams[^1];
         }, () => new Loud(), (sound, names) => {
             lock (heard) heard.Add((sound.Length / (double)Ears.Rate, [.. names]));
-            return "好";
+            return text(sound.Max());
         }, e => {
             lock (events) events.Add(e);
         }, others, names => ready.Add(string.Join(',', names))) { SilentMs = Timeout.Infinite };
@@ -60,12 +61,17 @@ public class MicrophoneTest {
     }
 
     void Sound(double seconds, float level = 0.1f) {
+        Put(seconds, level);
+        Wait();
+    }
+
+    /// <summary>Without waiting for what comes of it.</summary>
+    void Put(double seconds, float level = 0.1f) {
         for (int i = 0; i < (int)Math.Round(seconds * Ears.Rate / Ears.Block); i++) {
             var block = new float[Ears.Block];
             Array.Fill(block, level);
             mic.Sound(block);
         }
-        Wait();
     }
 
     /// <summary>The events but for levels and drafts: whether there is a draft depends on how fast the sound comes in.</summary>
@@ -173,6 +179,91 @@ public class MicrophoneTest {
         Assert.IsTrue(streams.Count == 1 && streams[0].Open);
         Order("""{"listen": false}""");
         Assert.IsFalse(streams[0].Open);
+    }
+
+    string[] Texts() => [.. events.Where(e => (string)e["type"]! == "text").Select(e => (string)e["text"]!)];
+
+    [TestMethod]
+    public void Held_again_while_the_end_is_still_recorded() {
+        text = level => level > 0.15f ? "二" : "一";
+        Go();
+        Order("""{"talk": true}"""); Sound(0.2, 0); Sound(0.5); Order("""{"talk": false}"""); Sound(0.1, 0);
+        Order("""{"done": true, "talk": true}"""); Sound(0.2, 0); Sound(0.5, 0.2f); Order("""{"talk": false}"""); Sound(0.3, 0);
+        Assert.AreEqual("一 二", Text(Texts()));
+        Assert.AreEqual(0.8, heard[0].Seconds, 0.1);
+        Assert.AreEqual(0.95, heard[1].Seconds, 0.1);   // nothing of the first
+        Assert.IsTrue(streams.Count == 1 && !streams[0].Open);
+        // From the moment the key went down as well.
+        Order("""{"talk": true}"""); Sound(0.2, 0); Sound(0.5); Order("""{"talk": false}"""); Sound(0.1, 0);
+        Order("""{"done": true, "near": true}""");
+        Assert.AreEqual("一 二 一", Text(Texts()));
+        Sound(0.2, 0); Order("""{"done": true, "talk": true}"""); Sound(0.5, 0.2f); Order("""{"talk": false}"""); Sound(0.3, 0);
+        Assert.AreEqual("一 二 一 二", Text(Texts()));
+        Assert.AreEqual(0.95, heard[3].Seconds, 0.1);
+        Assert.AreEqual(2, streams.Count);
+    }
+
+    [TestMethod]
+    public void Held_again_before_there_was_any_sound() {   // it was still being opened
+        Go();
+        Order("""{"talk": true}"""); Order("""{"talk": false}"""); Order("""{"done": true, "talk": true}""");
+        Assert.AreEqual("""{"type": "text", "text": ""}""", Last);
+        Sound(0.2, 0); Sound(0.5); Order("""{"talk": false}"""); Sound(0.3, 0);
+        Assert.AreEqual("""{"type": "text", "text": "好"}""", Last);
+        Assert.AreEqual(1, heard.Count);
+    }
+
+    [TestMethod]
+    public void The_texts_come_in_the_order_it_was_said() {
+        using var first = new ManualResetEventSlim();
+        text = level => {
+            if (level > 0.15f) return "二";
+            first.Wait();
+            return "一";
+        };
+        Go();
+        foreach (float level in (float[])[0.1f, 0.2f]) {
+            mic.Order(new() { ["talk"] = true }); Put(0.2, 0); Put(0.5, level); mic.Order(new() { ["talk"] = false }); Put(0.3, 0);
+        }
+        Until.True(() => mic.Left == 0);
+        Thread.Sleep(100);   // time for the second to be first
+        lock (events) Assert.AreEqual(0, Texts().Length);
+        first.Set();
+        Wait();
+        Assert.AreEqual("一 二", Text(Texts()));
+    }
+
+    [TestMethod]
+    public void An_error_tells_which_talk_it_ends() {
+        text = _ => throw new InvalidOperationException();
+        Go();
+        Order("""{"talk": true}"""); Order("""{"talk": false, "cancel": true}""");
+        Order("""{"talk": true}"""); Sound(0.5); Order("""{"talk": false}"""); Sound(0.3, 0);
+        Assert.AreEqual("""{"type": "error", "text": "识别失败：InvalidOperationException", "talk": {"number": 2, "recorded": true}}""", Last);
+        broken = true;
+        Order("""{"talk": true}""");
+        Assert.AreEqual("""{"type": "error", "text": "打不开麦克风：x", "talk": {"number": 3}}""", Last);
+        Order("""{"listen": true}""");
+        Assert.AreEqual("""{"type": "error", "text": "打不开麦克风：x"}""", Last);
+    }
+
+    [TestMethod]
+    public void Nothing_but_zeros_is_told() {
+        Go();
+        Order("""{"listen": true}"""); Sound(9.9, 0);
+        Assert.AreEqual("ready", Text(Kinds()));
+        Sound(0.3, 0);
+        Assert.AreEqual("""{"type": "silent", "on": true}""", Last);
+        Sound(3, 0);
+        Assert.AreEqual("ready silent", Text(Kinds()));   // once
+        Sound(0.1, 0.0001f);   // it need not be a voice
+        Assert.AreEqual("""{"type": "silent", "on": false}""", Last);
+        Sound(11, 0.0001f);
+        Assert.AreEqual("ready silent silent", Text(Kinds()));
+        Sound(0.5); Sound(1, 0); Sound(10, 0);
+        Assert.AreEqual("onset words silent", Text(Kinds()[3..]));
+        Order("""{"listen": false}"""); Order("""{"listen": true}"""); Sound(5, 0);
+        Assert.AreEqual("ready", Text(Kinds()[6..]));   // counted anew
     }
 
     sealed class Beside() : Others(() => [], _ => "") {
@@ -309,7 +400,10 @@ sealed class MicCase : VoiceCase {
                 log.Add("closed");
                 open = false;
             });
-        }, detector, Recognize, log.Add, others, warm);
+        }, detector, Recognize, e => {
+            if ((string)e["type"]! == "error") e.Remove("talk");   // Python does not tell which talk an error ends
+            log.Add(e);
+        }, others, warm);
         mic.Begin = act => {
             if (act.Target is not Ears) waiting.Add(act);
         };

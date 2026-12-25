@@ -213,7 +213,8 @@ public class VoiceThreadsTest {
                 case 0 or 1: m["listen"] = Yes(0.75); break;
                 case 2: m["mute"] = Yes(0.4); break;
                 case 3: m["near"] = Yes(0.6); break;
-                case 4 or 5: m["talk"] = true; break;
+                case 4: m["talk"] = true; break;
+                case 5: (m["done"], m[Yes(0.7) ? "talk" : "near"]) = (true, true); break;
                 case 6: m["talk"] = false; break;
                 case 7: (m["talk"], m["cancel"]) = (false, true); break;
                 case 8: m["anyway"] = true; break;

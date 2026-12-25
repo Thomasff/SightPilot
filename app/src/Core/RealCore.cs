@@ -37,6 +37,7 @@ public sealed class RealCore : IService, IDisposable {
     bool ending;
     bool late;             // the conversation changed while a task ran
     long? window;          // where the user was last
+    bool locked;           // the computer is: whoever talks beside it then does not talk to us
     string? sent;          // words on their way, until it tells of a task
     string? unsent;        // words that could not be passed on; the error shown offers to try again
     readonly HashSet<string> naming = [];
@@ -107,6 +108,10 @@ public sealed class RealCore : IService, IDisposable {
                 Tell(m);
                 break;
             case "mark.closed": break;
+            case "mic.locked":
+                locked = (bool)m["on"]!;
+                Tell(Setup());
+                break;
             case "file.diff" or "file.restore" or "file.redo": return await Ask(m);
             case "job.go" or "job.resume" when ((bool?)m["yes"] ?? true) && (string)m["conversation"]! is var its && its != (string?)talks.Current["id"]:
                 talks.Open(its);   // refused while another task is worked on
@@ -239,6 +244,8 @@ public sealed class RealCore : IService, IDisposable {
         }
     }
 
+    bool Listens => (bool)settings.Current["mic"]!["enabled"]! && !locked;
+
     JsonObject Setup() {
         static JsonNode? At(ModelAt? m) => m is null ? null : new JsonObject { ["url"] = m.Url, ["name"] = m.Name, ["key"] = m.Key, ["context"] = m.Context };
         string? tour = (string?)settings.Current["tour"];
@@ -250,7 +257,7 @@ public sealed class RealCore : IService, IDisposable {
             ["model"] = At(models.Main()), ["quick"] = At(models.Quick()),
             // The first steps have the user try the microphone: what is heard then is only shown. It takes a while to be ready.
             ["mic"] = new JsonObject {
-                ["enabled"] = (bool)settings.Current["mic"]!["enabled"]!, ["trying"] = tour is "hold" or "listen", ["soon"] = tour is "try" or "hold" or "listen",
+                ["enabled"] = Listens, ["trying"] = tour is "hold" or "listen", ["soon"] = tour is "try" or "hold" or "listen",
             },
             ["hotkey"] = settings.Current["hotkey"]!.DeepClone(), ["hold"] = settings.Current["mic"]!["hold"]!.DeepClone(),
             ["tour"] = tour != "off",
@@ -273,7 +280,7 @@ public sealed class RealCore : IService, IDisposable {
         hub.Report("The core process ended by itself");
         hub.Emit(new() { ["type"] = "way.done" });
         hub.Emit(new() { ["type"] = "mark.hold", ["on"] = false });
-        mic = new() { ["state"] = (bool)settings.Current["mic"]!["enabled"]! ? "failed" : "off" };
+        mic = new() { ["state"] = Listens ? "failed" : "off" };
         hub.Emit(MicEvent());
         if (confirms.Count > 0) {
             confirms = [];

@@ -117,7 +117,7 @@ public class ListenTest {
         using var p = new Process(Args("--serve"));
         p.Order(new JsonObject { ["talk"] = true });
         p.Wait("error");
-        Assert.AreEqual("""{"type": "error", "text": "打不开麦克风：none here"}""", PyJson.Write(p.Events[0]));
+        Assert.AreEqual("""{"type": "error", "text": "打不开麦克风：none here", "talk": {"number": 1}}""", PyJson.Write(p.Events[0]));
         Assert.AreEqual(0, p.End());
         Assert.AreEqual(1, p.Opened.Count);
     }
