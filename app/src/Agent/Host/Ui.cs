@@ -20,6 +20,8 @@ public interface IUi : IAsk {
     void Notice(string text);
     void Mark(Rect? rect, string text, IReadOnlyList<Rect>? many = null);
     void Unmark();
+    /// <summary>Shows a page of our own window, as Page in protocol.ts, without taking the keyboard.</summary>
+    void OpenPage(string tab, string? section);
     /// <summary>Our own action must not make a mark go away as out of date.</summary>
     void HoldMarks(bool on);
     /// <summary>Has our windows taken off the points; whether they are.</summary>
@@ -31,7 +33,7 @@ public interface IUi : IAsk {
     Shell Shell(Tools tools);
     Tools Tools();
     Crew? Crew();
-    /// <summary>What to tell the model of the skills and of the user's keys.</summary>
+    /// <summary>What to tell the model of the skills, of the user's keys and of the models in use.</summary>
     string Skills();
     /// <summary>What to tell of a window, by what it is, in that order.</summary>
     IReadOnlyList<KeyValuePair<string, string>> Guides(string app, string title);

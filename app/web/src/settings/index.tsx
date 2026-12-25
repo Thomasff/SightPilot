@@ -35,7 +35,8 @@ export function SettingsPage({ page }: { page: Page }) {
   const at = open.value ?? (hasKey ? "bar" : "key");
   const { Body } = SECTIONS[at];
   useEffect(() => {
-    if (page.tab === "key") open.value = "key";
+    const to = page.tab === "key" ? "key" : page.section;
+    if (to) open.value = to;
   }, [page]);
   // Stays put when the first key is saved, and tells nothing old when the page is opened again.
   useEffect(() => {

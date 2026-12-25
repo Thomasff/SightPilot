@@ -94,6 +94,7 @@ class LiveUi : IUi {
     public List<(Rect? At, string Text)> Marks = [];
     public List<bool> Held = [];
     public int Cleared;
+    public List<(string Tab, string? Section)> Opened = [];
 
     public Answer Allow(string kind, string title, string about, string? detail = null, string? also = null) {
         Asked.Add(new(kind, title, about, detail, also));
@@ -104,6 +105,7 @@ class LiveUi : IUi {
     public void Notice(string text) => Told.Add(text);
     public void Mark(Rect? rect, string text, IReadOnlyList<Rect>? many = null) => Marks.Add((rect, text));
     public void Unmark() => Cleared++;
+    public void OpenPage(string tab, string? section) => Opened.Add((tab, section));
     public void HoldMarks(bool on) => Held.Add(on);
     public Task<bool> Way(IReadOnlyList<Spot> points) => throw new NotSupportedException();
     public void Back(Task<bool> way, bool stay = false) => throw new NotSupportedException();
@@ -383,6 +385,30 @@ class LiveApps(Windows windows) : Apps(windows) {
     [TestMethod] public void Unmark() {
         Assert.IsTrue(Act(Ex(), Do("unmark")).Ok);
         Assert.AreEqual(1, ui.Cleared);
+    }
+
+    [TestMethod] public void APageOfOurOwnIsOpened() {
+        var e = Ex();
+        var done = Act(e, Do("settings", ("page", "模型 API")));
+        Assert.IsTrue(done.Ok, done.Note);
+        Assert.IsTrue(Act(e, Do("settings", ("page", " 对话 "))).Ok);
+        CollectionAssert.AreEqual(new (string, string?)[] { ("settings", "key"), ("history", null) }, ui.Opened);
+        Assert.AreEqual(0, Desk(e).Clicked.Count);
+        foreach (var page in (JsonNode?[])["声音", null, 3]) {
+            done = Act(e, Do("settings", ("page", page)));
+            Assert.IsFalse(done.Ok);
+            Has("信任的文件夹", done.Note);   // told which there are
+        }
+        Assert.AreEqual(2, ui.Opened.Count);
+        Has("模型 API、用量", e.ActionsDoc);
+        Lacks("{pages}", e.ActionsDoc);
+    }
+
+    [TestMethod] public void PagesOfOurOwnAreCalledAsOnTheScreen() {
+        var texts = JsonNode.Parse(File.ReadAllText(Path.Combine(TestEnv.Repo, @"app\web\src\text\zh-CN.json")))!;
+        var wanted = texts["settings"]!["pages"]!.AsObject().Select(p => ((string)p.Value!, "settings", (string?)p.Key))
+            .Concat(new[] { "history", "memory", "skills" }.Select(tab => ((string)texts["tabs"]![tab]!, tab, (string?)null)));
+        CollectionAssert.AreEqual(wanted.ToList(), LiveEx.OwnPages.Select(p => (p.Key, p.Value.Tab, p.Value.Section)).ToList());
     }
 
     static (int, int, int) Pixel((Rect At, Picture Image) shot, int x) {

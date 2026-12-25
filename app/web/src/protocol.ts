@@ -276,8 +276,9 @@ export interface PanelAction {
   page?: Page;
 }
 /** `app` picks an app on the memory page, `conversation` one of the past ones. "proposals" is the memory page at what waits for a decision, "key" the
- *  settings at the model key. */
-export interface Page { tab: "history" | "memory" | "proposals" | "skills" | "settings" | "key"; app?: string; conversation?: string }
+ *  settings at the model key. `section` is a page of the settings. */
+export interface Page { tab: "history" | "memory" | "proposals" | "skills" | "settings" | "key"; app?: string; conversation?: string; section?: Section }
+export type Section = "bar" | "hotkey" | "notify" | "key" | "usage" | "folders" | "privacy" | "about";
 
 export type Event =
   | { type: "status"; status: Status }

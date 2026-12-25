@@ -46,7 +46,7 @@ public sealed class Ui(Host host, Signal over) : IUi {
     public string Skills() {
         var found = host.Jobs.Skills();
         string index = found is not null && !string.IsNullOrEmpty(owner) ? found.Index(Work.Skills.MainHead) : "";   // without a conversation there is no background
-        return string.Join("\n\n", new[] { HostText.Keys(host.Setup), index, found?.GuideIndex() ?? "" }.Where(x => x != ""));
+        return string.Join("\n\n", new[] { HostText.Keys(host.Setup), HostText.Models(host.Setup), index, found?.GuideIndex() ?? "" }.Where(x => x != ""));
     }
 
     /// <summary>What to tell of a window, see Skills.Guides. Asked anew each time: the user may have switched one off.</summary>
@@ -60,6 +60,12 @@ public sealed class Ui(Host host, Signal over) : IUi {
     });
 
     public void Unmark() => Later(() => host.Send(new() { ["type"] = "mark.clear" }));
+
+    public void OpenPage(string tab, string? section) => Later(() => {
+        var page = new JsonObject { ["tab"] = tab };
+        if (section is not null) page["section"] = section;
+        host.Send(new() { ["type"] = "panel", ["panel"] = new JsonObject { ["do"] = "open", ["page"] = page } });
+    });
 
     /// <summary>Our own action must not make a mark go away as out of date. Let go of even once the task is over.</summary>
     public void HoldMarks(bool on) => host.Loop.Soon(() => {

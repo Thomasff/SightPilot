@@ -75,6 +75,7 @@ public static class HostText {
             "look" => "看截图",
             "windows" => "看打开了哪些窗口",
             "unmark" => "清掉屏幕上的标注",
+            "settings" => $"打开“{Of("page")}”页",
             "end_run" => "结束命令",
             "use" => $"切换到“{Of("window")}”",
             "open" => $"打开“{Of("app")}”",
@@ -144,6 +145,12 @@ public static class HostText {
         JsonNode call = setup["hotkey"]!, hold = setup["hold"]!;
         string held = String(hold["kind"]) switch { "key" => "是右 Ctrl", "off" => "没有设，按住输入框或麦克风图标也能说", _ => $"是 {Left.Str(hold["keys"])}" };
         return $"现在的快捷键：唤出键是{(String(call["kind"]) == "double" ? "双击 " + Left.Str(call["key"]) : " " + Left.Str(call["keys"]))}，按住说话的说话键{held}，双击 Esc 停止。";
+    }
+
+    /// <summary>Which models are in use, for when the user asks.</summary>
+    public static string Models(JsonObject setup) {
+        string? Name(string which) => String((setup[which] as JsonObject)?["name"]);
+        return Name("model") is not { } main ? "" : $"SightPilot 现在用的模型：主模型是 {main}，{(Name("quick") is { } quick ? $"快速模型是 {quick}" : "没有设快速模型")}。";
     }
 
     // ---------- JSON ----------

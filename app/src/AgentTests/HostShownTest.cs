@@ -112,6 +112,23 @@ namespace SightPilot.AgentTests;
         Assert.IsFalse(Items().Exists(i => i.Kind == "confirm"));
     }
 
+    // ---------- our own pages ----------
+
+    sealed class Opening(IUi ui) : Ex(ui) {
+        public override Task<Acted> Act(JsonObject a, IReadOnlyList<string> words) {
+            Ui.OpenPage("settings", "key");
+            Ui.OpenPage("history", null);
+            return Task.FromResult(new Acted(true, "已打开"));
+        }
+    }
+
+    [TestMethod] public void APageOfOurOwnIsShown() {
+        desk.Make = ui => new Opening(ui);
+        Play(new(Slow(Click("A")), DONE), [At(0, SAY)]);
+        Same(["""{"type": "panel", "panel": {"do": "open", "page": {"tab": "settings", "section": "key"}}}""", """{"type": "panel", "panel": {"do": "open", "page": {"tab": "history"}}}"""],
+            Of("panel").Select(m => PyJson.Write(m)));
+    }
+
     // ---------- answers and marks ----------
 
     sealed class Marking(IUi ui, Func<JsonObject, IReadOnlyList<Rect>?> spot) : Ex(ui) {

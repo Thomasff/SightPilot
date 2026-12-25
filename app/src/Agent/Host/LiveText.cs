@@ -17,6 +17,15 @@ Windows 的权限确认弹窗（问是否允许应用对设备进行更改）你
 用 mark 告诉用户时，text 里提到的文件或文件夹，只要知道完整路径，都写成 [文件名](E:/目录/文件名.docx)，用户点名字就能打开，不要把路径直接写出来；路径照实写全，用 / 分隔，不要猜
 """;
 
+    /// <summary>Of our own settings. Apart from LiveDoc, which is still that of executor.py: this came after the port.</summary>
+    public const string OwnDoc = """
+
+
+{"do":"settings","page":"模型 API"} 打开 SightPilot 自己的窗口，停在 page 那一页给用户看。page 只能写：{pages}
+SightPilot 自己的设置（模型、语言、快捷键等）只能用户自己改，你改不了。用户要看、要改，或问在哪里时，先看 skill 里 SightPilot 的指南，再用 settings 打开那一页（要单独用，不放进动作列表），打开后用 mark 写清改哪一项、怎么改。
+SightPilot 的 API 密钥和密码一样：不问用户要，不替他填，也不在 mark 里写出来。用户已经把密钥发给你的，告诉他这把已经发到云端、留在对话记录里，最好到服务商网站删掉，换一把新的，自己粘贴到设置里
+""";
+
     public const string AgentDoc = """
 
 

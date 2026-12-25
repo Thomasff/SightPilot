@@ -17,6 +17,24 @@ namespace SightPilot.AgentTests;
         Assert.AreEqual("", HostText.Keys(Obj(("hotkey", Obj(("kind", "double"), ("key", "Ctrl"))))));
     }
 
+    [TestMethod] public void TheModelsInUse() {
+        JsonObject main = Obj(("name", "deepseek-flash"), ("url", "https://a.example"), ("key", "sk-1")), quick = Obj(("name", "qwen4"), ("key", "sk-2"));
+        Assert.AreEqual("SightPilot 现在用的模型：主模型是 deepseek-flash，没有设快速模型。", HostText.Models(Obj(("model", main.DeepClone()), ("quick", null))));
+        Assert.AreEqual("SightPilot 现在用的模型：主模型是 deepseek-flash，快速模型是 qwen4。", HostText.Models(Obj(("model", main), ("quick", quick))));
+        Assert.AreEqual("", HostText.Models(Obj(("model", null))));
+    }
+
+    [TestMethod] public void WhatIsInUseIsToldWithTheSkills() {
+        string told = "";
+        desk.Make = ui => {
+            told = ui.Skills();
+            return new Ex(ui);
+        };
+        Play(new(DONE), [At(0, SAY)], setup: Obj(("model", Obj(("name", "deepseek-flash"), ("key", "sk-1")))));
+        Has("主模型是 deepseek-flash", told);
+        Lacks("sk-1", told);
+    }
+
     [TestMethod] public void WordsThatOnlySayToStop() {
         foreach (string words in (string[])["停", "停！", "停止", "停吧", "先停", "先停止", "先停一下", "停下", "停下来", "快停", "停，停，停"])
             Assert.IsTrue(HostText.SaysStop(words), words);
@@ -36,7 +54,7 @@ namespace SightPilot.AgentTests;
             (Do("click_at", ("name", "红色"), ("img", 1), ("x", 1), ("y", 2)), "点击“红色”"),
             (Do("type", ("text", new string('字', 40))), "输入“" + new string('字', 30) + "…”"), (Do("read", ("path", @"D:\a\b.txt")), "读取 b.txt"),
             (Do("wait", ("until", "text"), ("text", new JsonArray("完成", "失败"))), "等“完成、失败”出现"), (Do("wait", ("until", "password")), "等你输完密码"),
-            (Do("look", ("screen", true)), "截整个屏幕"), (Do("new"), "new")])
+            (Do("look", ("screen", true)), "截整个屏幕"), (Do("settings", ("page", "模型 API")), "打开“模型 API”页"), (Do("new"), "new")])
             Assert.AreEqual(text, HostText.Wording(a));
         foreach (var (a, app, text) in ((JsonObject, string, string)[])[
             (Do("wait", ("until", "change")), "", "等画面变化"), (Do("wait", ("until", "change")), "Excel", "等 Excel 画面变化"),

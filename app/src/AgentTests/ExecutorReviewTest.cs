@@ -284,6 +284,7 @@ namespace SightPilot.AgentTests;
         public void Notice(string text) => w.Note("notice", text);
         public void Mark(Rect? rect, string text, IReadOnlyList<Rect>? many = null) => w.Note("mark", rect is { } r ? J(r) : null, text, many is null ? null : J(many));
         public void Unmark() => w.Note("unmark");
+        public void OpenPage(string tab, string? section) => throw new NotSupportedException();
         public void HoldMarks(bool on) => w.Note("hold", on);
         public Task<bool> Way(IReadOnlyList<Spot> points) {
             w.Note("way", new JsonArray([.. points.Select(p => new JsonArray(p.X, p.Y))]));
@@ -379,7 +380,7 @@ namespace SightPilot.AgentTests;
                     StillS = 0.03, AskStillS = 0.03, PollS = 0.01, IdleS = 0.01, StallS = 0.15, TreeS = 1000, AppearS = 0, AskGapS = 0.02, AskMovingS = 0.1,
                 },
             }) { WayS = 0.05 };
-            outs.Add(PyText.Slice(e.ActionsDoc, -1500));
+            outs.Add(PyText.Slice(e.ActionsDoc.Replace(LiveEx.OwnDoc, ""), -1500));   // that came after the port
             foreach (var step in s["steps"]!.AsArray()) {
                 try {
                     outs.Add(await Step(e, w, S(step![0])!, Fill(step[1], home)));

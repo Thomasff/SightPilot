@@ -32,8 +32,15 @@ public partial class LiveEx : DeskEx, IOverlay {
     const int TitleChars = 80, SendLong = 150;
     internal const double FollowS = 5;   // a window that comes to the front this soon after an action of ours is taken to come from it
 
-    static readonly HashSet<string> Free = ["look", "wait", "rule", "unmark", "end_run", "windows", .. ToolVerbs.Keys];
+    static readonly HashSet<string> Free = ["look", "wait", "rule", "unmark", "settings", "end_run", "windows", .. ToolVerbs.Keys];
     static readonly HashSet<string> Long = ["run"];
+    /// <summary>The pages of our own window by what they are called there, as Page in protocol.ts.</summary>
+    internal static readonly OrderedDictionary<string, (string Tab, string? Section)> OwnPages = new() {
+        ["界面"] = ("settings", "bar"), ["快捷键"] = ("settings", "hotkey"), ["通知和麦克风"] = ("settings", "notify"), ["模型 API"] = ("settings", "key"),
+        ["用量"] = ("settings", "usage"), ["信任的文件夹"] = ("settings", "folders"), ["隐私"] = ("settings", "privacy"), ["关于"] = ("settings", "about"),
+        ["对话"] = ("history", null), ["记忆与规则"] = ("memory", null), ["Skill"] = ("skills", null),
+    };
+    internal static readonly string OwnDoc = LiveText.OwnDoc.Replace("{pages}", string.Join('、', OwnPages.Keys));
 
     /// <summary>When the latest input of ours was, and the main windows then.</summary>
     internal sealed record Input(double At, HashSet<nint> Windows);
@@ -68,7 +75,7 @@ public partial class LiveEx : DeskEx, IOverlay {
         D.Aside = Aside;
         open[hwnd] = D;
         Overlay = this;
-        Doc += LiveText.LiveDoc + (options.Crew is null ? "" : LiveText.AgentDoc) + (options.Skills != "" ? "\n\n" + options.Skills : "");
+        Doc += LiveText.LiveDoc + OwnDoc + (options.Crew is null ? "" : LiveText.AgentDoc) + (options.Skills != "" ? "\n\n" + options.Skills : "");
         Tell();
     }
 
@@ -435,6 +442,12 @@ public partial class LiveEx : DeskEx, IOverlay {
         if (verb == "unmark") {
             ui.Unmark();
             return new(true, "屏幕上的圈和字已经清掉");
+        }
+        if (verb == "settings") {
+            string page = PyText.Strip(Text(a["page"]) ?? "");
+            if (!OwnPages.TryGetValue(page, out var at)) return new(false, $"没有这一页，page 只能写：{string.Join('、', OwnPages.Keys)}");
+            ui.OpenPage(at.Tab, at.Section);
+            return new(true, $"已打开“{page}”页，用户看得到，你看不到也点不到");
         }
         if (verb == "end_run") {
             var (run, wrong) = commands.FindRun(a);
