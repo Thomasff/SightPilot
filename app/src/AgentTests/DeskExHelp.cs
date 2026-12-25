@@ -42,7 +42,8 @@ class StageWindows(Halt halt) : Windows(halt) {
     public override bool Holding() => Held;
     public override Spot Pointer() => Mouse;
     public override bool TakesOver(nint h) => true;
-    public override bool ClickThrough(nint h) => false;
+    public nint Shadow;
+    public override bool ClickThrough(nint h) => h == Shadow && h != 0;
     public override bool Flyout(nint h) => false;
     public override Rect DesktopRect() => Screens;
 }

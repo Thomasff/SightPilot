@@ -83,8 +83,13 @@ public sealed partial class Session {
             return false;
         }
         Accepted = null;
-        if (pace.Now() - Stirred < pace.QuietS) Emit("yielding");
-        while (pace.Now() - Stirred < pace.QuietS && Interrupted(v) is null) await Poll();
+        if (pace.Now() - Stirred < pace.QuietS) {
+            (WaitsForHands, Go) = (true, false);
+            Emit("yielding");
+            while (!Go && pace.Now() - Stirred < pace.QuietS && Interrupted(v) is null) await Poll();
+            (WaitsForHands, Go) = (false, Go && Paused);
+            if (!Paused && Status is null) Emit("yielded");
+        }
         if (Interrupted(v) is not null) return true;   // the step is dropped, see Outdated(); whose the computer is stays as it was
         string? shared = Shared;
         (Shared, Left, Yielding) = (null, false, false);

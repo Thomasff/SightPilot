@@ -85,6 +85,19 @@ namespace SightPilot.AgentTests;
         Same(["working", "paused", "working", "paused", "working", "done"], Phases());
     }
 
+    /// <summary>Back in the window while their mouse goes on moving: it says why nothing happens, and that it goes on by itself.</summary>
+    [TestMethod] public void WaitingForTheMouseToRestIsShown() {
+        desk.Make = ui => new Left(ui);
+        var busy = Enumerable.Range(0, 8).Select(i => At(1.0 + 0.05 * i, () => {
+            ((Left)desk.Ex[0]).Gone = false;
+            desk.Session!.Grab(null, elsewhere: false, moved: true);
+        }));
+        Play(new(Slow(Click("A")), (PyJson.Write(Click("B")), 0.4), DONE), [At(0, SAY), At(0.4, Leave), .. busy]);
+        Same(["A", "B"], desk.Ex[0].Clicks);
+        Same(["touched", "away", "touched"], Changes(Whys(Pauses())));
+        Same("done", Phases()[^1]);
+    }
+
     [TestMethod] public void ANoiseWhileItWaitsForTheWindow() {
         desk.Make = ui => new Left(ui);
         makeMic = h => new StillMic(h) { UnclearS = 0.1 };

@@ -161,6 +161,8 @@ public sealed partial class Session : IListener {
     public string? Idle { get; internal set; }
     /// <summary>A step that needs the window waits, see Left.</summary>
     public bool Barred { get; internal set; }
+    /// <summary>A step waits until the user's hands rest, see Yield().</summary>
+    public bool WaitsForHands { get; internal set; }
 
     internal int MaxActions, MaxCalls;
     // A model call that failed, see Trouble().
@@ -336,10 +338,10 @@ public sealed partial class Session : IListener {
         if (Resting || Status is not null || Paused && Left && elsewhere) return;
         if (moved) movedAt = pace.Now();
         else Touched = pace.Now();
-        if (!moved || !Paused) Go = Spoke = false;
+        if (!moved || !Paused && !WaitsForHands) Go = Spoke = false;
         if (!moved) OnlyMoved = false;
         if (!string.IsNullOrEmpty(what)) Touches.Add(what);
-        if (!moved) Left = Left && elsewhere;   // passing over a window is not going back to it
+        Left = Left && elsewhere;
         if (Shared is not null || Left) return;
         if (Paused || moved && Yielding) return;
         Paused = true;
@@ -367,7 +369,7 @@ public sealed partial class Session : IListener {
     /// window to the assistant.</summary>
     public void GoOn() {
         Typing = Left = false;
-        Go = Paused;
+        Go = Paused || WaitsForHands;
     }
 
     /// <summary>Windows' permission prompt came up or went. Nothing is done and no model asked while it is there; only what is being

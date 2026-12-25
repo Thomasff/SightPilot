@@ -305,8 +305,9 @@ public partial class LiveEx : DeskEx, IOverlay {
         return h != 0 && Windows.Alive(D.Hwnd) && !D.Ahead(h);
     });
 
-    /// <summary>Whether a touch of the user's was in another window.</summary>
-    public bool Elsewhere(string kind, Touch info) => Windows.At(info.At) is var h && h != 0 && !D.Ahead(h);
+    /// <summary>Whether a touch of the user's was in another window. While the window in front changes there is none for a moment:
+    /// a move of the mouse then does not tell that they are back.</summary>
+    public bool Elsewhere(string kind, Touch info) => Windows.At(info.At) is var h && h != 0 ? !D.Ahead(h) : kind == Hands.Moved;
 
     /// <summary>There is nothing to tell the model of what the user does in other windows.</summary>
     public override string? Touch(string kind, Touch info) {

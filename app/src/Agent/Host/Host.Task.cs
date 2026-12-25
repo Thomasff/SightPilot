@@ -270,11 +270,14 @@ public sealed partial class Host {
                 Patch(("notice", by));
                 Tell(new() { ["kind"] = "notice", ["text"] = by, ["id"] = NextId("i"), ["at"] = Now() });
                 break;
+            case "yielding":
+                Patch(("phase", "paused"), ("pause", Why()));
+                break;
             case "away":
                 Wanted = HostText.Wanted(e["act"], ex.Name(ex.Hwnd));
                 Patch(("phase", "paused"), ("pause", Why()));
                 break;
-            case "taking":
+            case "taking" or "yielded":
                 Patch(("phase", "working"), ("pause", null));
                 break;
             case "acted":

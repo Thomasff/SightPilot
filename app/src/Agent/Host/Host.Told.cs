@@ -12,7 +12,7 @@ public sealed partial class Host {
     public bool AtWork() => Session is { Resting: false } && !Asking() && Text(Status["phase"]) is "working" or "paused";
 
     /// <summary>Why the task does not go on; null when it does.</summary>
-    JsonObject? Why() => Session!.Paused ? new() { ["why"] = Session.Typing ? "typing" : "touched" }
+    JsonObject? Why() => Session!.Paused || Session.WaitsForHands ? new() { ["why"] = Session.Typing ? "typing" : "touched" }
         : Session.Barred ? new() { ["why"] = "away", ["app"] = Wanted } : null;
 
     public void Unpause() {

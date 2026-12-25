@@ -1881,6 +1881,25 @@ public abstract class VisionBase {
         Assert.AreEqual(new Rect(l, t, r + 10, b + 10), e.Snap(true).At);
     }
 
+    /// <summary>To ask a shadow to draw itself is enough to turn it white on screen.</summary>
+    [TestMethod] public void AShadowIsNotAskedToDrawItself() {
+        var e = Window(Yes);
+        var plain = e.Snap(true);
+        var (l, t, r, b) = StageDesk.Frame;
+        var asked = new List<nint>();
+        (e.Desk.Open, w.Shadow) = ([1, 2, 3], 2);
+        e.Desk.Popup = h => {
+            asked.Add(h);
+            return h == 2 ? (Shots.Plain(r - l + 40, b - t + 40, 255, 255, 255), new(l - 20, t - 20, r + 20, b + 20)) : (Shots.Plain(10, 10, 0, 0, 255), new(l, t, l + 10, t + 10));
+        };
+        foreach (bool wide in (bool[])[false, true]) {
+            var (img, at) = e.Snap(wide);
+            Assert.AreEqual(plain.At, at);
+            Assert.AreEqual((Ink.Blue, Ink.Of(plain.Image, 1050, 550)), (Ink.Of(img, 5, 5), Ink.Of(img, 1050, 550)));
+        }
+        Assert.IsFalse(asked.Contains(2));
+    }
+
     [TestMethod] public void AChangeWhileOurWindowsStepAsideStopsTheClick() {
         foreach (var (act, yes) in ((JsonObject, string)[])[(Click, Yes), (Drag, DragYes)]) {
             var e = Window(yes);

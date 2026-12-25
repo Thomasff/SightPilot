@@ -74,13 +74,14 @@ public partial class DeskEx {
 
     /// <summary>The window with the app's own popups (menus, lists, dialogs: windows of their own) pasted in place, back to front.
     /// Popups of other processes (an input method, some system menus) are missing. What sticks out of the window is cut off, so
-    /// that frames stay comparable.</summary>
+    /// that frames stay comparable. Shadows are left alone: asked to draw itself, one such as QQ Music's turns into a white sheet
+    /// over the window, in the picture and on screen.</summary>
     /// <param name="wide">The picture is made larger to hold it.</param>
     protected internal virtual (Picture Image, Rect At) Snap(bool wide = false) {
         var (img, at) = D.Capture();
         var parts = new List<(Picture Image, Rect At)>();
         var reach = at;
-        foreach (nint h in Popups().Reverse()) {
+        foreach (nint h in Popups().Where(h => !Windows.ClickThrough(h)).Reverse()) {
             Rect box;
             try {
                 parts.Add(D.Capture(h));
@@ -88,7 +89,7 @@ public partial class DeskEx {
             } catch (ToolError) {
                 continue;
             }
-            if (!wide || Windows.ClickThrough(h)) continue;
+            if (!wide) continue;
             var all = Windows.DesktopRect();
             int l = Math.Max(box.Left, all.Left), t = Math.Max(box.Top, all.Top), r = Math.Min(box.Right, all.Right), b = Math.Min(box.Bottom, all.Bottom);
             if (l < r && t < b) reach = new(Math.Min(reach.Left, l), Math.Min(reach.Top, t), Math.Max(reach.Right, r), Math.Max(reach.Bottom, b));

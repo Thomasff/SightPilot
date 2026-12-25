@@ -469,14 +469,47 @@ public sealed class SessionTestLeft : SessionTests {
         Assert.IsTrue(First("act") > 2150);
     }
 
-    /// <summary>Windows tells of no window in front for a moment while it changes: that looks as if they were back.</summary>
+    /// <summary>Back in the window with the mouse still moving, no click there: a takeover like any other, over once it rests.</summary>
     [TestMethod]
-    public void A_move_does_not_take_them_back() {
-        foreach (double at in (double[])[0.6, 1.2]) {   // during the call, and while a step waits
-            Assert.AreEqual("done", Go([A, ("{\"do\": \"read\", \"path\": \"x\"}", 0.4), B, End], (at, () => s.Grab(null, elsewhere: false, moved: true)), (2.5, Back)));
-            Same("A read", seen);
-            Same("A read B", ex.Done);
-        }
+    public void Moving_the_mouse_back_in_the_window_is_a_takeover() {
+        var busy = Enumerable.Range(0, 10).Select(i => (0.95 + 0.1 * i, (Action)(() => {   // from the middle of the call for B
+            Back();
+            s.Grab(null, elsewhere: false, moved: true);
+        })));
+        Assert.AreEqual("done", Go([A, ("""{"do": "read", "path": "x"}""", 0.4), B, End], [.. busy]));
+        Same("A read", seen);
+        Same("A read B", ex.Done);
+        Same("slow fast fast fast", m.Layers);   // the answer that came meanwhile is used
+        Assert.AreEqual(2, Times("grab", s));
+        NotLogged("away", s);
+        NotLogged("yielding", s);
+        Assert.IsTrue((long)Of(s, "act").First(e => (string?)e["act"]?["target"] == "B")["t"]! > 2000);
+    }
+
+    /// <summary>The step waited for them to come back; it goes on waiting until the mouse rests, and says so.</summary>
+    [TestMethod]
+    public void Moving_the_mouse_back_in_the_window_a_step_waits_for() {
+        var busy = Enumerable.Range(0, 10).Select(i => (1.3 + 0.1 * i, (Action)(() => {
+            Back();
+            s.Grab(null, elsewhere: false, moved: true);
+        })));
+        Assert.AreEqual("done", Go([A, B, End], [.. busy]));
+        Same("A", seen);
+        Same("A B", ex.Done);
+        List<string> told = [.. Kinds(s).Where(k => k is "away" or "taking" or "yielding" or "yielded")];
+        Same("away taking yielding yielded", told);
+        Assert.IsTrue(First("act") > 2350);
+    }
+
+    [TestMethod]
+    public void Going_on_need_not_wait_for_the_mouse() {
+        var busy = Enumerable.Range(0, 10).Select(i => (1.3 + 0.1 * i, (Action)(() => {
+            Back();
+            s.Grab(null, elsewhere: false, moved: true);
+        })));
+        Assert.AreEqual("done", Go([A, B, End], [.. busy, (1.65, () => s.GoOn())]));
+        Same("A B", ex.Done);
+        Assert.IsTrue(First("act") < 1800);
     }
 
     [TestMethod]

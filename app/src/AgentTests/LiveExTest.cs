@@ -464,8 +464,13 @@ class LiveApps(Windows windows) : Apps(windows) {
         Assert.AreEqual((null, true), Told("单击", new(At: new(6, 6))));
         Assert.AreEqual((null, true), Told("key", new("打字")));
         Assert.IsTrue(e.Elsewhere("滚轮", default));
+        Assert.IsTrue(e.Elsewhere(Hands.Moved, default));
         w.InFront = 1;
         Assert.AreEqual("打字", e.Touch("key", new("打字")));
+        Assert.IsFalse(e.Elsewhere(Hands.Moved, default));
+        w.InFront = 0;   // for a moment, while it changes
+        Assert.IsTrue(e.Elsewhere(Hands.Moved, default));
+        Assert.IsFalse(e.Elsewhere("key", new("打字")));
     }
 
     [TestMethod] public void AWindowTheUserOpensRightAfterOurInputIsTheirs() {
