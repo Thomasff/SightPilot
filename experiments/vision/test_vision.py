@@ -795,14 +795,15 @@ class Memory(unittest.TestCase):
         self.assertIn("称呼我老王", doc)
         self.assertIn("M\\flows\\：\n- 查快递.md：查快递流程\n- 签到.md：# 每天早上签到", doc)
         self.assertNotIn("rules.json", doc)
-        self.assertIn("软件：excel。它的记忆：\nM\\apps\\excel\\：\n- 经验.md：表头在第 2 行", doc)
+        self.assertIn("软件：excel。它的记忆，首行和这次要做的事对得上的，动手前先 read：\nM\\apps\\excel\\：\n- 经验.md：表头在第 2 行", doc)
+        self.assertTrue(doc.endswith("表头在第 2 行"))   # what differs by app stands last: the rest stays cached
         self.assertNotIn("PPT 里的秘密", doc)   # only once PowerPoint comes up
 
     def test_app_memory_comes_with_the_switch_once(self):
         e = self.make()
         ok, note, _ = asyncio.run(e.act({"do": "use", "window": "PowerPoint"}, []))
         self.assertTrue(ok)
-        self.assertIn("软件：powerpnt。它的记忆：\nM\\apps\\powerpnt\\：\n- 联系人.md：PPT 里的秘密", note)
+        self.assertIn("软件：powerpnt。它的记忆，首行和这次要做的事对得上的，动手前先 read：\nM\\apps\\powerpnt\\：\n- 联系人.md：PPT 里的秘密", note)
         self.assertNotIn("它的记忆", asyncio.run(e.act({"do": "use", "window": "other"}, []))[1])  # Excel told
         self.assertEqual(list(e.recalled), ["excel", "powerpnt"])
 

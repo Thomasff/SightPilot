@@ -517,10 +517,13 @@ def memory_index(home):
     return "\n".join(parts) or "（暂无）"
 
 
-def app_memory(home, app):
-    """What is kept for one app, told the first time its window comes up in a task."""
+READ_FIRST = "，首行和这次要做的事对得上的，动手前先 read"
+
+
+def app_memory(home, app, hint=""):
+    """What is kept for one app. hint: what to do with it, told with the index."""
     rows = listing(home, f"apps/{app}") if home and app else ""
-    return f"软件：{app}。它的记忆：" + ("\n" + rows if rows else f"暂无，要记时写在 M\\apps\\{app}\\ 下")
+    return f"软件：{app}。它的记忆" + (f"{hint}：\n{rows}" if rows else f"：暂无，要记时写在 M\\apps\\{app}\\ 下")
 
 
 class Overlay:
@@ -556,7 +559,7 @@ class Overlay:
 
 class DeskEx:
     """Executor over one Desk; every desktop call goes through the single worker thread."""
-    actions_doc = ACTIONS_DOC
+    doc, told_doc = ACTIONS_DOC, ""   # the same for every window; what is told of the one it starts in, see recall()
     batch_verbs = BATCH_VERBS
     run_doc, where_doc = RUN_DOC, WHERE_DOC
 
@@ -622,18 +625,23 @@ class DeskEx:
         if tools is not None:
             roots = "、".join(str(r) for r in tools.shown_roots)
             protected = "、".join(str(p) for p in tools.shown_protected) or "无"
-            self.actions_doc = ACTIONS_DOC + (TOOLS_DOC.replace("{run}", self.run_doc).replace("{where}", self.where_doc).replace("{roots}", roots).replace("{protected}", protected)
-                                              .replace("{home}", str(home)).replace("{index}", memory_index(home)))
+            self.doc = ACTIONS_DOC + (TOOLS_DOC.replace("{run}", self.run_doc).replace("{where}", self.where_doc).replace("{roots}", roots).replace("{protected}", protected)
+                                      .replace("{home}", str(home)).replace("{index}", memory_index(home)))
             if told := self.recall(d):
-                self.actions_doc += "\n" + told
+                self.told_doc = "\n" + told
         if len(self.desks) > 1:
-            self.actions_doc += WINDOWS_DOC
+            self.doc += WINDOWS_DOC
         if vision:
-            self.actions_doc += VISION_DOC.replace("{aim}", AIM_DOC if AIM else "") + UNTIL_DOC
+            self.doc += VISION_DOC.replace("{aim}", AIM_DOC if AIM else "") + UNTIL_DOC
         if self.rules:
-            self.actions_doc += "\n用户定的规则：\n" + self.rule_list()
+            self.doc += "\n用户定的规则：\n" + self.rule_list()
         if self.rule_file and self.rule_file.bad:
-            self.actions_doc += f"\n{self.rules_bad()}。先把这件事告诉用户"
+            self.doc += f"\n{self.rules_bad()}。先把这件事告诉用户"
+
+    @property
+    def actions_doc(self):
+        """What differs by window stands last: the prefix before it is cached from task to task."""
+        return self.doc + self.told_doc
 
     async def on(self, fn, *args):
         self.loop = asyncio.get_running_loop()
@@ -1015,7 +1023,7 @@ class DeskEx:
         if self.home is None or not app:
             return ""
         if app not in self.recalled:
-            self.recalled[app] = app_memory(self.home, app)
+            self.recalled[app] = app_memory(self.home, app, READ_FIRST)
             told.append(self.recalled[app])
         for what, text in (self.guides(app, title(d.hwnd)) if self.guides else {}).items():
             if what not in self.guided:

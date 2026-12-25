@@ -137,10 +137,13 @@ public partial class DeskEx {
         return told != "" ? told : "（暂无）";
     }
 
-    /// <summary>What is kept for one app, told the first time its window comes up in a task.</summary>
-    public static string AppMemory(string? home, string app) {
+    const string ReadFirst = "，首行和这次要做的事对得上的，动手前先 read";
+
+    /// <summary>What is kept for one app.</summary>
+    /// <param name="hint">What to do with it, told with the index.</param>
+    public static string AppMemory(string? home, string app, string hint = "") {
         string rows = !string.IsNullOrEmpty(home) && app != "" ? Listing(home, $"apps/{app}") : "";
-        return $"软件：{app}。它的记忆：" + (rows != "" ? "\n" + rows : $"暂无，要记时写在 M\\apps\\{app}\\ 下");
+        return $"软件：{app}。它的记忆" + (rows != "" ? $"{hint}：\n{rows}" : $"：暂无，要记时写在 M\\apps\\{app}\\ 下");
     }
 
     /// <summary>The memory of d's app the first time it comes up in this task, and the guides to such a window not told yet; else
@@ -149,7 +152,7 @@ public partial class DeskEx {
         string app = Windows.ExeOf(d.Hwnd);
         if (Home is null || app == "") return "";
         var told = new List<string>();
-        if (!Recalled.ContainsKey(app)) told.Add(Recalled[app] = AppMemory(Home, app));
+        if (!Recalled.ContainsKey(app)) told.Add(Recalled[app] = AppMemory(Home, app, ReadFirst));
         foreach (var (what, text) in Guides?.Invoke(app, TitleOf(d.Hwnd)) ?? [])
             if (Guided.TryAdd(what, text)) told.Add(text);
         return string.Join("\n\n", told);

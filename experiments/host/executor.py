@@ -82,7 +82,7 @@ class LiveEx(Commands, O.DeskEx):
         self.late = ""   # what is to be told of a window that took the place of one that closed
         super().__init__(pool, self.window(hwnd), self, tools, home, judge=judge, guides=guides)
         self.private = private
-        self.actions_doc += LIVE_DOC + (AGENT_DOC if crew else "") + ("\n\n" + skills if skills else "")
+        self.doc += LIVE_DOC + (AGENT_DOC if crew else "") + ("\n\n" + skills if skills else "")
         self.tell()
 
     def window(self, hwnd):

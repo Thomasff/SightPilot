@@ -298,6 +298,7 @@ public abstract class RulesBase : IDisposable {
         Same(["powerpnt"], Directory.GetDirectories(home.At("apps")).Select(Path.GetFileName)!);
         Assert.AreEqual(3, Read("apps/powerpnt/经验.md").Split("（模型自记").Length);
         Has("- 经验.md：移动形状：填坐标\n  - 换图片：用右键菜单", DeskEx.AppMemory(home.Path, "powerpnt"));
+        Lacks("动手前", e.ReviewDoc!);   // nothing is done any more
         Lacks("换图片", e.ReviewDoc!);   // PowerPoint has not come up in this task
         e.Recalled["powerpnt"] = "";
         Has("换图片", e.ReviewDoc!);   // as it is now, not as told earlier

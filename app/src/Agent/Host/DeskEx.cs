@@ -154,7 +154,7 @@ public partial class DeskEx : TaskExecutor {
             string shut = string.Join('、', Tools.ShownProtected);
             Doc += OfficeText.ToolsDoc.Replace("{run}", options.RunDoc).Replace("{where}", options.WhereDoc).Replace("{roots}", string.Join('、', Tools.ShownRoots))
                 .Replace("{protected}", shut == "" ? "无" : shut).Replace("{home}", options.Home ?? "None").Replace("{index}", MemoryIndex(options.Home));
-            if (Recall(d) is { Length: > 0 } memory) Doc += "\n" + memory;
+            if (Recall(d) is { Length: > 0 } memory) toldDoc = "\n" + memory;
         }
         if (Desks.Count > 1) Doc += OfficeText.WindowsDoc;
         if (Vision) Doc += OfficeText.VisionDoc.Replace("{aim}", Pace.Aim ? OfficeText.AimDoc : "") + OfficeText.UntilDoc;
@@ -247,7 +247,9 @@ public partial class DeskEx : TaskExecutor {
     public override nint Hwnd => D.Hwnd;
     /// <summary>LiveEx adds to it.</summary>
     protected internal string Doc { get; set; }
-    public override string ActionsDoc => Doc;
+    readonly string toldDoc = "";   // what is told of the window it starts in, see Recall()
+    /// <summary>What differs by window stands last: the prefix before it is cached from task to task.</summary>
+    public override string ActionsDoc => Doc + toldDoc;
     public override IReadOnlySet<string>? BatchVerbs => Batched;
     /// <summary>DeskEx itself: the title.</summary>
     public override string Name(nint h) => TitleOf(h);

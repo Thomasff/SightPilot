@@ -965,7 +965,8 @@ public abstract class VisionBase {
         Has("称呼我老王", doc);
         Has("M\\flows\\：\n- 查快递.md：查快递流程\n- 签到.md：# 每天早上签到", doc);
         Lacks("rules.json", doc);
-        Has("软件：excel。它的记忆：\nM\\apps\\excel\\：\n- 经验.md：表头在第 2 行", doc);
+        Has("软件：excel。它的记忆，首行和这次要做的事对得上的，动手前先 read：\nM\\apps\\excel\\：\n- 经验.md：表头在第 2 行", doc);
+        Assert.IsTrue(doc.EndsWith("表头在第 2 行", StringComparison.Ordinal));   // what differs by app stands last: the rest stays cached
         Lacks("PPT 里的秘密", doc);   // only once PowerPoint comes up
     }
 
@@ -973,7 +974,7 @@ public abstract class VisionBase {
         var e = Make();
         var (ok, note, _) = Use(e, "PowerPoint");
         Assert.IsTrue(ok);
-        Has("软件：powerpnt。它的记忆：\nM\\apps\\powerpnt\\：\n- 联系人.md：PPT 里的秘密", note);
+        Has("软件：powerpnt。它的记忆，首行和这次要做的事对得上的，动手前先 read：\nM\\apps\\powerpnt\\：\n- 联系人.md：PPT 里的秘密", note);
         Lacks("它的记忆", Use(e, "other").Note);   // Excel told
         Same(["excel", "powerpnt"], e.Recalled.Keys);
     }

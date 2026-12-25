@@ -262,6 +262,7 @@ class Memory(Base):
         self.assertFalse((self.home/"apps/PowerPoint").exists() and (self.home/"apps/PowerPoint").resolve().name == "PowerPoint")
         self.assertEqual((self.home/"apps/powerpnt/经验.md").read_text("utf8").count("（模型自记"), 2)
         self.assertIn("- 经验.md：移动形状：填坐标\n  - 换图片：用右键菜单", O.app_memory(self.home, "powerpnt"))
+        self.assertNotIn("动手前", e.review_doc)   # nothing is done any more
         self.assertNotIn("换图片", e.review_doc)   # PowerPoint has not come up in this task
         e.recalled["powerpnt"] = ""
         self.assertIn("换图片", e.review_doc)   # as it is now, not as told earlier
