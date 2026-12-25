@@ -681,6 +681,26 @@ class Send(unittest.TestCase):
         self.assertEqual((ok, e.d.typed), (False, ["我晚点到"]))
         self.assertIn("已经在输入框里", said)
 
+    def test_a_button_that_deletes_is_asked_about_though_nothing_is_sent(self):
+        for name in ("删除", "永久关闭", "立即安装"):
+            for keys in ("enter", "ctrl+enter"):
+                e = self.make(self.note(None, "", sends=False), answers=[False])
+                e.d.button = (name, False)
+                self.said.clear()
+                (ok, said), = self.do(e, dict(do="key", keys=keys, times=3))
+                self.assertEqual((ok, e.d.typed, len(self.said)), (False, [], 1))
+                self.assertIn(name, self.said[0])
+                self.assertIn("连按 3 次", self.said[0])
+        e = self.make(self.note(), answers=[False])   # nor does it matter that messages to someone are agreed to
+        e.agreed.add((self.window[1], "张三"))
+        e.d.button = ("删除", False)
+        self.said.clear()
+        self.assertEqual((self.do(e, dict(do="key", keys="enter"))[0][0], len(self.said)), (False, 1))
+        e = self.make(self.note(None, "", sends=False))   # any other button is as it was
+        e.d.button = ("表情", False)
+        self.said.clear()
+        self.assertEqual((self.do(e, dict(do="key", keys="enter"))[0][0], self.said), (True, []))
+
     def test_a_tab_before_the_line_end_may_lead_to_a_button(self):
         e = self.make(self.note(None, "", sends=False))
         def typed(text):

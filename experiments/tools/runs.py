@@ -29,7 +29,7 @@ SHOWN = 20         # the latest that ended are remembered
 PRESS = ("import ctypes,sys;k=ctypes.windll.kernel32;k.FreeConsole();a=k.AttachConsole(int(sys.argv[1]));"
          "k.SetConsoleCtrlHandler(None,True);sys.exit(0 if a and k.GenerateConsoleCtrlEvent(0,0) else 1)")
 # A command sees the user's variables but for what looks like a key: its output goes to the model.
-SECRET = re.compile(r"keys?(?![a-z])|token(?![a-z])|secret|passw|passphrase|credential|auth$|authorization|(^|[_.-])pat$|.pwd$", re.I)
+SECRET = re.compile(r"keys?(?![a-z])|tokens?(?![a-z])|secret|passw|passphrase|credential|auth$|authorization|(^|[_.-])pat$|.pwd$", re.I)
 LOGIN = re.compile(r"://[^/@\s]*:[^/@\s]+@|https?://[^/@\s]+@|\b(password|pwd)\s*=", re.I)   # a password within a value
 PATH = re.compile(r"[a-z]:[\\/]", re.I)   # where a key is kept is no key
 CASED = {k.upper(): k for k in nt.environ}   # os.environ has the names in capitals, which some programs do not take

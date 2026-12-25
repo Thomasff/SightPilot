@@ -729,13 +729,14 @@ class DeskEx:
                 return False, refusal
             self.d.type(text)
             return True, "已输入"
-        shell, doing = bool(where), ("在终端里" if where else "") + f"按 {combo}" + press
+        often = f"，连按 {a['times']} 次" if (a.get("times") or 1) > 1 else ""
+        shell, doing = bool(where), ("在终端里" if where else "") + f"按 {combo}" + press + (often if on else "")
         where = where + [on[0]] if on else where
         kind, names = self.d.focused() if combo in DELETE_KEYS else (None, [])
         if kind in ITEM_TYPES:   # on a list or tree item the key removes the items themselves: slides, files, messages
             said = "、".join(f"“{x}”" for x in names[:5]) + (f"等 {len(names)} 项" if len(names) > 5 else "")
             where, doing = where + ["删除"], f"按 {combo} 删除{said}" + (f"（共 {len(names)} 项）" if 1 < len(names) <= 5 else "")
-            doing += f"，连按 {a['times']} 次" if (a.get("times") or 1) > 1 else ""
+            doing += often
         if refusal := self.gate(doing, where, [combo, "enter"] if shell else [combo], dialog=dialog):
             return False, refusal
         for i in range(a.get("times") or 1):
@@ -806,7 +807,7 @@ class DeskEx:
         named = any(re.search(DEFAULT_RULES[0]["names"], x, re.I) for x in names if x)
         sends = named or bool(keys & SEND_KEYS) and self.in_chat()
 
-        def ask(what, sure=True):
+        def ask(what, sure=True, sends=sends):
             about = what, doing if sends else "", sure
             return ("ask", *about) if dry else self.put(*about)
         for r in self.rules:
@@ -817,18 +818,15 @@ class DeskEx:
                 if r.get("then") == "ask":
                     return ask(f"{doing}（规则：{r['what']}）")
                 return f"已拦截：用户定了规则“{r['what']}”"
-        for r in DEFAULT_RULES:
-            if r["id"] in self.off or not self.concerns(r):
-                continue
-            if r["id"] == "send":
-                if sends:
-                    return ask(f"{doing}（{r['what']}）", named)
-                continue
-            if (((r.get("names") and any(re.search(r["names"], x, re.I) for x in names if x))
-                    or keys & set(r.get("keys", ())))
-                    and not (r.get("dialogs") is False and (dialog or node is not None and self.in_popup(node)))):
-                return ask(f"{doing}（{r['what']}）")
-        return None
+        rules = [r for r in DEFAULT_RULES if r["id"] not in self.off and self.concerns(r)]
+        other = next((r for r in rules if r["id"] != "send"
+                      and ((r.get("names") and any(re.search(r["names"], x, re.I) for x in names if x))
+                           or keys & set(r.get("keys", ())))
+                      and not (r.get("dialogs") is False and (dialog or node is not None and self.in_popup(node)))), None)
+        if sends and (named or not other) and any(r["id"] == "send" for r in rules):
+            return ask(f"{doing}（{DEFAULT_RULES[0]['what']}）", named)
+        # Enter on a button that deletes sends nothing, so whether and to whom it sends does not matter
+        return ask(f"{doing}（{other['what']}）", sends=named) if other else None
 
     def ask(self, what, m=None):
         """Product: a popup that says what is about to happen; yes allows this one action, "also" the next messages to
