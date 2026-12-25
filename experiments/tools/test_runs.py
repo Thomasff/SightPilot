@@ -79,10 +79,17 @@ class RunsTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(self.seen, [])   # it never went to the background
 
     async def test_keys_of_the_user_are_not_handed_on(self):
-        with mock.patch.dict("os.environ", {"SOME_API_KEY1": "k-1", "MY_TOKEN": "k-2", "DB_PASSWORD": "k-3", "KEYBOARD": "k-4"}):
-            run = await self.runs.start("$env:SOME_API_KEY1; $env:MY_TOKEN; $env:DB_PASSWORD; $env:KEYBOARD; [bool]$env:PATH", str(self.dir), True, "a")
+        with mock.patch.dict("os.environ", {"SOME_API_KEY1": "k-1", "MY_TOKEN": "k-2", "DB_PASSWORD": "k-3", "KEYBOARD": "k-4", "GITHUB_PAT": "k-5",
+                                           "SSH_PASSPHRASE": "k-6", "NPM_AUTH": "k-7", "DATABASE_URL": "postgres://me:k-8@host/db", "SITE_URL": "http://host:80/a@b"}):
+            run = await self.runs.start("$env:SOME_API_KEY1; $env:MY_TOKEN; $env:DB_PASSWORD; $env:KEYBOARD; $env:GITHUB_PAT; $env:SSH_PASSPHRASE; $env:NPM_AUTH; $env:DATABASE_URL; $env:SITE_URL; [bool]$env:PATH", str(self.dir), True, "a")
             await asyncio.wait_for(run.over.wait(), 10)
-        self.assertEqual(run.head.decode().split(), ["k-4", "True"])
+        self.assertEqual(run.head.decode().split(), ["k-4", "http://host:80/a@b", "True"])
+
+    async def test_variables_keep_their_names(self):
+        with mock.patch.dict("os.environ", {"MIXED_NAME": "1"}), mock.patch.dict(R.CASED, {"MIXED_NAME": "Mixed_Name"}):
+            run = await self.runs.start("(Get-ChildItem env:mixed_name).Name", str(self.dir), True, "a")
+            await asyncio.wait_for(run.over.wait(), 10)
+        self.assertEqual(run.head.decode().split(), ["Mixed_Name"])
 
     async def test_a_lot_of_output(self):
         r = await self.runs.start("'first'; 'x'*400000; 'last'", str(self.dir), True, "a")

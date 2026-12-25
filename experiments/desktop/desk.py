@@ -639,6 +639,9 @@ class Desk:
             if (not i or text[i-1] in "\n\t") and self.in_password():
                 raise ValueError(PASSWORD + (f"（前 {i} 个字已经输入在别处）" if i else ""))
             if ch == "\n":
+                # The first was asked about before typing; what went before may have led to another button since
+                if ("\n" in text[:i] or "\t" in text[:i]) and (on := self.pressed()):
+                    raise ValueError(f"输入了前 {i} 个字后，焦点到了“{one_line(on[0])}”按钮上，没有按回车，余下的没有输入")
                 key(0x0D)
             else:
                 send(_char(ch))
@@ -671,12 +674,16 @@ class Desk:
 
     def pressed(self):
         """(name, whether in a dialog) of the button, link or menu item that Enter or Space would press now; None when
-        something else has the focus. Asked fresh, see focused()."""
+        something else has the focus, or it cannot be read: the key goes on then, see in_password(). Asked fresh, see
+        focused()."""
         self.front()
-        el = self.uia.GetFocusedElement()
-        if el.CurrentControlType not in PRESSED:
+        try:
+            el = self.uia.GetFocusedElement()
+            if el.CurrentControlType not in PRESSED:
+                return None
+            return el.CurrentName or "", user32.GetForegroundWindow() != self.hwnd
+        except (comtypes.COMError, ValueError):   # ValueError: a null pointer, nothing has the focus
             return None
-        return el.CurrentName or "", user32.GetForegroundWindow() != self.hwnd
 
     def keys(self, combo):
         if system_key(combo):

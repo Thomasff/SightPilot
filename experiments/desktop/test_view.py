@@ -325,6 +325,11 @@ class TypingTest(unittest.TestCase):
         return types.SimpleNamespace(CurrentIsPassword=password, CurrentName=name, CurrentControlType=50004, GetRuntimeId=lambda: id,
                                      CurrentBoundingRectangle=types.SimpleNamespace(left=0, top=top, right=100, bottom=top+20))
 
+    def button(self, name):
+        b = self.field(False, name)
+        b.CurrentControlType = 50000
+        return b
+
     def refused(self, act, *args):
         with self.assertRaisesRegex(ValueError, "密码由用户自己输"):
             act(*args)
@@ -368,6 +373,31 @@ class TypingTest(unittest.TestCase):
         self.d.uia.GetFocusedElement = broken
         self.d.type("ab")
         self.assertEqual((len(self.sent), self.d.in_password()), (2, None))
+
+    def test_a_button_the_text_itself_leads_to_is_not_pressed(self):
+        for text, typed in (("a\t\n", 2), ("a\n\n", 2)):
+            self.sent.clear()
+            self.on = self.field(False, "用户名")
+            def go(what):
+                self.sent.append(what)
+                if len(self.sent) == 2:
+                    self.on = self.button("删除\n全部")
+            with mock.patch.object(desk, "key", go), mock.patch.object(desk, "send", go):
+                with self.assertRaisesRegex(ValueError, f"前 {typed} 个字.*“删除⏎全部”"):
+                    self.d.type(text)
+            self.assertEqual(len(self.sent), typed)
+
+    def test_the_button_that_enter_presses(self):
+        with mock.patch.object(desk.user32, "GetForegroundWindow", lambda: 1, create=True):
+            self.on = self.button("删除")
+            self.assertEqual(self.d.pressed(), ("删除", False))
+            self.on = self.field(False, "用户名")
+            self.assertIsNone(self.d.pressed())
+        def broken():
+            raise desk.comtypes.COMError(0, "", None)
+        for nothing in (broken, lambda: ctypes.POINTER(desk.UIA.IUIAutomationElement)()):   # keys go on as before
+            self.d.uia.GetFocusedElement = nothing
+            self.assertIsNone(self.d.pressed())
 
     def test_a_tab_may_lead_into_one(self):
         self.on = self.field(False, "用户名")
