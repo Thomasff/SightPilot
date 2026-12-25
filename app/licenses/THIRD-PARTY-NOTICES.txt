@@ -1,0 +1,242 @@
+THIRD-PARTY NOTICES FOR SIGHTPILOT
+
+SightPilot's own code is released under the MIT License, see LICENSE in the
+folder of the program. It comes with software, models and other material of
+third parties. These belong to their own copyright holders and are provided
+under their own licenses, which are not changed by the license of SightPilot.
+
+The full texts are in the folder of this file. "Package files" are the license
+files of a package as its publisher ships them; they are here as
+<package name>-<original file name>, with "-" for "@" and "/" in the name.
+
+
+1. CODE BASED ON CPYTHON
+------------------------
+
+Three files of SightPilot are based on the standard library of Python 3.12:
+regular expressions (re), text comparison (difflib) and paths (ntpath). They
+were written anew in C# and keep only what SightPilot uses. Patterns are
+translated for the regular expressions of .NET.
+
+  Copyright (c) 2001-2023 Python Software Foundation; All Rights Reserved
+  Copyright (c) 1995-2001 Corporation for National Research Initiatives;
+  All Rights Reserved
+  re: Copyright (c) 1998-2001 by Secret Labs AB. All rights reserved.
+
+License: Python Software Foundation License Version 2; for re, CNRI's Python
+license. Text: LICENSE-Python.txt
+
+
+2. PREINSTALLED SKILLS
+----------------------
+
+docx, pptx, xlsx
+  Based on the office skill of DeepSeek Harness, commit e018ed8
+  https://github.com/deepseek-ai/deepseek-harness
+  Copyright (c) 2026 DeepSeek
+  License: MIT
+  Changed: translated into Chinese, split by file type, its own tools taken
+  out, reading files and working with open files added.
+
+pdf
+  Based on the pdf skill of Anthropic, commit 719bc4d
+  https://github.com/anthropics/skills
+  License: Apache License 2.0
+  Changed: translated into Chinese, reduced to pypdf and pdfplumber; scripts,
+  forms, creating files and command line tools taken out; scanned pages are
+  looked at as pictures.
+
+Text: LICENSE.txt in the folder of each skill.
+
+
+3. .NET, WINDOWS DESKTOP RUNTIME AND WEBVIEW2
+---------------------------------------------
+
+.NET Runtime and Windows Desktop Runtime 10.0.16
+System.Numerics.Tensors 9.0.0
+System.Security.Cryptography.ProtectedData 9.0.0
+  Copyright (c) .NET Foundation and Contributors
+  License: MIT, but for the files named below. Text: package files
+
+  These files are NOT under the MIT License. They are provided by Microsoft
+  under the .NET Library License,
+  https://dotnet.microsoft.com/dotnet_library_license.htm :
+    coreclr.dll
+    Microsoft.DiaSymReader.Native.amd64.dll
+
+Microsoft Visual C++ Runtime: vcruntime140.dll, vcruntime140_1.dll, msvcp140.dll
+  Copyright (c) Microsoft Corporation. All rights reserved.
+  NOT under an open-source license. Redistributed unchanged as Distributable
+  Code under the license terms of Microsoft Visual Studio,
+  https://visualstudio.microsoft.com/license-terms/
+
+  You may use the Microsoft files named in this section only as part of
+  SightPilot. You may not reverse engineer, decompile or disassemble them,
+  except where the law allows it regardless of this limit, and you may not
+  remove Microsoft's notices from them.
+
+Microsoft.Web.WebView2 1.0.4402.50
+  Copyright (C) Microsoft Corporation. All rights reserved.
+  License: BSD-3-Clause. Text: package files. The WebView2 Runtime itself is
+  part of Windows and does not come with SightPilot.
+
+
+4. USER INTERFACE
+-----------------
+
+preact 11.3.0                      Copyright (c) 2015-present Jason Miller
+  MIT
+@preact/signals 2.12.0             Copyright (c) 2022-present Preact Team
+@preact/signals-core 1.15.0        MIT
+i18next 27.2.16                    Copyright (c) 2011-present i18next
+  MIT
+lucide-preact 1.94.0               Copyright (c) 2026 Lucide Icons and
+  ISC; icons from Feather: MIT     Contributors
+                                   Copyright (c) 2013-present Cole Bemis
+markdown-it 15.2.0                 Copyright (c) 2014 Vitaly Puzrin,
+  MIT                              Alex Kocharin
+linkify-it 6.1.2                   Copyright (c) 2015 Vitaly Puzrin
+  MIT
+mdurl 2.1.0                        Copyright (c) 2015 Vitaly Puzrin,
+  MIT                              Alex Kocharin
+                                   Copyright Joyent, Inc. and other Node
+                                   contributors
+uc.micro 3.0.0                     Copyright Mathias Bynens
+punycode.js 2.3.1                  MIT
+entities 8.1.0                     Copyright (c) Felix Boehm
+  BSD-2-Clause
+
+Text: package files
+
+GitHub icon, from Octicons, https://github.com/primer/octicons
+  Copyright (c) 2026 GitHub Inc.
+  License: MIT. Text: Octicons.txt
+  The GitHub logo is a trademark of GitHub, Inc. It is used only for the link
+  to a GitHub page. SightPilot is not affiliated with or endorsed by GitHub.
+
+
+5. READING TEXT ON THE SCREEN
+-----------------------------
+
+PP-OCRv6 small, detection and recognition models
+  https://github.com/PaddlePaddle/PaddleOCR
+  Copyright (c) Baidu and the PaddleOCR rights holders
+  Converted to ONNX and distributed by RapidOCR,
+  https://github.com/RapidAI/RapidOCR
+  Not changed by SightPilot.
+  License: Apache License 2.0. Text: PaddleOCR.txt
+
+RapidOCR
+  Copyright (c) 2021 RapidOCR Authors. All rights reserved.
+  Its code does not come with SightPilot. SightPilot's own code follows the
+  steps and settings of RapidOCR for preparing pictures and reading the
+  results of the models.
+  License: Apache License 2.0. Text: RapidOCR.txt
+
+ONNX Runtime 1.28.2, and Microsoft.ML.OnnxRuntime.Managed 1.28.0
+  https://github.com/microsoft/onnxruntime
+  Copyright (c) Microsoft Corporation
+  License: MIT. Text: onnxruntime-LICENSE.txt
+  Third parties within it: onnxruntime-ThirdPartyNotices.txt
+
+
+6. NOTICING SPEECH
+------------------
+
+Silero VAD model, in the ONNX version published by sherpa-onnx
+  https://github.com/snakers4/silero-vad
+  Copyright (c) 2020-present Silero Team
+  License: MIT. Text: Silero-VAD.txt
+
+sherpa-onnx 2.0.4
+  https://github.com/k2-fsa/sherpa-onnx
+  Copyright (c) Xiaomi Corporation and other contributors, as named in its
+  source files
+  License: Apache License 2.0. Text: Apache-2.0.txt
+
+The following are built into sherpa-onnx. The list follows its build files; not
+all of them need be in the Windows library.
+
+kaldi-native-fbank 1.23.3          Apache License 2.0, Apache-2.0.txt
+kaldi-decoder 0.6.5                Apache License 2.0, Apache-2.0.txt
+simple-sentencepiece 0.7           Apache License 2.0, Apache-2.0.txt
+kaldi_native_io 1.23.2             Apache License 2.0, sherpa-onnx-kaldi.txt
+kaldifst 1.9.2                     Apache License 2.0, sherpa-onnx-kaldi.txt
+kaldi-hmm-gmm 1.4.0                Apache License 2.0, sherpa-onnx-kaldi.txt
+OpenFst 1.8.5                      Apache License 2.0, sherpa-onnx-OpenFst.txt
+                                   Copyright 2005-2026 Google LLC.
+KISS FFT                           BSD-3-Clause, sherpa-onnx-KISS-FFT.txt
+                                   Copyright (c) 2003-2010 Mark Borgerding
+utf8proc 2.12.0                    MIT, sherpa-onnx-utf8proc.txt
+JSON for Modern C++ 3.12.0         MIT, sherpa-onnx-nlohmann-json.txt
+                                   Copyright (c) 2013-2025 Niels Lohmann
+hclust-cpp                         BSD-2-Clause, sherpa-onnx-hclust-cpp.txt
+                                   (c) 2011 Daniel Muellner
+                                   (c) 2018 Christoph Dalitz
+Eigen 5.0.1                        Mozilla Public License 2.0, MPL-2.0.txt
+                                   Its source code:
+                                   https://gitlab.com/libeigen/eigen/-/tree/5.0.1
+
+
+7. RECOGNIZING SPEECH
+---------------------
+
+llama.cpp b13368, the build for CPUs
+  https://github.com/ggml-org/llama.cpp
+  Copyright (c) 2023-2026 The ggml authors
+  License: MIT. Text: llama.cpp.txt
+
+Built into it:
+
+cpp-httplib                        MIT, llama.cpp-cpp-httplib.txt
+                                   Copyright (c) 2017 yhirose
+JSON for Modern C++                MIT, llama.cpp-nlohmann-json.txt
+                                   Copyright (c) 2013-2025 Niels Lohmann
+BoringSSL 0.20261208.0             Apache License 2.0 and others,
+                                   llama.cpp-BoringSSL.txt
+Wuffs                              Apache License 2.0 or MIT,
+                                   llama.cpp-Wuffs.txt
+                                   Copyright 2023 The Wuffs Authors
+xxHash                             BSD-2-Clause, llama.cpp-xxHash.txt
+                                   Copyright (c) 2012-2023 Yann Collet
+rotate-bits                        MIT, llama.cpp-rotate-bits.txt
+                                   Copyright (c) 2021 William Casarin
+Matrix multiplication of llamafile MIT, llama.cpp-llamafile.txt
+                                   Copyright 2024 Mozilla Foundation
+YaRN                               MIT, llama.cpp-YaRN.txt
+                                   Copyright (c) 2023 Jeffrey Quesnelle and
+                                   Bowen Peng
+LLVM OpenMP Runtime (libomp.dll)   Apache License 2.0 with LLVM exceptions,
+                                   LICENSE-LLVM-OpenMP.txt
+In the public domain               miniaudio (David Reid), subprocess.h, base64,
+                                   SHA-1 (Steve Reid), SHA-256 (Igor Pavlov)
+
+The server of llama.cpp also contains a web page for chatting. SightPilot does
+not open it, but it cannot be taken out of the library. The page contains:
+
+  - packages from npm, decimal.js, nerdamer and big-integer, under MIT, ISC,
+    BSD, Apache License 2.0 and similar licenses. DOMPurify is used under the
+    Apache License 2.0. Copyright notices and texts: llama.cpp-web-page.txt
+  - the fonts Llama Sans and Llama Mono, under the SIL Open Font License 1.1,
+    llama.cpp-fonts.txt
+  - the logo of llama.cpp, from https://github.com/ggml-org/llama-brand, under
+    CC BY-NC 4.0. ggml-org also permits everyone to redistribute it,
+    commercially too, as part of software and to refer to llama.cpp. Both
+    texts: llama.cpp-logo.txt
+  - logos of the makers of models, which are trademarks of their owners
+
+SightPilot is not affiliated with or endorsed by ggml-org.
+
+
+8. DOWNLOADED ONLY WHEN YOU TURN ON SPEECH RECOGNITION
+------------------------------------------------------
+
+This does not come with SightPilot. It is downloaded from ModelScope or Hugging
+Face when you ask for it.
+
+Qwen3-ASR-0.6B
+  https://huggingface.co/Qwen/Qwen3-ASR-0.6B
+  Copyright 2026 Alibaba Cloud
+  Converted to GGUF and quantized to Q8_0 by ggml-org,
+  https://huggingface.co/ggml-org/Qwen3-ASR-0.6B-GGUF
+  License: Apache License 2.0. Text: Apache-2.0.txt
