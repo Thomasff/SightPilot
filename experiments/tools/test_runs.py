@@ -78,6 +78,12 @@ class RunsTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(r.tell(), "退出码 3\n你好")
         self.assertEqual(self.seen, [])   # it never went to the background
 
+    async def test_keys_of_the_user_are_not_handed_on(self):
+        with mock.patch.dict("os.environ", {"SOME_API_KEY1": "k-1", "MY_TOKEN": "k-2", "DB_PASSWORD": "k-3", "KEYBOARD": "k-4"}):
+            run = await self.runs.start("$env:SOME_API_KEY1; $env:MY_TOKEN; $env:DB_PASSWORD; $env:KEYBOARD; [bool]$env:PATH", str(self.dir), True, "a")
+            await asyncio.wait_for(run.over.wait(), 10)
+        self.assertEqual(run.head.decode().split(), ["k-4", "True"])
+
     async def test_a_lot_of_output(self):
         r = await self.runs.start("'first'; 'x'*400000; 'last'", str(self.dir), True, "a")
         await asyncio.wait_for(r.over.wait(), 10)

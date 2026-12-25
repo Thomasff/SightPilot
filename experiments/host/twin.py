@@ -278,6 +278,10 @@ class Desk:
         self.front()
         return self.w.wins[self.hwnd].get("control", 50004), self.w.wins[self.hwnd].get("focus", [])[:1]
 
+    def pressed(self):
+        self.front()
+        return self.w.wins[self.hwnd].get("button")
+
     def in_password(self):
         return self.w.get(self.hwnd, "password", None)
 

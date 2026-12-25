@@ -714,21 +714,25 @@ class DeskEx:
         else:   # in a shell Enter works with other keys held as well, and has two more names
             submits = combo.split("+")[-1] == "enter" or combo in ("ctrl+m", "ctrl+j")
         where = ["运行"] if submits and self.in_shell() else []   # Enter in a shell runs the command
+        # On a button Enter and Space are a click on it
+        on = self.d.pressed() if not where and (submits or combo and combo.split("+")[-1] in ("enter", "space")) else None
+        press, dialog = (f"，按下“{desk.one_line(on[0])}”", on[1]) if on else ("", False)
         if a["do"] == "type":
-            if submits and not where and self.judge and self.in_chat():
+            if submits and not where and not on and self.judge and self.in_chat():
                 return self.type_lines(text)
-            doing = ("在终端里运行" if where else "输入") + f"“{text[:30]}”"
-            if refusal := self.gate(doing, where, ["enter"] if submits else []):
+            doing = ("在终端里运行" if where else "输入") + f"“{text[:30]}”" + press
+            if refusal := self.gate(doing, where + [on[0]] if on else where, ["enter"] if submits else [], dialog=dialog):
                 return False, refusal
             self.d.type(text)
             return True, "已输入"
-        shell, doing = bool(where), ("在终端里" if where else "") + f"按 {combo}"
+        shell, doing = bool(where), ("在终端里" if where else "") + f"按 {combo}" + press
+        where = where + [on[0]] if on else where
         kind, names = self.d.focused() if combo in DELETE_KEYS else (None, [])
         if kind in ITEM_TYPES:   # on a list or tree item the key removes the items themselves: slides, files, messages
             said = "、".join(f"“{x}”" for x in names[:5]) + (f"等 {len(names)} 项" if len(names) > 5 else "")
             where, doing = where + ["删除"], f"按 {combo} 删除{said}" + (f"（共 {len(names)} 项）" if 1 < len(names) <= 5 else "")
             doing += f"，连按 {a['times']} 次" if (a.get("times") or 1) > 1 else ""
-        if refusal := self.gate(doing, where, [combo, "enter"] if shell else [combo]):
+        if refusal := self.gate(doing, where, [combo, "enter"] if shell else [combo], dialog=dialog):
             return False, refusal
         for _ in range(a.get("times") or 1):
             self.d.keys(combo)
@@ -784,9 +788,10 @@ class DeskEx:
         app = (r.get("app") or "").strip().lower()
         return not app or app in title(self.d.hwnd).lower() or APP_EXE.get(app, app) == desk.exe_of(self.d.hwnd)
 
-    def gate(self, doing, names=(), keys=(), node=None, dry=False):
+    def gate(self, doing, names=(), keys=(), node=None, dry=False, dialog=False):
         """None to go ahead, else the refusal note. The user's own rules come before the defaults.
-        dry: do not ask the user yet; where a rule would, return ("ask", *what put() is to be given) instead."""
+        dry: do not ask the user yet; where a rule would, return ("ask", *what put() is to be given) instead.
+        dialog: names are of something in a dialog, where there is no node to tell."""
         self.fresh()
         names = [plain(x) for x in names if x]
         keys = {desk.canon(k) for k in keys}
@@ -813,7 +818,7 @@ class DeskEx:
                 continue
             if (((r.get("names") and any(re.search(r["names"], x, re.I) for x in names if x))
                     or keys & set(r.get("keys", ())))
-                    and not (r.get("dialogs") is False and node is not None and self.in_popup(node))):
+                    and not (r.get("dialogs") is False and (dialog or node is not None and self.in_popup(node)))):
                 return ask(f"{doing}（{r['what']}）")
         return None
 
@@ -1671,6 +1676,7 @@ class DeskEx:
                     return False, said, False
                 return (*await self.on(self._pointer, a, ahead["c"]), False)
             c = None
+            self.pic(a["img"])   # says what is wrong with a number that cannot be used
             if not self.close_up(a["img"]):
                 c = dict(pts=await self.on(self.spots, a), core=None, note="")
                 shot = await self.on(self._aim, a, c)

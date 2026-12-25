@@ -23,7 +23,7 @@ RECT = (100, 50, 2100, 1050)   # a 2000x1000 window on screen
 
 class FakeDesk:
     def __init__(self, hwnd=1):
-        self.clicks, self.typed, self.hwnd, self.path = [], [], hwnd, ["编辑器"]
+        self.clicks, self.typed, self.hwnd, self.path, self.button = [], [], hwnd, ["编辑器"], None
 
     def capture(self):
         img = Image.new("RGB", (RECT[2]-RECT[0], RECT[3]-RECT[1]), "white")
@@ -58,6 +58,9 @@ class FakeDesk:
 
     def focus_path(self):
         return self.path
+
+    def pressed(self):
+        return self.button
 
     def type(self, text):
         self.typed.append(text)
@@ -335,6 +338,33 @@ class Rules(unittest.TestCase):
         self.assertIsNone(e.gate("按 ctrl+minus", [], ["ctrl+minus"]))
         e._rule({"do": "rule", "what": "别切换", "keys": ["Control+Tab"]})
         self.assertIn("别切换", e.gate("按 ctrl+tab", [], ["ctrl+tab"]))   # a rule matches however it was spelled
+
+    def test_a_character_with_shift_is_that_key_with_shift(self):
+        self.assertEqual(O.desk.canon("ctrl+_"), "ctrl+shift+minus")   # Excel takes borders off; without shift it deletes cells
+        self.assertEqual(O.desk.canon("shift+_"), "shift+minus")
+        self.assertEqual(O.desk.canon("~"), "shift+grave")
+        self.assertEqual(O.desk.canon("ctrl+a"), "ctrl+a")
+
+    def test_enter_and_space_on_a_button_are_asked_like_a_click(self):
+        e = self.e
+        e.d.button = ("删除\n全部", False)
+        for a in (dict(do="key", keys="enter"), dict(do="key", keys="space"), dict(do="key", keys="shift+enter"), dict(do="type", text="好\n")):
+            self.answers[:] = [False]
+            ok, note = e._act(dict(a), "")
+            self.assertFalse(ok)
+            self.assertIn("“删除⏎全部”", note)
+        self.assertEqual(e.d.typed, [])
+        self.answers[:] = [True]
+        self.assertTrue(e._act(dict(do="key", keys="enter"), "")[0])
+        self.assertTrue(e._act(dict(do="key", keys="tab"), "")[0])   # does not press it
+        self.assertTrue(e._act(dict(do="type", text="好"), "")[0])
+        e.d.button = ("加粗", False)
+        self.assertTrue(e._act(dict(do="key", keys="enter"), "")[0])
+        e.d.button = ("关闭", True)   # closing a dialog is routine
+        self.assertTrue(e._act(dict(do="key", keys="enter"), "")[0])
+        e.d.button = ("关闭", False)
+        self.answers[:] = [False]
+        self.assertFalse(e._act(dict(do="key", keys="enter"), "")[0])
 
     def test_closing_a_dialog_is_not_asked(self):
         e = self.e
@@ -1054,6 +1084,13 @@ class Pointer(unittest.TestCase):
         self.assertEqual(len([c for c in e.d.clicks if c[0] == "drag"]), 1)
         ok, note, _ = asyncio.run(e.act({"do": "drag", "img": 1, "from": [800, 400], "to": [1700, 0], "name": "圆"}, []))
         self.assertFalse(ok)
+
+    def test_drag_on_a_picture_that_is_not_there(self):
+        e = ex()
+        e.judge = lambda *a: self.fail("nothing to judge")
+        ok, note, _ = asyncio.run(e.act({"do": "drag", "img": 9, "from": [1, 2], "to": [3, 4], "name": "圆"}, []))
+        self.assertFalse(ok)
+        self.assertIn("没有图 9", note)
 
     def test_drag_needs_pictures(self):
         e = O.DeskEx(None, FakeDesk(), vision=False)

@@ -257,6 +257,10 @@ class Desk:
         kind, names = self.w.wins[self.hwnd]["items"]
         return kind, names
 
+    def pressed(self):
+        self.front()
+        return self.w.wins[self.hwnd].get("button")
+
     def in_password(self):
         return self.w.get(self.hwnd, "password", None)
 

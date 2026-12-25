@@ -669,6 +669,15 @@ class Desk:
             el = walker.GetParentElement(el)
         return names
 
+    def pressed(self):
+        """(name, whether in a dialog) of the button, link or menu item that Enter or Space would press now; None when
+        something else has the focus. Asked fresh, see focused()."""
+        self.front()
+        el = self.uia.GetFocusedElement()
+        if el.CurrentControlType not in PRESSED:
+            return None
+        return el.CurrentName or "", user32.GetForegroundWindow() != self.hwnd
+
     def keys(self, combo):
         if system_key(combo):
             raise ValueError(SYSTEM_REFUSED)
@@ -693,6 +702,8 @@ VK = {"ctrl": 0x11, "shift": 0x10, "alt": 0x12, "enter": 0x0D, "tab": 0x09, "esc
       "backspace": 0x08, "up": 0x26, "down": 0x28, "left": 0x25, "right": 0x27, "home": 0x24, "end": 0x23,
       "pageup": 0x21, "pagedown": 0x22, "space": 0x20, "insert": 0x2D, "win": 0x5B,
       "minus": 0xBD, "equal": 0xBB, "grave": 0xC0, **{f"f{i}": 0x6F + i for i in range(1, 13)}}
+# What Enter or Space acts on like a click
+PRESSED = {UIA.UIA_ButtonControlTypeId, UIA.UIA_SplitButtonControlTypeId, UIA.UIA_HyperlinkControlTypeId, UIA.UIA_MenuItemControlTypeId}
 TYPES = {"space", "minus", "equal", "grave"}   # keys with a name that put a character into a text
 PASSWORD = ('焦点在密码框，密码由用户自己输，未输入。用 mark 请用户输，不要问密码是什么，也不要写出密码；同一次的 act 写 {"do":"wait","until":"password"}，'
             '用户输完、焦点离开密码框就叫你')
@@ -725,10 +736,20 @@ def one_line(text):
     return text.replace("\r\n", "⏎").replace("\r", "⏎").replace("\n", "⏎")
 
 
+def unshifted(p):
+    """The parts a character that needs shift stands for."""
+    if len(p) != 1 or p > "\uffff" or p.isalnum():
+        return [p]
+    at = user32.VkKeyScanW(ord(p)) & 0xffff
+    plain = user32.MapVirtualKeyW(at & 0xff, 2) & 0xffff if at >> 8 == 1 else 0   # MAPVK_VK_TO_CHAR
+    return ["shift", chr(plain).lower()] if plain and not control(chr(plain)) else [p]
+
+
 def canon(combo):
     """One spelling per key combination: lower case, aliases resolved, modifiers first in a fixed order,
-    each once."""
-    parts = [ALIASES.get(p, p) for p in combo.lower().replace(" ", "").split("+")]
+    each once. A character that takes shift on this keyboard is its key with shift: ctrl+_ is not ctrl+minus."""
+    parts = [q for p in combo.lower().replace(" ", "").split("+") for q in unshifted(p)]
+    parts = [ALIASES.get(p, p) for p in parts]
     return "+".join([m for m in MODIFIERS if m in parts] + [p for p in parts if p not in MODIFIERS])
 
 

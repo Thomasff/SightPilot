@@ -6,6 +6,7 @@ import codecs
 import contextlib
 import ctypes
 import os
+import re
 import subprocess
 import sys
 import threading
@@ -26,6 +27,8 @@ SHOWN = 20         # the latest that ended are remembered
 # takes that for a wish to debug and then goes on with the next command.
 PRESS = ("import ctypes,sys;k=ctypes.windll.kernel32;k.FreeConsole();a=k.AttachConsole(int(sys.argv[1]));"
          "k.SetConsoleCtrlHandler(None,True);sys.exit(0 if a and k.GenerateConsoleCtrlEvent(0,0) else 1)")
+# A command sees the user's variables but for what looks like a key: its output goes to the model.
+SECRET = re.compile(r"keys?(?![a-z])|token|secret|passw|credential|.pwd$", re.I)
 BY = dict(user="用户结束了它", model="你结束了它", stop="用户停止任务时结束了它", exit="退出软件时结束了它")
 
 
@@ -45,7 +48,8 @@ class Run:
         # The console goes with the process: with a group of its own Ctrl+C would not reach it.
         self.proc = subprocess.Popen(
             ["powershell.exe", "-NoProfile", "-NonInteractive", "-Command", "[Console]::OutputEncoding=[Text.Encoding]::UTF8\n" + command], cwd=cwd,
-            stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, creationflags=subprocess.CREATE_NO_WINDOW)
+            stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, creationflags=subprocess.CREATE_NO_WINDOW,
+            env={k: v for k, v in os.environ.items() if not SECRET.search(k)})
 
     def read(self):
         try:
