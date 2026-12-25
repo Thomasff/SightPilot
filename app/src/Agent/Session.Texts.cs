@@ -54,6 +54,14 @@ public sealed partial class Session {
         - 哪一步没做成、用户说话或动手，或者弹出了新窗口，从那里起都不执行，结果里写明做到第几步。做完的保留，不要重做。
         {"do":"wait","s":0.5} 至少等这么多秒（最多 10），可以放在列表里，也可以单独用。等完本地程序还会等画面停住再告诉你结果。打开窗口、切换页面后等约 0.5 秒，打开链接、加载、上传可能要几秒；点颜色、勾选、输入这类马上有反应的不用写。
         """;
+    /// <summary>Told at the end of each request: a screen full of Chinese has the model answer in Chinese otherwise. The language goes by
+    /// the last words that show it, which a single one such as "OK" does not.</summary>
+    internal static string Speech(IReadOnlyList<string> words) {
+        static bool Chinese(string text) => text.Any(c => c is >= '\u4e00' and <= '\u9fff');
+        return words.LastOrDefault(w => Chinese(w) || w.Split(' ').Count(x => x.Any(char.IsLetter)) > 1) is { } last && !Chinese(last)
+            ? Lang.Of("\n用户说的不是中文：mark 的 text 用用户说的那种语言写，不管屏幕上是什么文字。", "\nThe user does not speak Chinese: write the text of mark in the language of their own words, whatever is on the screen.") : "";
+    }
+
     internal static string FastTail => Lang.Of(FastTailZh, FastTailEn);
     const string FastTailZh = "【快层】输出下一步。";
     /// <summary>Added to the reason after trouble: from the rules alone the model looked first and left the picture to the fast layer.</summary>

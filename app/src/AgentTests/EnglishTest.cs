@@ -53,6 +53,12 @@ public class EnglishTest {
         }
     }
 
+    /// <summary>The model is reminded of the language of the user's last words, unless they tell nothing.</summary>
+    [TestMethod] public void WhoeverDoesNotSpeakChineseIsAnsweredSo() {
+        foreach (string[] words in (string[][])[["Can you hear me?"], ["打开 Excel", "Close it, please"], ["What is this?", "OK."]]) Assert.AreNotEqual("", Session.Speech(words), string.Join('|', words));
+        foreach (string[] words in (string[][])[["能听见吗"], ["Close it, please", "打开 Excel"], ["打开它", "OK."], ["OK."], ["12 + 34"], []]) Assert.AreEqual("", Session.Speech(words), string.Join('|', words));
+    }
+
     [TestMethod, DoNotParallelize] public void AViewIsInEnglishOnAChineseWindows() {
         Lang.En = true;
         try {

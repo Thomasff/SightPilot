@@ -366,7 +366,7 @@ public sealed partial class Session {
         if (options.Views == "full" || SumFailed) Compact(layer == "slow");   // what needs no model, where a summary is not to be had
         Emit("call", ("layer", layer), ("v", v));
         double written = Written;
-        List<JsonObject> messages = [.. Trunk, Message("user", tail + Remind())];
+        List<JsonObject> messages = [.. Trunk, Message("user", tail + Remind() + Speech(Words))];
         var sink = new List<string>();   // listen mode: the streamed text so far, in case the words arrive before the reply
         var cancel = new CancellationTokenSource();
         var call = Call();
