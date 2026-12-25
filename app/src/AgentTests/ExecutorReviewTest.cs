@@ -274,6 +274,8 @@ namespace SightPilot.AgentTests;
 
     sealed class WorldUi(World w) : IUi {
         public Answer Allow(string kind, string title, string about, string? detail = null, string? also = null) {
+            // The command a terminal is to run is shown in C# alone, see LiveExTest.
+            if (detail is not null && (detail.StartsWith("助手输入的是下面这些", StringComparison.Ordinal) || detail.StartsWith("没看到要运行什么", StringComparison.Ordinal))) detail = null;
             w.Note(["allow", .. Trimmed(new(kind, title, about, detail, also)).Select(x => x?.DeepClone())]);
             var all = w.S["answers"]!.AsArray();
             var said = all[w.Asked++ % all.Count];

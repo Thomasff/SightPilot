@@ -118,11 +118,13 @@ public partial class LiveEx : DeskEx, IOverlay {
 
     // ---------- the interface ----------
 
-    protected internal override string? Ask(string what, JsonObject? message = null) {
+    protected internal override string? Ask(string what, JsonObject? message = null, string? command = null) {
         Answer answer;
         if (message is not null) {
             var (detail, also) = MessageCard(what, message);
             answer = ui.Allow("action", what + "？", Name(D.Hwnd), detail, also);
+        } else if (command is not null) {
+            answer = ui.Allow("action", what + "？", Name(D.Hwnd), TypedCard(command));
         } else if (what.StartsWith("记住（", StringComparison.Ordinal) && what.Contains("）：", StringComparison.Ordinal)) {
             var card = MemoryCard(what);
             answer = ui.Allow(card.Kind, card.Title, card.About, card.Detail, card.Also);
@@ -151,6 +153,10 @@ public partial class LiveEx : DeskEx, IOverlay {
         if (Is(m["cut"]) || PyText.Len(said) > SendLong) parts.Add("内容较长，这里可能不全，全文看窗口。");   // of what is scrolled out of the box the picture may show no sign
         return (string.Join("\n\n", [.. parts, "---", $"选“{LiveText.SendAlso}”，这次任务里再{Plainly(what)}就不问了。"]), LiveText.SendAlso);
     }
+
+    /// <summary>What is shown of a command before a terminal runs it. Only what we typed is known, not the line it stands in.</summary>
+    static string TypedCard(string command) => command.Trim('\n') is { Length: > 0 } text
+        ? $"助手输入的是下面这些，终端里可能还有别的，也可能已经改过：\n\n{Host.Fenced(text)}" : "没看到要运行什么。先看一眼终端，再决定。";
 
     /// <param name="what">See MemoryWrite().</param>
     internal static Card MemoryCard(string what) {

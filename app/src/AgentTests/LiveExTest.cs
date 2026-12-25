@@ -59,8 +59,11 @@ class LiveDesk(Halt halt, nint h) : Desk(null, halt, h) {
     public Func<List<Node>> Shows = () => [];
     public List<string> Clicked = [];
     public List<Spot> ClickedAt = [];
+    public IReadOnlyList<string> Path = [];
+    public (string, bool)? Button;
 
     public override void Front() { }
+    public override void Type(string text) { }
     public override List<Node> Read() => Shows();
     public override Rect FrameRect() => new(0, 0, 10, 10);
     internal override Rect FrameRect(nint h) => new(0, 0, 10, 10);
@@ -69,9 +72,9 @@ class LiveDesk(Halt halt, nint h) : Desk(null, halt, h) {
     public override (Picture Image, Rect At) Capture(nint popup = 0) => (Shots.Plain(10, 10, 9, 9, 9), FrameRect());
     public override bool Ahead(nint h) => h == Hwnd;
     public override void Keys(string combo) { }
-    public override IReadOnlyList<string> FocusPath() => [];
+    public override IReadOnlyList<string> FocusPath() => Path;
     public override (int Control, IReadOnlyList<string> Names) Focused() => (0, []);
-    public override (string Name, bool Dialog)? Pressed() => null;
+    public override (string Name, bool Dialog)? Pressed() => Button;
     public override void ClickAt(int x, int y, bool twice = false, bool right = false, IReadOnlyList<string>? mods = null, Action? last = null) =>
         ClickedAt.Add(new(x, y));
     public override string Click(Node n, bool twice = false, bool right = false, IReadOnlyList<string>? mods = null) {
@@ -197,6 +200,60 @@ class LiveApps(Windows windows) : Apps(windows) {
         foreach (string nth in (string[])["true", "2.0", "0", "3", "-1", "99999999999999999999", "\"2\"", "null"])
             Assert.IsFalse(Act(e, Do("use", ("window", "notepad"), ("nth", PyJson.Parse(nth)))).Ok, nth);
         Assert.IsTrue(Act(e, Do("use", ("window", "notepad"), ("nth", PyJson.Parse("2")))).Ok);
+    }
+
+    static JsonObject Type(string text) => Do("type", ("text", text));
+
+    [TestMethod] public void AllThatATerminalIsToRunIsShown() {
+        const string Long = @"cd C:\Users\me\project; ls; Remove-Item ..\photos -Recurse -Force";
+        var e = Ex();
+        Desk(e).Path = ["命令行", "Windows PowerShell"];
+        ui.Answer = Answer.No;
+        Act(e, Type(Long + "\n"));
+        Has(Long, ui.Asked[^1].Detail ?? "");
+        Act(e, Type("echo ```\nrm x\n"));
+        Has("````powershell\necho ```\nrm x\n````", ui.Asked[^1].Detail ?? "");   // it cannot end the block it is shown in
+        Act(e, Type(Long));
+        Assert.AreEqual(2, ui.Asked.Count);   // nothing runs yet
+        Act(e, Key("enter"));
+        Has(Long, ui.Asked[^1].Detail ?? "");
+        Has("可能还有别的", ui.Asked[^1].Detail ?? "");   // what stood there before
+    }
+
+    [TestMethod] public void ACommandTypedInPartsIsShownWhole() {
+        var e = Ex();
+        Desk(e).Path = ["命令行"];
+        Act(e, Type("rm -rf"));
+        Act(e, Type(@" C:\x"));
+        Act(e, Type("\n"));
+        Has("```powershell\nrm -rf C:\\x\n```", ui.Asked[^1].Detail ?? "");
+        Act(e, Key("enter"));   // that one ran: this answers what it asks
+        Lacks("rm -rf", ui.Asked[^1].Detail ?? "");
+        Has("没看到要运行什么", ui.Asked[^1].Detail ?? "");
+    }
+
+    [TestMethod] public void AButtonInATerminalRunsNoCommand() {
+        var e = Ex();
+        Desk(e).Path = ["命令行"];
+        Act(e, Type("ls"));
+        Desk(e).Button = ("全部关闭", true);
+        Act(e, Key("enter"));
+        Has("按下“全部关闭”", ui.Asked[^1].Title);
+        Assert.IsNull(ui.Asked[^1].Detail);
+    }
+
+    [TestMethod] public void WhatIsNotKnownToStandInTheTerminalIsNotShown() {
+        var e = Ex();
+        Desk(e).Path = ["命令行"];
+        ui.Answer = Answer.No;
+        Act(e, Key("enter"));
+        Has("没看到要运行什么", ui.Asked[^1].Detail ?? "");
+        Act(e, Type("typed elsewhere"));
+        Act(e, Do("use", ("window", "a - ")));
+        Desk(e).Path = ["命令行"];
+        Act(e, Key("enter"));
+        Has("没看到要运行什么", ui.Asked[^1].Detail ?? "");
+        Lacks("elsewhere", ui.Asked[^1].Detail ?? "");
     }
 
     [TestMethod] public void Open() {

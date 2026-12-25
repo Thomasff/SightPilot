@@ -48,6 +48,11 @@ public partial class DeskEx {
         if (c.Verdict is { } about) {
             if (!Still(c)) return (false, changed);
             if (Put(about.What, about.Step, about.Sure) is { } refusal) return (false, refusal);
+            if (!Still(c)) {   // it may show only under the pointer, which the user took away to agree
+                D.Hover(p.X, p.Y);
+                Sleep(Pace.AimWaitS);
+                Rest(c);   // it may fade in
+            }
             changed = "用户同意了，但这时点位处的画面已经变了，未执行。先 look 看清现在的样子";   // they may take their time
         }
         D.ClickAt(p.X, p.Y, Truthy(a["double"]), Truthy(a["right"]), ModsOf(a), () => CheckStill(c, changed));
@@ -127,7 +132,12 @@ public partial class DeskEx {
     static bool Moved(GrayPicture was, GrayPicture now) => Pixels.Mask(was, now) is not { } m || Pixels.Count(m) > Pixels.StillPx;
 
     /// <summary>Whether the pixels at the aimed points are as they were when the judge saw them.</summary>
-    bool Still(Aimed c) => c.Pts.Zip(c.Core ?? []).All(x => !Moved(x.Second, Core(x.First)));
+    bool Still(Aimed c) {
+        if (c.Core is null) return true;
+        List<GrayPicture> now = [.. c.Pts.Select(p => Core(p))];
+        bool As(IReadOnlyList<GrayPicture> was) => was.Zip(now).All(x => !Moved(x.First, x.Second));
+        return As(c.Core) || c.Bare is not null && As(c.Bare);
+    }
 
     void CheckStill(Aimed c, string note) {
         if (!Still(c)) throw new ToolError(note);
@@ -158,14 +168,14 @@ public partial class DeskEx {
         return Marked(a, c, before);
     }
 
-    /// <summary>Sets c.Core, the points as they are with the pointer there, to compare before the action, unless they differ
-    /// between was and frame (they keep changing); and c.After, frame if the points differ from before.</summary>
+    /// <summary>Sets c.Core and c.Bare, the points as they are with the pointer there and without, to compare before the action,
+    /// unless they differ between was and frame (they keep changing); and c.After, frame if the points differ from before.</summary>
     protected internal void Compare(Aimed c, (Picture Image, Rect At) before, (Picture Image, Rect At) was, (Picture Image, Rect At) frame) {
         List<GrayPicture> Cores((Picture Image, Rect At) f) => [.. c.Pts.Select(p => Core(p, f))];
         List<GrayPicture> first = Cores(before), then = Cores(was), now = Cores(frame);
         static bool Differ(List<GrayPicture> one, List<GrayPicture> two) => one.Zip(two).Any(x => Moved(x.First, x.Second));
         bool moving = Differ(then, now);
-        c.Core = moving ? null : now;
+        (c.Core, c.Bare) = moving ? (null, null) : (now, first);
         if (moving) c.Note = "。点位处画面一直在变，没核对之前有没有变";
         c.After = Differ(first, now) ? frame : null;
     }
@@ -202,6 +212,7 @@ public partial class DeskEx {
     /// <param name="asked">Already on its way.</param>
     async Task<(bool Go, string Note)> AimJudged(JsonObject a, Aimed c, (Marking Whole, Marking Close) shot, Task<(string? On, bool? Match)>? asked = null) {
         var (on, match) = await (asked ?? AskJudge(a, shot));
+        if (match != true) c.Bare = null;
         if (match == false && c.After is { } after) {
             var again = await AskJudge(a, await On(() => Marked(a, c, after)));
             if (again.Match == true) (on, match) = again;
@@ -293,6 +304,7 @@ public partial class DeskEx {
         foreach (var (a, c) in placed) {
             Compare(c, before, was, frame);
             bool judge = !(CloseUp(Int(a["img"])) || Str(a["do"]) == "click_at" && Seen(a, c));
+            if (!judge) c.Bare = null;
             all.Add((a, c, judge ? Marked(a, c, before) : null));
         }
         return all;

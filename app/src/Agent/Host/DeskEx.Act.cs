@@ -32,6 +32,7 @@ public partial class DeskEx {
         if (ok && doing is not ("use" or "look")) {
             Worked++;
             Typed = doing == "type" ? Ends(Str(a["text"])!) : "";
+            if (doing != "type") line = default;
         }
         if (ok && Truthy(check)) {   // the picture is taken once the screen settles, see Picture()
             WantShot = Str(check) ?? "mid";
@@ -96,9 +97,12 @@ public partial class DeskEx {
                 if (into is { } b) return (false, $"焦点在“{V.OneLine(b.Name)}”按钮上，不在输入框，没有输入。先点输入框");   // the app may pass the text on to its input, which shows nothing yet to ask about
                 if (Judge is not null) return TypeLines(text);
             }
-            if (Gate((runs ? "在终端里运行" : "输入") + $"“{PyText.Slice(text, 0, 30)}”" + press, Touched(runs, into), submits ? ["enter"] : [], on: into) is { } refused)
+            string stands = (line.Hwnd == D.Hwnd ? line.Text : "") + text;
+            if (Gate((runs ? "在终端里运行" : "输入") + $"“{PyText.Slice(text, 0, 30)}”" + press, Touched(runs, into), submits ? ["enter"] : [], on: into, command: runs ? stands : null) is { } refused)
                 return (false, refused);
+            line = default;   // it may be cut off halfway
             D.Type(text);
+            line = (D.Hwnd, stands[(stands.LastIndexOf('\n') + 1)..]);
             return (true, "已输入");
         }
         string combo = Input.Canon(Str(a["keys"])!);
@@ -116,7 +120,13 @@ public partial class DeskEx {
             where.Add("删除");
             doing = $"按 {combo} 删除{said}" + (names.Count is > 1 and <= 5 ? $"（共 {names.Count} 项）" : "") + often;
         }
-        if (Gate(doing, where, shell ? [combo, "enter"] : [combo], on: on) is { } refusal) return (false, refusal);
+        int asked = Asks.Count;
+        if (Gate(doing, where, shell ? [combo, "enter"] : [combo], on: on, command: !shell || on is not null ? null : line.Hwnd == D.Hwnd ? line.Text : "") is { } refusal) return (false, refusal);
+        if (DeleteKeys.Contains(combo) && Asks.Count > asked) {   // they may look around before they decide, and select something else
+            var (then, those) = D.Focused();
+            if (then != control || !those.SequenceEqual(names)) return (false, $"用户同意了{doing}，但之后选中的变了，未执行。先看清现在选中了什么");
+        }
+        line = default;
         for (long i = 0; i < all; i++) {
             if (i > 0 && presses && D.Pressed() is { } now && now != on)   // asked about for the first alone
                 return (false, $"按了 {i} 次后，焦点到了“{V.OneLine(now.Name)}”按钮上，余下的没有按");

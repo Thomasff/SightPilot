@@ -96,8 +96,10 @@ public partial class DeskEx {
 
     /// <summary>null to go ahead, else the refusal note. The user's own rules come before the defaults.</summary>
     /// <param name="on">The button the keys press, see Desk.Pressed.</param>
-    protected internal string? Gate(string doing, IReadOnlyList<string>? names = null, IReadOnlyList<string>? keys = null, Node? node = null, (string Name, bool Dialog)? on = null) =>
-        Weigh(doing, names, keys, node, on) is not { } found ? null : found.Refusal ?? Put(found.What, found.Step, found.Sure);
+    /// <param name="command">See Ask().</param>
+    protected internal string? Gate(string doing, IReadOnlyList<string>? names = null, IReadOnlyList<string>? keys = null, Node? node = null, (string Name, bool Dialog)? on = null,
+                                    string? command = null) =>
+        Weigh(doing, names, keys, node, on) is not { } found ? null : found.Refusal ?? Put(found.What, found.Step, found.Sure, command: command);
 
     /// <summary>gate(dry=True): null to go ahead, else a refusal or what Put() is to be given.</summary>
     protected internal Weighed? Weigh(string doing, IReadOnlyList<string>? names = null, IReadOnlyList<string>? keys = null, Node? node = null, (string Name, bool Dialog)? on = null) {
@@ -125,7 +127,8 @@ public partial class DeskEx {
     /// same one as well. null to go ahead, else the refusal. Whoever overrides it adds to Asks. On the desktop thread or a worker,
     /// never on the loop.</summary>
     /// <param name="message">What it would send, see Message(); {} where that could not be read.</param>
-    protected internal virtual string? Ask(string what, JsonObject? message = null) {
+    /// <param name="command">What was typed into the terminal that is to run it; "" where that is not known. Null: runs nothing there.</param>
+    protected internal virtual string? Ask(string what, JsonObject? message = null, string? command = null) {
         var answer = Confirm?.Invoke(what) ?? Answer.No;
         var asked = new JsonObject { ["what"] = what, ["ok"] = AsOk(answer) };
         if (message is not null) asked["message"] = message.DeepClone();
@@ -155,8 +158,9 @@ public partial class DeskEx {
     /// <param name="step">The action in words where it may send something; then they are asked about that message.</param>
     /// <param name="sure">Ask also about a step that turns out to send nothing.</param>
     /// <param name="read">Where the message was read already.</param>
-    protected internal string? Put(string what, string step = "", bool sure = true, (Picture Image, JsonObject? Message)? read = null) {
-        if (step == "") return Ask(what);
+    /// <param name="command">See Ask().</param>
+    protected internal string? Put(string what, string step = "", bool sure = true, (Picture Image, JsonObject? Message)? read = null, string? command = null) {
+        if (step == "") return Ask(what, command: command);
         if (Judge is null) return Ask(what, []);
         if (read is null) {
             var now = Snap(true).Image;
@@ -164,7 +168,7 @@ public partial class DeskEx {
         }
         var (img, m) = read.Value;
         if (m is null) return Ask(what, []);
-        if (!Truthy(m["sends"])) return sure ? Ask(what) : null;
+        if (!Truthy(m["sends"])) return sure ? Ask(what, command: command) : null;
         string to = string.Join('、', m["to"]!.AsArray().Select(Str));
         var whom = (Windows.ExeOf(D.Hwnd), to);
         if (Agreed.Contains(whom)) return null;

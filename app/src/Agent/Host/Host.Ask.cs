@@ -14,10 +14,14 @@ public sealed partial class Host {
         return c;
     }
 
-    public static Card CommandCard(string command, string cwd, string why = "") {
+    public static Card CommandCard(string command, string cwd, string why = "") =>
+        new("action", "运行这条命令？", cwd, Fenced(command) + (why != "" ? $"\n\n**为什么问你**：{why}" : ""));
+
+    /// <summary>A command where Markdown is shown.</summary>
+    internal static string Fenced(string command) {
         string fence = "```";
         while (command.Contains(fence)) fence += "`";   // nothing in the command may end the block it is shown in
-        return new("action", "运行这条命令？", cwd, $"{fence}powershell\n{command}\n{fence}" + (why != "" ? $"\n\n**为什么问你**：{why}" : ""));
+        return $"{fence}powershell\n{command}\n{fence}";
     }
 
     void Decide(string? ident, Answer yes) {

@@ -378,6 +378,21 @@ public abstract class VisionBase {
         Assert.AreEqual(2, e.Asks.Count);
     }
 
+    [TestMethod] public void WhatIsSelectedInsteadWhileTheUserIsAskedIsNotDeleted() {
+        foreach (var (then, wanted) in (((int, IReadOnlyList<string>), bool)[])[((50007, ["合同.docx"]), false), ((50007, ["旧稿.docx", "合同.docx"]), false),
+                     ((50004, ["旧稿.docx"]), false), ((50007, ["旧稿.docx"]), true)]) {
+            e.Desk.Typed.Clear();
+            e.Desk.Focus = (50007, ["旧稿.docx"]);
+            e.Confirm = _ => {
+                e.Desk.Focus = then;
+                return Answer.Yes;
+            };
+            var (ok, note) = Act("""{"do":"key","keys":"shift+delete"}""");
+            Assert.AreEqual((wanted, wanted ? 1 : 0), (ok, e.Desk.Typed.Count), note);
+            if (!wanted) Has("选中的变了", note);
+        }
+    }
+
     [TestMethod] public void TypingIntoATerminalAsks() {
         e.Desk.Path = ["终端 1", "终端", "Visual Studio Code"];
         Answers(false);
@@ -1358,6 +1373,88 @@ public abstract class VisionBase {
         var (ok, note, _) = e.Do(Click);
         Assert.IsFalse(ok);
         Has("画面变了", note);
+        Same([], e.Desk.Done);
+    }
+
+    /// <summary>A button that lights up under the pointer, and a user who goes elsewhere with it to agree.</summary>
+    StageEx Lit(Ink cold, Ink lit, Action<StageEx>? asked, params string[] says) {
+        var e = Window(says);
+        void Pointer(Spot p) => e.Desk.Paint = [(p == new Spot(1150, 600) ? lit : cold, Spot)];
+        Pointer(new(0, 0));
+        e.Desk.Hovered = Pointer;
+        e.Confirm = _ => {
+            Pointer(new(0, 0));
+            asked?.Invoke(e);
+            return Answer.Yes;
+        };
+        return e;
+    }
+
+    static readonly JsonObject Delete = Click.With("name", "删除按钮");
+
+    [TestMethod] public void AgreeingWithTheMouseTakesItOffTheButton() {
+        var e = Lit(Ink.Red, Ink.Blue, null, Yes);
+        var (ok, note, _) = e.Do(Delete);
+        Assert.IsTrue(ok, note);
+        Same(["at 1150 600"], e.Desk.Done);
+    }
+
+    [TestMethod] public void AButtonThereOnlyUnderThePointerIsShownAgainToClickIt() {
+        var e = Lit(Ink.White, Ink.Blue, null, No, Yes);   // the judge saw it only with the pointer there
+        var (ok, note, _) = e.Do(Delete);
+        Assert.IsTrue(ok, note);
+        Same(["hover 1150 600", "hover 1150 600", "at 1150 600"], e.Desk.Clicks);
+    }
+
+    [TestMethod] public void ButNotOneThatNoLongerComes() {
+        var e = Lit(Ink.White, Ink.Blue, e => e.Desk.Hovered = null, No, Yes);
+        var (ok, note, _) = e.Do(Delete);
+        Assert.IsFalse(ok, note);
+        Has("用户同意了，但这时点位处的画面已经变了", note);
+        Same([], e.Desk.Done);
+    }
+
+    /// <summary>It fades in: the first frames after the pointer is back are not what the judge saw.</summary>
+    [TestMethod] public void AButtonThatTakesAMomentToComeBackIsWaitedFor() {
+        var coming = new Queue<Ink>();
+        var e = Lit(Ink.White, Ink.Blue, _ => {
+            coming.Enqueue(new(170, 170, 255));
+            coming.Enqueue(new(90, 90, 255));
+        }, No, Yes);
+        e.Desk.Framed = img => {
+            if (e.Desk.Paint[0].Color == Ink.Blue && coming.Count > 0) coming.Dequeue().Fill(img, Spot);
+        };
+        var (ok, note, _) = e.Do(Delete);
+        Assert.IsTrue(ok, note);
+        Same(["at 1150 600"], e.Desk.Done);
+    }
+
+    /// <summary>The judge made no sense, or passed this spot before with the pointer there: it never passed the bare look.</summary>
+    [TestMethod] public void ALookTheJudgeDidNotPassDoesNotCount() {
+        var e = Lit(Ink.White, Ink.Blue, e => e.Desk.Hovered = null, "看不清");
+        var (ok, note, _) = e.Do(Delete);
+        Assert.IsFalse(ok, note);
+        Same([], e.Desk.Done);
+
+        bool gone = false;
+        e = Lit(Ink.White, Ink.Blue, e => {
+            if (gone) e.Desk.Hovered = null;
+        }, No, Yes);
+        Assert.IsTrue(Steps(e, Delete)[0].Ok);
+        gone = true;
+        (ok, note, _) = Steps(e, Delete.With("double", false))[0];   // seen, so not judged again
+        Assert.IsFalse(ok, note);
+        Assert.AreEqual(1, e.Desk.Done.Count);
+    }
+
+    [TestMethod] public void AChangeWhileTheUserIsAskedStopsTheClick() {
+        var e = Lit(Ink.Red, Ink.Blue, e => {
+            e.Desk.Hovered = null;
+            e.Desk.Paint = [(Ink.Green, Spot)];
+        }, Yes);
+        var (ok, note, _) = e.Do(Delete);
+        Assert.IsFalse(ok, note);
+        Has("用户同意了，但这时点位处的画面已经变了", note);
         Same([], e.Desk.Done);
     }
 

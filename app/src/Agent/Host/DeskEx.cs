@@ -102,6 +102,9 @@ public sealed class Aimed {
     public Weighed? Verdict { get; init; }
     /// <summary>The pixels at the points as the judge saw them, null if they are not to be compared.</summary>
     public IReadOnlyList<GrayPicture>? Core { get; set; }
+    /// <summary>The same without the pointer there, as a button looks again once the user goes to agree. Null if the judge did not
+    /// pass that.</summary>
+    public IReadOnlyList<GrayPicture>? Bare { get; set; }
     public string Note { get; set; } = "";
     public Rect? Frame { get; init; }
     /// <summary>The frame with the pointer there, if that changed the points.</summary>
@@ -222,6 +225,9 @@ public partial class DeskEx : TaskExecutor {
     protected internal int Worked { get; set; }
     /// <summary>What the last action typed, if it did.</summary>
     protected internal string Typed { get; set; } = "";
+    /// <summary>What was typed into which window since its last line end, with nothing else done after: what Enter would run in a
+    /// terminal, as far as is known.</summary>
+    (nint Hwnd, string Text) line;
     /// <summary>Whether the latest view was of a window read mostly through pictures (see Pictorial).</summary>
     protected internal bool Sparse { get; set; }
     /// <summary>The window as the model last saw it, or was told of it. Waits compare against it. null when it was acted on since
