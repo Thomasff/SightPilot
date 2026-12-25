@@ -914,6 +914,22 @@ class LiveApps(Windows windows) : Apps(windows) {
         Assert.IsNull(e.Preview(Do("run", ("command", "dir"))));
     }
 
+    [TestMethod] public void MemoriesOfAnAppGoWhereItsOthersAre() {
+        using var home = new TempFolder();
+        var e = Ex(apps: new LiveApps(w) { Has = { ["QQ音乐"] = [("QQ音乐", "q")] }, Starts = _ => w.Open[9] = ("晴天", "qqmusic") });
+        e.Home = home.Path;
+        string Asked(string path) => e.Preview(Do("write", ("path", home.At(path)), ("content", "x")))!.About;
+        Assert.AreEqual(@"写入 M\apps\weixin\a.md", Asked(@"apps\微信\a.md"));
+        Assert.AreEqual(@"写入 M\apps\QQ音乐\a.md", Asked(@"apps\QQ音乐\a.md"));   // not known yet
+        Act(e, Do("open", ("app", "QQ音乐")));
+        Assert.AreEqual(@"写入 M\apps\qqmusic\a.md", Asked(@"apps\QQ音乐\a.md"));
+        home.Put("apps/微信/a.md", "旧的");
+        Assert.AreEqual(@"写入 M\apps\微信\a.md", Asked(@"apps\微信\a.md"));   // what is there is meant
+        Assert.AreEqual(@"写入 M\flows\微信\a.md", Asked(@"flows\微信\a.md"));
+        var kept = new JsonObject { ["items"] = new JsonArray(new JsonObject { ["kind"] = "经验", ["path"] = "apps/QQ音乐/经验.md", ["text"] = "x" }) };
+        CollectionAssert.AreEqual(new[] { "经验写入 apps/qqmusic/经验.md" }, e.Remember(kept).ToArray());
+    }
+
     [TestMethod] public void MemoryConfirmShowsTheText() {
         Assert.IsNull(Ex().Ask(@"记住（写入 M\偏好.md）：用中文"));
         CollectionAssert.AreEqual(new[] { new Card("memory", "记住这条？", @"写入 M\偏好.md", "用中文") }, ui.Asked);

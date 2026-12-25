@@ -182,6 +182,26 @@ public partial class DeskEx {
 
     public override void Compacted() => Tools?.Seen.Clear();
 
+    /// <summary>What apps opened from the start menu are called there, in lower case, and their process names.</summary>
+    protected readonly Dictionary<string, string> Called = [];
+
+    /// <summary>The process name of an app, whatever the model calls it: its memory is kept under that.</summary>
+    string ProcessOf(string app) {
+        app = PyText.Lower(app);
+        return AppExe.GetValueOrDefault(app) ?? (!Recalled.ContainsKey(app) && Called.GetValueOrDefault(app) is { Length: > 0 } exe ? exe : app);
+    }
+
+    /// <summary>A path among the memories of an app, with the folder the app's are in; any other as it is.</summary>
+    protected string Filed(string path) {
+        if (Home is null || path.Contains('\0') || PyPath.Exists(path)) return path;
+        string home = PyPath.RealPath(Home);
+        if (PartsUnder(home, PyPath.RealPath(path)) is not { Length: > 1 } parts || PyText.Lower(parts[0]) != "apps") return path;
+        string app = ProcessOf(parts[1]);
+        if (app == PyText.Lower(parts[1])) return path;
+        parts[1] = app;
+        return PyPath.Join(home, parts);
+    }
+
     // ---------- after the task ----------
 
     /// <summary>What the review is asked, with the memory of the apps used as it is now; null without a memory folder.</summary>
@@ -208,8 +228,7 @@ public partial class DeskEx {
                 parts = PartsUnder(home, target) ?? [];
             }
             if (parts.Length > 2 && parts[0] == "apps") {   // filed by process name, whatever the model calls the app
-                string app = PyText.Lower(parts[1]);
-                parts[1] = AppExe.GetValueOrDefault(app, app);
+                parts[1] = ProcessOf(parts[1]);
                 target = PyPath.Join(home, parts);
             }
             if (parts.Length == 0 || parts[0] is "rules" or Proposals || kind == "经验" && parts[0] != "apps") {

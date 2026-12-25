@@ -286,6 +286,7 @@ public partial class DeskEx {
     /// <summary>A file or command tool; its output goes back to the model as the action's note.</summary>
     protected internal async Task<Acted> Tool(JsonObject a) {
         if (!Valid(a, ToolVerbs)) return new(false, "动作格式不对");
+        if (Str(a["path"]) is { } path) (a = (JsonObject)a.DeepClone())["path"] = Filed(path);
         // The prompt alone did not keep unasked memories out of the task. The user may take their time.
         if (MemoryWrite(a) is { Length: > 0 } what && await Task.Run(() => Ask(what)) is { } refusal)
             return new(false, refusal + "，这条不要再写，接着做任务");

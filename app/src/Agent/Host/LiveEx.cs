@@ -193,7 +193,9 @@ public partial class LiveEx : DeskEx, IOverlay {
 
     public override Card? Preview(JsonObject a) {
         string? text = Text(a["do"]) switch { "write" => "content", "edit" => "new", _ => null };
-        return text is not null && a.ContainsKey("path") && a.ContainsKey(text) && MemoryWrite(a) is { } what ? MemoryCard(what) : null;
+        if (text is null || !a.ContainsKey("path") || !a.ContainsKey(text)) return null;
+        if (Text(a["path"]) is { } path) (a = (JsonObject)a.DeepClone())["path"] = Filed(path);
+        return MemoryWrite(a) is { } what ? MemoryCard(what) : null;
     }
 
     void IOverlay.Show(Rect? rect, bool boxed, string text, IReadOnlyList<Rect>? many) => ui.Mark(rect, text, many);
@@ -437,6 +439,7 @@ public partial class LiveEx : DeskEx, IOverlay {
         var on = Windows.MainWindows(mine).FindAll(h => PyText.Lower(Windows.Title(h)) == known || Windows.ExeOf(h) == exe);
         if (on.Count > 0 && !another) {   // some apps start a second copy, which may ask to sign in again
             if (Locked(on[0])) return (false, LiveText.Locked);
+            Called[known] = Windows.ExeOf(on[0]);
             var d = Window(on[0]);   // the one the user was at last
             d.Front();
             string more = string.Join('、', on.Skip(1).Select(Named));
@@ -458,6 +461,7 @@ public partial class LiveEx : DeskEx, IOverlay {
             Halt.Check($"已启动“{app}”，还没等到窗口时用户开始自己操作");
             return (false, $"已启动“{app}”，但没等到它的窗口。用 windows 看看");
         }
+        if (page == "") Called[PyText.Lower(app)] = Windows.ExeOf(h);
         if (Locked(h)) return (false, $"已打开“{app}”。{LiveText.Locked}");
         return (true, $"已打开“{app}”。" + Switch(Window(h)));
     }

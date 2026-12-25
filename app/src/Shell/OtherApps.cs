@@ -1,7 +1,7 @@
 using System.ComponentModel;
 using System.Diagnostics;
 using System.Drawing.Imaging;
-using System.Runtime.InteropServices;
+using System.Reflection;
 using Microsoft.Win32;
 using SightPilot.Core;
 
@@ -53,17 +53,19 @@ public static class OtherApps {
 
     /// <summary>What the start menu's shortcuts to the app lead to.</summary>
     static IEnumerable<string> Shortcuts(string name) {
-        dynamic shell = Activator.CreateInstance(Type.GetTypeFromProgID("WScript.Shell")!)!;
+        // Not as `dynamic`: that keeps what it learns of an object for every thread, and it is dead once this one ends.
+        static object? Of(object it, string member, BindingFlags how, params object[] args) => it.GetType().InvokeMember(member, how, null, it, args);
+        object shell = Activator.CreateInstance(Type.GetTypeFromProgID("WScript.Shell")!)!;
         var all = new EnumerationOptions { RecurseSubdirectories = true };   // which skips what cannot be read
         foreach (var menu in (Environment.SpecialFolder[])[Environment.SpecialFolder.StartMenu, Environment.SpecialFolder.CommonStartMenu]) {
             foreach (string file in Directory.EnumerateFiles(Environment.GetFolderPath(menu), "*.lnk", all)) {
-                string target;
+                string? target;
                 try {
-                    target = shell.CreateShortcut(file).TargetPath;
-                } catch (COMException) {
+                    target = (string?)Of(Of(shell, "CreateShortcut", BindingFlags.InvokeMethod, file)!, "TargetPath", BindingFlags.GetProperty);
+                } catch (TargetInvocationException) {   // the shortcut cannot be read
                     continue;
                 }
-                if (Path.GetFileNameWithoutExtension(target).Equals(name, StringComparison.OrdinalIgnoreCase)) yield return target;
+                if (Path.GetFileNameWithoutExtension(target)?.Equals(name, StringComparison.OrdinalIgnoreCase) is true) yield return target!;
             }
         }
     }
