@@ -28,12 +28,13 @@ public class Layer : NativeWindow, IDisposable {
 
     public bool Visible { get; private set; }
 
-    public void Show(Bitmap picture, Point at) {
+    /// <param name="alpha">Of the whole picture, 255 for as it is painted.</param>
+    public void Show(Bitmap picture, Point at, byte alpha = 255) {
         IntPtr dc = CreateCompatibleDC(0), bits = picture.GetHbitmap(Color.FromArgb(0)), old = SelectObject(dc, bits);
         try {
             Size size = picture.Size;
             Point from = default;
-            var blend = new Blend { Alpha = 255, Format = 1 };   // AC_SRC_ALPHA
+            var blend = new Blend { Alpha = alpha, Format = 1 };   // AC_SRC_ALPHA
             if (!UpdateLayeredWindow(Handle, 0, ref at, ref size, dc, ref from, 0, ref blend, 2))   // ULW_ALPHA
                 throw new Win32Exception();
         } finally {

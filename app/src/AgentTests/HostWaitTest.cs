@@ -43,6 +43,14 @@ namespace SightPilot.AgentTests;
         }
     }
 
+    [TestMethod] public void MarksAreToldToStayWhileItWaitsForTheScreen() {
+        foreach (var (wait, stays) in ((JsonObject, bool)[])[(UntilChange, true), (Do("wait", ("run", "r1")), false)]) {
+            desk.Make = ui => new Waiting(ui, _ => new(true, "说明", "met"));
+            Play(new(Slow(wait), (Slow(Click("A")), 0.2), DONE), [At(0, SAY)]);
+            Same(stays ? [false, true, false] : [false], Changes(States().Select(s => (bool?)s["guiding"] == true)));
+        }
+    }
+
     [TestMethod] public void AChangeSeenIsToldBeforeItIsOver() {
         desk.Make = ui => new Waiting(ui, ex => {
             foreach (bool on in (bool[])[true, false, true]) ex.Noticed!(on);

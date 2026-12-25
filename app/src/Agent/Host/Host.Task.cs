@@ -247,7 +247,8 @@ public sealed partial class Host {
             case "watching":
                 var watch = e["act"]!.AsObject();
                 string title = ex.Name(ex.Hwnd), app = title.StartsWith('（') || title == LiveText.Private ? "" : HostText.Wanted(watch, title);   // a private one, see LiveEx.Name()
-                Patch(("action", HostText.Wording(watch, app)), ("waiting", watch.ContainsKey("agent") ? true : null));
+                Patch(("action", HostText.Wording(watch, app)), ("waiting", watch.ContainsKey("agent") ? true : null),
+                    ("guiding", watch.ContainsKey("agent") || watch.ContainsKey("run") ? null : true));
                 Waited = Text(Status["action"]);
                 break;
             case "noticed":
@@ -291,7 +292,7 @@ public sealed partial class Host {
             case "watched":
                 bool ok = Text(e["end"]) is "met" or "already" or "moving";
                 Step(ok, Waited);
-                Patch(("waiting", null), ("action", ok ? Lang.Of("等到了，在想下一步", "It happened, thinking about the next step") : Lang.Of("在想下一步", "Thinking about the next step")));   // it would look stuck otherwise
+                Patch(("waiting", null), ("guiding", null), ("action", ok ? Lang.Of("等到了，在想下一步", "It happened, thinking about the next step") : Lang.Of("在想下一步", "Thinking about the next step")));   // it would look stuck otherwise
                 break;
             case "mark":
                 Pending = (True(e["text"]) ? Left.Str(e["text"]) : "", ex.Marks.Count);
@@ -383,7 +384,7 @@ public sealed partial class Host {
         if (True(Status["outcome"])) return;
         Report();
         Patch([("phase", "done"), ("outcome", outcome), ("endedAt", Now()),
-            .. ((string[])["action", "target", "say", "notice", "pause", "question", "error", "held", "waiting"]).Select(k => (k, (JsonNode?)null))]);
+            .. ((string[])["action", "target", "say", "notice", "pause", "question", "error", "held", "waiting", "guiding"]).Select(k => (k, (JsonNode?)null))]);
         if (outcome != "stopped" && !(outcome == "ok" && Jobs.Here()?.Live().Count > 0))   // what was asked for is not done yet
             Toast("done", outcome == "ok" ? Lang.Of("做完了", "Done") : Lang.Of("没能做完", "Not finished"), Text(Status["task"]) ?? "");
     }

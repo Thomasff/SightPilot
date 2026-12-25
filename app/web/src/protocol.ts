@@ -52,6 +52,8 @@ export interface Status {
   outcome?: "ok" | "stopped" | "failed";
   /** It only waits for a Job, so another conversation may be opened meanwhile. That ends the task, and the job goes on. */
   waiting?: true;
+  /** It waits for a change on the screen, which may be for the user to make. Marks stay meanwhile. */
+  guiding?: true;
 }
 
 export type Phase = "idle" | "working" | "paused" | "asking" | "done" | "error";
@@ -202,6 +204,8 @@ export interface Settings {
     quick: QuickModel | null;
     quicks: QuickModel[];
   };
+  /** Whether the marks on the screen go away by themselves once there was time to read them. */
+  marks: { fade: boolean };
   trustedDirs: string[];
   /** Whether commands are reviewed, so that only the doubtful ones are asked about, or each is asked about. */
   commands: "auto" | "ask";

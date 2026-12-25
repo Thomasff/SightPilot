@@ -6,7 +6,7 @@ Click the SightPilot icon at the right end of the taskbar to open the management
 
 | Page | Content |
 | --- | --- |
-| Interface | Language (简体中文, English), theme, what the bar shows (such as tokens used, or writing speed in tok/s), its size, position and colors |
+| Interface | Language (简体中文, English), theme, what the bar shows (such as tokens used, or writing speed in tok/s), its size, position and colors, whether marks on the screen go away after reading |
 | Shortcuts | Which keys [SUMMON KEY] and [TALK KEY] are. Double-tapping Esc to stop can't be changed |
 | Notifications & mic | Whether to notify you when you are away, always listening |
 | Model API | Main model, quick model, keys, testing the connection |

@@ -162,6 +162,11 @@
         "title": "Position",
         "about": "Click a spot in the drawing. You can also drag the bar itself, and it stays where you leave it."
       },
+      "marks": {
+        "group": "Marks on the screen",
+        "title": "Go away after reading",
+        "about": "They stay as long as the text takes to read, and while the mouse is on them. They also stay while you are asked for an answer or an action"
+      },
       "colors": "State colors",
       "colorDefault": "Use the default color for “{{phase}}”",
       "default": "Default",

@@ -57,7 +57,8 @@ public class Desk : ApplicationContext {
         foreground = new();
         bar = new(host, foreground);
         manager = new(host, foreground, home, Dark);
-        marks = new(foreground, () => [bar.OnScreen ? bar.Area : default, doing && manager.Covers ? manager.Bounds : default]);
+        marks = new(foreground, () => [bar.OnScreen ? bar.Area : default, doing && manager.Covers ? manager.Bounds : default],
+            () => hotkeys!.Presence.Last(Presence.System));
         Aside = new(bar, manager, marks);
         hotkeys = new();
         tray = new(menus, () => Dark);
@@ -242,6 +243,7 @@ public class Desk : ApplicationContext {
         bool news = now != phase && now is "asking" or "error" || now == "working" && since != started;
         if (now != phase) tray.Show(now);
         (phase, started) = (now, since);
+        marks.Needed = now == "asking" || now is "working" or "paused" && (bool?)s["guiding"] == true;
         if (news) ShowBar();
         if (doing) manager.KeepClear(foreground.Last);   // which may have grown or been moved
         WatchKeys();
@@ -255,6 +257,7 @@ public class Desk : ApplicationContext {
         var (toured, did) = (touring, doing);
         touring = tour is not (null or "off");
         doing = tour == "do";
+        marks.Fades = (bool?)s["marks"]?["fade"] ?? true;
         manager.SetLook(Dark);
         if (Language.Now != language) {
             language = Language.Now;
@@ -425,7 +428,7 @@ public class Desk : ApplicationContext {
     /// may not be seen any more.</summary>
     void OnSession(object sender, SessionSwitchEventArgs e) {
         if (e.Reason is not (SessionSwitchReason.SessionLock or SessionSwitchReason.SessionUnlock)) return;
-        locked = e.Reason == SessionSwitchReason.SessionLock;
+        locked = marks.Locked = e.Reason == SessionSwitchReason.SessionLock;
         if (locked) bar.Page.Send(new() { ["type"] = "host.talk", ["on"] = false, ["cancel"] = true });
         Send(new() { ["type"] = "mic.locked", ["on"] = locked });
     }

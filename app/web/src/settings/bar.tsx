@@ -165,6 +165,11 @@ export function BarSection() {
         </Row>
       </Group>
 
+      <Group title={t("settings.bar.marks.group")}>
+        <Toggle title={t("settings.bar.marks.title")} about={t("settings.bar.marks.about")} on={settings.value!.marks.fade}
+          onChange={(fade) => void save({ marks: { fade } })} />
+      </Group>
+
       <Group title={t("settings.bar.colors")}>
         {COLORED.map((p) => {
           const own = bar.colors[p];

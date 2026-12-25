@@ -5,10 +5,12 @@ namespace SightPilot.Shell;
 
 /// <summary>
 /// The marks on the screen. The mouse goes through them; moving it over one brings up an X. One that points at
-/// something goes away when that is no longer what the user is looking at; one that is only words stays.
+/// something goes away when that is no longer what the user is looking at. Each goes away once there was time to read it,
+/// see <see cref="Reading"/>.
 /// </summary>
 public sealed class Marks : IDisposable {
-    const int Tick = 80, LookEvery = 4;   // ms; and how many ticks between looks at the targets
+    const int Tick = 80, Frame = 30;      // ms; the second while one is fading
+    const int LookEvery = 320;            // ms between looks at the targets
     const int CloseLinger = 500;          // ms the X stays after the mouse left
     const int Rest = 700;                 // ms the screen gets after an action of ours, before the targets are looked at anew
     const double Noticeable = 0.06;       // share of a target that has to change; a caret or a spinner is less
@@ -21,6 +23,9 @@ public sealed class Marks : IDisposable {
         public Native.Monitor Monitor;
         public IntPtr Window;             // whose content it points at
         public Glimpse[] Before = [];
+        public Reading? Reading;          // null while it is being written
+        public (Bitmap Picture, Point At)? Painted;
+        public byte Alpha = 255;
         public MarkLayout.Side? Side;     // where it grows, for one that came while it was being written
 
         public bool Under(Point p) => Bubble.Contains(p) || Frames.Any(f => f.Contains(p));
@@ -30,6 +35,7 @@ public sealed class Marks : IDisposable {
 
     readonly ForegroundWatch foreground;
     readonly Func<IEnumerable<Rectangle>> ours;
+    readonly Func<uint> lastInput;
     readonly List<Shown> shown = [];
     readonly CloseButton close = new();
     readonly System.Windows.Forms.Timer timer = new() { Interval = Tick };
@@ -37,7 +43,7 @@ public sealed class Marks : IDisposable {
     Rectangle closeAt;
     bool closeLit;
     long left;            // when the mouse was last over the hovered one
-    int ticks;
+    long looked, aged;    // when that was last done
     bool held;            // an action of ours is under way or just over
     string? gone;         // left while it was still being written: more of it is not shown
     long? anew;           // when the targets are taken as they are then, and watched again
@@ -45,16 +51,32 @@ public sealed class Marks : IDisposable {
     /// <summary>A mark went away without the core asking for it.</summary>
     public event Action<string>? Closed;
 
+    /// <summary>Whether they go away once there was time to read them.</summary>
+    public bool Fades { get; set; } = true;
+
+    /// <summary>The user is to answer or to do something, so what is said about it stays.</summary>
+    public bool Needed { get; set; }
+
+    /// <summary>The computer is locked, so nobody sees them.</summary>
+    public bool Locked { get; set; }
+
     /// <param name="ours">Where windows of ours are, to keep clear of them; empty for one that is not shown.</param>
-    public Marks(ForegroundWatch foreground, Func<IEnumerable<Rectangle>> ours) {
-        (this.foreground, this.ours) = (foreground, ours);
+    /// <param name="lastInput">When the user last touched the mouse or keyboard, in milliseconds since Windows started.</param>
+    public Marks(ForegroundWatch foreground, Func<IEnumerable<Rectangle>> ours, Func<uint> lastInput) {
+        (this.foreground, this.ours, this.lastInput) = (foreground, ours, lastInput);
         foreground.Changed += OnForeground;
         close.Clicked += () => {
             if (hovered is { } s) Leave(s);
         };
         timer.Tick += (_, _) => {
             Hover();
-            if (++ticks % LookEvery == 0) Look();
+            long now = Environment.TickCount64;
+            if (now - looked >= LookEvery) {
+                looked = now;
+                Look();
+            }
+            Age((int)(now - aged));
+            aged = now;
         };
     }
 
@@ -84,6 +106,7 @@ public sealed class Marks : IDisposable {
                 s.Side = null;
             }
             Settle(s);
+            s.Reading = spec.Draft ? null : new(spec.Text, (uint)Environment.TickCount);
             if (s == hovered) PlaceClose(s);
         } catch (Exception e) when (e is ArgumentException or ExternalException or OutOfMemoryException) {   // what GDI+ throws
             Log.Write(e);
@@ -93,6 +116,7 @@ public sealed class Marks : IDisposable {
         if (!shown.Contains(s)) shown.Add(s);
         // Words already there may now lie on what this one points at.
         foreach (var other in shown.Where(o => o != s && o.Spec.At is null && s.Frames.Any(f => f.IntersectsWith(o.Bubble))).ToList()) Settle(other);
+        if (!timer.Enabled) aged = Environment.TickCount64;
         timer.Start();
     }
 
@@ -105,6 +129,7 @@ public sealed class Marks : IDisposable {
         if (s == hovered) HideClose();
         shown.Remove(s);
         s.Layer.Dispose();
+        s.Painted?.Picture.Dispose();
         if (shown.Count == 0) timer.Stop();
     }
 
@@ -133,8 +158,12 @@ public sealed class Marks : IDisposable {
             Rectangle[] beside = s.Frames.Length > 0 ? s.Frames : [new(work.X + work.Width / 2, work.Y + work.Height / 10, 1, 1)];
             s.Bubble = m.Draft || s.Side is not null ? Grow(s, size, beside, work, taken, painter) : MarkLayout.Bubble(size, beside, work, taken, painter.Gap(m));
         }
+        s.Painted?.Picture.Dispose();
+        s.Painted = null;
         var (picture, place) = painter.Paint(m, s.Bubble);
-        using (picture) s.Layer.Show(picture, place);
+        s.Painted = (picture, place);
+        s.Alpha = 255;
+        s.Layer.Show(picture, place);
     }
 
     static Rectangle Grow(Shown s, Size size, Rectangle[] beside, Rectangle work, IEnumerable<Rectangle> taken, MarkPainter painter) {
@@ -191,6 +220,29 @@ public sealed class Marks : IDisposable {
                     Leave(s);
                     break;
                 }
+    }
+
+    void Age(int ms) {
+        Point p = Cursor.Position;
+        uint input = lastInput();
+        foreach (var s in shown.ToList()) {
+            if (s.Reading is not { } r) continue;
+            // Not the frames: the mouse may be at work in there.
+            bool reads = s.Bubble.Contains(p) || s == hovered && closeAt.Contains(p);
+            if (r.Over(ms, !Fades || Needed || Locked || reads, input)) {
+                Leave(s);
+            } else if (s.Alpha != r.Alpha) {
+                s.Alpha = r.Alpha;
+                try {
+                    s.Layer.Show(s.Painted!.Value.Picture, s.Painted.Value.At, s.Alpha);
+                } catch (Exception e) when (e is ArgumentException or ExternalException) {
+                    Log.Write(e);
+                    Leave(s);
+                }
+            }
+        }
+        int every = shown.Exists(s => s.Alpha < 255) ? Frame : Tick;
+        if (timer.Interval != every) timer.Interval = every;
     }
 
     // ---------- the X ----------

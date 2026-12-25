@@ -26,6 +26,7 @@ static class SelfTest {
         Colours();
         Paths();
         Boxes();
+        Staying();
         WhoseInput();
         Addresses();
         FilesNamed();
@@ -211,6 +212,34 @@ static class SelfTest {
         Is("goes on", Read("""{"id":"a","rect":[1,2,3,4],"text":"先点"}""")!.GoesOn(begun), true);
         Is("goes on elsewhere", Read("""{"id":"a","rect":[1,2,3,5],"text":"先点"}""")!.GoesOn(begun), false);
         Is("one of three outside", (three.Targets.Length, string.Join(",", three.Numbers)), (2, "1,3"));
+    }
+
+    static void Staying() {
+        Is("a few words", Reading.Time("点这里保存"), 8000);
+        Is("40 characters", Reading.Time(new string('字', 40)), 15000);
+        Is("a long answer", Reading.Time(new string('字', 400)), 60000);
+        Is("English goes by words", Reading.Time(string.Join(" ", Enumerable.Repeat("word", 25))), 15000);
+        Is("nothing said", Reading.Time(""), 8000);
+
+        // Seconds until it is gone, in steps of 100 ms; it is whole at 1000.
+        static double Gone(Func<int, bool> stay, Func<int, uint> input) {
+            var r = new Reading("点这里保存", 1000);
+            for (int t = 100; t <= 100_000; t += 100)
+                if (r.Over(100, stay(t), input(t))) return t / 1000.0;
+            return -1;
+        }
+        Is("read, then faded", Gone(_ => false, t => (uint)(1000 + t)), 9.0);
+        Is("nobody there", Gone(_ => false, _ => 900), -1.0);
+        Is("they come back after 20 s", Gone(_ => false, t => t < 20_000 ? 900u : 21_000u), 24.0);
+        Is("the mouse on it from 5 s to 30 s", Gone(t => t is >= 5000 and < 30_000, t => (uint)(1000 + t)), 34.0);
+        Is("the mouse on it as it fades", Gone(t => t is >= 8500 and < 10_000, t => (uint)(1000 + t)), 13.9);
+        Is("needed", Gone(_ => true, t => (uint)(1000 + t)), -1.0);
+        var late = new Reading("好", uint.MaxValue - 10);
+        for (int i = 0; i < 80; i++) late.Over(100, false, 20);
+        late.Over(500, false, 20);
+        Is("half faded, the clock wrapped around", (int)late.Alpha, 127);
+        late.Over(100, true, 20);
+        Is("back at once", (int)late.Alpha, 255);
     }
 
     static void WhoseInput() {

@@ -57,17 +57,18 @@ describe("settings", { concurrency: true }, () => {
       { bar: { colors: { asking: "#ffffff" }, position: { at: "custom", x: 0.25, y: 1 } } },
       { hotkey: { kind: "combo", keys: "Ctrl+Shift+Space" }, notify: { done: false }, mic: { enabled: true, hold: { kind: "combo", keys: "Ctrl+Alt+Space" } } },
       { trustedDirs: ["E:\\演示", "\\\\server\\share\\报表"], welcomed: true, core: "csharp" },
-      { tour: "hold" }, { tour: "listen" }, { tour: "say", hints: ["confirm", "stay"] }, { tour: "do" },
+      { marks: { fade: false } }, { tour: "hold" }, { tour: "listen" }, { tour: "say", hints: ["confirm", "stay"] }, { tour: "do" },
     ]) assert.equal((await c.set(patch)).error, undefined, JSON.stringify(patch));
     await c.quit();
     c = await core(t, home);
-    const { bar, hotkey, notify, mic, trustedDirs, welcomed, tour, hints, core: runs } = c.settings;
+    const { bar, hotkey, notify, mic, trustedDirs, welcomed, tour, hints, marks, core: runs } = c.settings;
     assert.deepEqual([tour, hints, runs], ["do", ["confirm", "stay"], "csharp"]);
     assert.deepEqual([bar.show.say, bar.show.step, bar.theme, bar.scale, bar.opacity], [true, true, "dark", 1.3, 0.8]);
     assert.deepEqual(bar.colors, { asking: "#ffffff" }, "colours are replaced whole");
     assert.deepEqual(bar.position, { at: "custom", x: 0.25, y: 1 });
     assert.deepEqual([hotkey, notify, mic, welcomed], [{ kind: "combo", keys: "Ctrl+Shift+Space" }, { done: false, needed: true }, { enabled: true, known: true, hold: { kind: "combo", keys: "Ctrl+Alt+Space" } }, true]);
     assert.equal(trustedDirs.length, 2);
+    assert.deepEqual(marks, { fade: false });
     assert.equal(readdirSync(home).filter((f) => f.includes("bad")).length, 0);
     await c.ask({ type: "settings.reset-bar" });
     assert.deepEqual([c.settings.bar.theme, c.settings.bar.scale, c.settings.bar.colors, c.settings.bar.position, c.settings.welcomed], ["system", 1, {}, { at: "top" }, true]);

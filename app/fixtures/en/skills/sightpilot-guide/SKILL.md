@@ -51,4 +51,4 @@ Recordings are turned into text on this computer only and are not uploaded. If n
 ## Having it teach you
 
 - If the user wants to learn to do it themselves, they can say “Show me how to …, I'll click myself”. You circle where to click, and as soon as they click, you circle the next place on your own. They don't have to tell you, and you don't do it for them. Only when the user says “Click it for me” do you do it directly.
-- If the circles and text are in the way: move the mouse over them and click the X, or say “Clear them”.
+- Circles and text go away by themselves once there was time to read them. If they are in the way: move the mouse over them and click the X, or say “Clear them”.
