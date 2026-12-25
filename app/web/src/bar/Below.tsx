@@ -14,6 +14,7 @@ import {
   answer, answering, answerTo, broken, doing, explaining, foldAnswer, free, fresh, inquiry, listenAlways, live, offer, offering, over, panelOpen, postpone, results, running, say, saying,
 } from "./state";
 import { pauseText, stateName } from "./Capsule";
+import { Lacking, News } from "./News";
 import { Hinted, Tour } from "./Steps";
 
 /** Whatever needs more room than the capsule has, unfolded under it, or over it at the bottom of the screen. */
@@ -48,7 +49,8 @@ export function Below() {
           )}
         </section>
       )}
-      {explaining.value && (
+      {explaining.value === "voice" && <Lacking />}
+      {explaining.value === "listening" && (
         <section class="question">
           <p>{t("bar.listenAlways")}</p>
           <div class="options">
@@ -71,6 +73,7 @@ export function Below() {
           ))}
         </section>
       )}
+      <News />
       <Tour />
       <Hinted />
       {panelOpen.value && <Panel />}

@@ -37,6 +37,8 @@ public sealed class App : IDisposable {
             Memory(Path.Combine(fixtures, "memory"), new FakeMemoryAi());
             var usage = new FakeUsage(history);
             Hub.Add(usage);
+            Hub.Add(new FakeVoiceModel(Hub, Settings));   // these two before FakeCore, which takes the rest of "dev."
+            Hub.Add(new FakeUpdate(Hub));
             Hub.Add(new FakeCore(Hub, Settings, talks, usage, Path.Combine(source, "scenarios")));
         } else {
             var usage = log = new UsageLog(Hub, history, home);

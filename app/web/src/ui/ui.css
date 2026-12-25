@@ -76,6 +76,17 @@ textarea.field { resize: none; line-height: 1.5; }
 .dot.done { background: var(--done); }
 .dot.error { background: var(--error); }
 
+.progress { width: 100%; height: 4px; border-radius: var(--round-full); background: var(--line); overflow: hidden; }
+.progress i { display: block; height: 100%; border-radius: inherit; background: var(--accent); transition: width 0.5s linear; }
+.progress.still i { background: var(--line-strong); }
+
+.where { display: flex; align-items: center; gap: var(--gap-3); text-align: left; }
+.where > div { flex: 1; min-width: 0; }
+.where .path { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.where small { display: block; color: var(--ink-3); font-size: var(--text-s); }
+.where small.bad { color: var(--danger); }
+.where .button { flex: none; }
+
 .unfolds {
   display: flow-root; overflow: clip; overflow-clip-margin: 4px; interpolate-size: allow-keywords;
   transition: height var(--calm) var(--ease), opacity var(--calm);

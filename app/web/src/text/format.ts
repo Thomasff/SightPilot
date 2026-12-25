@@ -32,3 +32,11 @@ const SHORT = {
   },
   en: (n: number) => n.toLocaleString("en", { notation: "compact", maximumFractionDigits: 1 }),
 };
+
+/** 320 MB, 1.5 GB, as the shops count them. */
+export function bytes(n: number) {
+  if (n < 1e6) return `${Math.round(n / 1e3)} KB`;
+  if (n < 1e7) return `${(n / 1e6).toFixed(1)} MB`;
+  if (n < 9.995e8) return `${Math.round(n / 1e6)} MB`;
+  return `${n < 1e10 ? Math.round(n / 1e8) / 10 : Math.round(n / 1e9)} GB`;
+}

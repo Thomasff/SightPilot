@@ -239,7 +239,38 @@ export interface Updates {
   /** The last time a check worked. */
   checkedAt: number | null;
   /** Only when it is newer than this one. The notes are Markdown. */
-  latest: { version: string; notes: string } | null;
+  latest: { version: string; notes: string; size?: number | null } | null;
+  /** This program can be replaced by the newer one; else there is only the page to download it from. */
+  installs?: boolean;
+}
+
+/** The model that understands speech, a gigabyte the user may do without.
+ *  missing      not there, or only `got` of it where the user paused; `problem` where it was there once
+ *  downloading  with a `problem` while the network is away: it goes on by itself
+ *  moving       to another folder: `got` and `total` are of what is moved
+ *  failed       and does not go on by itself */
+export interface VoiceModel {
+  state: "missing" | "downloading" | "checking" | "moving" | "ready" | "failed";
+  got: number;
+  total: number;
+  /** Why it does not go on, for the user to read. */
+  problem?: string;
+  /** Where its files are, or will be. */
+  folder?: string;
+  /** What is left on that disk, null if that is not known. */
+  free?: number | null;
+}
+
+/** A newer version on its way in, as the user asked for.
+ *  waiting   it is there, and waits for what the `problem` says, such as the task
+ *  counting  it is installed at `until`, unless the user cancels
+ *  done      this is the first time the program runs after it */
+export interface Update {
+  state: "none" | "downloading" | "checking" | "waiting" | "counting" | "installing" | "failed" | "done";
+  got: number;
+  total: number;
+  problem?: string;
+  until?: number;
 }
 
 /** "key" is the right Ctrl key by itself. */
@@ -308,6 +339,8 @@ export type Event =
   /** With the language in use, which the setting may leave to Windows. */
   | { type: "settings"; settings: Settings; language: Language }
   | { type: "updates"; updates: Updates }
+  | ({ type: "voiceModel" } & VoiceModel)
+  | ({ type: "update" } & Update)
   /** Memories waiting for the user's decision. */
   | { type: "proposals"; count: number }
   | MemoryEvent
@@ -364,6 +397,14 @@ export type Command =
   | { type: "mic.near"; on: boolean }
   /** Holding to talk starts and ends. What was said is thrown away with `cancel`. */
   | { type: "mic.talk"; on: boolean; cancel?: boolean }
+  /** Begins, goes on, or tries again. */
+  | { type: "voiceModel.download" }
+  /** Stops, and keeps what is there. */
+  | { type: "voiceModel.cancel" }
+  /** Downloads the newer version and installs it, or tries again. */
+  | { type: "update.install" }
+  /** Until it is being installed. */
+  | { type: "update.cancel" }
   | { type: "mark.closed"; id: string }
   // Handled by the shell; the development server ignores them.
   /** The part of the bar page the window should show, how wide the page has to be, and where in it the small bar has its
@@ -378,7 +419,9 @@ export type Command =
   | { type: "host.manager"; page: Page }
   | { type: "host.close" }
   // Only the stand-in core knows these.
-  | { type: "dev.play"; name: string };
+  | { type: "dev.play"; name: string }
+  | { type: "dev.voice"; is: "offline" | "online" | "full" | "gone" }
+  | { type: "dev.update"; is: "offline" | "online" | "done" };
 
 export interface Reply { type: "reply"; req: number; data?: unknown; error?: string }
 
@@ -396,6 +439,11 @@ export interface Requests {
   "host.file-menu": [{ path: string; workspace?: string; x: number; y: number }, null];
   /** Looks for a newer version now. What it finds comes as "updates"; an error says why it could not. */
   "updates.check": [{}, null];
+  /** Has the model that understands speech in this folder. If it is there already it is taken as it is; else whatever there
+   *  is of it moves. */
+  "voiceModel.place": [{ folder: string }, null];
+  /** Turns the microphone off too. */
+  "voiceModel.delete": [{}, null];
   /** What was changed, or with `since` what the user changed after that. */
   "file.diff": [{ conversation: string; id: string; since?: boolean }, DiffLine[]];
   /** Puts back what was there before. `touched`: the user changed it since, so nothing was done; `force` does it anyway. */

@@ -1,8 +1,9 @@
 import { batch, computed, effect, signal, untracked } from "@preact/signals";
-import { confirms, connected, conversation, jobs, mic, onEvent, proposals, request, runs, send, settings, status } from "../link";
+import { confirms, connected, conversation, jobs, mic, onEvent, proposals, request, runs, send, settings, status, update, voiceModel } from "../link";
 import type { Item, Job, Phase } from "../protocol";
 import { t } from "../text";
 import { changed, example, go, sooner, tour } from "../tour";
+import { coming, hears, percent } from "../voice";
 import { hint, sending, skipped, tucked } from "./tour";
 import type { Shape } from "./width";
 
@@ -92,6 +93,7 @@ export function fold() {
   panelOpen.value = false;
   explaining.value = false;
   hint.value = undefined;
+  if (news.peek() !== "update") dropNews();
   foldAnswer();
   if (over.peek()) came.value = [];
   if (status.peek().phase === "done") seenEnd.value = status.peek().endedAt;
@@ -238,7 +240,7 @@ function suggest() {
   const empty = draft.peek() === "";
   if (tour.peek() === "try" && over.peek()) {
     if (ongoing.peek()) send({ type: "conversation.new" });
-    go("hold");
+    go(hears.peek() || coming.peek() ? "hold" : "say");   // who will not talk has nothing to try there
   } else if (sending.peek() && empty) draft.value = example.peek();
   else if (tour.peek() === "do" && !over.peek() && !changed.peek() && empty && !settings.peek()!.mic.enabled) {
     const number = sooner(2);
@@ -401,7 +403,7 @@ let spot = { text: "", start: 0, end: 0 };
 export function near(on: boolean, toMic = false) {
   const { state } = mic.peek();
   const open = ["listening", "hearing", "automuted"].includes(state) || (toMic && state === "off" && settings.peek()!.mic.known);
-  if (on === nearing || (on && !open)) return;
+  if (on === nearing || (on && !(open && hears.peek()))) return;
   nearing = on;
   send({ type: "mic.near", on });
 }
@@ -409,6 +411,7 @@ export function near(on: boolean, toMic = false) {
 /** @param waited the press has lasted long enough to be no click */
 export function talk(waited = false) {
   if (holding) return;
+  if (!hears.peek()) return lack(false);
   holding = true;
   nearing = false;
   talkedFrom = waited ? -Infinity : performance.now();
@@ -448,8 +451,23 @@ onEvent((e) => {
 
 // ---------- having it always listen ----------
 
-/** What it means is told before it is on for the first time. */
-export const explaining = signal(false);
+/** What has to be told first: what it means to have it always listen, or that the model that understands speech is not there. */
+export const explaining = signal<false | "listening" | "voice">(false);
+
+const ASKED = "voice";   // among the hints, as it is told by itself only once: the right Ctrl key is held for other things too
+
+/** The user wants to talk, and cannot yet.
+ *  @param plainly they clicked the microphone, which has no other meaning */
+function lack(plainly: boolean) {
+  if (coming.peek()) return pass(voiceModel.peek()!.state === "downloading" ? t("voice.notYet", { percent: percent.peek() }) : t("voice.soon"));
+  if (explaining.peek() === "voice") return plainly ? void (explaining.value = false) : undefined;
+  const asked = settings.peek()!.hints.includes(ASKED);
+  if (!plainly && asked) return pass(t("voice.lacking"));
+  explaining.value = "voice";
+  passed.value = null;
+  cameAt = performance.now();
+  if (!asked) void request("settings.set", { patch: { hints: [...settings.peek()!.hints, ASKED] } }).catch(() => undefined);
+}
 
 export function listenAlways(on: boolean) {
   explaining.value = false;
@@ -462,13 +480,14 @@ export function clickMic() {
   const { state, by } = mic.peek();
   const { enabled, known } = settings.peek()!.mic;
   if (state === "talking" || state === "recognizing") return;
+  if (!hears.peek()) return lack(true);
   if (state === "failed") send({ type: "mic.restart" });
   else if (state === "automuted") {
     // Not off, but heard after all. What is in the box stays there.
     if (by) send({ type: "mic.anyway" });
     if (typing.peek() && written()) giveFocusBack();
   } else if (enabled || known || tour.peek() === "listen") listenAlways(!enabled);   // the first steps have told it
-  else explaining.value = !explaining.value;
+  else explaining.value = explaining.value ? false : "listening";
 }
 
 /** The user goes on with the first steps after all. */
@@ -480,6 +499,32 @@ export function unskip() {
 
 /** The first steps have something to tell here. Whatever waits for the user comes before. */
 export const touring = computed(() => (sending.value || !!skipped.value) && !panelOpen.value && !explaining.value && !waitsForUser.value);
+
+// ---------- what happened to the program itself ----------
+
+/** Since the user is no longer kept from talking. Not told to who was waiting for it in the first steps. */
+const voiceCame = signal(false);
+let voiceWas = voiceModel.peek()?.state;
+onEvent((e) => {
+  if (e.type !== "voiceModel") return;
+  if (e.state === "ready" && voiceWas && voiceWas !== "ready" && voiceWas !== "moving" && !trying()) voiceCame.value = true;
+  if (e.state !== "ready") voiceCame.value = false;
+  if ((e.state === "downloading" || e.state === "ready") && explaining.peek() === "voice") explaining.value = false;
+  voiceWas = e.state;
+});
+effect(() => {
+  if (talking.value) voiceCame.value = false;
+});
+const knowsUpdated = signal(false);
+
+export const news = computed(() => (update.value?.state === "counting" ? "update"
+  : panelOpen.value || explaining.value || tour.value !== "off" || skipped.value || waitsForUser.value || !over.value ? undefined
+  : voiceCame.value ? "voice" : update.value?.state === "done" && !knowsUpdated.value ? "updated" : undefined));
+
+export function dropNews() {
+  if (news.peek() === "voice") voiceCame.value = false;
+  else if (news.peek() === "updated") knowsUpdated.value = true;
+}
 
 // ---------- remarks in passing ----------
 
@@ -583,7 +628,7 @@ export const shape = computed<Shape>(() => {
   // It comes and goes with every step, and the bar should not.
   const talkative = phase === "working" && settings.value?.bar.show.say;
   if (panelOpen.value || confirms.value.length > 0 || phase === "asking" || phase === "error" || answer.value !== undefined
-    || broken.value || inquiry.value || offer.value || explaining.value || touring.value || hint.value || results.value.length > 0 || offering.value || running.value.length > 0 || talkative || stuck) return "wide";
+    || broken.value || inquiry.value || offer.value || explaining.value || touring.value || hint.value || news.value || results.value.length > 0 || offering.value || running.value.length > 0 || talkative || stuck) return "wide";
   if (typing.value || talking.value || recognizing.value || passing.value || phase === "paused") return "open";
   if (!over.value || background.value) return hasDraft.value ? "open" : "work";
   return opened.value ? "open" : "small";
@@ -647,7 +692,7 @@ const stale = computed(() => {
   // Who stopped a task may want to end the command it left as well.
   const leftRunning = s.outcome === "stopped" && runs.value.length > 0;
   const nothingToRead = seen.value || (s.phase === "done" && s.outcome !== "failed" && !s.reply && !leftRunning);
-  return !fresh.value && nothingToRead && !touring.value && !hint.value && !background.value && results.value.length === 0 && !hovered.value && !typing.value && !hasDraft.value && !panelOpen.value;
+  return !fresh.value && nothingToRead && !touring.value && !hint.value && !news.value && !background.value && results.value.length === 0 && !hovered.value && !typing.value && !hasDraft.value && !panelOpen.value;
 });
 effect(() => {
   if (!stale.value) return;

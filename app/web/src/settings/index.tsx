@@ -1,11 +1,12 @@
 import { signal } from "@preact/signals";
 import { Bell, ChartColumn, FolderCheck, Info, Keyboard, KeyRound, PanelTop, Plus, Shield, X } from "lucide-preact";
-import { useEffect } from "preact/hooks";
-import { request, settings, updates } from "../link";
+import { useEffect, useState } from "preact/hooks";
+import { request, send, settings, updates, voiceModel } from "../link";
 import { rich, t } from "../text";
 import { company, deepSeek, mainInUse } from "./services";
 import type { Page } from "../protocol";
-import { Button, Segments } from "../ui";
+import { Button, Progress, Segments } from "../ui";
+import { coming, download, hears, noRoom, standing, Where } from "../voice";
 import { AboutSection } from "./about";
 import { BarSection } from "./bar";
 import { HotkeySection } from "./hotkey";
@@ -82,8 +83,50 @@ function Notice() {
   );
 }
 
+/** The model that understands speech, and where it is. */
+function SpeechRows() {
+  const { state, got, total, problem } = voiceModel.value!;
+  const [deleting, setDeleting] = useState(false);
+  useEffect(() => setDeleting(false), [state]);
+  const remove = async () => {
+    setDeleting(false);
+    try {
+      await request("voiceModel.delete", {});
+    } catch (e) {
+      notice.value = { text: (e as Error).message, bad: true };
+    }
+  };
+  if (deleting) {
+    return (
+      <Row title={t("voice.model")} about={t("voice.deleting")}>
+        <Button onClick={() => setDeleting(false)}>{t("common.keep")}</Button>
+        <Button look="danger" onClick={() => void remove()}>{t("common.delete")}</Button>
+      </Row>
+    );
+  }
+  const partly = !coming.value && state !== "ready" && got > 0;
+  return (
+    <>
+      <Row title={t("voice.model")} about={<span class={state === "failed" ? "bad" : "standing"} role="status">{standing()}</span>}>
+        {(state === "ready" || partly) && <Button look="quiet" onClick={() => setDeleting(true)}>{t("common.delete")}</Button>}
+        {state === "downloading" ? <Button onClick={() => send({ type: "voiceModel.cancel" })}>{t("voice.pause")}</Button>
+          : state === "missing" || state === "failed" ? (
+            <Button look="primary" disabled={noRoom.value} onClick={download}>{t(state === "failed" ? "common.retry" : got > 0 ? "voice.goOn" : "voice.download")}</Button>
+          ) : null}
+        {(coming.value || partly) && <Progress at={got / total} still={state !== "downloading" || !!problem} />}
+      </Row>
+      <div class="row placed"><Where /></div>
+    </>
+  );
+}
+
 function NotifySection() {
   const { notify, mic } = settings.value!;
+  const listen = (enabled: boolean) => {
+    if (!enabled || hears.value) return void save({ mic: { enabled } });
+    notice.value = { text: t("voice.first") };
+    settings.value = { ...settings.value! };   // the switch goes back
+  };
   return (
     <>
       <Group title={t("settings.notify.windows")}>
@@ -91,7 +134,8 @@ function NotifySection() {
         <Toggle title={t("settings.notify.needed.title")} about={t("settings.notify.needed.about")} on={notify.needed} onChange={(needed) => void save({ notify: { needed } })} />
       </Group>
       <Group title={t("settings.mic.title")}>
-        <Toggle title={t("settings.mic.always.title")} about={t("settings.mic.always.about")} on={mic.enabled} onChange={(enabled) => void save({ mic: { enabled } })} />
+        {voiceModel.value && <SpeechRows />}
+        <Toggle title={t("settings.mic.always.title")} about={t("settings.mic.always.about")} on={mic.enabled} onChange={listen} />
       </Group>
       <Aside more={<p>{t("settings.mic.more")}</p>}>
         {t("settings.mic.note")}
@@ -148,6 +192,7 @@ function PrivacySection() {
       <p>{t("settings.privacy.provider")}</p>
       {quick?.url && <p>{rich("settings.privacy.quick", { to: company(quick.url), url: <span class="path">{quick.url}</span> })}</p>}
       <p>{t("settings.privacy.updates")}</p>
+      {voiceModel.value && <p>{t("settings.privacy.voiceModel")}</p>}
       <h3>{t("settings.privacy.kept")}</h3>
       <p>{t("settings.privacy.keptWhat")}</p>
       <p>{t("settings.privacy.steps")}</p>

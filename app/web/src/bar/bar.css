@@ -127,6 +127,7 @@ html:root[data-theme] { color-scheme: light; }
 .bar > .error p { flex: 1; overflow-wrap: anywhere; }
 .bar > .question, .bar > .offer { overflow-y: auto; overflow-wrap: anywhere; }
 .bar > .offer { flex: none; }
+.lacking .where { margin-top: var(--gap-2); }
 .bar small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--text-s); color: var(--ink-3); }
 .offer .options { justify-content: flex-end; }
 .offer .options .button { min-width: 72px; transition: opacity var(--quick), background var(--quick); }

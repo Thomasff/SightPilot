@@ -6,6 +6,7 @@ import { rich, t } from "../text";
 import { changed, example, go, lesson, since, sooner, tour } from "../tour";
 import { Button } from "../ui";
 import { keyText } from "../ui/keys";
+import { coming, hears } from "../voice";
 import { Know } from "./Know";
 import { Enter, Keys, Skip } from "./parts";
 
@@ -141,7 +142,7 @@ function Start() {
       <p class="sub">{t("welcome.ideas.about")}</p>
       <ul>{IDEAS.map((i) => <li key={i}><span>{t(`welcome.ideas.${i}.at`)}</span><q>{t(`welcome.ideas.${i}.say`)}</q></li>)}</ul>
       <Button look="primary" class="next" onClick={() => go("off", ["stay"])}>{t("welcome.start")}</Button>
-      <p class="note">{t("welcome.ideas.forgot")}</p>
+      <p class="note">{t("welcome.ideas.forgot")}{!hears.value && !coming.value && <><br />{t("welcome.ideas.voice")}</>}</p>
     </div>
   );
 }

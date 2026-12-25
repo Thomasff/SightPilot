@@ -1,12 +1,14 @@
 import { HardDrive, MonitorOff, MonitorUp } from "lucide-preact";
 import type { ComponentChildren } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
-import { request, settings } from "../link";
+import { request, settings, voiceModel } from "../link";
 import { GetKey, KeyInput, sendKey } from "../settings/key";
 import { deepSeek, isOf, mainInUse, type Tested, verdict } from "../settings/services";
 import { t } from "../text";
 import { Button } from "../ui";
+import { bytes } from "../text/format";
 import { press } from "../ui/keys";
+import { coming, download, hears, noRoom, standing, Where } from "../voice";
 import { Ball } from "./Ball";
 import { Hello, Skip } from "./parts";
 import { TryIt } from "./TryIt";
@@ -27,7 +29,7 @@ export function First() {
 
 function Welcome() {
   const { hotkey, model } = settings.value!;
-  const [at, setAt] = useState<"hello" | "cloud" | "key">("hello");
+  const [at, setAt] = useState<"hello" | "cloud" | "voice" | "key">("hello");
   const box = useRef<HTMLInputElement>(null);
   const [typed, setTyped] = useState(false);   // whether there is anything in the box, never what
   const [busy, setBusy] = useState(false);
@@ -64,6 +66,8 @@ function Welcome() {
     }
   }
 
+  const toKey = () => (model.hasKey ? void finish(true) : setAt("key"));
+
   if (at === "hello") {
     return (
       <>
@@ -87,9 +91,26 @@ function Welcome() {
           <Point icon={<MonitorOff size={26} />} title={t("welcome.cloud.idle")}>{t("welcome.cloud.idleAbout")}</Point>
           <Point icon={<HardDrive size={26} />} title={t("welcome.cloud.local")}>{t("welcome.cloud.localAbout")}</Point>
         </ul>
-        <Button look="primary" class="next" disabled={busy} onClick={() => (model.hasKey ? void finish(true) : setAt("key"))}>
+        <Button look="primary" class="next" disabled={busy} onClick={() => (hears.value || coming.value ? toKey() : setAt("voice"))}>
           {busy ? t("welcome.key.testing") : t("common.continue")}
         </Button>
+      </div>
+    );
+  }
+  if (at === "voice") {
+    return (
+      <div class="words voice" key="voice">
+        <h1>{t("welcome.voice.title")}</h1>
+        <p class="sub">{hears.value || coming.value ? standing() : t("welcome.voice.about", { size: bytes(voiceModel.value!.total) })}<br />{t("welcome.voice.local")}</p>
+        <Where />
+        <div class="choices">
+          {/* It may turn out to be in the folder chosen. */}
+          <Button look="primary" disabled={busy || noRoom.value || voiceModel.value!.state === "moving"} onClick={() => (hears.value || download(), toKey())}>
+            {t(busy ? "welcome.key.testing" : hears.value ? "common.continue" : "welcome.voice.yes")}
+          </Button>
+          {!hears.value && <Button look="quiet" disabled={busy} onClick={toKey}>{t("welcome.voice.no")}</Button>}
+        </div>
+        {!hears.value && <p class="note">{t("welcome.voice.later")}</p>}
       </div>
     );
   }

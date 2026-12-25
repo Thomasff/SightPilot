@@ -1,8 +1,9 @@
 import { useEffect, useState } from "preact/hooks";
-import { mic, onEvent, request, send, settings } from "../link";
+import { mic, onEvent, request, send, settings, voiceModel } from "../link";
 import { rich, t } from "../text";
-import { Button } from "../ui";
+import { Button, Progress } from "../ui";
 import { holdText } from "../ui/keys";
+import { coming, download, standing } from "../voice";
 import { Keys } from "./parts";
 
 // Two screens on which the user tries how to say something. What they say is only shown, see `trying` in mic.py.
@@ -40,6 +41,25 @@ function useSaid(held: boolean): Said {
 }
 
 const go = (tour: "listen" | "say") => request("settings.set", { patch: { tour } }).catch(() => undefined);
+
+/** In place of either while the model that understands speech is not there yet. */
+export function Loading() {
+  const { state, got, total, problem } = voiceModel.value!;
+  const title = coming.value ? t("welcome.loading.title") : state === "failed" ? t("welcome.loading.failed") : t("welcome.loading.paused");
+  return (
+    <div class="words loading" key="loading">
+      <h1 key={title}>{title}</h1>
+      <p class="sub">{t("welcome.loading.about")}</p>
+      <Progress at={got / total} still={state !== "downloading" || !!problem} />
+      <p class={`note ${state === "failed" ? "bad" : ""}`} role="status">{standing()}</p>
+      <div class="choices">
+        {!coming.value && <Button look="primary" onClick={download}>{t(state === "failed" ? "common.retry" : "voice.goOn")}</Button>}
+        <Button look="quiet" onClick={() => void go("say").then(() => send({ type: "host.bar" }))}>{t("welcome.loading.skip")}</Button>
+      </div>
+      {coming.value && <p class="note">{t("welcome.loading.later")}</p>}
+    </div>
+  );
+}
 
 /** Holding a key to talk. */
 export function Hold() {

@@ -190,7 +190,8 @@
       "unseen": "Others can't see SightPilot's windows",
       "unseenWhat": "The bar, the marks and this window don't show up in screenshots. They don't appear when you take a screenshot, record or share your screen either.",
       "history": "Deleting history",
-      "historyHow": "To delete several chats or all of them at once, right-click one and choose “Select multiple”. By default, a chat's name comes from the first thing you said. Deleting that entry doesn't change the name. To change it, right-click the chat and rename it."
+      "historyHow": "To delete several chats or all of them at once, right-click one and choose “Select multiple”. By default, a chat's name comes from the first thing you said. Deleting that entry doesn't change the name. To change it, right-click the chat and rename it.",
+      "voiceModel": "Downloading the speech model connects to ModelScope or Hugging Face. It only downloads files and sends nothing listed above."
     },
     "nav": "Settings pages",
     "missing": "Missing",
@@ -307,7 +308,8 @@
       "hearing": "Listening. Click to turn off",
       "talking": "Let go to end",
       "recognizing": "Transcribing",
-      "inUse": "{{app}} is using the microphone, so the assistant isn't listening. Click to listen anyway"
+      "inUse": "{{app}} is using the microphone, so the assistant isn't listening. Click to listen anyway",
+      "lacking": "No speech model yet. Click to download"
     },
     "heardSoFar": "Heard “{{words}}…",
     "heard": "Heard “{{words}}”",
@@ -358,7 +360,13 @@
     "cut": "Missed the beginning. Please say it again",
     "unclear": "Didn't catch that. Please say it again",
     "micRetrying": "Mic error, trying again",
-    "micFailed": "Mic error, stopped listening"
+    "micFailed": "Mic error, stopped listening",
+    "news": {
+      "update": "Installing the new version and restarting in {{seconds}} s",
+      "updated": "Updated to {{version}}",
+      "voice": "You can talk now. Hold {{key}} and speak.",
+      "voiceOnBar": "You can talk now. Hold the microphone on the left and speak."
+    }
   },
   "numbers": {
     "unknown": "Not reported"
@@ -767,7 +775,16 @@
     "author": "Author",
     "gitHub": "Open GitHub",
     "notCopied": "Couldn't copy. Please try again.",
-    "copied": "Copied"
+    "copied": "Copied",
+    "get": "Update",
+    "getAbout": "Restarts by itself when done. Your settings and chats stay",
+    "getAboutSize": "About {{size}}. Restarts by itself when done. Your settings and chats stay",
+    "getting": "Downloading · {{progress}}",
+    "checkingFile": "Checking the installer…",
+    "waiting": "Downloaded. It will install once you're done with what's going on",
+    "counting": "Installing and restarting in {{seconds}} s",
+    "installing": "Installing. It will restart in a moment…",
+    "browser": "Download in browser"
   },
   "calendar": {
     "last": "From {{day}}. Now click the last day",
@@ -1041,7 +1058,8 @@
       },
       "title": "Start exploring",
       "about": "Just say what you want done. For example:",
-      "forgot": "If you forget how something works, just ask me."
+      "forgot": "If you forget how something works, just ask me.",
+      "voice": "To talk instead of typing, download the speech model in Settings."
     },
     "know": {
       "stop": "Press {{key}} twice and I stop right away",
@@ -1157,6 +1175,51 @@
       "title": "Something is running",
       "about": "You can start when it's done."
     },
-    "hi": "Hello"
+    "hi": "Hello",
+    "voice": {
+      "title": "Do you want to talk to me?",
+      "about": "This needs a speech model, about {{size}}, downloaded once.",
+      "local": "What you say is turned into text on this computer. Recordings are never uploaded.",
+      "yes": "Download and continue",
+      "no": "Not now, I'll type",
+      "later": "You can go on while it downloads, or download it later in Settings."
+    },
+    "loading": {
+      "title": "The speech model is still downloading",
+      "failed": "The speech model could not be downloaded",
+      "paused": "The speech model is not complete yet",
+      "about": "Once it's ready, you can try saying something here.",
+      "skip": "Don't wait, type instead",
+      "later": "It keeps downloading in the background, and I'll tell you when it's ready."
+    }
+  },
+  "download": {
+    "amount": "{{got}} of {{total}}",
+    "speed": "{{speed}}/s",
+    "left": "about {{minutes}} minutes left",
+    "leftSoon": "less than a minute left"
+  },
+  "voice": {
+    "model": "Speech model",
+    "missing": "Not downloaded. About {{size}}, needed before you can talk",
+    "downloading": "Downloading · {{progress}}",
+    "paused": "Paused · {{progress}}",
+    "checking": "Downloaded. Checking the files…",
+    "moving": "Moving to the new folder · {{progress}}",
+    "ready": "Downloaded, takes up {{size}}",
+    "failed": "The download failed",
+    "download": "Download",
+    "pause": "Pause",
+    "goOn": "Continue download",
+    "change": "Change folder",
+    "free": "Saved here, {{size}} free on this drive",
+    "noRoom": "Only {{size}} free on this drive, which is not enough. Choose another folder",
+    "deleting": "You will have to download it again before you can talk. “Always listening” is turned off too",
+    "first": "Download the speech model first, then turn on “Always listening”.",
+    "ask": "To talk, download the speech model first. It's about {{size}}, and only needed once.",
+    "notNow": "Not now",
+    "notYet": "Speech model downloading, {{percent}}%",
+    "soon": "The speech model is almost ready",
+    "lacking": "You can't talk yet. Click the microphone to download"
   }
 }

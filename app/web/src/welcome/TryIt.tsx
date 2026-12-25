@@ -4,7 +4,8 @@ import { Button } from "../ui";
 import { keyText } from "../ui/keys";
 import { Do } from "./Do";
 import { Enter, Hello, Keys, Skip } from "./parts";
-import { Hold, Listen } from "./Speak";
+import { hears } from "../voice";
+import { Hold, Listen, Loading } from "./Speak";
 
 /** Has the user call the assistant for the first time, talk to it, and give it a first task. */
 export function TryIt({ greet }: { greet: boolean }) {
@@ -12,6 +13,7 @@ export function TryIt({ greet }: { greet: boolean }) {
   const busy = !["idle", "done"].includes(status.value.phase);
   const twice = hotkey.kind === "double";
   const skip = <Skip key="skip" onClick={() => void request("settings.set", { patch: { tour: "off" } }).catch(() => undefined)} />;
+  if ((tour === "hold" || tour === "listen") && !hears.value) return <><Loading />{skip}</>;
   if (tour === "hold") return <><Hold />{skip}</>;
   if (tour === "listen") return <><Listen />{skip}</>;
   if (tour === "do") return <Do />;

@@ -65,6 +65,15 @@ export function Dot({ phase }: { phase: Phase }) {
   return <span class={`dot ${phase}`} aria-hidden="true" />;
 }
 
+/** @param at 0 to 1. `still`: it does not go on now. */
+export function Progress({ at, still }: { at: number; still?: boolean }) {
+  return (
+    <div class={`progress${still ? " still" : ""}`} role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.floor(at * 100)}>
+      <i style={{ width: `${at * 100}%` }} />
+    </div>
+  );
+}
+
 /** Unfolds what it holds, and folds it away again; what is open from the start just stands there. `onStep` goes with
  * every frame of it, to keep it in view. */
 export function Fold({ open, onStep, children }: { open: boolean; onStep?: () => void; children: ComponentChildren }) {

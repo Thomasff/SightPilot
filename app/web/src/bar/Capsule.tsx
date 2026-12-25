@@ -11,6 +11,7 @@ import {
   near, resume, secondsLeft, setComposing, setDraft, shape, shrink, spoken, submit, talk, talkEnds, talking, typing, unfold,
 } from "./state";
 import { tour } from "../tour";
+import { coming, hears, percent } from "../voice";
 
 /** The state in a word or two. */
 export function stateName(s: Status) {
@@ -223,7 +224,7 @@ function Beginning() {
 /** Held, it takes what is said into the box. A click has it always listen, or no more. */
 function MicButton() {
   const { state, by, retrying, silent } = mic.value;
-  const name = by ? t("bar.mic.inUse", { app: by }) : t(`bar.mic.${retrying ? "retrying" : silent ? "silent" : state}`);
+  const name = !hears.value ? (coming.value ? t("voice.notYet", { percent: percent.value }) : t("bar.mic.lacking")) : by ? t("bar.mic.inUse", { app: by }) : t(`bar.mic.${retrying ? "retrying" : silent ? "silent" : state}`);
   const timer = useRef<number | undefined>(undefined);
   const talked = useRef(false);
   return (
@@ -237,7 +238,8 @@ function MicButton() {
           talked.current = false;
           gripped.value = shape.peek();
           near(true, true);
-          timer.current = window.setTimeout(() => (talked.current = true, talk(true)), HOLD_MS);
+          // Held or clicked is the same where it cannot be talked to yet.
+          if (hears.peek()) timer.current = window.setTimeout(() => (talked.current = true, talk(true)), HOLD_MS);
         }}
         onLostPointerCapture={() => (near(false), clearTimeout(timer.current), talkEnds(), gripped.value = null)}
         onClick={() => talked.current || clickMic()} />

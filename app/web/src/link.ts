@@ -1,5 +1,5 @@
 import { signal } from "@preact/signals";
-import type { Command, Confirm, Conversation, Event, Job, Mic, Reply, Requests, Run, Settings, Status, Updates } from "./protocol";
+import type { Command, Confirm, Conversation, Event, Job, Mic, Reply, Requests, Run, Settings, Status, Update, Updates, VoiceModel } from "./protocol";
 import { language, t } from "./text";
 
 // The page's end of the connection to the core, and the latest of everything the core said.
@@ -14,6 +14,9 @@ export const jobs = signal<Job[]>([]);
 export const conversation = signal<Conversation | null>(null);
 export const settings = signal<Settings | null>(null);
 export const updates = signal<Updates | null>(null);
+/** null where the core does not say: it has the model, and cannot update by itself. */
+export const voiceModel = signal<VoiceModel | null>(null);
+export const update = signal<Update | null>(null);
 export const proposals = signal(0);
 export const hotkeyProblem = signal<string | null>(null);
 export const holdProblem = signal<string | null>(null);
@@ -84,6 +87,8 @@ function receive(message: Event | Reply) {
       settings.value = message.settings;
       break;
     case "updates": updates.value = message.updates; break;
+    case "voiceModel": voiceModel.value = message; break;
+    case "update": update.value = message; break;
     case "host.hotkey":
       hotkeyProblem.value = message.problem;
       holdProblem.value = message.hold;

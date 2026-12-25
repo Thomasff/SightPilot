@@ -55,6 +55,10 @@
   .row output { width: 40px; text-align: right; color: var(--ink-2); font-variant-numeric: tabular-nums; }
   .row .state { display: inline-flex; align-items: center; gap: var(--gap-2); }
 
+  .row .progress { flex-basis: 100%; margin-bottom: var(--gap-1); }
+  .row .standing { font-variant-numeric: tabular-nums; }
+  .row.placed > .where { flex: 1; min-width: 0; }
+
   .slider { width: 180px; accent-color: var(--accent); }
 
   .recorder { display: flex; flex-direction: column; gap: var(--gap-1); width: 220px; }

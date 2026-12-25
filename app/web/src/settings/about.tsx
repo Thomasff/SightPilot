@@ -1,9 +1,11 @@
 import { signal } from "@preact/signals";
 import { useState } from "preact/hooks";
-import { request, settings, updates } from "../link";
+import { gauge, progress } from "../download";
+import { onEvent, request, send, settings, update, updates } from "../link";
 import { t } from "../text";
-import { clock, date } from "../text/format";
-import { Button, Markdown, Marble } from "../ui";
+import { bytes, clock, date } from "../text/format";
+import { Button, Markdown, Marble, Progress } from "../ui";
+import { useSeconds } from "../ui/seconds";
 import { Aside, Group, Row, Toggle } from "./parts";
 import { notice, save } from "./save";
 
@@ -32,6 +34,42 @@ async function open(url: string) {
   }
 }
 
+const meter = gauge();
+onEvent((e) => {
+  if (e.type === "update") meter.saw(e.state === "downloading", e.got);
+});
+
+/** What there is to do about the new version, and how far that is. */
+function NewVersion() {
+  const { repo, latest, installs } = updates.value!;
+  const { version, notes, size } = latest!;
+  const now = installs ? update.value : null;
+  const seconds = useSeconds(now?.until);
+  const browse = (look?: "primary" | "quiet") => (
+    <Button look={look} onClick={() => void open(`https://github.com/${repo}/releases/latest`)}>{t(now ? "about.browser" : "about.download")}</Button>
+  );
+  const install = (text: string) => <Button look="primary" onClick={() => send({ type: "update.install" })}>{text}</Button>;
+  const ask = size ? t("about.getAboutSize", { size: bytes(size) }) : t("about.getAbout");
+  const how = !now ? t("about.newAbout")
+    : now.state === "downloading" ? t("about.getting", { progress: progress(now.got, now.total, meter.speed.value) })
+    : now.state === "checking" ? t("about.checkingFile")
+    : now.state === "waiting" ? now.problem ?? t("about.waiting")
+    : now.state === "counting" ? t("about.counting", { seconds: seconds ?? 0 })
+    : now.state === "installing" ? t("about.installing")
+    : now.state === "failed" ? <span class="bad">{now.problem}</span> : ask;
+  return (
+    <Row title={t("about.new", { version })} about={<span class="standing">{how}</span>}>
+      {!now ? browse("primary")
+        : now.state === "none" || now.state === "done" ? install(t("about.get"))
+        : now.state === "failed" ? <>{browse("quiet")}{install(t("common.retry"))}</>
+        : now.state === "installing" ? null
+        : <Button onClick={() => send({ type: "update.cancel" })}>{t("common.cancel")}</Button>}
+      {now && ["downloading", "checking"].includes(now.state) && <Progress at={now.got / now.total} />}
+      {notes && <div class="notes"><Markdown text={notes} /></div>}
+    </Row>
+  );
+}
+
 /** The new version, what there is to say to the author, and who that is. */
 export function AboutSection() {
   const { version, system, repo, checkedAt, latest } = updates.value!;
@@ -55,12 +93,7 @@ export function AboutSection() {
           </span>}>
           <Button disabled={busy} onClick={() => void look()}>{t("about.check")}</Button>
         </Row>
-        {latest && (
-          <Row title={t("about.new", { version: latest.version })} about={t("about.newAbout")}>
-            <Button look="primary" onClick={() => void open(`https://github.com/${repo}/releases/latest`)}>{t("about.download")}</Button>
-            {latest.notes && <div class="notes"><Markdown text={latest.notes} /></div>}
-          </Row>
-        )}
+        {latest && <NewVersion />}
         <Toggle title={t("about.auto")} about={t("about.autoAbout")} on={settings.value!.updates.auto}
           onChange={(auto) => void save({ updates: { auto } })} />
         <Row title={t("tour.title")} about={t("about.tourAbout")}>
