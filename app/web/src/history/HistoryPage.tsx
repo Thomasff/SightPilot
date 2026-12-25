@@ -1,4 +1,4 @@
-import { ArrowRight, Check, CircleCheck, Ellipsis, FileX, Folder, GitFork, ListChecks, Pencil, Pin, PinOff, Search, Trash2 } from "lucide-preact";
+import { ArrowRight, Check, CircleCheck, Ellipsis, FileX, Folder, FolderInput, GitFork, ListChecks, Minus, Pencil, Pin, PinOff, Search, Trash2 } from "lucide-preact";
 import type { ComponentProps } from "preact";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { conversation, jobs, onEvent, request, send, status } from "../link";
@@ -17,8 +17,8 @@ import "./history.css";
 //   history.delete {ids}       several conversations
 //   history.rename {id, title}
 //   history.pin {id, on}
+//   history.workspace {ids, path}
 //   history.fork {id}          -> the id of the copy
-//   history.clear {}
 // The open conversation cannot be deleted from, or left, while a task is running.
 // `undoable`: files as they were before a change are kept with it, and go with it.
 // `broken`: its file cannot be made out, so it can only be deleted.
@@ -41,8 +41,8 @@ export function HistoryPage({ first }: { first?: string }) {
   const [asking, setAsking] = useState<Omit<ComponentProps<typeof Sure>, "onClose">>();
   /** While several are chosen: those that are. */
   const [ticked, setTicked] = useState<Set<string>>();
-  /** Counts what was deleted, for as long as that is being said. */
-  const [deleted, setDeleted] = useState(0);
+  /** What was just done, for as long as that is being said. */
+  const [done, setDone] = useState<{ text: string; at: number }>();
   const list = useRef<HTMLDivElement>(null);
   const wasOpen = useRef(false);
 
@@ -78,6 +78,8 @@ export function HistoryPage({ first }: { first?: string }) {
   const stays = (c: Listed) => busy && c.id === now?.id;
   // Also those the search does not show now.
   const chosen = ticked ? all.filter((c) => ticked.has(c.id) && !stays(c)) : [];
+  const open = found.filter((c) => !stays(c));
+  const every = open.length > 0 && open.every((c) => chosen.includes(c));
 
   useEffect(() => {
     if (!id || current || broken) return;
@@ -125,7 +127,16 @@ export function HistoryPage({ first }: { first?: string }) {
     const copy = await change("history.fork", { id: c.id });
     if (copy) setPicked(copy as string);
   };
-  const sayDeleted = () => setDeleted((n) => n + 1);
+  const say = (text: string) => setDone({ text, at: Date.now() });
+  const sayDeleted = () => say(t("history.deleted"));
+  const work = async (ids: string[], then?: () => void) => {
+    const path = await request("host.pick-folder", {});
+    if (path) await change("history.workspace", { ids, path }, () => {
+      setOther((o) => (o && ids.includes(o.id) ? { ...o, workspace: path } : o));
+      then?.();
+      say(t("history.workspaceSet"));
+    });
+  };
   const tick = (c: Listed) => {
     if (stays(c)) return;
     setTicked((was) => {
@@ -154,6 +165,7 @@ export function HistoryPage({ first }: { first?: string }) {
     ...(c.broken ? [] : [
       { name: c.pinned ? t("history.unpin") : t("history.pin"), icon: c.pinned ? <PinOff size={15} /> : <Pin size={15} />, key: "p", go: () => void pin(c) },
       { name: t("history.rename"), icon: <Pencil size={15} />, key: "r", go: () => setNaming(c.id) },
+      { name: t("history.setWorkspace"), icon: <FolderInput size={15} />, key: "w", go: () => void work([c.id]) },
       { name: t("history.fork"), icon: <GitFork size={15} />, key: "f", go: () => void fork(c) },
     ]),
     { name: t("history.several"), icon: <ListChecks size={15} />, key: "s", go: () => (setTicked(new Set(stays(c) ? [] : [c.id])), focus(c.id)) },
@@ -228,18 +240,24 @@ export function HistoryPage({ first }: { first?: string }) {
           {found.length === 0 && all.length > 0 && <p class="none">{t("history.notFound", { words: search.trim() })}</p>}
         </div>
         <footer>
-          <p>{ticked ? t("history.chosen", { count: chosen.length }) : t("history.kept")}</p>
           {ticked ? (
-            <div class="several">
-              <Button look="quiet" onClick={() => setTicked(undefined)}>{t("common.cancel")}</Button>
-              <Button look="danger" icon={<Trash2 size={14} />} disabled={chosen.length === 0} onClick={askDeleteChosen}>{t("common.delete")}</Button>
-            </div>
-          ) : all.length > 0 && (
-            <Button look="quiet" icon={<Trash2 size={14} />} disabled={busy} data-hint={busy ? t("history.busy") : undefined} onClick={() => setAsking({
-              title: t("history.clear.title", { count: all.length }), yes: t("history.clear.yes"), onYes: () => void change("history.clear", {}, sayDeleted),
-              about: <><p>{t("history.clear.about")}</p>{losses(all)}</>,
-            })}>{t("history.clear.yes")}</Button>
-          )}
+            <>
+              <div class="which">
+                <button type="button" role="checkbox" class="all" aria-checked={every ? true : chosen.length > 0 ? "mixed" : false} aria-disabled={open.length === 0}
+                  onClick={() => setTicked(new Set(every ? [] : [...chosen, ...open].map((c) => c.id)))}>
+                  <span class="tick" aria-hidden="true">{every ? <Check size={12} strokeWidth={3} /> : <Minus size={12} strokeWidth={3} />}</span>{t("history.all")}
+                </button>
+                {chosen.length > 0 && <small>{t("history.chosen", { count: chosen.length })}</small>}
+                <Button look="quiet" onClick={() => setTicked(undefined)}>{t("common.cancel")}</Button>
+              </div>
+              <div class="do">
+                <Button icon={<FolderInput size={17} />} label={t("history.setWorkspace")} data-hint-now aria-disabled={chosen.length === 0}
+                  onClick={() => chosen.length > 0 && void work(chosen.map((c) => c.id), () => setTicked(undefined))} />
+                <Button look="danger" icon={<Trash2 size={17} />} label={t("common.delete")} data-hint-now aria-disabled={chosen.length === 0}
+                  onClick={() => chosen.length > 0 && askDeleteChosen()} />
+              </div>
+            </>
+          ) : <p>{t("history.kept")}</p>}
         </footer>
       </aside>
       <section data-workspace={shown?.workspace}>
@@ -280,8 +298,8 @@ export function HistoryPage({ first }: { first?: string }) {
       </section>
       {menu && <Menu key={`${menu.of.id} ${menu.x} ${menu.y}`} label={menu.of.title} at={menu} choices={choices(menu.of)} onClose={() => setMenu((m) => (m === menu ? undefined : m))} />}
       {asking && <Sure {...asking} onClose={() => setAsking(undefined)} />}
-      {deleted > 0 && (
-        <p key={deleted} class="deleted glass" role="status" onAnimationEnd={() => setDeleted(0)}><CircleCheck size={18} aria-hidden="true" />{t("history.deleted")}</p>
+      {done && (
+        <p key={done.at} class="done-now glass" role="status" onAnimationEnd={() => setDone(undefined)}><CircleCheck size={18} aria-hidden="true" />{done.text}</p>
       )}
     </div>
   );

@@ -6,7 +6,7 @@ namespace SightPilot.Core;
 /// The conversation the user is in, and what they do to it and to the past ones. The core adds to it.
 ///   "conversation.new", "conversation.open" { id }, "workspace" { path }
 ///   "history.list", "history.get" { id }, "history.delete" { id, item? } or { ids }, "history.rename" { id, title },
-///   "history.pin" { id, on }, "history.fork" { id }, "history.clear"
+///   "history.pin" { id, on }, "history.workspace" { ids, path }, "history.fork" { id }
 /// Besides the fields of Conversation in protocol.ts a file may have "named": true, once its title is more than the first
 /// words of the user: it was given by the user or by <see cref="Name"/>.
 /// </summary>
@@ -51,16 +51,13 @@ public class Conversations(Hub hub, SettingsStore settings, History history) : I
             case "workspace":
                 // Trusted first: a path that is refused there is no workspace either.
                 if ((string?)m["path"] is { } dir) settings.Trust(dir);
-                Current["workspace"] = m["path"]?.DeepClone();
-                Save();
-                hub.Emit(Event());
-                Changed?.Invoke();
+                WorkIn((string?)m["path"]);
                 break;
             case "conversation.new": Open(New(NewId(random), (string?)Current["workspace"])); break;
             case "conversation.open": Open((string)m["id"]!); break;
             case "history.list": result = history.List(); break;
             case "history.get": result = history.Load((string)m["id"]!); break;
-            case "history.delete" when m["ids"] is JsonArray ids: await Delete([.. ids.Select(i => (string)i!)]); break;
+            case "history.delete" when m["ids"] is JsonArray ids: await Delete(Each(ids)); break;
             case "history.delete": await Delete((string)m["id"]!, (string?)m["item"]); break;
             case "history.rename":
                 string title = string.Join(' ', ((string)m["title"]!).Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
@@ -69,13 +66,41 @@ public class Conversations(Hub hub, SettingsStore settings, History history) : I
                 break;
             case "history.pin": Change((string)m["id"]!, c => c["pinned"] = (bool)m["on"]!); break;
             case "history.fork": result = Fork((string)m["id"]!); break;
-            case "history.clear":
-                Open(New(NewId(random)));
-                foreach (string id in history.Ids()) await Remove(id);
+            case "history.workspace":
+                string path = (string)m["path"]!;
+                settings.Trust(path);
+                await ForEach(Each(m["ids"]!), id => {
+                    if (id == (string?)Current["id"]) WorkIn(path);
+                    else Change(id, c => c["workspace"] = path);
+                    return Task.CompletedTask;
+                });
                 break;
             default: throw new UserError(string.Format(Texts.NoFeature, type));
         }
         return result;
+    }
+
+    static string[] Each(JsonNode ids) => [.. ids.AsArray().Select(i => (string)i!)];
+
+    /// <summary>One that is refused does not hold up the others.</summary>
+    static async Task ForEach(string[] ids, Func<string, Task> what) {
+        UserError? failed = null;
+        foreach (string id in ids) {
+            try {
+                await what(id);
+            } catch (UserError e) {
+                failed ??= e;
+            }
+        }
+        if (failed is not null) throw failed;
+    }
+
+    /// <summary>Where the open conversation works from now on.</summary>
+    void WorkIn(string? path) {
+        Current["workspace"] = path;
+        Save();
+        hub.Emit(Event());
+        Changed?.Invoke();
     }
 
     void IdleOnly() {
@@ -107,18 +132,9 @@ public class Conversations(Hub hub, SettingsStore settings, History history) : I
         }
     }
 
-    /// <summary>Several conversations. One that cannot be deleted does not hold up the others.</summary>
     async Task Delete(string[] ids) {
         if (ids.Contains((string?)Current["id"])) IdleOnly();
-        UserError? failed = null;
-        foreach (string id in ids) {
-            try {
-                await Remove(id);
-            } catch (UserError e) {
-                failed ??= e;
-            }
-        }
-        if (failed is not null) throw failed;
+        await ForEach(ids, id => Remove(id));
     }
 
     async Task Delete(string id, string? item) {

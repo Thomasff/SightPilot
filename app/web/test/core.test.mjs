@@ -461,6 +461,25 @@ describe("the stand-in core", { concurrency: true }, () => {
     assert.notEqual(c.state.conversation.id, id);
   });
 
+  test("several conversations get a workspace at once, also the open one", async (t) => {
+    const c = await core(t, { samples: true });
+    const list = async () => Object.fromEntries((await c.ask({ type: "history.list" })).data.map((d) => [d.id, d]));
+    play(c, "elevated");
+    await c.phase("done");
+    const { id } = c.state.conversation, before = await list(), path = "E:\\演示\\新的";
+    assert.equal((await c.ask({ type: "history.workspace", ids: ["sample-chart", id], path })).error, undefined);
+    const after = await list();
+    for (const one of ["sample-chart", id]) assert.deepEqual([after[one].workspace, after[one].updatedAt], [path, before[one].updatedAt]);
+    assert.equal(after["sample-report"].workspace, before["sample-report"].workspace);
+    assert.equal(c.state.conversation.workspace, path);
+    assert.ok(c.state.settings.trustedDirs.includes(path));
+    assert.ok((await c.ask({ type: "history.workspace", ids: ["sample-report"], path: "..\\x" })).error);
+    assert.equal((await list())["sample-report"].workspace, before["sample-report"].workspace);
+    // One that is not there does not hold up the next.
+    assert.ok((await c.ask({ type: "history.workspace", ids: ["nothing", "sample-report"], path })).error);
+    assert.equal((await list())["sample-report"].workspace, path);
+  });
+
   test("choosing a workspace trusts it", async (t) => {
     const c = await core(t);
     c.send({ type: "workspace", path: "E:\\演示" });

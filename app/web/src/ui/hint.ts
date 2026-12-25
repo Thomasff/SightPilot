@@ -1,4 +1,5 @@
-// What a control is for, shown while the mouse rests on it: put the words in `data-hint`. The browser's own `title`
+// What a control is for, shown while the mouse rests on it: put the words in `data-hint`,
+// and add `data-hint-now` for them to be there at once, where an icon alone has to be understood. The browser's own `title`
 // opens a system window that shows up in screenshots, which our interface must not.
 
 const REST_MS = 450;
@@ -52,7 +53,8 @@ document.addEventListener("pointerover", (e) => {
   if (now === over) return;
   hide();
   over = now;
-  if (now) timer = window.setTimeout(() => show(), REST_MS);
+  if (now?.hasAttribute("data-hint-now")) show();
+  else if (now) timer = window.setTimeout(() => show(), REST_MS);
 });
 document.documentElement.addEventListener("pointerleave", hide);
 for (const type of ["pointerdown", "keydown", "wheel"]) document.addEventListener(type, hide, { capture: true, passive: true });

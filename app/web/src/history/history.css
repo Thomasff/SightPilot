@@ -32,7 +32,7 @@
   display: inline-grid; place-items: center; width: 16px; height: 16px; margin: -2px var(--gap-2) -2px 0; vertical-align: -2px;
   border: 1.5px solid var(--line-strong); border-radius: 4px; background: var(--surface); color: transparent;
 }
-.history [aria-selected="true"] .tick { border-color: transparent; background: var(--accent); color: var(--on-accent); }
+.history :is([aria-selected="true"], [aria-checked="true"], [aria-checked="mixed"]) > .tick { border-color: transparent; background: var(--accent); color: var(--on-accent); }
 .history .one .field { min-height: 30px; padding: 4px 7px; }
 .history .none { padding: var(--gap-3) var(--gap-2); color: var(--ink-3); overflow-wrap: anywhere; }
 .history footer {
@@ -40,10 +40,14 @@
   padding: var(--gap-1) var(--gap-1) var(--gap-1) var(--gap-4);
   font-size: var(--text-s); color: var(--ink-3);
 }
-.history footer .several { display: flex; gap: var(--gap-1); margin-left: auto; }
-.history footer .several .button { padding: 0 var(--gap-3); }
-.history footer .danger { background: var(--danger-soft); }
-.history footer > .button { color: var(--ink-2); padding: 0 var(--gap-2); }
+.history footer .which { display: flex; align-items: center; gap: var(--gap-2); width: 100%; }
+.history footer .all { flex: none; min-height: 30px; padding: 0; border: 0; background: none; font-size: var(--text-m); color: var(--ink); cursor: default; }
+.history footer small { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--text-s); }
+.history footer .which .button { margin-left: auto; padding: 0 var(--gap-2); color: var(--ink-2); }
+.history footer .do { display: flex; gap: var(--gap-2); width: 100%; padding: var(--gap-1) var(--gap-2) var(--gap-2) 0; }
+.history footer .do .button { flex: 1; min-height: 36px; border-radius: var(--round-s); }
+.history footer .do [aria-disabled="true"] { background: var(--button-face); color: var(--ink-3); }
+.history footer .do [aria-disabled="true"] svg { opacity: 0.5; }
 
 .history > section { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .history header {
@@ -95,10 +99,10 @@ dialog.sure li { overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 dialog.sure .choices { display: flex; justify-content: flex-end; gap: var(--gap-2); margin-top: var(--gap-5); }
 
 /* Said where the question was. */
-.deleted {
+.done-now {
   position: fixed; inset: 0; z-index: 3; display: flex; align-items: center; gap: var(--gap-2); width: max-content; height: max-content; margin: auto;
   padding: var(--gap-3) var(--gap-5); border-radius: var(--round-full); font-size: var(--text-l); pointer-events: none;
-  animation: deleted 1.8s var(--ease) both;
+  animation: done-now 1.8s var(--ease) both;
 }
-.deleted svg { color: var(--done); }
-@keyframes deleted { 0%, 100% { opacity: 0; } 12%, 80% { opacity: 1; } }
+.done-now svg { color: var(--done); }
+@keyframes done-now { 0%, 100% { opacity: 0; } 12%, 80% { opacity: 1; } }

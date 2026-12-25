@@ -92,15 +92,6 @@ public partial class History {
         if (told.Add(path)) Failed?.Invoke($"cannot read {Path.GetFileName(path)}: {e}");
     }
 
-    /// <summary>Everything something is kept of, also where only a part is left.</summary>
-    public List<string> Ids() {
-        IEnumerable<string> found = Directory.Exists(folder)
-            ? Directory.GetFiles(folder, "*" + Suffix).Select(f => Path.GetFileNameWithoutExtension(f)).Concat(Directory.GetDirectories(folder).Select(d => Path.GetFileName(d)))
-            : [];
-        if (Directory.Exists(traces)) found = found.Concat(Directory.GetFiles(traces, "*.jsonl").Select(f => Path.GetFileNameWithoutExtension(f)));
-        return [.. found.Where(id => Id().IsMatch(id)).Distinct()];
-    }
-
     static bool IsLink(string path) => File.GetAttributes(path).HasFlag(FileAttributes.ReparsePoint);
 
     /// <summary>Takes away what would keep a folder from being deleted: a copy of a read-only file is read-only too, and a link
