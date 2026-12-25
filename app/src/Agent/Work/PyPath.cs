@@ -1,3 +1,7 @@
+// Based on Lib/ntpath.py of CPython 3.12.
+// Copyright (c) 2001-2023 Python Software Foundation; All Rights Reserved. License: ../LICENSE-Python.txt
+// Changed: written anew in C#, only the functions used here, with calls to Windows of its own.
+
 using System.ComponentModel;
 using System.Runtime.InteropServices;
 

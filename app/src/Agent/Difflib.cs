@@ -1,3 +1,7 @@
+// Based on Lib/difflib.py of CPython 3.12.
+// Copyright (c) 2001-2023 Python Software Foundation; All Rights Reserved. License: LICENSE-Python.txt
+// Changed: written anew in C#, and only SequenceMatcher, get_close_matches and ndiff.
+
 namespace SightPilot.Agent;
 
 /// <summary>

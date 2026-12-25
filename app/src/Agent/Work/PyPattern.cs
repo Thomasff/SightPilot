@@ -1,3 +1,8 @@
+// Based on Lib/re/_parser.py of CPython 3.12, the Secret Labs' Regular Expression Engine.
+// Copyright (c) 1998-2001 by Secret Labs AB. All rights reserved. Redistributed under CNRI's Python 1.6 license.
+// Copyright (c) 2001-2023 Python Software Foundation; All Rights Reserved. License: ../LICENSE-Python.txt
+// Changed: written anew in C#. What it reads becomes a pattern for .NET instead of code for the engine of Python.
+
 using System.Globalization;
 using System.Numerics;
 using System.Runtime.CompilerServices;
