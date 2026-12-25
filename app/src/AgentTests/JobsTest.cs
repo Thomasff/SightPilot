@@ -375,7 +375,7 @@ namespace SightPilot.AgentTests;
 
     /// <summary>What it said it would change is listed once it did.</summary>
     [TestMethod] public void ACommandThatEndsAfterTheTask() {
-        Go(new([Slow(Later()), DONE]), [At("asking", Yes()), At(3.5, Nothing)], more: ("commands", "ask"));
+        Go(new([Slow(Later()), DONE]), [At("asking", Yes()), Once(() => Results().Count > 0, Nothing)], more: ("commands", "ask"));
         Same([$"{ini} changed"], Results().SelectMany(r => Paths(r).Zip(Paths(r, "op"), (path, op) => $"{path} {op}")));
         Assert.AreEqual("ok", Outcome);
     }
