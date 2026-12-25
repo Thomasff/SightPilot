@@ -173,6 +173,7 @@ namespace SightPilot.AgentTests;
     [TestMethod] public void AnsweredByVoice() {
         Answer(true, Onset(1.2), Words(1.3, "同意。"));
         Answer(true, Onset(1.2), Words(1.3, "Allow."));
+        Answer(true, Onset(1.2), Words(1.3, "Agree."));
         Answer(false, Onset(1.2), Words(1.3, "Don't allow."));
         Answer(false, Onset(1.2), Ear(1.3, "words", ("text", "Allow."), ("cut", true)), At(1.5, Yes(false)));   // it may have been "don't allow"
         Same(["做事"], Items().Where(i => i.Kind == "user").Select(i => i.Text));
@@ -225,6 +226,15 @@ namespace SightPilot.AgentTests;
         SameAll([Obj(("near", true))], Orders("near"));
         // the recognizer likes to add a full stop
         Answer(true, [.. Talked("同意。"), At(2.05, Box(true, true)), .. Enter(2.3, "同意。")]);
+    }
+
+    [TestMethod] public void AnsweredByTyping() {
+        foreach (string words in (string[])["同意", "allow", "Allow.", "ALLOW!", "agree", "Agree.", "i agree", "I agree。"])
+            Answer(true, [At(1.2, Box(true)), At(1.4, Box(true, true)), .. Enter(2, words)]);
+        Answer(false, [At(1.2, Box(true)), At(1.4, Box(true, true)), .. Enter(2, "don't allow")]);
+        foreach (string words in (string[])["I don't agree", "agree to all", "disagree"]) Answer(false, [At(1.2, Box(true)), At(1.4, Box(true, true)), .. Enter(2, words), At(2.4, Yes(false))]);
+        // something else first
+        Answer(true, [At(1.2, Box(true, true)), .. Enter(1.4, "who"), At(1.7, Box(true, true)), .. Enter(2, "allow")]);
     }
 
     /// <summary>With some noise its start always seems to be missing. They see what it says before they press Enter.</summary>

@@ -197,6 +197,7 @@ public sealed partial class Host {
         if (!voice) {
             Typing = Words = false;   // the page empties its box
             var answer = Chosen(text, WordsAt);
+            if (Asking()) Trace?.Write(new() { ["kind"] = "typed", ["text"] = text, ["answer"] = answer is not null });
             WordsAt = null;
             if (answer is not null) {
                 Quiet();
@@ -244,14 +245,14 @@ public sealed partial class Host {
     internal bool Asking() => Confirms.Exists(c => c.Job is null);
 
     /// <summary>What is asked of the user, and what they can say or write in place of pressing a button: just what stands on it,
-    /// or would in the other language, as Spoken() has it.
+    /// or would in the other language, as Spoken() has it. "Agree" is what 同意 is taken for as well.
     /// Which: the id of a confirmation, or the conversation and id of a job; null if nothing is asked.</summary>
     public (object? Which, IReadOnlyDictionary<string, Answer> Answers) Buttons() {
         var answers = new Dictionary<string, Answer>();
         if (Confirms.Count > 0) {
             var c = Confirms[0].Card;
             foreach (string no in (string[])[Text(c["no"])!, "不同意", "Don't allow"]) answers[HostText.Spoken(no)] = Answer.No;
-            foreach (string yes in (string[])[Text(c["yes"])!, "同意", "Allow"]) answers[HostText.Spoken(yes)] = Answer.Yes;
+            foreach (string yes in (string[])[Text(c["yes"])!, "同意", "Allow", "Agree", "I agree"]) answers[HostText.Spoken(yes)] = Answer.Yes;
             if (Text(c["also"]) is { } also) answers[HostText.Spoken(also)] = Answer.Also;
             return (Text(c["id"]), answers);
         }
