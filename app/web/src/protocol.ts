@@ -351,7 +351,8 @@ export type Command =
   | { type: "job.go"; conversation: string; id: string; yes: boolean }
   /** The input box of the bar. `text`: there is anything in it, be it a space or a word still in the input method. */
   | { type: "input"; focused: boolean; text: boolean }
-  | { type: "conversation.new" }
+  /** Works where the open one does, unless told where; null is nowhere. The reply is its id. */
+  | { type: "conversation.new"; workspace?: string | null }
   | { type: "conversation.open"; id: string }
   /** Applies to the open conversation. Choosing a folder also trusts it. */
   | { type: "workspace"; path: string | null }

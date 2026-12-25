@@ -435,6 +435,8 @@
     "deleteChosen_one": "Delete the selected chat?",
     "deleteChosen_other": "Delete {{count}} selected chats?",
     "deleted": "Deleted",
+    "newHere": "New chat in this workspace",
+    "newIn": "New chat in “{{name}}”",
     "several": "Select multiple",
     "all": "Select all",
     "setWorkspace": "Set workspace",

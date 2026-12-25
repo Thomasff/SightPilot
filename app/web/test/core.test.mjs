@@ -480,6 +480,26 @@ describe("the stand-in core", { concurrency: true }, () => {
     assert.equal((await list())["sample-report"].workspace, path);
   });
 
+  test("a conversation can be begun somewhere else, and keeps a name it is given first", async (t) => {
+    const c = await core(t);
+    const begin = async (more) => (await c.ask({ type: "conversation.new", ...more })).data;
+    const id = await begin({ workspace: "E:\\演示" });
+    assert.deepEqual([c.state.conversation.id, c.state.conversation.title, c.state.conversation.workspace], [id, "新对话", "E:\\演示"]);
+    assert.ok(!c.state.settings.trustedDirs.includes("E:\\演示"), "only choosing a folder trusts it");
+    assert.deepEqual((await c.ask({ type: "history.list" })).data, [], "nothing to keep yet");
+    await begin();
+    assert.equal(c.state.conversation.workspace, "E:\\演示");
+    await c.ask({ type: "history.rename", id: c.state.conversation.id, title: "我的" });
+    c.send({ type: "say", text: "做点什么" });
+    await c.phase("working");
+    assert.equal(c.state.conversation.title, "我的");
+    assert.ok((await c.ask({ type: "conversation.new", workspace: null })).error, "it is being worked on");
+    c.send({ type: "stop" });
+    await c.phase("done");
+    await begin({ workspace: null });
+    assert.equal(c.state.conversation.workspace, null);
+  });
+
   test("choosing a workspace trusts it", async (t) => {
     const c = await core(t);
     c.send({ type: "workspace", path: "E:\\演示" });

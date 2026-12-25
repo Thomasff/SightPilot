@@ -4,7 +4,7 @@ namespace SightPilot.Core;
 
 /// <summary>
 /// The conversation the user is in, and what they do to it and to the past ones. The core adds to it.
-///   "conversation.new", "conversation.open" { id }, "workspace" { path }
+///   "conversation.new" { workspace? }, "conversation.open" { id }, "workspace" { path }
 ///   "history.list", "history.get" { id }, "history.delete" { id, item? } or { ids }, "history.rename" { id, title },
 ///   "history.pin" { id, on }, "history.workspace" { ids, path }, "history.fork" { id }
 /// Besides the fields of Conversation in protocol.ts a file may have "named": true, once its title is more than the first
@@ -53,7 +53,11 @@ public class Conversations(Hub hub, SettingsStore settings, History history) : I
                 if ((string?)m["path"] is { } dir) settings.Trust(dir);
                 WorkIn((string?)m["path"]);
                 break;
-            case "conversation.new": Open(New(NewId(random), (string?)Current["workspace"])); break;
+            case "conversation.new":
+                // In the same place as the open one, unless told where.
+                Open(New(NewId(random), (string?)(m.ContainsKey("workspace") ? m["workspace"] : Current["workspace"])));
+                result = (string)Current["id"]!;
+                break;
             case "conversation.open": Open((string)m["id"]!); break;
             case "history.list": result = history.List(); break;
             case "history.get": result = history.Load((string)m["id"]!); break;
@@ -243,10 +247,10 @@ public class Conversations(Hub hub, SettingsStore settings, History history) : I
     public string NextId(string kind) => $"{kind}{Now:x}-{++lastId}";
 
     /// <summary>Puts an entry into the open conversation, with an id and a time unless it has them. The user's first words
-    /// become the title.</summary>
+    /// become the title, unless they gave it one already.</summary>
     public void Add(JsonObject item) {
         var items = Current["items"]!.AsArray();
-        if (items.Count == 0 && (string?)item["kind"] == "user") {
+        if (items.Count == 0 && (string?)item["kind"] == "user" && (bool?)Current["named"] != true) {
             Current["title"] = (string?)item["text"];
             hub.Emit(Event());
         }

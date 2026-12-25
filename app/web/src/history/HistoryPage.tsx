@@ -1,4 +1,4 @@
-import { ArrowRight, Check, CircleCheck, Ellipsis, FileX, Folder, FolderInput, GitFork, ListChecks, Minus, Pencil, Pin, PinOff, Search, Trash2 } from "lucide-preact";
+import { ArrowRight, Check, CircleCheck, Ellipsis, FileX, Folder, FolderInput, GitFork, ListChecks, Minus, Pencil, Pin, PinOff, Plus, Search, Trash2 } from "lucide-preact";
 import type { ComponentProps } from "preact";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { conversation, jobs, onEvent, request, send, status } from "../link";
@@ -36,6 +36,8 @@ export function HistoryPage({ first }: { first?: string }) {
   const [error, setError] = useState("");
   /** The one the user was just told how to go on with. */
   const [told, setTold] = useState<string>();
+  /** The one that was begun here. It is listed before anything is said in it. */
+  const [made, setMade] = useState<string>();
   const [menu, setMenu] = useState<{ of: Listed; x: number; y: number }>();
   const [naming, setNaming] = useState<string>();
   const [asking, setAsking] = useState<Omit<ComponentProps<typeof Sure>, "onClose">>();
@@ -62,10 +64,11 @@ export function HistoryPage({ first }: { first?: string }) {
   }, [!saved]);
 
   const all = (saved ?? []).filter((c) => c.id !== now?.id);
-  if (now && now.items.length > 0) {
+  const kept = saved?.find((c) => c.id === now?.id);
+  if (now && (now.items.length > 0 || kept || now.id === made)) {
     const { items, ...rest } = now;
-    const undoable = !!saved?.find((c) => c.id === now.id)?.undoable || items.some((i) => i.kind === "result" && !!i.files?.length);
-    all.push({ ...rest, updatedAt: Math.max(rest.updatedAt, items.at(-1)!.at), count: items.length, undoable });
+    const undoable = !!kept?.undoable || items.some((i) => i.kind === "result" && !!i.files?.length);
+    all.push({ ...rest, updatedAt: Math.max(rest.updatedAt, items.at(-1)?.at ?? 0), count: items.length, undoable });
     all.sort((a, b) => b.updatedAt - a.updatedAt);
   }
   const wanted = search.trim().toLowerCase();
@@ -127,6 +130,14 @@ export function HistoryPage({ first }: { first?: string }) {
     const copy = await change("history.fork", { id: c.id });
     if (copy) setPicked(copy as string);
   };
+  const begin = async (workspace: string) => {
+    const fresh = await change("conversation.new", { workspace });
+    if (!fresh) return;
+    setSearch("");
+    setMade(fresh as string);
+    setPicked(fresh as string);
+    send({ type: "host.bar" });   // where it is talked to
+  };
   const say = (text: string) => setDone({ text, at: Date.now() });
   const sayDeleted = () => say(t("history.deleted"));
   const work = async (ids: string[], then?: () => void) => {
@@ -162,13 +173,13 @@ export function HistoryPage({ first }: { first?: string }) {
     about: <><ul>{chosen.map((c) => <li key={c.id}>{c.title}</li>)}</ul><p>{t("history.delete.about")}</p>{losses(chosen)}</>,
   });
   const choices = (c: Listed): Choice[] => [
+    { name: t("history.several"), icon: <ListChecks size={15} />, key: "s", go: () => (setTicked(new Set(stays(c) ? [] : [c.id])), focus(c.id)) },
     ...(c.broken ? [] : [
       { name: c.pinned ? t("history.unpin") : t("history.pin"), icon: c.pinned ? <PinOff size={15} /> : <Pin size={15} />, key: "p", go: () => void pin(c) },
       { name: t("history.rename"), icon: <Pencil size={15} />, key: "r", go: () => setNaming(c.id) },
       { name: t("history.setWorkspace"), icon: <FolderInput size={15} />, key: "w", go: () => void work([c.id]) },
-      { name: t("history.fork"), icon: <GitFork size={15} />, key: "f", go: () => void fork(c) },
+      ...(c.count === 0 ? [] : [{ name: t("history.fork"), icon: <GitFork size={15} />, key: "f", go: () => void fork(c) }]),
     ]),
-    { name: t("history.several"), icon: <ListChecks size={15} />, key: "s", go: () => (setTicked(new Set(stays(c) ? [] : [c.id])), focus(c.id)) },
     { name: t("common.delete"), icon: <Trash2 size={15} />, key: "Backspace", danger: true, not: stays(c) ? t("history.stopFirst") : undefined, go: () => askDelete(c) },
   ];
   const goOn = async () => {
@@ -208,6 +219,10 @@ export function HistoryPage({ first }: { first?: string }) {
               <p class="folder" aria-hidden="true" data-hint={g.path}>
                 {g.pinned ? <Pin size={13} /> : g.path && <Folder size={13} />}<span>{g.name}</span>{g.within && <small>{g.within}</small>}
               </p>
+              {g.path && !ticked && (
+                <Button look="quiet" class="begin" icon={<Plus size={16} />} label={busy ? t("history.busy") : t("history.newHere")} aria-label={t("history.newIn", { name: g.name })}
+                  aria-disabled={busy} onClick={() => !busy && void begin(g.path!)} />
+              )}
               {g.list.map((c) => (
                 <div key={c.id} class={ticked ? "one several" : menu?.of.id === c.id ? "one open" : "one"} role="presentation" onContextMenu={(e) => {
                   if (naming === c.id) return;
@@ -274,7 +289,7 @@ export function HistoryPage({ first }: { first?: string }) {
               doing={current && status.value.phase === "working" ? status.value.action : undefined} />
             {!(current && busy) && (
               <div class="go-on">
-                {current && told === id ? <p role="status">{t("history.told")}</p>
+                {current && (told === id || shown.items.length === 0) ? <p role="status">{t("history.told")}</p>
                   : <Button look="primary" icon={<ArrowRight size={16} />} disabled={busy} data-hint={busy ? t("history.busy") : undefined} onClick={goOn}>{t("history.goOn")}</Button>}
               </div>
             )}
