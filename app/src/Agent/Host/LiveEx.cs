@@ -462,7 +462,7 @@ public partial class LiveEx : DeskEx, IOverlay {
         return (true, $"已打开“{app}”。" + Switch(Window(h)));
     }
 
-    public override string RulesTold() => Rules.Count > 0 ? RuleList() : "";
+    public override string RulesTold() => Rules.Count > 0 ? RuleRows() : "";
 
     // ---------- commands and the background ----------
 

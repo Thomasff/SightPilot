@@ -86,6 +86,12 @@ public abstract class Executor {
     /// <summary>Told on the way, by what it is about, in the order told: it stays word for word when the rest is summed up.</summary>
     public virtual OrderedDictionary<string, string> Recalled { get; } = [];
     public virtual OrderedDictionary<string, string> Guided { get; } = [];
+    /// <summary>The user's rules, if they are not what the model was told last; else "".</summary>
+    public virtual string RuleNews() => "";
+    /// <summary>What to tell with a summary, as it does not stay by itself: which instructions to read again, and rules that changed.</summary>
+    public virtual string Lost() => "";
+    /// <summary>A summary took the place of what was read: files must be read again before they are written.</summary>
+    public virtual void Compacted() { }
     /// <summary>What to ask once the task is over; null to ask nothing.</summary>
     public virtual string? ReviewDoc => null;
     /// <summary>Takes the answer to that. Notes on what was kept.</summary>

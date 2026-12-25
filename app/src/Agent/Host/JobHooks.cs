@@ -68,5 +68,7 @@ sealed class JobHooks(Host host, Jobs jobs, string conversation) : IHooks {
 
     public string About() => jobs.About(conversation);
 
+    public string Wishes() => jobs.Wishes(Rules());
+
     public void Trail(Worker worker, JsonObject entry) => jobs.Trail(conversation, worker.Id, entry);
 }

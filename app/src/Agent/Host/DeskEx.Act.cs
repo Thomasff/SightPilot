@@ -314,6 +314,7 @@ public partial class DeskEx {
             return new(false, "执行失败：" + TypeName(e));
         }
         if (Personal.Any(told.Text.Contains)) return new(false, "输出含个人信息，未返回");   // same rule as the view: nothing personal goes to the model
+        if (Of("do") == "read" && Instructs(PyPath.RealPath(Of("path"))) is { } known && !Instructions.Contains(known)) Instructions.Add(known);
         if (!Vision || told.Path is not { Length: > 0 } file) return new(true, told.Text);
         try {
             return new(true, $"{told.Text}。附图 {await Task.Run(() => KeepFile(file))}");

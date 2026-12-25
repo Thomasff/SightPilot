@@ -127,12 +127,18 @@ public partial class DeskEx {
         return a.Length - b.Length;
     }
 
+    /// <summary>The global preferences, "" for none.</summary>
+    /// <param name="more">Ends them where they are too long.</param>
+    internal static string Preferences(string home, string more) {
+        string prefs = Under(home, Prefs), text = PyPath.IsFile(prefs) ? PyText.Strip(ReadText(prefs)) : "";
+        return PyText.Len(text) > PrefsChars ? PyText.Slice(text, 0, PrefsChars) + more : text;
+    }
+
     /// <summary>Preferences in full, then every other memory file but the apps' (see AppMemory). Fixed for the whole task, so it
     /// sits in the system message without breaking the prefix cache.</summary>
     public static string MemoryIndex(string? home) {
         if (string.IsNullOrEmpty(home)) return "（暂无）";
-        string prefs = Under(home, Prefs), text = PyPath.IsFile(prefs) ? PyText.Strip(ReadText(prefs)) : "";
-        if (PyText.Len(text) > PrefsChars) text = PyText.Slice(text, 0, PrefsChars) + "\n…（以下省略，需要时 read）";
+        string text = Preferences(home, "\n…（以下省略，需要时 read）");
         string told = string.Join('\n', new[] { text != "" ? $"M\\{Prefs}：\n{text}" : "", Listing(home) }.Where(x => x != ""));
         return told != "" ? told : "（暂无）";
     }
@@ -157,6 +163,24 @@ public partial class DeskEx {
             if (Guided.TryAdd(what, text)) told.Add(text);
         return string.Join("\n\n", told);
     }
+
+    // ---------- when the context is summed up ----------
+
+    /// <summary>Memories and files of skills the model read in this task.</summary>
+    List<string> Instructions { get; } = [];
+
+    /// <summary>The path itself if it is one that tells how to do things, else null.</summary>
+    string? Instructs(string path) =>
+        Home is not null && PartsUnder(PyPath.RealPath(Home), path) is not null || PyPath.IsFile(WithName(path, "SKILL.md")) ? path : null;
+
+    public override string Lost() {
+        var parts = new List<string>();
+        if (Instructions.Count > 0) parts.Add("读过的流程、记忆和 skill，正文已随总结去掉。没做完、还要照着做的，下一步先重新 read，再接着做，不要凭总结或印象做：\n" + string.Join('\n', Instructions.Select(p => "- " + p)));
+        if (RuleRows() is var rules && rules != firstRules) parts.Add("用户定的规则在任务中改过，以这份为准：\n" + RuleList());
+        return string.Join("\n\n", parts);
+    }
+
+    public override void Compacted() => Tools?.Seen.Clear();
 
     // ---------- after the task ----------
 

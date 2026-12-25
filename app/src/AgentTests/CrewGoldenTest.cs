@@ -94,7 +94,11 @@ public class CrewGoldenTest {
         public Task<Reply> Ask(IReadOnlyList<JsonObject> messages, string think, Action<string>? sink = null, string? purpose = null, CancellationToken cancel = default) => throw new NotSupportedException();
 
         public Task<ChatReply> Chat(IReadOnlyList<JsonObject> messages, JsonArray? tools, int maxTokens = 16000, string purpose = "work", string think = "high", CancellationToken cancel = default) {
-            Note("asked", purpose, messages.Count, tools!.Count, Fine(messages), Brief(new JsonArray([.. messages.Select(m => m.DeepClone())])));
+            var sent = new JsonArray([.. messages.Select(m => m.DeepClone())]);
+            if (purpose == "compact")   // its text was changed after the port
+                sent[^1]!["content"] = Str(sent[^1]!["content"])!.Replace("、偏好和规则", "").Replace("、还在后台运行的命令、", "、").Replace("前面这些由程序附上，不要写进总结。", "")
+                    .Replace("得到什么回答。", "得到什么回答；还在后台运行的命令和编号。");
+            Note("asked", purpose, messages.Count, tools!.Count, Fine(messages), Brief(sent));
             if (!replies.TryDequeue(out var step)) return Task.FromResult(new ChatReply(new() { ["role"] = "assistant", ["content"] = "完" }, "stop", 1));
             Do(step!["ops"]);
             var r = step["reply"]!;

@@ -200,6 +200,7 @@ public sealed partial class Session {
         // Else neither the commands nor the jobs could be named again, even those that are over.
         if (UnderWay() is { Length: > 0 } going) parts.Add(PyText.RightStrip(going));
         parts.Add("到最近几步为止的总结：\n" + text);
+        if (Ex.Lost() is { Length: > 0 } lost) parts.Add(lost);
         var planned = Planned is { } p && !Stays(p.Message) ? p : null;
         if (planned is not null) parts.Add($"最近一次慢层的意图和计划{(Step != 0 ? $"，做到第 {stepTold ?? $"{Step}"} 步" : "")}：\n{planned.Text}");
         string Block(Obs o) {
@@ -226,6 +227,7 @@ public sealed partial class Session {
         foreach (var s in words) s.Message = head;
         if (planned is not null) planned.Message = head;
         Sized = (left, Written);
+        Ex.Compacted();
         return true;
     }
 }

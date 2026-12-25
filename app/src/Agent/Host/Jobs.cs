@@ -188,6 +188,18 @@ public sealed partial class Jobs(Host host) {
         }) { By = who, Restored = ident => host.Loop.Soon(() => Refile(conversation, ident)) };
     }
 
+    /// <summary>What a job is told of the memory, which it cannot read.</summary>
+    internal string Wishes(string rules) {
+        string prefs = "";
+        try {
+            if (Memory is { } memory) prefs = DeskEx.Preferences(memory, "\n…（以下省略）");
+        } catch (Exception e) when (FileErrors.Any(e)) { }
+        return string.Join("\n\n", new[] {
+            prefs != "" ? "用户的偏好，和任务有关的照办，与前面说的做法不同时以偏好为准：\n" + prefs : "",
+            rules != "" ? "用户定的规则，要遵守，标“已关闭”的除外：\n" + rules : "",
+        }.Where(x => x != ""));
+    }
+
     IEnumerable<string> Trusted() => (host.Setup["trustedDirs"] as JsonArray ?? []).Select(d => Text(d) ?? "");
 
     public Shell Shell(string? conversation, Tools tools) {

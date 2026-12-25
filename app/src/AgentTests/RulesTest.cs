@@ -65,6 +65,22 @@ public abstract class RulesBase : IDisposable {
         Has("不许发送", Named(e, "发送")!);
     }
 
+    [TestMethod] public void RulesChangedOnThePageAreToldOnce() {
+        PutRules(Send);
+        var e = Make();
+        Assert.AreEqual("", e.RuleNews());
+        Assert.AreEqual("", e.Lost());
+        PutRules(Send, Print);
+        Has("1. 不许发送\n2. 不许打印", e.RuleNews());
+        Assert.AreEqual("", e.RuleNews());
+        Has("2. 不许打印", e.Lost());   // the system message still has the old ones
+        Assert.IsTrue(Add(e, "不许保存", "保存").Ok);
+        Assert.AreEqual("", e.RuleNews());   // its own
+        Has("3. 不许保存", e.Lost());
+        PutRules();
+        Has("（暂无）", e.RuleNews());
+    }
+
     [TestMethod] public void DefaultRulesSwitchedOff() {
         Same(["send", "delete", "close", "run", "excel-delete", "pay"], DeskEx.DefaultRuleIds);
         answer = false;
@@ -287,6 +303,19 @@ public abstract class RulesBase : IDisposable {
         Assert.AreEqual("", Switch("b.ppt - WPS Office", "wps"));
         Lacks("做法", Switch("c.txt", "notepad"));
         Lacks("shapes 的做法", e.ReviewDoc!);   // what is reviewed are the notes on the apps
+    }
+
+    [TestMethod] public async Task InstructionsReadAreNamedOnceTheyAreSummedUp() {
+        string flow = home.Put("flows/周报.md", "写周报\n1. 等我看过再发"), skill = home.Put("skills/x/SKILL.md", "做法"), other = Path.Combine(Path.GetTempPath(), "不存在.md");
+        var e = Make(tools: true);
+        foreach (string path in (string[])[flow, flow, skill, other]) await e.Tool(new() { ["do"] = "read", ["path"] = path });
+        Assert.AreEqual(2, e.Lost().Split('\n').Count(x => x.StartsWith("- ", StringComparison.Ordinal)), e.Lost());
+        Has("周报.md", e.Lost());
+        Lacks("等我看过", e.Lost());
+        Assert.AreNotEqual(0, e.Tools!.Seen.Count);
+        e.Compacted();
+        Assert.AreEqual(0, e.Tools.Seen.Count);
+        Has("周报.md", e.Lost());   // also with the next summary
     }
 
     [TestMethod] public void NoGuidesWithoutTheToolsTheyNeed() => Lacks("做法", Make(guides: (_, _) => [new("sheets", "做法")]).ActionsDoc);

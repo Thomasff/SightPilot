@@ -136,6 +136,9 @@ public sealed class SessionTestSummingUp : SessionTests {
     sealed class ToldEx(FakeTime time) : FakeEx(time) {
         public override OrderedDictionary<string, string> Recalled { get; } = new() { ["excel"] = "", ["powerpnt"] = "PPT 的记忆", ["code"] = "刚说的记忆" };
         public override OrderedDictionary<string, string> Guided { get; } = new() { ["shapes"] = "摆图形的做法" };
+        public int Times;
+        public override string Lost() => "先重新读流程";
+        public override void Compacted() => Times++;
     }
 
     [TestMethod]
@@ -164,7 +167,9 @@ public sealed class SessionTestSummingUp : SessionTests {
         Assert.IsTrue(s.Splice("做过的事", n));
         Assert.AreEqual(5, s.Trunk.Count);   // system, summary, the last two before it, one since
         Assert.AreSame(system, s.Trunk[0]);
+        Assert.AreEqual(1, ex.Times);
         string text = Content(s.Trunk[1]);
+        Has("先重新读流程", text);
         foreach (string part in (string[])["PPT 的记忆", "摆图形的做法", "「改标题」", "做过的事", "\"intent\": \"目标\"", "界面 1（“甲”，最近几步之前）\n" + tree, "附图是图 2"]) Has(part, text);
         HasNot("刚说的记忆", text);
         HasNot("乙的界面", text);

@@ -340,6 +340,7 @@ public sealed partial class Session {
         }
         Fresh = false;
         if (Ex.News() is { Length: > 0 } news) Add("user", news);   // something in the background came to its end
+        if (Ex.RuleNews() is { Length: > 0 } rules) Add("user", rules);
         int v = Version;
         string tail = layer == "slow" ? $"【慢层】{NeedSlow}。按慢层格式输出。" : FastTail;
         bool overthought = Overthought;

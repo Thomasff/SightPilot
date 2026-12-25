@@ -259,6 +259,15 @@ namespace SightPilot.AgentTests;
         Assert.IsTrue(File.Exists(Path.Join(home, "history", "k1", "agents", "a1.jsonl")));
     }
 
+    [TestMethod] public void PreferencesAndRulesGoWithTheWork() {
+        folder.Put(".SightPilot/memory/偏好.md", "金额留两位小数");
+        folder.Put(".SightPilot/memory/rules/rules.json", """[{"what":"不许改端口","names":["端口"],"then":"block"}]""");
+        var m = Go(new([Hand(("task", "看端口")), DONE], "看过了"), make: ui => new SimEx(new Halt(), ui, ui.Tools(), Path.Join(home, "memory"),
+            new() { ["主题"] = "浅色", ["端口"] = "80", ["版本号"] = "", ["状态"] = "" }));
+        Has("金额留两位小数", Content(m.Heard[0][1]));
+        Has("1. 不许改端口", Content(m.Heard[0][1]));
+    }
+
     [TestMethod] public void WhatFollowsIsDoneByTheMainOne() {
         var m = Go(new([HandOf(null, ["改", "重启"], ("task", "改端口"), ("then", "重启软件")), Slow(Click("重启")), DONE], Read(), Edit(), "改好了"));
         Same(["重启"], Clicks);

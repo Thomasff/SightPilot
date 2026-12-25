@@ -63,6 +63,7 @@ public sealed partial class Worker {
         if (Files.Count > 0) parts.Add("会用到的文件：\n" + string.Join('\n', Files));
         if (Given.Count > 0) parts.Add(Quoted(Given) + "\n原话是整件事，供你理解用意。里面没有写进上面任务的部分由主 Agent 做，你不要做。");
         if (!string.IsNullOrEmpty(Then)) parts.Add($"你做完以后主 Agent 会接着做：{Then}。这一步不归你做");
+        if (crew.Hooks.Wishes() is { Length: > 0 } wishes) parts.Add(wishes);
         return string.Join("\n\n", parts);
     }
 

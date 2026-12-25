@@ -158,7 +158,8 @@ public partial class DeskEx : TaskExecutor {
         }
         if (Desks.Count > 1) Doc += OfficeText.WindowsDoc;
         if (Vision) Doc += OfficeText.VisionDoc.Replace("{aim}", Pace.Aim ? OfficeText.AimDoc : "") + OfficeText.UntilDoc;
-        if (Rules.Count > 0) Doc += "\n用户定的规则：\n" + RuleList();
+        firstRules = RuleList();
+        if (Rules.Count > 0) Doc += "\n用户定的规则：\n" + firstRules;
         if (RuleFile is { Bad: true }) Doc += $"\n{RulesBad()}。先把这件事告诉用户";
     }
 

@@ -17,6 +17,8 @@ public interface IHooks {
     /// <summary>Whether the limit is reached.</summary>
     bool Spend(Crew crew, JsonObject? usage);
     string About();
+    /// <summary>The user's preferences and rules, "" for none.</summary>
+    string Wishes() => "";
     void Trail(Worker worker, JsonObject entry);
 }
 

@@ -295,6 +295,19 @@ public partial class DeskEx {
     /// <summary>The rules as told to the model.</summary>
     protected internal string RuleList() {
         Listed = [.. Rules];
+        return toldRules = RuleRows();
+    }
+
+    string firstRules = "", toldRules = "";   // as told at the start, and last
+
+    /// <summary>The user may change them on the page at any time.</summary>
+    public override string RuleNews() {
+        Fresh();
+        return RuleRows() == toldRules ? "" : "用户刚改过规则，以这份为准：\n" + RuleList();
+    }
+
+    /// <summary>The list alone, where the model is not told: its numbers stay those it knows.</summary>
+    protected string RuleRows() {
         if (Rules.Count == 0) return "（暂无）";
         return string.Join('\n', Rules.Select((r, i) => $"{i + 1}. {Str(r["what"])}{(r["off"]?.GetValueKind() == JsonValueKind.True ? "（已关闭）" : "")}"));
     }
