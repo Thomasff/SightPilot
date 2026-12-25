@@ -762,6 +762,8 @@ class DeskEx:
             return False, "没有输完：第一行已经在输入框里，这里再按回车就会发出去。先清掉它，多行的内容放进剪贴板粘贴"
         if refusal := self.put("按 enter（发送）", "按 enter", about[3], (img, m)):
             return False, refusal + "。文字已经在输入框里"
+        if on := self.d.pressed():   # a tab in the first line may have led there
+            return False, f"第一行已经输入，但焦点到了“{desk.one_line(on[0])}”按钮上，没有按回车，余下的没有输入"
         self.d.type("\n" + rest)
         return True, "已输入"
 

@@ -681,6 +681,16 @@ class Send(unittest.TestCase):
         self.assertEqual((ok, e.d.typed), (False, ["我晚点到"]))
         self.assertIn("已经在输入框里", said)
 
+    def test_a_tab_before_the_line_end_may_lead_to_a_button(self):
+        e = self.make(self.note(None, "", sends=False))
+        def typed(text):
+            e.d.typed.append(text)
+            e.d.button = ("删除", False)
+        e.d.type = typed
+        (ok, said), = self.do(e, dict(do="type", text="主题\t\n"))
+        self.assertEqual((ok, e.d.typed), (False, ["主题\t"]))
+        self.assertIn("焦点到了“删除”按钮上，没有按回车", said)
+
     def test_half_a_message_is_not_sent(self):
         e = self.make(self.note())
         (ok, said), = self.do(e, dict(do="type", text="第一行\n第二行"))
