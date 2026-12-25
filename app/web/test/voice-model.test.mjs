@@ -2,7 +2,7 @@
 // Run: npm test   (build first: dotnet build app\src\Serve)
 import assert from "node:assert/strict";
 import { createHash, randomBytes } from "node:crypto";
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { closeSync, existsSync, ftruncateSync, mkdirSync, mkdtempSync, openSync, readdirSync, readFileSync, rmSync, writeFileSync, writeSync } from "node:fs";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
@@ -246,6 +246,50 @@ describe("the voice model", { concurrency: 4 }, () => {
     const asked = s.asked.length, third = await core(t, [s], { folder: c.folder, home: c.home });
     await new Promise((r) => setTimeout(r, 700));
     assert.deepEqual([third.now.state === "ready" || third.now.state === "missing", s.asked.length], [true, asked]);
+  });
+
+  test("put there by hand while it runs, it is checked and used, but not while it is still being copied", async (t) => {
+    const s = await site(t), c = await core(t, [s]);
+    mkdirSync(c.at, { recursive: true });
+    writeFileSync(join(c.at, "a.gguf"), files["a.gguf"]);
+    const copying = openSync(join(c.at, "b.gguf"), "w");   // has its full size from the start, as with the Explorer
+    ftruncateSync(copying, files["b.gguf"].length);
+    await new Promise((r) => setTimeout(r, 2500));
+    assert.deepEqual([c.now.state, c.told], ["missing", ["missing"]]);
+    writeSync(copying, files["b.gguf"]);
+    closeSync(copying);
+    await c.is("ready");
+    assert.deepEqual([c.told, c.now.got, s.asked.length], [["missing", "checking", "ready"], total, 0]);
+  });
+
+  test("others put there are told of once, and make room for the right ones", async (t) => {
+    const s = await site(t), c = await core(t, [s]);
+    mkdirSync(c.at, { recursive: true });
+    writeFileSync(join(c.at, "a.gguf"), files["a.gguf"]);
+    writeFileSync(join(c.at, "b.gguf"), randomBytes(files["b.gguf"].length));
+    await c.is("failed");
+    assert.match(c.now.problem, /不一样/);
+    await new Promise((r) => setTimeout(r, 2500));
+    assert.deepEqual(c.told, ["missing", "checking", "failed"]);
+    await c.ask("voiceModel.download");
+    await c.is("ready");
+    assert.ok(whole(c));
+  });
+
+  test("stopped and at once gone on with or deleted, it does what was asked last", async (t) => {
+    const s = holding(await site(t)), c = await core(t, [s]);
+    await c.ask("voiceModel.download");
+    await c.until("the first part", () => c.now.got > 300_000);
+    s.hold = false;
+    await Promise.all([c.ask("voiceModel.cancel"), c.ask("voiceModel.download")]);
+    await c.is("ready");
+    assert.ok(whole(c));
+    holding(s);
+    await c.ask("voiceModel.delete");
+    await c.ask("voiceModel.download");
+    await c.until("the first part again", () => c.now.got > 300_000);
+    await Promise.all([c.ask("voiceModel.cancel"), c.ask("voiceModel.delete")]);
+    assert.deepEqual([c.now.state, c.now.got, readdirSync(c.at)], ["missing", 0, []]);
   });
 
   test("a folder that is gone is told of", async (t) => {

@@ -372,7 +372,7 @@
   },
   "tour": {
     "example": "用计算器从 1 加到 30，点按钮一个一个加",
-    "lesson": "教我把计算器换成另一种类型，圈出来让我自己点",
+    "lesson": "教我把计算器换成另一种类型，哪种都行，圈出来让我自己点",
     "sooner": "加到 {{number}} 就行",
     "title": "首次引导",
     "skipped": "已跳过引导，以后可以在“设置 → 关于”里再看。",
@@ -1189,7 +1189,7 @@
     "missing": "还没下载。约 {{size}}，下载后才能语音对话",
     "downloading": "正在下载 · {{progress}}",
     "paused": "已暂停 · {{progress}}",
-    "checking": "下载完了，正在检查文件…",
+    "checking": "正在检查文件…",
     "moving": "正在搬到新位置 · {{progress}}",
     "ready": "已下载，占用 {{size}}",
     "failed": "没有下载成功",

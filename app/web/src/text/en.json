@@ -373,7 +373,7 @@
   },
   "tour": {
     "example": "Use Calculator to add 1 through 30, clicking the buttons one number at a time",
-    "lesson": "Show me how to switch Calculator to another mode. Circle what to click and let me do it",
+    "lesson": "Show me how to switch Calculator to another mode, any of them. Circle what to click and let me do it",
     "sooner": "Just go up to {{number}}",
     "title": "Quick tour",
     "skipped": "Tour skipped. You can see it again in “Settings → About”.",
@@ -1204,7 +1204,7 @@
     "missing": "Not downloaded. About {{size}}, needed before you can talk",
     "downloading": "Downloading · {{progress}}",
     "paused": "Paused · {{progress}}",
-    "checking": "Downloaded. Checking the files…",
+    "checking": "Checking the files…",
     "moving": "Moving to the new folder · {{progress}}",
     "ready": "Downloaded, takes up {{size}}",
     "failed": "The download failed",

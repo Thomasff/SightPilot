@@ -71,6 +71,17 @@ public sealed class Download(string folder, Download.Part[] parts, string[] sour
         return Convert.ToHexStringLower(await SHA256.HashDataAsync(file, cancel));
     }
 
+    /// <summary>What tells these files from others of the same size; null while one is missing or still being written.</summary>
+    public string? Mark() {
+        if (!Complete) return null;
+        try {
+            foreach (var p in parts) File.OpenRead(At(p)).Dispose();   // refused as long as someone writes it
+            return string.Join('|', parts.Select(p => File.GetLastWriteTimeUtc(At(p)).Ticks));
+        } catch (Exception e) when (e is IOException or UnauthorizedAccessException) {
+            return null;
+        }
+    }
+
     /// <summary>All files are there and are what they should be. For files that others may have put there or changed.</summary>
     public async Task<bool> Right(CancellationToken cancel) {
         foreach (var p in parts)

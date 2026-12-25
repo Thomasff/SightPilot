@@ -5,7 +5,8 @@ namespace SightPilot.Core;
 
 /// <summary>
 /// The model that understands speech. It is a gigabyte, so it does not come with the program but is downloaded when the user
-/// wants it, from whichever place is the faster one. Both have the same files, so one can go on where the other stopped.
+/// wants it, from whichever place is the faster one. Both have the same files, so one can go on where the other stopped. Files the
+/// user puts there by hand are noticed, checked and used.
 ///   "voiceModel.download"   begins, goes on where it stopped, or tries again
 ///   "voiceModel.cancel"     stops and keeps what is there
 ///   "voiceModel.delete"     takes it away, and turns the microphone off
@@ -27,7 +28,7 @@ public sealed class VoiceModel : IService, IDisposable {
     ]);
 
     const string Own = "SightPilot-voice";   // the folder made in the one the user chooses
-    static readonly TimeSpan Often = TimeSpan.FromMilliseconds(500);
+    static readonly TimeSpan Often = TimeSpan.FromMilliseconds(500), Seldom = TimeSpan.FromSeconds(2);
 
     readonly Hub hub;
     readonly SettingsStore settings;
@@ -42,6 +43,8 @@ public sealed class VoiceModel : IService, IDisposable {
     bool placing;
     CancellationTokenSource? stop;    // while it works
     Task work = Task.CompletedTask;
+    string? wrong;                    // the files there that are not the right ones, by their Mark()
+    readonly CancellationTokenSource over = new();
 
     /// <param name="home">Where it is remembered.</param>
     /// <param name="folder">Where models are kept; this one gets a folder of its own there.</param>
@@ -58,6 +61,7 @@ public sealed class VoiceModel : IService, IDisposable {
             Begin();
             return Task.CompletedTask;
         });
+        _ = Look();
     }
 
     public bool Ready => state == "ready";
@@ -109,6 +113,7 @@ public sealed class VoiceModel : IService, IDisposable {
     public async Task<JsonNode?> Handle(string type, JsonObject message) {
         switch (type) {
             case "voiceModel.download":
+                if (stop is { IsCancellationRequested: true }) await work;   // just stopped, and not done with it yet
                 if (Ready || stop is not null || placing) break;
                 Begin();
                 break;
@@ -117,12 +122,12 @@ public sealed class VoiceModel : IService, IDisposable {
                     going = false;
                     Save();
                 }
-                stop?.Cancel();
+                Halt();
                 await work;
                 break;
             case "voiceModel.delete":
                 going = false;
-                stop?.Cancel();
+                Halt();
                 await work;
                 await Delete();
                 break;
@@ -141,7 +146,15 @@ public sealed class VoiceModel : IService, IDisposable {
         return null;
     }
 
+    /// <summary>Says so at once: until the last of it is on a busy disk may take seconds.</summary>
+    void Halt() {
+        stop?.Cancel();
+        if (state == "downloading") Turn("missing");
+    }
+
     void Begin() {
+        if (wrong is not null && wrong == files.Mark()) files.Delete();   // else they would be taken for downloaded
+        wrong = null;
         going = true;
         Save();
         stop = new();
@@ -189,14 +202,56 @@ public sealed class VoiceModel : IService, IDisposable {
         Save();
         if (state == "missing" && files.Got == 0) return;
         if ((bool)settings.Current["mic"]!["enabled"]!) settings.Change(new() { ["mic"] = new JsonObject { ["enabled"] = false } });
+        moved = (0, files.Total);   // to the user it is gone
         Turn("missing");   // the process that has it open ends on this
         try {
             await Closed(files.Delete);
         } catch (Exception e) when (e is IOException or UnauthorizedAccessException) {
+            moved = null;
             Turn(files.Complete ? "ready" : "missing");
             throw new UserError(string.Format(Texts.VoiceNotDeleted, e.Message));
         }
+        moved = null;
         Turn("missing");
+    }
+
+    // ---------- put there by hand ----------
+
+    bool Lacking => stop is null && !placing && state is ("missing" or "failed");
+
+    async Task Look() {
+        try {
+            while (true) {
+                await Task.Delay(Seldom, over.Token);
+                var at = files;
+                if (Lacking && at.Complete && at.Mark() is { } mark) await hub.Run(() => Lacking && moved is null && files == at && mark != wrong ? Take(mark) : Task.CompletedTask);
+            }
+        } catch (OperationCanceledException) { }
+    }
+
+    async Task Take(string mark) {
+        stop = new();
+        await (work = Check(mark, stop.Token));
+    }
+
+    async Task Check(string mark, CancellationToken cancel) {
+        var was = (state, problem);
+        Turn("checking");
+        try {
+            if (await Task.Run(() => files.Right(cancel), cancel)) {
+                going = false;
+                Turn("ready");
+            } else {
+                wrong = mark;
+                Turn("failed", string.Format(Texts.VoiceOther, Folder));
+            }
+        } catch (Exception e) when (e is OperationCanceledException or IOException or UnauthorizedAccessException) {
+            Turn(was.state, was.problem);
+        } finally {
+            stop!.Dispose();
+            stop = null;
+        }
+        if (Ready) Save();
     }
 
     /// <summary>Does something with files that the process of the microphone may still have open for a moment.</summary>
@@ -332,6 +387,7 @@ public sealed class VoiceModel : IService, IDisposable {
     }
 
     public void Dispose() {
+        over.Cancel();
         stop?.Cancel();
         files.Dispose();
     }
