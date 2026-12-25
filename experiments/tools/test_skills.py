@@ -176,7 +176,8 @@ class ShippedTest(unittest.TestCase):
 class GuideTest(unittest.TestCase):
     """The guide to SightPilot itself must not fall behind what the user sees."""
     texts = {f.name: f.read_text("utf8") for f in GUIDE.iterdir()}
-    code = "\n".join(f.read_text("utf-8-sig") for kind in ("web/src/**/*.tsx", "web/src/**/*.ts", "src/Shell/*.cs", "src/Core/*.cs")
+    code = "\n".join(f.read_text("utf-8-sig") for kind in ("web/src/**/*.tsx", "web/src/**/*.ts", "src/Shell/*.cs", "src/Core/*.cs",
+                                                               "web/src/text/zh-CN.json", "src/Shell/Texts.resx")
                      for f in APP.glob(kind) if "dev" not in f.parts and not f.name.startswith("Fake"))
     code += (APP.parent/"experiments/host/executor.py").read_text("utf8")   # the popups about messages
 
