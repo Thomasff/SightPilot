@@ -44,7 +44,9 @@ public partial class DeskEx {
         int title = whole ? await On(D.TitleHeight) : 0;
         var w = new Waiting(this, a, before, area, whole, stopped, Math.Min(Math.Max(0, title), area.Bottom - 1));
         string end = await w.Run();
-        return new(true, await Woke(a, w, end), end);
+        string note = await Woke(a, w, end);
+        if (Handled?.Invoke() == true) Passing.Forget();   // they clicked after the last look
+        return new(true, note, end);
     }
 
     /// <summary>What the wait came to, with the picture as it is now, and as it was if the model never got one.</summary>
@@ -115,7 +117,7 @@ public partial class DeskEx {
                 return true;
             }
             var was = e.Frame.Image;
-            return (img.Width, img.Height) != (was.Width, was.Height) || Until.Differ(Gray(Part(was, default, box)), Gray(Part(img, default, box)));
+            return (img.Width, img.Height) != (was.Width, was.Height) || Passing.Changed(Gray(Part(was, default, box)), Gray(Part(img, default, box)), null) is not null;
         });
         if (moved) WantShot = "mid";
         return moved;

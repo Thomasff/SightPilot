@@ -29,6 +29,7 @@ class StageWindows(Halt halt) : Windows(halt) {
     public Func<nint, string> Titles = _ => "", Exes = _ => "";
     public bool Gone, Small, Held;
     public Spot Mouse;
+    public nint Above = 1;   // the window there
     public Rect Screens = new(0, 0, 9000, 9000);
 
     public override string Title(nint h) => Titles(h);
@@ -41,6 +42,7 @@ class StageWindows(Halt halt) : Windows(halt) {
     public override bool Minimised(nint h) => Small;
     public override bool Holding() => Held;
     public override Spot Pointer() => Mouse;
+    public override nint At(Spot? point = null) => Above;
     public override bool TakesOver(nint h) => true;
     public nint Shadow;
     public override bool ClickThrough(nint h) => h == Shadow && h != 0;

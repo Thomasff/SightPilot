@@ -28,6 +28,7 @@ public sealed class DeskPace {
     // until.py
     public double StillS = 0.5, AskStillS = 1.0, PollS = 0.25, IdleS = 0.5, RestlessS = 10, StallS = 30, TreeS = 1.0, AppearS = 1.0;
     public double AskGapS = 3.0, AskGapMaxS = 30.0, AskMovingS = 5.0;
+    public double SmallS = 1.2, UnderS = 1.0, TrailS = 1.5, NoticeS = 1.0;
 }
 
 public sealed class DeskExOptions {
@@ -236,6 +237,7 @@ public partial class DeskEx : TaskExecutor {
     /// <summary>The window as the model last saw it, or was told of it. Waits compare against it. null when it was acted on since
     /// without looking at its pixels.</summary>
     protected internal Eyed? Eyed { get; set; }
+    internal Passing Passing { get; } = new();
     /// <summary>The box the last wait watched, see Drifted().</summary>
     protected internal Rect? Guard { get; set; }
     /// <summary>Frames of the action in progress, while pixels stand in for the view (see Motion).</summary>

@@ -28,6 +28,7 @@ public partial class DeskEx {
         bool still = doing is "look" or "rule";
         if (Vision && !Batch && !still && (Sparse || Truthy(check) || doing == "use")) await Do(() => WatchNow(Sparse && doing != "use"));
         if (!still && Watch is null) Eyed = null;
+        if (!still) Passing.Forget();
         var (ok, note, terminal) = await Ui(a, words);
         if (ok && doing is not ("use" or "look")) {
             Worked++;

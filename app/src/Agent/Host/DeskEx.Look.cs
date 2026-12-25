@@ -268,7 +268,7 @@ public partial class DeskEx {
         if (box is null) {
             var own = D.FrameRect();   // waits compare the window alone, see Snap()
             var frame = Part(shown, at, own);
-            Eyed = new(D.Hwnd, (frame, own), new() { [new(0, 0, frame.Width, frame.Height)] = n });
+            Eyed = new(D.Hwnd, (frame, own), new() { [new(0, 0, frame.Width, frame.Height)] = n }, Windows.Pointer());
         }
         return Lang.Of($"已截图：图 {n}（{(box is null ? "窗口" : "区域")}，{detail}，宽 {width} 高 {height}）", $"Screenshot taken: picture {n} ({(box is null ? "window" : "area")}, {detail}, {width} wide, {height} high)");
     }

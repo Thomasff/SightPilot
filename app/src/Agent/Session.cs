@@ -253,7 +253,7 @@ public sealed partial class Session : IListener {
     internal double Stirred => Math.Max(Touched, movedAt);
     internal bool OnlyMoved, Yielding, Cut;
     internal (string Layer, Reply Reply, int V)? Held;
-    /// <summary>When the result of the last wait was written.</summary>
+    /// <summary>When the last wait saw how things are, or the result of a command was written.</summary>
     internal double Told;
     /// <summary>The user took over and went to another window: that one is theirs until they come back, speak or give leave. What
     /// they do there is no takeover, and what needs no window goes on.</summary>

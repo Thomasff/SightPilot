@@ -66,6 +66,11 @@ public sealed class Watch {
     // control, at most Control of the window (a larger one is a canvas, where anything may happen).
     const int BarPx = 48, BarLong = 3;
     const double Control = 0.1;
+    // What lights up under the pointer without a click, however large the app draws it: it is told only when the pointer stays, and
+    // once. It is no more than Control of the window, within Around of where the pointer was in the last TrailS, and it came as the
+    // pointer moved Stir or more. Something small has to rest longer than a cursor does between two blinks.
+    const int Around = 40, Stir = 8;
+    const double JustS = 3;   // after a click or a key a change is likely the user's, and none of that holds
 
     readonly DeskEx ex;
     readonly JsonObject a;
@@ -78,6 +83,11 @@ public sealed class Watch {
     Dictionary<nint, double> fresh = [];     // and those since, with when each was first seen
     bool shown;                              // whether the change under way was told of
     HashSet<Rect>? passed;                   // the controls the pointer was on, once it moved
+    readonly List<(double Time, Spot At, bool Over)> trail = [];   // the pointer lately, and whether it was over the window
+    List<Rect> lit = [];                     // what the pointer was on at the last look
+    double? came;                            // when the change under way was first seen
+    bool acted;                              // whether the user just clicked or typed
+    bool stirred;                            // whether the pointer had moved then
     double start, moved;                     // moved: when the pixels last changed
     GrayPicture last;
     double? since;
@@ -157,6 +167,8 @@ public sealed class Watch {
     /// cannot be read), timeout or stopped.</summary>
     public async Task<string> Run() {
         start = moved = Clock.Now;
+        ex.Passing.Begin(ex.D.Hwnd, size, Area, Title, start);
+        trail.Add((start, At, Over(At)));
         Func<GrayPicture, double, Task<string?>> check = kind switch { "change" => Change, "text" or "gone" => Text, "ask" => Ask, _ => Password };
         double most = a["max"] is { } max ? DeskEx.Number(max) : Until.DefaultS;
         while (true) {
@@ -165,7 +177,15 @@ public sealed class Watch {
             if (end is null && Frame is { } frame) {
                 var there = Crop(frame.Image);
                 var g = Body(there);
-                if (Until.Differ(last, g)) (moved, last) = (now, g);
+                if (Until.Differ(last, g)) {
+                    if (ex.Passing.Moved(last, g, now)) moved = now;
+                    last = g;
+                }
+                acted = ex.Handled?.Invoke() == true && (ex.Rested?.Invoke() ?? 0) < JustS;
+                if (acted) ex.Passing.Forget();
+                trail.RemoveAll(t => now - t.Time > pace.TrailS);
+                var at = ex.Windows.Pointer();
+                trail.Add((now, at, Over(at)));
                 if (kind is "text" or "gone") g = Gray(there);   // it may be in the title
                 if (ex.Windows.Holding()) moved = now;   // something half dragged is not a finished move
                 end = await check(g, now);
@@ -173,26 +193,58 @@ public sealed class Watch {
             if (end is null && now - start >= most) end = "timeout";
             Took = Clock.Now - start;
             if (end is not null) return end;
-            await Task.Delay(TimeSpan.FromSeconds(Clock.Now - moved < 2 ? pace.PollS : pace.IdleS));
+            await Task.Delay(TimeSpan.FromSeconds(Clock.Now - moved < 2 || ex.Passing.Blinking ? pace.PollS : pace.IdleS));
         }
     }
 
     async Task<string?> Change(GrayPicture g, double now) {
         Follow();
-        bool seen = Until.Differ(Base, g) && !ex.Windows.Holding();   // else as it was (a highlight under the passing pointer), or half done
-        bool slight = seen && Slight(g);
+        var m = ex.Windows.Holding() ? null : ex.Passing.Changed(Base, g, now);   // null: as it was, or half done
+        bool seen = m is not null, slight = seen && Slight(m!);
         if (slight && now - moved >= still && await ex.On(ex.SameView)) (Base, seen, slight) = (g, false, false);
-        if ((seen && !slight) != shown) {
-            shown = !shown;
+        var (under, rest) = Weigh(seen ? m : null, now);
+        bool tell = seen && !slight && now - came >= (rest > still ? pace.NoticeS : still);
+        if (tell != shown) {
+            shown = tell;
             ex.Noticed?.Invoke(shown);
         }
         if (!seen) {
             since = null;
             return null;
         }
+        if (now - moved >= rest) {
+            if (under is not null) ex.Passing.Know(under, Base, g);
+            return "met";
+        }
+        if (under is not null && !under.Exists(r => lit.Exists(l => l.Left < r.Right && r.Left < l.Right && l.Top < r.Bottom && r.Top < l.Bottom))) since = now;   // the next control
+        lit = under ?? [];
         since ??= now;
-        if (now - moved >= still) return "met";
         return now - since >= Math.Max(pace.RestlessS, 2 * still) ? "moving" : null;
+    }
+
+    bool Over(Spot p) => ex.Windows.At(p) == ex.D.Hwnd;
+
+    /// <summary>Of a change: the parts that may only have lit up under the pointer, if all the others are small, else null; and how long
+    /// it has to rest to count.</summary>
+    (List<Rect>? Under, double Long) Weigh(GrayPicture? m, double now) {
+        if (m is null) {
+            came = null;
+            return (null, still);
+        }
+        if (came is null) (came, stirred) = (now, trail.Exists(a => trail.Exists(b => Math.Max(Math.Abs(a.At.X - b.At.X), Math.Abs(a.At.Y - b.At.Y)) >= Stir)));
+        if (acted) return (null, still);
+        List<Rect> parts = [.. Pixels.FindRegions(m).Select(f => new Rect(f.Box[0], f.Box[1], f.Box[2], f.Box[3]))];
+        int x = Frame!.Value.At.Left + Area.Left, y = Frame.Value.At.Top + Area.Top + Title;
+        bool Near(Rect r, (double, Spot At, bool Over) t) =>
+            t.Over && t.At.X - x >= r.Left - Around && t.At.X - x < r.Right + Around && t.At.Y - y >= r.Top - Around && t.At.Y - y < r.Bottom + Around;
+        bool control = stirred && parts.Sum(r => (long)(r.Right - r.Left) * (r.Bottom - r.Top)) <= Control * size.Width * size.Height;
+        var under = parts.FindAll(r => control && trail.Exists(t => Near(r, t)));
+        var others = parts.Except(under).ToList();
+        if (others.Exists(r => r.Right - r.Left > Passing.Small || r.Bottom - r.Top > Passing.Small)) return (null, still);
+        double most = others.Count > 0 ? Math.Max(still, pace.SmallS) : still;
+        if (under.Count == 0) return (null, most);
+        // Once the pointer left, that goes out, or is a change when the trail is cold.
+        return (under, under.Exists(r => Near(r, trail[^1])) ? Math.Max(most, pace.UnderS) : double.PositiveInfinity);
     }
 
     /// <summary>Notes the control the pointer is on, if it moved since the picture compared against.</summary>
@@ -207,10 +259,11 @@ public sealed class Watch {
 
     /// <summary>Whether the picture differs only in what the user's pointer brings about without a click. It stays that way while
     /// the pointer rests, so waiting for it to go back is not enough. The view has the last word, see Change().</summary>
-    bool Slight(GrayPicture g) {
+    bool Slight(GrayPicture changed) {
         if (!Whole || ex.Sparse || ex.Handled is not { } handled || handled()) return false;
-        double most = Control * g.Width * g.Height;
-        if (Pixels.Mask(Base, g) is not { } m || Pixels.Count(m) > most) return false;
+        double most = Control * changed.Width * changed.Height;
+        if (Pixels.Count(changed) > most) return false;
+        var m = new GrayPicture(changed.Width, changed.Height, [.. changed.Data]);
         int x = Frame!.Value.At.Left + Area.Left, y = Frame.Value.At.Top + Area.Top + Title;
         foreach (var (l, t, r, b) in passed ?? [])
             if ((long)(r - l) * (b - t) <= most) Clear(m, l - x, t - y, r - x, b - y);
@@ -274,16 +327,20 @@ public sealed class Watch {
     }
 
     async Task<string?> Ask(GrayPicture g, double now) {
-        bool one = asked is null, settled = now - moved >= still;
-        if (!(one || unclear > 0 || Until.Differ(asked!, g))) {
+        bool one = asked is null;
+        var m = one ? null : ex.Passing.Changed(asked!, g, now);
+        var (under, rest) = Weigh(m, now);
+        if (!one && unclear == 0 && m is null) {
             pending = null;
             return null;
         }
+        bool settled = now - moved >= rest;
         if (pending is null) {
             pending = now;
             if (now - nextAsk > gap) gap = pace.AskGapS;   // it had been quiet for long: a single event, not one of a stream
         }
-        if (now < nextAsk || !one && !settled && now - pending < pace.AskMovingS) return null;
+        if (now < nextAsk || !one && !settled && (double.IsInfinity(rest) || now - pending < pace.AskMovingS)) return null;
+        if (under is not null) ex.Passing.Know(under, asked!, g);
         (asked, pending) = (g, null);
         if (await Judge() is not { } answer) return "stopped";
         if (answer == "是") return one ? "already" : "met";

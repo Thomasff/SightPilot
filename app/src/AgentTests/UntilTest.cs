@@ -21,7 +21,7 @@ namespace SightPilot.AgentTests;
         e = new(w, halt, new StageDesk(halt) { Page = Shots.Plain(800, 600, 255, 255, 255) }, new() {
             Overlay = new StageOverlay(), Reader = new StageReader(),
             Pace = new() { StillS = 0.12, AskStillS = 0.12, PollS = 0.01, IdleS = 0.01, RestlessS = 0.4, TreeS = 0.02, AskGapS = 0.05, AskGapMaxS = 0.2, AskMovingS = 0.15,
-                StallS = 0.2, AppearS = 0.05 },
+                StallS = 0.2, AppearS = 0.05, SmallS = 0.12, UnderS = 0.3, TrailS = 0.4, NoticeS = 0.12 },
         }) { Sparse = true };
         asked.Clear();
     }
@@ -74,8 +74,14 @@ namespace SightPilot.AgentTests;
     [TestMethod] public void ItIsToldAsAChangeBeginsAndGoesBack() {
         var seen = new List<bool>();
         e.Noticed = seen.Add;
-        Assert.AreEqual("met", Wait(Change, (0.05, Dot()), (0.1, Dot(color: Ink.White)), (0.2, Dot(300))).End);
+        void Wide(Ink color) => Draw(color, new(100, 100, 400, 200));
+        Assert.AreEqual("met", Wait("""{"until":"change","still":0.12}""", (0.05, () => Wide(Ink.Blue)), (0.15, () => Wide(Ink.Red)), (0.24, () => Wide(Ink.White)), (0.35, Dot(300))).End);
         Same([true, false, true], seen);
+        seen.Clear();
+        Fresh();
+        e.Noticed = seen.Add;
+        Assert.AreEqual("timeout", Wait("""{"until":"change","max":0.4}""", (0.05, () => Wide(Ink.Blue)), (0.1, () => Wide(Ink.White))).End);
+        Same([], seen);   // gone too soon to tell of
     }
 
     [TestMethod] public void WhatThePointerBringsAboutIsNoChange() {
@@ -107,6 +113,185 @@ namespace SightPilot.AgentTests;
             Assert.AreEqual(end, got.End, name);
             Assert.AreEqual(end == "met" && name != "the view changed too" ? "True" : "", string.Join(' ', seen), name);
         }
+    }
+
+    // ---------- lit up under the pointer, and blinking ----------
+
+    static readonly Rect Button = new(100, 100, 240, 140);
+    Action Lit(bool on, Rect? box = null) => () => Draw(on ? Ink.Gray : Ink.White, box ?? Button);
+    Action Point(int x, int y, Action? and = null) => () => {
+        w.Mouse = new(D.At.X + x, D.At.Y + y);
+        and?.Invoke();
+    };
+
+    void Pointed(Func<bool>? handled = null) {
+        Fresh();
+        (e.Handled, D.At) = (handled ?? (() => false), new(100, 50));
+        (e.Pace.RestlessS, e.Pace.AskMovingS, e.Pace.NoticeS) = (2, 2, 0.25);   // in proportion to the others, as they really are
+        Point(600, 500)();
+        e.Look();
+    }
+
+    const string Short = """{"until":"change","max":1.2}""";
+
+    [TestMethod] public void WhatLightsUpUnderThePassingPointerIsNoChange() {
+        Pointed();
+        Rect next = new(100, 300, 240, 340);
+        Assert.AreEqual("timeout", Wait(Short, (0.05, Point(150, 120, Lit(true))), (0.2, Point(150, 320, () => {
+            Lit(false)();
+            Lit(true, next)();
+        })), (0.4, Point(600, 500, Lit(false, next)))).End);
+    }
+
+    [TestMethod] public void WhereThePointerStaysIsToldOnce() {
+        Pointed();
+        Assert.AreEqual("met", Wait(Short, (0.05, Point(150, 120, Lit(true)))).End);
+        Assert.IsTrue(took > 0.33, $"{took}");
+        Assert.AreEqual("timeout", Wait(Short, (0.05, Point(600, 500, Lit(false))), (0.4, Point(150, 120, Lit(true)))).End);   // off, and there again
+        Assert.AreEqual("met", Wait(Short, (0.05, () => Draw(Ink.Red, Button))).End);   // a third look
+    }
+
+    [TestMethod] public void WhatStaysAfterThePointerLeftIsAChange() {
+        Pointed();
+        Assert.AreEqual("met", Wait(Short, (0.05, Point(150, 120, Lit(true))), (0.2, Point(600, 500))).End);
+        Assert.IsTrue(took > 0.5, $"{took}");
+    }
+
+    [TestMethod] public void AChangeThePointerDidNotBringIsToldAtOnce() {
+        foreach (var (name, act, handled) in ((string, Action, bool)[])[
+                     ("the pointer rests elsewhere", Lit(true), false),
+                     ("it moved, but not there", Point(600, 400, Lit(true)), false),
+                     ("it is over another window", () => { w.Above = 7; Point(150, 120, Lit(true))(); }, false),
+                     ("more than a control", Point(150, 120, Lit(true, new(0, 0, 800, 300))), false),
+                     ("a click", Point(150, 120, Lit(true)), true)]) {
+            Pointed(() => handled);
+            e.Pace.UnderS = 2;
+            Assert.AreEqual("met", Wait(Short, (0.05, act)).End, name);
+        }
+    }
+
+    /// <summary>A box that is all button: its share counts of the window.</summary>
+    [TestMethod] public void UnderThePointerWithinABox() {
+        Pointed();
+        string box = $$"""{"until":"change","max":0.8,"img":1,"box":[128,128,307,179]}""";
+        Assert.AreEqual("timeout", Wait(box, (0.05, Point(150, 120, Lit(true))), (0.2, Point(600, 500, Lit(false)))).End);
+        Assert.AreEqual("met", Wait(box, (0.05, Point(150, 120, Lit(true)))).End);
+    }
+
+    [TestMethod] public void WhatKeepsMovingUnderThePointerIsToldInTheEnd() {
+        Pointed();
+        e.Pace.RestlessS = 0.8;
+        Assert.AreEqual("moving", Wait("""{"until":"change","max":3}""", [(0.02, Point(150, 120)), .. Enumerable.Range(1, 140).Select(i => (0.02 * i, (Action)(() => {
+            Lit(false)();
+            Lit(true, new(100, 100, 110 + i % 7 * 20, 140))();
+        })))]).End);
+        Assert.IsTrue(took < 2.5, $"{took}");
+    }
+
+    [TestMethod] public void AClickAfterWhereItStayedCounts() {
+        bool clicked = false;
+        Pointed(() => clicked);
+        Assert.AreEqual("met", Wait(Short, (0.05, Point(150, 120, Lit(true)))).End);
+        Assert.AreEqual("met", Wait(Short, (0.05, () => {
+            clicked = true;
+            Lit(false)();   // a menu that closes
+        })).End);
+    }
+
+    /// <summary>In whatever window, a while ago: what comes later is no more likely of their doing.</summary>
+    [TestMethod] public void AClickLongAgoDoesNotMakeEverythingAChange() {
+        Pointed(() => true);
+        e.Rested = () => 10;
+        Assert.AreEqual("timeout", Wait(Short, (0.05, Point(150, 120, Lit(true))), (0.2, Point(600, 500, Lit(false)))).End);
+        e.Pace.SmallS = 0.25;
+        Assert.AreEqual("timeout", Wait(Short, Blinks(0.15, 7)).End);
+    }
+
+    /// <summary>While the model was thinking.</summary>
+    [TestMethod] public void ThePointerCameBeforeTheWaitBegan() {
+        Pointed();
+        Point(150, 120, Lit(true))();
+        Assert.AreEqual("timeout", Wait(Short, (0.2, Point(600, 500, Lit(false)))).End);
+    }
+
+    [TestMethod] public void AnActionOfOursEndsWhatWasKnown() {
+        Pointed();
+        Assert.AreEqual("met", Wait(Short, (0.05, Point(150, 120, Lit(true)))).End);
+        e.Do("""{"do":"key","keys":"down"}""");
+        e.Look();
+        Assert.AreEqual("met", Wait(Short, (0.05, Lit(false))).End);
+    }
+
+    /// <summary>The mark of a move just made, on a square that was empty.</summary>
+    [TestMethod] public void WhatBlinksAndThenRestsOtherwiseIsAChange() {
+        Pointed();
+        e.Pace.SmallS = 0.25;
+        Assert.AreEqual("met", Wait("""{"until":"change","max":6}""", [.. Blinks(0.15, 7)]).End);
+        Assert.IsTrue(took > 3.5, $"{took}");
+        Fresh();
+        Pointed();
+        e.Pace.SmallS = 0.25;
+        Assert.AreEqual("met", Wait("""{"until":"change","max":2}""", [.. Blinks(0.15, 6), (1.0, () => Draw(Ink.Red, Cursor))]).End);
+    }
+
+    [TestMethod] public void BlinkingDoesNotVoidTheNextStep() {
+        Pointed();
+        e.Pace.SmallS = 0.25;
+        Assert.AreEqual("met", Wait(Short, [.. Blinks(0.15, 6), (0.95, Dot(500, n: 100))]).End);
+        Lit(true, Cursor)();
+        Assert.IsFalse(Drifted());
+        Draw(Ink.Red, Cursor);
+        Assert.IsTrue(Drifted());
+    }
+
+    [TestMethod] public void AButtonThatGoesBackByItselfIsAChange() {
+        Pointed();
+        Assert.AreEqual("met", Wait(Short, (0.05, Lit(true))).End);    // 发送 becomes 停止
+        Assert.AreEqual("met", Wait(Short, (0.05, Lit(false))).End);   // and 发送 again
+    }
+
+    static readonly Rect Cursor = new(300, 300, 312, 326);
+    (double, Action)[] Blinks(double every, int times) => [.. Enumerable.Range(1, times).Select(i => (every * i, Lit(i % 2 == 1, Cursor)))];
+
+    [TestMethod] public void ABlinkingCursorIsNoChange() {
+        Pointed();
+        e.Pace.SmallS = 0.25;
+        var seen = new List<bool>();
+        e.Noticed = seen.Add;
+        Assert.AreEqual("timeout", Wait(Short, Blinks(0.15, 7)).End);   // on each time longer than something large has to rest
+        Same([], seen);
+        Assert.AreEqual("timeout", Wait("""{"until":"change","max":0.5}""", (0.05, Lit(false, Cursor)), (0.2, Lit(true, Cursor))).End);   // known in the next wait
+        Assert.AreEqual("met", Wait("""{"until":"change","max":3}""", [.. Blinks(0.15, 7), (0.7, Dot(500, n: 100))]).End);   // nor does it hide another change
+        Assert.IsTrue(took is > 0.7 and < 2, $"{took}");
+    }
+
+    /// <summary>With the times as they really are, and a cursor as a terminal draws it.</summary>
+    [TestMethod] public void ACursorAndThePointerAtTheRealPace() {
+        Pointed();
+        DeskPace real = new();
+        (e.Pace.StillS, e.Pace.PollS, e.Pace.IdleS, e.Pace.RestlessS, e.Pace.SmallS, e.Pace.UnderS, e.Pace.TrailS, e.Pace.NoticeS) =
+            (real.StillS, real.PollS, real.IdleS, real.RestlessS, real.SmallS, real.UnderS, real.TrailS, real.NoticeS);
+        var seen = new List<bool>();
+        e.Noticed = seen.Add;
+        Assert.AreEqual("timeout", Wait("""{"until":"change","max":6}""",
+            [.. Blinks(0.6, 10), (0.7, Point(150, 120, Lit(true))), (1.3, Point(600, 500, Lit(false))), (3, Point(150, 120, Lit(true))), (3.7, Point(600, 500, Lit(false)))]).End);
+        Same([], seen);
+    }
+
+    [TestMethod] public void ABlinkingCursorThatMovedOnIsAChange() {
+        Pointed();
+        e.Pace.SmallS = 0.25;
+        Assert.AreEqual("met", Wait("""{"until":"change","max":2}""", [.. Blinks(0.15, 6), (1.0, Lit(true, new(400, 300, 412, 326)))]).End);
+        Assert.IsTrue(took > 1.2, $"{took}");
+    }
+
+    [TestMethod] public void BlinkingAndThePointerAskNoJudge() {
+        Pointed();
+        e.Pace.SmallS = 0.25;
+        Replies();
+        Assert.AreEqual("timeout", Wait("""{"until":"ask","ask":"好了吗","max":1.2}""",
+            [.. Blinks(0.15, 7), (0.32, Point(150, 120, Lit(true))), (0.5, Point(600, 500, Lit(false)))]).End);
+        Assert.AreEqual(1, asked.Count);
     }
 
     [TestMethod] public void ABarThatStaysDoesNotHideTheChangeAfterIt() {
@@ -156,7 +341,7 @@ namespace SightPilot.AgentTests;
     }
 
     /// <summary>A change every 20 ms.</summary>
-    (double, Action)[] Flips(int until) => [.. Enumerable.Range(1, until - 1).Select(i => (0.02 * i, Dot(color: i % 2 == 0 ? Ink.Blue : Ink.Red)))];
+    (double, Action)[] Flips(int until) => [.. Enumerable.Range(1, until - 1).Select(i => (0.02 * i, Dot(n: 100, color: i % 2 == 0 ? Ink.Blue : Ink.Red)))];
 
     [TestMethod] public void NeverStillIsTold() {
         var (_, note, end) = Wait("""{"until":"change","still":0.4}""", Flips(100));   // on a busy computer 0.12 s may pass between two of them

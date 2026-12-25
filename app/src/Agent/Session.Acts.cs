@@ -205,17 +205,20 @@ public sealed partial class Session {
     async Task Watch(JsonObject a, int v) {
         if (Outdated(a, v)) return;
         string said = PyJson.Write(a);
+        double? seen = null;   // what they do from then on is not in the result
         var (ok, note, end) = (false, Lang.Of("这里只能等固定秒数", "only a fixed number of seconds can be waited for here"), (string?)null);
         if (Ex.HasWaits) {
             Emit("watching", ("act", a.DeepClone()));
             Ex.Noticed = on => Emit("noticed", ("on", on));
             Ex.Handled = () => Touched > Told;
+            Ex.Rested = () => pace.Now() - Touched;
             Summarize(Sums().Soft);
             Shared = a.ContainsKey("agent") || Shared == "agent" ? "agent" : a.ContainsKey("run") ? "view" : "pixels";
             Touches = [];
             double start = pace.Now();
             // An onset alone changes nothing on screen and may be a noise: only the words end the wait.
             (ok, note, end) = await Ex.WaitUntil(a, () => Interrupted(v, onset: false) is not null || Ex.MailSince is not null);
+            seen = pace.Now();
             Emit("watched", ("end", end), ("note", note), ("ms", Whole(1000 * (pace.Now() - start))));
         }
         var touches = await Named(Touches);
@@ -224,7 +227,7 @@ public sealed partial class Session {
         if (end == "met") Calls = Actions = 0;
         await Tell(Result(ok, said, note) + (touches.Count > 0 ? "\n" + Lang.Of("等的时候用户操作过", "During the wait the user did something") + Replies.TouchSummary(touches) : ""),
             still: end == "met" && Replies.Said(a["until"]) == "change");
-        Told = pace.Now();
+        Told = seen ?? pace.Now();
         if (ok && end != "stopped") {
             (Fails, Looks) = (0, 0);
             NeedSlow = came ? Lang.Of("等待结束（等到了）", "The wait ended (it came)") : Lang.Of("等待结束（没等到）", "The wait ended (it did not come)");

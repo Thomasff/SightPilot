@@ -61,6 +61,8 @@ public abstract class Executor {
     public Action<bool>? Noticed { get; set; }
     /// <summary>Tells a wait whether the user pressed anything since the model was last told how things are.</summary>
     public Func<bool>? Handled { get; set; }
+    /// <summary>How many seconds ago they last did.</summary>
+    public Func<double>? Rested { get; set; }
     /// <summary>One of LongVerbs. The object has more for the log: by, why, review_ms, void, left, code.</summary>
     public virtual Task<(bool Ok, string Note, JsonObject Info)> Run(JsonObject a, IReadOnlyList<string> words, Func<bool, Task<bool>> mayStart, Func<bool> stopped, Func<bool>? leave = null) =>
         throw new NotSupportedException();
