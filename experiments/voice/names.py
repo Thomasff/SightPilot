@@ -1,4 +1,4 @@
-"""Which names on screen help the recognizer with spelling, and in what order. See README.md."""
+"""Which names on screen help the recognizer with spelling, and in what order."""
 import re
 
 NAMES, NAME_CHARS = 32, 200   # what the recognizer is given at most

@@ -6,7 +6,7 @@ using SightPilot.Agent.Work;
 
 namespace SightPilot.AgentTests;
 
-/// <summary>Checks of docs/csharp-safety-check.md that could be taken out without another test failing.</summary>
+/// <summary>Checks of what keeps the user safe that could be taken out without another test failing.</summary>
 [TestClass] public class SafetyTest {
     readonly Halt halt = new();
     readonly LiveWindows w;

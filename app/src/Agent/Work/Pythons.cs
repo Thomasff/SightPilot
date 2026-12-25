@@ -6,7 +6,7 @@ using Microsoft.Win32;
 
 namespace SightPilot.Agent.Work;
 
-/// <summary>The user's Python for the scripts of skills (docs/file-work-design.md): finds one without starting any, and tells
+/// <summary>The user's Python for the scripts of skills: finds one without starting any, and tells
 /// the model how to use the environment made from it. Nothing is ever installed into the user's own.</summary>
 public static partial class Pythons {
     public sealed record Found(string Path, string Version, string Source);

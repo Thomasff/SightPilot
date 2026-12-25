@@ -3,7 +3,7 @@ using System.Text.Json.Nodes;
 namespace SightPilot.Core;
 
 /// <summary>
-/// Stands in for the record of what the models used, see docs\usage-stats.md: made up numbers for the past days, and
+/// Stands in for the record of what the models used: made up numbers for the past days, and
 /// what the scripts played since. Nothing is written, so a restart brings the made up ones back after clearing.
 /// </summary>
 public class FakeUsage : IService {

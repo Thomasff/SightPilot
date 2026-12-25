@@ -40,7 +40,7 @@ public sealed partial class Session {
         应用动作：
 
         """;
-    /// <summary>Several steps in one call (see docs/batch-actions.md), offered to executors that name the verbs they can chain.</summary>
+    /// <summary>Several steps in one call, offered to executors that name the verbs they can chain.</summary>
     internal const string BatchDoc = """
 
 

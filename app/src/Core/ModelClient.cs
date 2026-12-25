@@ -18,7 +18,7 @@ public record ModelAt(string Url, string Name, string Key, bool Quick, long? Con
     public override string ToString() => $"{Name}（{Address.Host}）";
 }
 
-/// <param name="Purpose">One of docs\usage-stats.md.</param>
+/// <param name="Purpose">What it is asked for, as the usage page groups it.</param>
 /// <param name="Messages">As they are sent, with "reasoning_content" where a model that thought gave one.</param>
 public record ModelRequest(string Purpose, JsonArray Messages) {
     /// <summary>Name, description and parameters of each.</summary>
@@ -47,7 +47,7 @@ public class ModelError(string code, string message, bool passing = false) : Use
     public bool Passing => passing;
 }
 
-/// <summary>Asks a model, streaming. Every request is noted once, with the fields of docs\usage-stats.md.</summary>
+/// <summary>Asks a model, streaming. Every request is noted once, with the fields of a line in UsageLog.cs.</summary>
 public static class ModelClient {
     const int Attempts = 2;
     static readonly TimeSpan Pause = TimeSpan.FromSeconds(1.5);

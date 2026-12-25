@@ -1,5 +1,5 @@
 """Records what desk.py, hands.py and the Apps of windows.py answer, for the C# port to be checked against. Nothing is sent and no window
-is looked at. See docs/csharp-port.md.
+is looked at.
 Run: .lab/env/office/Scripts/python.exe experiments/desktop/golden_desk.py [seed] [folder]"""
 import json
 from pathlib import Path

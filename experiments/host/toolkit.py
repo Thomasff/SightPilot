@@ -1,4 +1,4 @@
-"""How the assistant runs commands, and the tools a job in the background works with (docs/file-work-design.md). The main
+"""How the assistant runs commands, and the tools a job in the background works with. The main
 agent takes the commands from here too, see executor.LiveEx."""
 import asyncio
 from dataclasses import dataclass

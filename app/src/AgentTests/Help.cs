@@ -40,7 +40,7 @@ public static class Golden {
     /// <param name="part">Only every so many-th line from this one on, and the first, which may prepare the rest.</param>
     public static void Check(string name, Func<JsonNode?, JsonNode?> ask, int threads = 1, int tries = 1, int part = 0, int parts = 1) {
         string file = Path.Combine(AppContext.BaseDirectory, "golden", name + ".jsonl");
-        if (!File.Exists(file)) Assert.Inconclusive($"no {name}.jsonl: record it first, see docs/csharp-port.md");
+        if (!File.Exists(file)) Assert.Inconclusive($"no {name}.jsonl: record it first with the golden_*.py of its part in experiments");
         int all = 0, off = 0;
         var shown = new List<string>();
         (JsonNode? Asked, string Wanted, string Got) Answer(string line) {

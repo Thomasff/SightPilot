@@ -10,7 +10,7 @@ static class Recorded {
     static readonly string voice = Path.Combine(TestEnv.Repo, @".lab\runs\voice");
 
     public static void Needed() {
-        if (!File.Exists(Model) || !Directory.Exists(Path.Combine(voice, "tts"))) Assert.Inconclusive("no model, or no recordings: see experiments/voice/README.md");
+        if (!File.Exists(Model) || !Directory.Exists(Path.Combine(voice, "tts"))) Assert.Inconclusive("no model, or no recordings");
     }
 
     public static float[] Made(JsonNode parts) => [.. parts.AsArray().SelectMany(p => {

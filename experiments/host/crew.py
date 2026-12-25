@@ -1,4 +1,4 @@
-"""The workers of one conversation: who works, who waits, and what goes between them and the main agent (docs/file-work-design.md).
+"""The workers of one conversation: who works, who waits, and what goes between them and the main agent.
 All on the event loop. The conversation owns them, not a task: a task may end while one goes on."""
 import asyncio
 import re

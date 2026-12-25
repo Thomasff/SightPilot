@@ -47,7 +47,7 @@ public static class Until {
 /// <summary>Waiting for something to happen in a window (the wait action's "until"), while the user may be using the computer.
 /// The model says where to look and what for; this looks on its own, at no cost, until it happens. Pixels tell a change and local
 /// text recognition (and the accessibility tree) some text. Only a question they cannot answer goes to a judge, a separate model
-/// call without the task, and only when the pixels changed. See docs/watching.md.</summary>
+/// call without the task, and only when the pixels changed.</summary>
 public sealed class Watch {
     const int TreeRest = 4;   // a read of the accessibility tree rests this many times what it took (Excel: 0.4 s), or DeskPace.TreeS
     const int ReadRest = 2;   // after reading text for t seconds, no reading for ReadRest*t: a whole window takes about 1.5 s

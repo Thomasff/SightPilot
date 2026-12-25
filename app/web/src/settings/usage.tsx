@@ -11,7 +11,7 @@ import { share } from "../ui/numbers";
 import { Calendar, type Day, parts, plus, say, today, weekday } from "./calendar";
 import { notice } from "./save";
 
-// Requests to the core used here, see docs/usage-stats.md:
+// Requests to the core used here:
 //   usage.query {from, to}   -> Report; both days are included
 //   usage.clear {}
 

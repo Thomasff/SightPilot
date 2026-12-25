@@ -5,7 +5,7 @@ namespace SightPilot.Agent.Work;
 
 /// <summary>
 /// What can be told of a PowerShell command without running it or asking a model: whether it only reads, whether what it
-/// reads lies in the trusted folders, and whether it is of a kind the user always decides on (docs/command-review.md).
+/// reads lies in the trusted folders, and whether it is of a kind the user always decides on.
 /// parse.ps1 takes the command apart; everything is judged here. In doubt a command does not count as read-only.
 /// </summary>
 public static class Commands {

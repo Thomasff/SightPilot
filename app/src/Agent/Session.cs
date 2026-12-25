@@ -84,7 +84,7 @@ public interface IListener {
 
 /// <summary>One task: core.Session. All on the loop.
 ///
-/// Fast/slow controller for mid-task corrections, independent of any app. See docs/realtime-design.md.
+/// Fast/slow controller for mid-task corrections, independent of any app.
 /// Timing is local: a user utterance bumps the version, abandons the model call in flight and stops dispatch once the current
 /// atomic action ends; a reply from an older version is never executed. The user's own keys, clicks and wheel pause the task
 /// the same way (takeover, see Grab()). Meaning is the model's: the slow layer rewrites intent and plan from the user's own

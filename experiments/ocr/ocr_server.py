@@ -2,7 +2,7 @@
 PP-OCRv6 small through RapidOCR + onnxruntime on CPU, in its own environment (.lab/env/rapidocr).
 One JSON request per line on stdin: {"png": base64 PNG}; one reply per line: {"lines": [{"text", "box", "score"}]},
 box as [left, top, right, bottom] in the image's pixels, or {"error": "..."}.
-Det.limit_type=max: the default upscales small crops to 736 pixels and made a single cell 15x slower (README)."""
+Det.limit_type=max: the default upscales small crops to 736 pixels and made a single cell 15x slower."""
 import base64
 import io
 import json

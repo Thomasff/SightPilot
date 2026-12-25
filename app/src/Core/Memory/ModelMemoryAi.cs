@@ -8,9 +8,9 @@ namespace SightPilot.Core;
 /// <summary>
 /// Answers with the main model. Each page's conversation is kept as it was sent, tool calls, results and thoughts
 /// included, and only grows at its end, so that the service finds most of it in its cache.
-/// The model thinks, a little: without that it changed more than was asked for in the tests of docs\realtime-design.md,
+/// The model thinks, a little: without that it changed more than was asked for in tests,
 /// and here nobody waits for the next click.
-/// A long conversation is summed up in the background once an answer is complete, as the tasks do it (docs\realtime-design.md).
+/// A long conversation is summed up in the background once an answer is complete, as the tasks do it.
 /// The next answer starts from the summary if it is there by then. The page shows the whole conversation all the same.
 /// </summary>
 /// <param name="model">The one to ask now; null while there is no key.</param>

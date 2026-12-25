@@ -1,4 +1,4 @@
-"""Commands under way (docs/command-review.md): started once they may run, read as they go, and left running while the
+"""Commands under way: started once they may run, read as they go, and left running while the
 assistant or the user does something else. None is ended for taking long.
 """
 import asyncio

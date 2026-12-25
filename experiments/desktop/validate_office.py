@@ -1,4 +1,4 @@
-"""Check Office correction item files against the format in README.md.
+"""Check Office correction item files against their format.
 
 Prints only ids, counts and errors, never item text, so the holdout file can be checked without reading it.
 Usage: python validate_office.py dev.jsonl holdout.jsonl   (standard library only)

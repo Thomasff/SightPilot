@@ -102,7 +102,7 @@ public sealed partial class Host {
         else if (writing) Patch(Unwritten);
     }
 
-    /// <summary>One model request, see docs/usage-stats.md. The figures of its task go up; the record is the shell's to keep.</summary>
+    /// <summary>One model request. The figures of its task go up; the record is the shell's to keep.</summary>
     /// <param name="over">Of the task it was for, null for none.</param>
     public void Note(JsonObject record, Signal? over) {
         Send(new() { ["type"] = "usage.record", ["record"] = HostText.Free(record) });

@@ -23,7 +23,7 @@ URL = "https://api.deepseek.com/chat/completions"
 
 
 def get_key():
-    # Same .env convention as experiments/plans/search_flash.py. Never printed.
+    # From .env in the root of the repository. Never printed.
     # DEEPSEEK_KEY_NAME picks another entry of .env, e.g. DEEPSEEK_API_KEY1.
     want = os.environ.get("DEEPSEEK_KEY_NAME", "DEEPSEEK_API_KEY")
     for line in (ROOT/".env").read_text(encoding="utf-8-sig").splitlines():

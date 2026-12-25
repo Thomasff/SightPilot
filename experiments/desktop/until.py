@@ -2,7 +2,7 @@
 
 The model says where to look and what for; this looks on its own, at no cost, until it happens. Pixels tell a change and
 local text recognition (and the accessibility tree) some text. Only a question they cannot answer goes to a judge, a
-separate model call without the task, and only when the pixels changed. See docs/watching.md.
+separate model call without the task, and only when the pixels changed.
 """
 import asyncio
 import ctypes

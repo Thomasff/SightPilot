@@ -1,4 +1,4 @@
-"""Requests to an OpenAI-compatible model address, each noted for the usage figures (docs/usage-stats.md)."""
+"""Requests to an OpenAI-compatible model address, each noted for the usage figures."""
 import json
 import time
 from urllib.parse import urlsplit

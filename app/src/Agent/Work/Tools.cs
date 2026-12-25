@@ -43,8 +43,8 @@ public sealed class ToolsOptions {
 }
 
 /// <summary>
-/// File and command tools for the model, limited to folders the user trusts (see docs/memory-handoff.md and
-/// docs/file-work-design.md): tools.Tools. They block, so off the loop. What cannot be done is a ToolError, written for the model.
+/// File and command tools for the model, limited to folders the user trusts: tools.Tools. They block, so off the loop.
+/// What cannot be done is a ToolError, written for the model.
 /// Reads and writes inside the roots need no confirmation, and what is written can be taken back (Backup.cs). Commands are
 /// reviewed and go on by themselves (Reviewer.cs, Runs.cs). This is not a sandbox: a command runs with the user's full rights.
 /// </summary>

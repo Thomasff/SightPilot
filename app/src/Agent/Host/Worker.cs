@@ -6,7 +6,7 @@ using Async = System.Threading.Tasks.Task;   // Task is what it was sent out to 
 
 namespace SightPilot.Agent.Host;
 
-/// <summary>One worker: a model with file and command tools in a loop of its own, out of sight of the screen (docs/file-work-design.md).
+/// <summary>One worker: a model with file and command tools in a loop of its own, out of sight of the screen.
 /// Its context only grows at the end, is kept on disk line by line just as it is sent, and goes on from there when woken.</summary>
 public sealed partial class Worker {
     internal static readonly Dictionary<string, string> States = new() {

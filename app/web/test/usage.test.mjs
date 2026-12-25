@@ -1,4 +1,4 @@
-// Checks that the stand-in core tells usage in the shape of docs/usage-stats.md, with the cases the page has to cope with.
+// Checks that the stand-in core tells usage in the shape the page reads, with the cases the page has to cope with.
 // Run: npm test   (build first: dotnet build app\src\Serve)
 import assert from "node:assert/strict";
 import { mkdtempSync, rmSync } from "node:fs";

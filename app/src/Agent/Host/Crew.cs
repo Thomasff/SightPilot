@@ -56,7 +56,7 @@ public sealed class CrewPace {
     public int KeepRounds = 3, KeepChars = 60_000;
 }
 
-/// <summary>The workers of one conversation: who works, who waits, and what goes between them and the main agent (docs/file-work-design.md).
+/// <summary>The workers of one conversation: who works, who waits, and what goes between them and the main agent.
 /// All on the loop. The conversation owns them, not a task: a task may end while one goes on.</summary>
 public sealed partial class Crew {
     internal const int Rounds = 10;    // messages from the main agent without a new word of the user's

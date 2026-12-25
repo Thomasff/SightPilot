@@ -7,7 +7,7 @@ using SightPilot.Agent.Work;
 
 namespace SightPilot.Agent.Voice;
 
-/// <summary>Which names on screen help the recognizer with spelling, and in what order. names.py; see README.md there.</summary>
+/// <summary>Which names on screen help the recognizer with spelling, and in what order. names.py.</summary>
 public static class Names {
     public const int Most = 32, Chars = 200;   // what the recognizer is given at most
     const int Words = 20;                      // of them the user's own during a task. A guess. Words.cs counts the same way

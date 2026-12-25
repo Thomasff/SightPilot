@@ -4,7 +4,7 @@ using System.Text.Json.Nodes;
 
 namespace SightPilot.Core;
 
-/// <summary>Sums over some requests, Usage in docs\usage-stats.md.</summary>
+/// <summary>Sums over some requests.</summary>
 public record UsageSum(long Requests, long Cut, long Failed, long Input, long Output, long Reasoning, long Images, long Cached, long CachedOf) {
     /// <summary>One request. Counts are null where the service gave none; those are never guessed.</summary>
     public static UsageSum One(long? input, long? cached, long? output, long? reasoning, long images, string result) =>

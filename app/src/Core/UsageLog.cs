@@ -7,7 +7,7 @@ using System.Text.Json.Serialization;
 namespace SightPilot.Core;
 
 /// <summary>
-/// The record of what the models used, see docs\usage-stats.md. In usage\: a line for each request in one file a month,
+/// The record of what the models used. In usage\: a line for each request in one file a month,
 /// and days.jsonl with sums for the days that are too old to keep every request.
 /// </summary>
 public class UsageLog : IService {
@@ -57,7 +57,7 @@ public class UsageLog : IService {
         }
     }
 
-    /// <summary>Notes one request, with the fields of the table in docs\usage-stats.md. Call on the hub's queue only.
+    /// <summary>Notes one request, with the fields of Ask. Call on the hub's queue only.
     /// Never throws: work goes on without its record.</summary>
     public void Note(JsonObject record) {
         try {

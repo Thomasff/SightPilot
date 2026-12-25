@@ -1,4 +1,4 @@
-"""Check correction item files against the schema in README.md.
+"""Check correction item files against their schema.
 
 Prints only ids, counts and errors, never item text, so the holdout file can be checked without reading it.
 Usage: python validate.py dev.jsonl holdout.jsonl

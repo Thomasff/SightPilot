@@ -9,7 +9,7 @@ using System.Text.Json.Nodes;
 
 namespace SightPilot.Agent.Host;
 
-/// <summary>models.Model: requests to an OpenAI-compatible address, each noted for the usage figures (docs/usage-stats.md).</summary>
+/// <summary>models.Model: requests to an OpenAI-compatible address, each noted for the usage figures.</summary>
 /// <param name="client">See Client(): the time limits and the names of what fails are its.</param>
 /// <param name="note">Hears of every request.</param>
 public sealed class Model(HttpClient client, string url, string key, string name, Action<JsonObject>? note = null) : IModel {

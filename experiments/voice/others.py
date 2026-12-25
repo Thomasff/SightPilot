@@ -1,4 +1,4 @@
-"""Which other program is recording. What the user says to it is not meant for us. See README.md.
+"""Which other program is recording. What the user says to it is not meant for us.
 
   python others.py [seconds]     tells who records, by default for 20 s; opens no microphone itself
 """

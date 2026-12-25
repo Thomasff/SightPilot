@@ -1,5 +1,5 @@
-"""What files were before the assistant changed them, so that a change can be taken back and put there again
-(docs/file-work-design.md). One Backup per conversation, used by everyone who works for it.
+"""What files were before the assistant changed them, so that a change can be taken back and put there again.
+One Backup per conversation, used by everyone who works for it.
 
 The folder holds every content once, named by its hash, and index.json, the changes in order. A content is on the disk
 before the index names it, and the index before a file is touched, so a crash at any point loses nothing.

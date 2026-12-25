@@ -169,7 +169,7 @@ public sealed partial class Run {
     }
 }
 
-/// <summary>Commands under way (docs/command-review.md): started once they may run, read as they go, and left running while
+/// <summary>Commands under way: started once they may run, read as they go, and left running while
 /// the assistant or the user does something else. None is ended for taking long. All of them are here, whichever task or
 /// conversation (owner) they belong to. Lives on the event loop. changed(): what runs in the background is no longer the
 /// same. ended(run): one in the background ended.</summary>

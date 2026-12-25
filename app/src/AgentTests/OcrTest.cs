@@ -4,7 +4,7 @@ using SightPilot.Agent.Desktop;
 namespace SightPilot.AgentTests;
 
 /// <summary>The steps around the models that read text. That lines are read is in PixelsTest; how well, was compared with RapidOCR
-/// on 24 pages, see docs/installer.md.</summary>
+/// on 24 pages.</summary>
 [TestClass]
 public class OcrTest {
     static string Areas(params string[] rows) => string.Join(' ', Ocr.Areas(string.Concat(rows).Select(c => c == '#').ToArray(), rows[0].Length, rows.Length)

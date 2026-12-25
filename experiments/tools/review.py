@@ -1,4 +1,4 @@
-"""Whether a command may run without asking the user (docs/command-review.md): by its own words where that is enough
+"""Whether a command may run without asking the user: by its own words where that is enough
 (commands.py), else by asking a model once. Whatever goes wrong on the way ends in asking the user.
 
 The model hears what the user said, the command and the scripts it runs, but not what the assistant thinks of it.

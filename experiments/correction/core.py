@@ -1,4 +1,4 @@
-"""Fast/slow controller for mid-task corrections, independent of any app. See docs/realtime-design.md.
+"""Fast/slow controller for mid-task corrections, independent of any app.
 
 Timing is local: a user utterance bumps the version, abandons the model call in flight and stops
 dispatch once the current atomic action ends; a reply from an older version is never executed.
@@ -55,7 +55,7 @@ SYSTEM = """你是 Windows 桌面助手，在用户身边操作当前应用。�
 {"do":"view"} 取当前窗口的完整界面，不改变界面。改动看乱了、拼不出现在的界面时用
 应用动作：
 """
-# Several steps in one call (see docs/batch-actions.md), offered to executors that name the verbs they can chain.
+# Several steps in one call, offered to executors that name the verbs they can chain.
 BATCH = True          # experiments switch it off to compare
 MAX_BATCH = 10        # steps in one list
 STEP_GAP_S = 0.05     # between steps, for a dialog the last one opened to come up before the next goes into it

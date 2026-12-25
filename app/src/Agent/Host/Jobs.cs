@@ -7,7 +7,7 @@ using Team = SightPilot.Agent.Host.Crew;   // Crew is a method here
 
 namespace SightPilot.Agent.Host;
 
-/// <summary>The work in the background as the host sees it (docs/file-work-design.md): one crew of jobs per conversation, what they
+/// <summary>The work in the background as the host sees it: one crew of jobs per conversation, what they
 /// have to say and to whom, the files they and the main agent changed, and taking such changes back: jobs.Jobs. All on the loop.</summary>
 public sealed partial class Jobs(Host host) {
     const int MainRead = 10000;    // characters of one read of the main agent: more is work for the background

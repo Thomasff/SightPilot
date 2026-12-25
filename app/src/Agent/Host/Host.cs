@@ -20,7 +20,7 @@ internal sealed record Telling(IReadOnlyList<Desktop.Rect>? Rects, string? Id = 
 }
 
 /// <summary>What takes the user's doings as messages and tells what happens as messages, in the form of app/web/src/protocol.ts:
-/// host.Host. See experiments/host/README.md for the few that are only between this and the shell. All on the loop. Jobs and Mic
+/// host.Host. A few more are only between this and the shell. All on the loop. Jobs and Mic
 /// use what is public here.</summary>
 public sealed partial class Host {
     // For the tests to change.

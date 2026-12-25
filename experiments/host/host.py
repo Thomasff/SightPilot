@@ -1,5 +1,5 @@
 """The core behind the interface: takes what the user does as JSON lines on stdin and tells what happens as JSON lines on
-stdout, in the messages of app/web/src/protocol.ts. See README.md for the few that are only between this and the shell.
+stdout, in the messages of app/web/src/protocol.ts. A few more are only between this and the shell.
 
 Everything runs on one asyncio loop, the desktop on one worker thread of its own.
 """
@@ -1016,7 +1016,7 @@ class Host:
                 self.patch(reply=None, writing=None)
 
     def note(self, r, over):
-        """One model request, see docs/usage-stats.md. The figures of its task go up; the record is the shell's to keep."""
+        """One model request. The figures of its task go up; the record is the shell's to keep."""
         self.send(dict(type="usage.record", record=r))
         if r["input"] is None or self.over is not over or "tokens" not in self.status:
             return

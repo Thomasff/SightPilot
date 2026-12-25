@@ -1,5 +1,5 @@
 """The microphone as the interface sees it: starts experiments/voice/ears.py, passes on what the user does with it, and
-turns what it hears into words for the running task, a new task, or text for the input box. See the table in app/README.md.
+turns what it hears into words for the running task, a new task, or text for the input box.
 """
 import asyncio
 import json

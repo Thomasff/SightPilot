@@ -1,4 +1,4 @@
-"""Skills (docs/file-work-design.md): folders with a SKILL.md that says how to do one kind of work, in the common format
+"""Skills: folders with a SKILL.md that says how to do one kind of work, in the common format
 (https://agentskills.io/specification). The model sees their names and descriptions and reads the rest once it needs it.
 app/src/Core/Skills.cs lists the same ones for the user, who switches them there.
 """

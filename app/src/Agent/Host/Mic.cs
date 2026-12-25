@@ -11,7 +11,7 @@ using SightPilot.Agent.Work;
 namespace SightPilot.Agent.Host;
 
 /// <summary>mic.Mic: the microphone as the interface sees it. Starts the process that listens, passes on what the user does with it, and
-/// turns what it hears into words for the running task, a new task, or text for the input box. See the table in app/README.md.
+/// turns what it hears into words for the running task, a new task, or text for the input box.
 /// All on the loop. Virtual so that the tests of the host can do without it.</summary>
 public class Mic : Link, IListener {
     // For the tests to change.

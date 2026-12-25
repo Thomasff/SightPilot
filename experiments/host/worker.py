@@ -1,4 +1,4 @@
-"""One worker: a model with file and command tools in a loop of its own, out of sight of the screen (docs/file-work-design.md).
+"""One worker: a model with file and command tools in a loop of its own, out of sight of the screen.
 Its context only grows at the end, is kept on disk line by line just as it is sent, and goes on from there when woken."""
 import asyncio
 import base64

@@ -37,7 +37,7 @@ public sealed class GrayPicture {
 /// <summary>Pixel comparison for windows read mostly through pictures. Where a window has no useful accessibility tree, its
 /// pixels stand in for the view: settle waits until frames stop changing, and the action result says where the picture changed
 /// and what text is there. This tells where, never whether it is right; the model looks when it needs to. The numbers come out
-/// as with PIL, which the thresholds were checked with on Excel and PowerPoint (vision README).</summary>
+/// as with PIL, which the thresholds were checked with on Excel and PowerPoint.</summary>
 public static class Pixels {
     public const int Noise = 20;     // per-pixel gray difference below this is noise (subpixel text, compression, shading)
     public const int StillPx = 64;   // changed pixels between two frames still counted as still: a blinking caret is about 2x20

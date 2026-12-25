@@ -2,7 +2,7 @@
 
 Where a window has no useful accessibility tree, its pixels stand in for the view: settle waits until frames stop
 changing, and the action result says where the picture changed and what text is there. This tells where, never
-whether it is right; the model looks when it needs to. Thresholds checked on Excel and PowerPoint (vision README).
+whether it is right; the model looks when it needs to. Thresholds checked on Excel and PowerPoint.
 """
 import base64
 import io

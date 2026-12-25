@@ -1,4 +1,4 @@
-"""The work in the background as the host sees it (docs/file-work-design.md): one crew of jobs per conversation, what they
+"""The work in the background as the host sees it: one crew of jobs per conversation, what they
 have to say and to whom, the files they and the main agent changed, and taking such changes back."""
 import asyncio
 from concurrent.futures import Future

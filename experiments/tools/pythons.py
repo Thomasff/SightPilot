@@ -1,4 +1,4 @@
-"""The user's Python for the scripts of skills (docs/file-work-design.md): finds one without starting any, and tells the
+"""The user's Python for the scripts of skills: finds one without starting any, and tells the
 model how to use the environment made from it. Nothing is ever installed into the user's own.
 """
 import glob

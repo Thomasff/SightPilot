@@ -1,6 +1,6 @@
 """Run correction items on real Excel / PowerPoint test files with the fast/slow controller in correction/core.py.
 
-Drives the real desktop: needs an idle computer (see AGENTS.md). A status lamp shows red while it runs.
+Drives the real desktop: needs an idle computer. A status lamp shows red while it runs.
 Default prints the job list. --make rebuilds the test files; --mock checks the plumbing; --run calls DeepSeek Flash.
 Marks from the model are drawn by the overlay (Mark.cs); its show/gone events are logged with each trial.
 Trials run one at a time.

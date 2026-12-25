@@ -1,5 +1,4 @@
-"""File and command tools for the model, limited to folders the user trusts (see docs/memory-handoff.md and
-docs/file-work-design.md).
+"""File and command tools for the model, limited to folders the user trusts.
 
 Reads and writes inside the roots need no confirmation, and what is written can be taken back (backup.py). Tools.run asks
 before every command and waits for its end; the app reviews them instead and lets them go on by themselves (review.py,
