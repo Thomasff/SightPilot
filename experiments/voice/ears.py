@@ -1,5 +1,5 @@
 """The microphone: listening all the time (when someone starts talking, when they are done, what they said) and what is
-said while the user holds to talk. See README.md.
+said while the user holds to talk.
 
 Runs as a process of its own, one JSON object a line. The recognizer is a llama-server it starts at the first need (about
 1.3 GB) and that ends with it. link.py and host/mic.py are the other end. The microphone is open only while it listens or the user holds.
@@ -668,11 +668,20 @@ class RawStream:
             self.next.close()
 
 
+def load(path):
+    with wave.open(str(path)) as f:
+        assert f.getsampwidth() == 2
+        x = np.frombuffer(f.readframes(f.getnframes()), np.int16).reshape(-1, f.getnchannels())[:, 0]/32768
+        rate = f.getframerate()
+    if rate != RATE:   # linear is enough here: speech energy sits well below 8 kHz
+        x = np.interp(np.arange(0, len(x), rate/RATE), np.arange(len(x)), x)
+    return x.astype(np.float32)
+
+
 class Player:
     """A recording in place of the microphone: played from its start whenever it is opened, then silence."""
 
     def __init__(self, path, put):
-        from bench import load
         self.x, self.put, self.over = load(path), put, threading.Event()
         threading.Thread(target=self._play, daemon=True).start()
 
@@ -716,7 +725,6 @@ def main():
     def detector():
         return Silero(a.models/"k2-fsa/silero_vad.onnx")
     if a.wav:
-        from bench import load
         recognize.warm()
         ears = Ears(detector, recognize, emit)
         recognize(np.zeros(RATE, np.float32), [])

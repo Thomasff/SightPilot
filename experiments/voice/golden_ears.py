@@ -21,7 +21,7 @@ from pathlib import Path
 import numpy as np
 
 import ears as E
-from bench import load
+from ears import load
 from others import Others
 from test_ears import Loud
 

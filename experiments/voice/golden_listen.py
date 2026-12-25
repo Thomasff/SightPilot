@@ -19,7 +19,7 @@ import wave
 import numpy as np
 
 import ears as E
-from bench import load
+from ears import load
 
 VOICE = Path(__file__).resolve().parents[2]/".lab/runs/voice"
 MODELS = "E:/Develop/models"
