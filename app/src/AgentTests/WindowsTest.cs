@@ -1,11 +1,13 @@
+using System.Runtime.InteropServices;
 using System.Text.Json.Nodes;
 using SightPilot.Agent;
 using SightPilot.Agent.Desktop;
+using SightPilot.Agent.Work;
 
 namespace SightPilot.AgentTests;
 
 /// <summary>PasswordFieldsTest, AppsTest and RealWindows of test_host.py.</summary>
-[TestClass] public class WindowsTest {
+[TestClass] public partial class WindowsTest {
     static readonly HashSet<int> None = [];
 
     [TestMethod] public void PasswordFieldsAreKnownBeyondATask() {
@@ -159,6 +161,57 @@ namespace SightPilot.AgentTests;
         lock (Agent.Work.Child.Starting)
             Assert.IsTrue(Task.Run(() => Assert.ThrowsException<IOException>(() => Windows.StartFile(missing))).Wait(5000));
     }
+
+    sealed class Focused : Windows {
+        public nint Front;
+        public Focused() : base(new Halt()) { }
+        public override nint Foreground() => Front;
+    }
+
+    /// <summary>With windows of its own that nobody sees: off the screen, and never active.</summary>
+    [TestMethod] public void WhatIsAMenu() {
+        const uint Quiet = 0x08000000, Tool = 0x80, App = 0x40000, Through = 0x20, Popup = 0x80000000, Seen = 0x10000000, Caption = 0xC00000;
+        var made = new List<nint>();
+        nint Make(uint style, uint more = Tool, string title = "", int size = 200) {
+            nint h = CreateWindowExW(Quiet | more, "STATIC", title, Popup | style, -9000, -9000, size, size, 0, 0, 0, 0);
+            Assert.AreNotEqual(0, h);
+            made.Add(h);
+            return h;
+        }
+        try {
+            var w = new Focused();
+            nint menu = Make(Seen), hidden = Make(0);
+            nint Found(nint front, params nint[] before) {
+                w.Front = front;
+                return w.NewMenu(before.ToHashSet(), None);
+            }
+            Assert.AreEqual(menu, Found(menu));
+            Assert.AreEqual(menu, Found(hidden));   // Windows' own menus leave the focus to the window that opened them
+            Assert.AreEqual(0, Found(menu, menu));
+            Assert.AreEqual(0, Found(0));
+            w.Front = menu;
+            Assert.AreEqual(0, w.NewMenu(new HashSet<nint>(), new HashSet<int> { Environment.ProcessId }));
+            foreach (nint other in (nint[])[Make(Seen, title: "窗口"), Make(Seen, Tool | Through), Make(Seen, size: 1)])
+                Assert.AreEqual(0, Found(other, menu));
+            nint plain = Make(Seen, App);   // some programs' menus are no tool windows: only with the focus is it clear
+            Assert.AreEqual((plain, (nint)0), (Found(plain, menu), Found(hidden, menu)));
+            nint framed = Make(Seen | Caption);
+            Assert.AreEqual((framed, (nint)0), (Found(framed, menu), Found(hidden, menu)));
+            var m = (MenuWindow)w.MenuWindow(null!, menu);
+            w.Front = menu;
+            m.Front();
+            nint unfolded = Make(Seen);
+            Assert.IsTrue(m.Ahead(unfolded) && m.Tops()[0] == menu && m.Tops().Contains(unfolded) && !m.Tops().Contains(plain));
+            DestroyWindow(menu);
+            Assert.ThrowsException<ToolError>(m.Front);
+        } finally {
+            made.ForEach(h => DestroyWindow(h));
+        }
+    }
+
+    [LibraryImport("user32", StringMarshalling = StringMarshalling.Utf16)]
+    private static partial nint CreateWindowExW(uint ex, string kind, string title, uint style, int x, int y, int width, int height, nint parent, nint menu, nint instance, nint with);
+    [LibraryImport("user32")] private static partial int DestroyWindow(nint h);
 
     // ---------- waiting for the window of an app ----------
 

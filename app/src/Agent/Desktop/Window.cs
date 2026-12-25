@@ -5,6 +5,8 @@ namespace SightPilot.Agent.Desktop;
 
 /// <summary>One window that is already open: windows.Window.</summary>
 public partial class Window(Windows windows, Connection? shared, Halt halt, nint hwnd) : Desk(shared, halt, hwnd) {
+    protected Windows Windows => windows;
+
     /// <summary>The window and its own popups. Apps such as Excel or a browser show several documents in one process, and
     /// store apps share one: only popups that belong to this window, or to none in particular (menus), count.</summary>
     public override List<nint> Tops() {
@@ -37,4 +39,20 @@ public partial class Window(Windows windows, Connection? shared, Halt halt, nint
     internal override nint Foreground() => windows.Foreground();
 
     [LibraryImport("user32")] [return: MarshalAs(UnmanagedType.Bool)] private static partial bool ShowWindow(nint h, int how);
+}
+
+/// <summary>A menu that is worked in by itself, see Windows.NewMenu(). It closes once anything else is brought to the front, itself
+/// included.</summary>
+public sealed class MenuWindow(Windows windows, Connection? shared, Halt halt, nint hwnd) : Window(windows, shared, halt, hwnd) {
+    /// <summary>The menu and those that unfold from it.</summary>
+    public override List<nint> Tops() {
+        int pid = Windows.PidOf(Hwnd);
+        return [Hwnd, .. Windows.All().Where(h => h != Hwnd && Windows.PidOf(h) == pid && Windows.Flyout(h) && !Windows.Cloaked(h))];
+    }
+
+    public override bool Ahead(nint h) => h != 0 && Windows.PidOf(h) == Windows.PidOf(Hwnd);
+
+    public override void Front() {
+        if (!Windows.Alive(Hwnd) || !Ahead(Foreground())) throw new ToolError("菜单已经关了，未执行");
+    }
 }

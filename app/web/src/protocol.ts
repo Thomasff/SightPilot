@@ -89,7 +89,7 @@ export interface Mic {
   /** No model could be asked whether these words were meant for the assistant, so nothing was done about them. */
   unjudged?: string;
   /** Someone spoke but nothing could be made out. Not where that pauses a task: the pause says so itself.
-   *  "cut": it would have been a yes, but its start was not recorded, so it may have been a no. */
+   *  "cut": while listening, it would have been a yes, but its start was not recorded, so it may have been a no. */
   unclear?: boolean | "cut";
 }
 

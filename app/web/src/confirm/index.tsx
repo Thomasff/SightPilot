@@ -1,5 +1,6 @@
 import { BookOpen, FolderCheck, MousePointerClick, ScrollText } from "lucide-preact";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
+import { answering, draft, hasDraft } from "../bar/state";
 import { MOVE_MS, moving } from "../bar/width";
 import { confirms, decided, send } from "../link";
 import type { Confirm } from "../protocol";
@@ -11,6 +12,9 @@ import "./confirm.css";
 const ICONS = { action: MousePointerClick, memory: BookOpen, rule: ScrollText, trust: FolderCheck };
 
 let lastGone = -Infinity;
+
+/** What the core compares, see PyText.WordsOnly. */
+const wordsOnly = (text: string) => text.replace(/[^\p{L}\p{N}_]/gu, "");
 
 /** The questions only the user may answer, unfolded below the bar one after another. The frame stays: only what is in it
  *  changes, and it goes to the height of the next one in one move. */
@@ -53,6 +57,11 @@ function Card({ confirm: c, nth, of, turned }: { confirm: Confirm; nth: number; 
   const answered = useRef(false);
   const more = useRef<HTMLDivElement>(null);
   const reading = useRef(false);   // the user scrolled up in what is being written
+  const early = useRef(false);   // what is in the box was begun before this could be answered: it is no answer
+  if (!armed) early.current = hasDraft.value;
+  else if (!hasDraft.value) early.current = false;
+  const words = armed && !sent && !early.current && !answering.value ? wordsOnly(draft.value) : "";
+  const meant = [c.yes, c.also, c.no].find((x) => x && wordsOnly(x) === words);   // what Enter in the box would press
 
   useEffect(() => {
     setNext(performance.now() - lastGone < 1500);
@@ -92,10 +101,10 @@ function Card({ confirm: c, nth, of, turned }: { confirm: Confirm; nth: number; 
         </div>
       )}
       <footer class={c.also && "three"}>
-        <span id="confirm-how" role="status">{c.draft ? t("confirm.writing") : armed && (sent ? t("confirm.answered") : t("confirm.how"))}</span>
-        <Button {...answer(true)}>{c.yes}</Button>
-        {c.also && <Button {...answer(true, true)}>{c.also}</Button>}
-        <Button {...answer(false)}>{c.no}</Button>
+        <span id="confirm-how" role="status">{c.draft ? t("confirm.writing") : armed && (sent ? t("confirm.answered") : meant ? t("confirm.enter", { button: meant }) : t("confirm.how"))}</span>
+        <Button class={meant === c.yes ? "meant" : ""} {...answer(true)}>{c.yes}</Button>
+        {c.also && <Button class={meant === c.also ? "meant" : ""} {...answer(true, true)}>{c.also}</Button>}
+        <Button class={meant === c.no ? "meant" : ""} {...answer(false)}>{c.no}</Button>
       </footer>
     </div>
   );

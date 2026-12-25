@@ -25,3 +25,5 @@
 .ask footer.three span { flex: 1 0 100%; }
 .ask footer .button { min-width: 88px; max-width: 45%; min-height: 32px; border-color: var(--line-strong); opacity: 0.45; transition: opacity var(--quick), background var(--quick); }
 .ask.armed footer .button { opacity: 1; }
+/* What is in the box says just this: Enter there presses it. */
+.ask footer .button.meant { border-color: var(--accent); background: var(--accent-soft); color: var(--accent-ink); box-shadow: 0 0 0 1px var(--accent); }

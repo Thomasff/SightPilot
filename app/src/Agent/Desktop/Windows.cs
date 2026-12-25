@@ -18,6 +18,7 @@ public partial class Windows(Halt halt) {
     const double SameS = 3;    // an app that only brings its open window to the front shows no new one
     const double PageS = 1;    // a page opened in a browser that is in front already
     const int Margin = 4;      // pixels around our own windows that count as theirs, as in the shell's StepAside
+    const int MenuPx = 20;     // smaller is no menu: some programs give the focus to a window nobody is to see
 
     protected Halt Halt => halt;
 
@@ -104,6 +105,17 @@ public partial class Windows(Halt halt) {
     /// Office take the focus as a dialog does.</summary>
     public virtual bool Flyout(nint h) =>
         (WindowReader.GetWindowLongW(h, ExStyle) & ToolWindow) != 0 && (WindowReader.GetWindowLongW(h, Style) & Caption) != Caption && GetWindowTextLengthW(h) == 0;
+
+    /// <summary>The menu that has come up in front, whatever program it is of, or 0: that of an icon in the notification area belongs
+    /// to the program of the icon, and to no window of it. Either it has the focus itself, or a hidden window of its program has.</summary>
+    /// <param name="before">The windows that were there already.</param>
+    public virtual nint NewMenu(IReadOnlySet<nint> before, IReadOnlySet<int> mine) {
+        nint front = Foreground();
+        if (front == 0 || PidOf(front) is var pid && mine.Contains(pid)) return 0;
+        bool Fits(nint h) => !before.Contains(h) && PidOf(h) == pid && Title(h) == ""
+            && !Shell.Contains(ClassOf(h)) && !ClickThrough(h) && Alive(h) && WindowReader.WindowRect(h) is var r && r.Right - r.Left >= MenuPx && r.Bottom - r.Top >= MenuPx;
+        return Fits(front) ? front : All().Find(h => Flyout(h) && Fits(h));
+    }
 
     /// <summary>Whether h is a window a user would name: one with a place in the taskbar, not a popup of another.</summary>
     internal virtual bool IsMain(nint h) {
@@ -304,6 +316,9 @@ public partial class Windows(Halt halt) {
 
     /// <summary>windows.Window(base, h)</summary>
     public virtual Desk Window(Connection shared, nint h) => new Window(this, shared, Halt, h) { Send = Send };
+
+    /// <summary>One that NewMenu() found.</summary>
+    public virtual Desk MenuWindow(Connection shared, nint h) => new MenuWindow(this, shared, Halt, h) { Send = Send };
 
     struct LastInputInfo {
         public int Size;

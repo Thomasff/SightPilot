@@ -224,12 +224,13 @@ namespace SightPilot.AgentTests;
         Answer(true, [.. Talked("同意。"), At(2.05, Box(true, true)), .. Enter(2.3, "同意。")]);
     }
 
+    /// <summary>With some noise its start always seems to be missing. They see what it says before they press Enter.</summary>
     [TestMethod] public void AnsweredFromTheBoxWithoutItsStart() {
-        // its start is missing: it does not even get into the box
-        Answer(false, [.. Talked("同意", cut: true), At(2.3, Yes(false))]);
-        Assert.AreEqual(0, Of("mic.text").Count);
-        Assert.IsTrue(Mics().Exists(m => S(m["unclear"]) == "cut"));   // and the user is told why
-        // a no is a no without its start as well
+        Answer(true, [.. Talked("同意", cut: true), At(2.05, Box(true, true)), .. Enter(2.3)]);
+        Assert.AreEqual(1, Of("mic.text").Count);
+        Assert.IsFalse(Mics().Exists(m => Replies.Truthy(m["unclear"])));
+        // not before Enter
+        Answer(false, [.. Talked("同意", cut: true), At(2.05, Box(true, true)), At(2.6, Yes(false)), At(2.7, Box(false))]);
         Answer(false, [.. Talked("不同意。", cut: true), At(2.05, Box(true, true)), .. Enter(2.3, "不同意。")]);
     }
 
@@ -251,15 +252,10 @@ namespace SightPilot.AgentTests;
         Timed[] Both() => [Hold(1.2, true), Level(1.25), Hold(1.4, false), Hold(1.5, true), Level(1.55)];
         Answer(true, [.. Both(), Written(1.6, "嗯。"), Hold(1.7, false), Written(1.8, "同意"), At(1.85, Box(true, true)), .. Enter(2.1)]);
         Assert.AreEqual(2, Of("mic.text").Count);
-        // the first lost its start, or is lost: with it the second may have been a no
-        foreach (var first in (Timed[])[Ear(1.6, "text", ("text", "同意"), ("cut", true)), Written(1.6, "")]) {
-            Answer(false, [.. Both(), first, Hold(1.7, false), Written(1.8, "同意"), At(2.1, Yes(false))]);
-            Assert.AreEqual(0, Of("mic.text").Count);
-        }
-        // the other way round
-        Answer(false, [.. Both(), Written(1.6, ""), Hold(1.7, false), Ear(1.8, "text", ("text", "同意"), ("cut", true)), At(2.1, Yes(false))]);
-        Assert.AreEqual(0, Of("mic.text").Count);
-        Assert.IsTrue(Mics().Exists(m => S(m["unclear"]) == "cut"));
+        // the first is lost: they are told, and see that only the second is there
+        Answer(true, [.. Both(), Written(1.6, ""), Hold(1.7, false), Written(1.8, "同意"), At(1.85, Box(true, true)), .. Enter(2.1)]);
+        Assert.AreEqual(1, Of("mic.text").Count);
+        Assert.IsTrue(Mics().Exists(m => Replies.Truthy(m["unclear"])));
     }
 
     [TestMethod] public void AnsweredFromTheBoxByHand() {

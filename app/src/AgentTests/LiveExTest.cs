@@ -14,6 +14,9 @@ class LiveWindows(Halt halt) : Windows(halt) {
     /// <summary>The window at a point; InFront is the one asked for without a point.</summary>
     public Dictionary<Spot, nint> Under = [];
     public nint? InFront;
+    /// <summary>A menu in front, of a program and with a process id of its own; 0: none.</summary>
+    public nint Popup;
+    public string PopupExe = "qqmusic";
     public Func<nint, int> PidAt = _ => 0;
     public Func<List<Rect>> Fields = () => [];
     public Func<Rect, Picture>? Shoot;
@@ -27,17 +30,19 @@ class LiveWindows(Halt halt) : Windows(halt) {
     nint First => Open.Count > 0 ? Open.GetAt(0).Key : 0;
 
     public override string Title(nint h) => Open.TryGetValue(h, out var w) ? w.Title : "";
-    public override string ExeOf(nint h) => Open.TryGetValue(h, out var w) ? w.Exe : "";
+    public override string ExeOf(nint h) => Open.TryGetValue(h, out var w) ? w.Exe : h != 0 && h == Popup ? PopupExe : "";
     public override int PidOf(nint h) => PidAt(h);
     public override nint Foreground() => Focus;
     public override bool Flyout(nint h) => Menu;
     public override bool ClickThrough(nint h) => false;
     public override Rect DesktopRect() => new(0, 0, 1600, 800);
-    public override bool Alive(nint h) => Open.ContainsKey(h);
+    public override bool Alive(nint h) => Open.ContainsKey(h) || h != 0 && h == Popup;
+    public override nint NewMenu(IReadOnlySet<nint> before, IReadOnlySet<int> mine) => before.Contains(Popup) ? 0 : Popup;
+    public override Desk MenuWindow(Connection shared, nint h) => Window(shared, h);
     public override bool Exists(nint h) => Open.ContainsKey(h);
     public override bool Minimised(nint h) => false;
     public override bool Elevated(nint h) => Locked.Contains(h);
-    public override List<nint> All() => [.. Open.Keys];
+    public override List<nint> All() => [.. Popup != 0 ? (nint[])[Popup] : [], .. Open.Keys];
     public override List<nint> MainWindows(IReadOnlySet<int> mine) => [.. Open.Keys];
     public override nint FrontWindow(IReadOnlySet<int> mine) => Front is null ? First : Front();
     public override nint MainOf(nint h) => h;
@@ -413,6 +418,72 @@ class LiveApps(Windows windows) : Apps(windows) {
         Assert.AreEqual((8, "mid"), ((int)e.D.Hwnd, e.WantShot));
         Has("弹出了新窗口“Weixin”（weixin），现在操作的是它。附图 1", Run(e.Changes));
         Assert.AreEqual("", Run(e.Changes));
+    }
+
+    /// <summary>The menu of an icon in the notification area is of another program, and closes once the user is asked anything.</summary>
+    [TestMethod] public void AMenuOurInputBringsUpIsFollowedUntilItCloses() {
+        var e = Ex();
+        w.PidAt = h => h is 7 or 8 ? 70 : 1;
+        Act(e, Click("QQ音乐"));
+        w.Popup = 7;
+        Has("“qqmusic 的菜单”（qqmusic）", e.ViewNow().Split('\n')[0]);
+        Assert.AreEqual((7, "mid"), ((int)e.D.Hwnd, e.WantShot));
+        Has("弹出了菜单，现在操作的是它", Run(e.Changes));
+        Assert.AreEqual(0, ui.Asked.Count);
+        e.ViewNow();
+        Assert.AreEqual(7, e.D.Hwnd);   // nothing new
+        Act(e, Click("退出"));
+        w.Popup = 0;
+        Has("预算", e.ViewNow().Split('\n')[0]);
+        Assert.AreEqual(1, e.D.Hwnd);
+        Has("菜单关了，", Run(e.Changes));
+
+        // what was chosen there brings up a window of the program that was open before
+        w.Open[8] = ("QQ音乐", "qqmusic");
+        Act(e, Click("QQ音乐"));
+        w.Popup = 7;
+        e.ViewNow();
+        Act(e, Click("打开"));
+        w.Popup = 0;
+        (w.Front, w.Focus) = (() => 8, 8);
+        e.ViewNow();
+        Assert.AreEqual(8, e.D.Hwnd);
+    }
+
+    /// <summary>A splash screen may look like a menu.</summary>
+    [TestMethod] public void WhatComesAfterAMenuIsFollowed() {
+        var e = Ex();
+        nint front = 1;
+        w.Front = () => front;
+        Act(e, Click("软件"));
+        w.Popup = 7;
+        e.ViewNow();
+        w.Popup = 0;
+        w.Open[8] = ("软件", "app");
+        front = 8;
+        e.ViewNow();
+        Assert.AreEqual(8, e.D.Hwnd);
+    }
+
+    [TestMethod] public void AMenuOfTheUserIsNotFollowed() {
+        var e = Ex();
+        w.Popup = 7;
+        e.ViewNow();
+        Assert.AreEqual(1, e.D.Hwnd);
+        Act(e, Click("A"));   // there already
+        e.ViewNow();
+        Assert.AreEqual(1, e.D.Hwnd);
+        w.Popup = 0;
+        Act(e, Click("A"));
+        e.Touch("单击", default);
+        w.Popup = 7;
+        e.ViewNow();
+        Assert.AreEqual(1, e.D.Hwnd);
+        w.Popup = 0;
+        Act(e, Click("A"));
+        (w.Popup, w.Locked) = (7, [7]);   // we could do nothing there
+        e.ViewNow();
+        Assert.AreEqual(1, e.D.Hwnd);
     }
 
     [TestMethod] public void AWindowThatComesLateStopsWhatWasMeantForTheOneBefore() {

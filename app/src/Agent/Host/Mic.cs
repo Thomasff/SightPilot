@@ -36,7 +36,8 @@ public class Mic : Link, IListener {
     string? held;
     int talks;               // how many the process was told of
     readonly List<(int Number, double? Since)> due = [];   // those let go whose text has not come yet, and when they began
-    JsonNode? missed;        // one before the last was not made out: see Talked()
+    bool missed;             // one before the last was not made out: see Talked()
+    double loud;             // how loud it got while the user held to talk, 0 to 1
     bool doubt;              // after a task could not make out what was said
     IDisposable? doubted;    // the timer; none while someone talks again
     long? until;             // when it is over
@@ -163,7 +164,7 @@ public class Mic : Link, IListener {
             Serve();
             Listen();
         }
-        (held, recording) = ("talking", false);
+        (held, recording, loud) = ("talking", false, 0);
         (since, nearAt) = (nearAt ?? Clock.Now, null);
         if (wroteAt is null || Clock.Now > wroteAt + AfterTalkS) Spoken = null;   // else the page may not have told of those words yet
         Spell();
@@ -184,23 +185,23 @@ public class Mic : Link, IListener {
     /// <summary>One of those held is done with. What was not made out is told after the last: before that it is shown that they talk,
     /// or that there is more to come.</summary>
     /// <param name="unclear">See Talked().</param>
-    void Over(JsonNode? unclear = null) {
-        missed = unclear ?? missed;
+    void Over(bool unclear = false) {
+        missed |= unclear;
         if (held == "talking" || due.Count > 0) Tell();
         else {
             Talked(missed);
-            missed = null;
+            missed = false;
         }
     }
 
     /// <summary>Gives up the one an error tells of, unless that is done already.</summary>
     bool Lost(JsonObject e) => due.RemoveAll(d => d.Number == e["talk"]?["number"]?.GetValue<int>()) > 0;
 
-    /// <param name="unclear">true, or "cut" if its start is missing.</param>
-    void Talked(JsonNode? unclear = null) {
+    /// <param name="unclear">Something of it was not made out.</param>
+    void Talked(bool unclear = false) {
         held = null;
-        if (unclear is null) Tell();
-        else Tell(("unclear", unclear));
+        if (unclear) Tell(("unclear", true));
+        else Tell();
         host.Loop.Later(AfterTalkS, Free);
     }
 
@@ -313,6 +314,7 @@ public class Mic : Link, IListener {
         string kind = e["type"]!.GetValue<string>();
         if (kind == "level") {
             if (held != "talking") return;
+            if (e["level"] is { } level) loud = Math.Max(loud, level.GetValue<double>());
             if (!recording) {
                 recording = true;
                 Tell();
@@ -338,19 +340,21 @@ public class Mic : Link, IListener {
             double? began = due[0].Since;   // not since: they may hold again already
             due.RemoveAt(0);
             string text = Text(e);
-            bool missing = Missing(e, began);
+            // Whether its start is missing does not matter here, unlike for what is heard while listening: they see the words before
+            // they press Enter. Refusing them took noise for speech, and then no answer got through at all.
+            if (host.Busy()) host.Trace?.Write(new() { ["kind"] = "talked", ["text"] = text, ["cut"] = True(e["cut"]), ["loud"] = loud, ["asking"] = host.Buttons().Which is not null });
             if (!host.Words && host.Stops(text)) {   // not one to wait for Enter
                 Over();
                 if (held is null) Taken();   // else there is more to come into the box
                 host.Stop();
                 return;
             }
-            if (text != "" && !missing) {
+            if (text != "") {
                 Spoken ??= began;   // with words before these on their way, too, those count: the box is as old as the first of them
                 wroteAt = Clock.Now;
                 host.Send(new() { ["type"] = "mic.text", ["text"] = text });
             }
-            Over(missing ? "cut" : text == "" ? true : null);
+            Over(text == "");
         } else if (kind == "words" && doubt && PyText.WordsOnly(Text(e)) == GoOn) {
             Show(e);
             Taken();
@@ -359,7 +363,7 @@ public class Mic : Link, IListener {
             Show(e);
             if (host.Busy()) Misheard();   // nothing else was said
             else host.Understood();
-            if (Missing(e, onsetAt)) Tell(("unclear", "cut"));
+            if (True(e["cut"]) && host.Buttons().Answers[PyText.WordsOnly(Text(e))] != Answer.No) Tell(("unclear", "cut"));   // 不同意 without its first sound is 同意
             else {
                 if (boxed) {
                     Taken();
@@ -391,11 +395,6 @@ public class Mic : Link, IListener {
             else On(e);
         }
     }
-
-    /// <summary>Whether it would be a yes, but its start was not recorded: 不同意 without its first sound is 同意. The same goes for what
-    /// was said right before it and is lost.</summary>
-    bool Missing(JsonObject e, double? since) =>
-        (True(e["cut"]) || missed is not null) && host.Chosen(Text(e), since) is not null && host.Buttons().Answers[PyText.WordsOnly(Text(e))] != Answer.No;
 
     /// <summary>The microphone is gone, or the whole process is ("ended"). Then it is not started again by itself: it may end each time.</summary>
     void Broke(JsonObject e) {

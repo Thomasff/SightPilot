@@ -42,8 +42,8 @@ public partial class LiveEx : DeskEx, IOverlay {
     };
     internal static readonly string OwnDoc = LiveText.OwnDoc.Replace("{pages}", string.Join('、', OwnPages.Keys));
 
-    /// <summary>When the latest input of ours was, and the main windows then.</summary>
-    internal sealed record Input(double At, HashSet<nint> Windows);
+    /// <summary>When the latest input of ours was, and the main windows and all windows then.</summary>
+    internal sealed record Input(double At, HashSet<nint> Windows, HashSet<nint> All);
 
     readonly Connection? shared;
     readonly IUi ui;
@@ -56,6 +56,8 @@ public partial class LiveEx : DeskEx, IOverlay {
     readonly ConcurrentDictionary<nint, bool> above = [];
     /// <summary>What is to be told of a window that took the place of one that closed.</summary>
     string late = "";
+    /// <summary>The menu that was followed, its process, and the window to go back to once it closes.</summary>
+    (nint Menu, int Pid, Desk From)? unfolded;
 
     /// <summary>See Follow().</summary>
     internal Input? Since { get; set; }
@@ -238,8 +240,11 @@ public partial class LiveEx : DeskEx, IOverlay {
 
     // ---------- windows ----------
 
+    /// <summary>A menu has none of its own.</summary>
+    protected internal override string TitleOf(nint h) => h != 0 && unfolded?.Menu == h ? $"{Windows.ExeOf(h)} 的菜单" : base.TitleOf(h);
+
     public override string Name(nint h) {
-        string text = h != 0 ? PyText.Slice(Windows.Title(h), 0, TitleChars) : "";
+        string text = h != 0 ? PyText.Slice(TitleOf(h), 0, TitleChars) : "";
         return Personal.Any(text.Contains) ? "（标题含个人信息）" : text;
     }
 
@@ -265,8 +270,15 @@ public partial class LiveEx : DeskEx, IOverlay {
         if (!Windows.Alive(D.Hwnd)) {   // closed: go on with what the user sees now
             nint h = Windows.FrontWindow(mine);
             (Nodes, Sparse) = ([], false);
-            if (h == 0) return LiveText.None;
-            late = "原来的窗口关了，" + Switch(Window(h));
+            if (unfolded is { } u && u.Menu == D.Hwnd) {
+                bool shown = h != 0 && Windows.PidOf(h) == u.Pid && Windows.PidOf(Windows.Foreground()) == u.Pid;   // what was chosen brought up a window of its program
+                if (!shown && Windows.Alive(u.From.Hwnd)) h = u.From.Hwnd;
+                if (h == 0) return LiveText.None;
+                late = "菜单关了，" + Switch(Window(h), front: false);
+            } else {
+                if (h == 0) return LiveText.None;
+                late = "原来的窗口关了，" + Switch(Window(h));
+            }
         }
         Follow();
         string text = base.ViewNow();
@@ -283,7 +295,7 @@ public partial class LiveEx : DeskEx, IOverlay {
             return false;
         }
         nint h = Windows.FrontWindow(mine);
-        if (h == 0 || h == D.Hwnd || since.Windows.Contains(h)) return false;
+        if (h == 0 || h == D.Hwnd || since.Windows.Contains(h)) return Unfolded(since);
         Since = null;
         string name = Named(h);
         if (Locked(h)) {
@@ -293,6 +305,26 @@ public partial class LiveEx : DeskEx, IOverlay {
         string shot = Vision ? $"附图 {Pics.Count + 1}（窗口，mid）。" : "";
         late = $"前面弹出了新窗口{name}，现在操作的是它。{shot}" + Switch(Window(h));
         if (Vision) WantShot = "mid";   // taken once the screen settles, see Picture()
+        return true;
+    }
+
+    /// <summary>The same for a menu of another program, as that of an icon in the notification area: no main window, and gone as soon
+    /// as the user is asked anything. What comes up after it is still followed, for it may have been a splash screen.</summary>
+    bool Unfolded(Input since) {
+        nint h = Windows.NewMenu(since.All, mine);
+        if (h == 0 || h == D.Hwnd || D.Ahead(h) || Locked(h)) return false;
+        var menu = Windows.MenuWindow(shared!, h);
+        menu.Aside = Aside;
+        try {
+            menu.Front();
+        } catch (ToolError) {   // gone again
+            return false;
+        }
+        var from = unfolded is { } u && u.Menu == D.Hwnd ? u.From : D;
+        (unfolded, open[h]) = ((h, Windows.PidOf(h), from), menu);
+        string shot = Vision ? $"附图 {Pics.Count + 1}（菜单，mid）。" : "";
+        late = $"弹出了菜单，现在操作的是它，直接点要选的那一项，不选就按 esc。菜单关掉后会自动回到原来的窗口。{shot}" + Switch(menu, front: false);
+        if (Vision) WantShot = "mid";
         return true;
     }
 
@@ -325,8 +357,8 @@ public partial class LiveEx : DeskEx, IOverlay {
         }
     }
 
-    protected internal override string Switch(Desk d) {
-        string note = base.Switch(d);
+    protected internal override string Switch(Desk d, bool front = true) {
+        string note = base.Switch(d, front);
         Tell();
         return note;
     }
@@ -435,7 +467,7 @@ public partial class LiveEx : DeskEx, IOverlay {
         } else {
             if (ours) {
                 double now = Clock.Now;
-                Since = new(now, [.. await On(() => Windows.MainWindows(mine))]);
+                Since = await On(() => new Input(now, [.. Windows.MainWindows(mine)], [.. Windows.All()]));
             } else if (verb is "use" or "open") {
                 Since = null;
             }

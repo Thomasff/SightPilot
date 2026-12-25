@@ -326,7 +326,7 @@ public partial class DeskEx : TaskExecutor {
     // ---------- the view ----------
 
     /// <summary>The title of a window, no longer than office.py takes it.</summary>
-    protected internal string TitleOf(nint h) => Windows.Title(h) is var title && title.Length > 199 ? title[..199] : title;
+    protected internal virtual string TitleOf(nint h) => Windows.Title(h) is var title && title.Length > 199 ? title[..199] : title;
 
     public override Task<string> View() => On(ViewNow);
 
@@ -393,10 +393,11 @@ public partial class DeskEx : TaskExecutor {
     }
 
     /// <summary>Goes on with the window of d. What to tell the model.</summary>
-    protected internal virtual string Switch(Desk d) {
+    /// <param name="front">false: it is left to the next input to bring it there.</param>
+    protected internal virtual string Switch(Desk d, bool front = true) {
         if (d != D) left[D.Hwnd] = Worked;
         D = d;
-        D.Front();
+        if (front) D.Front();
         string memory = Recall(D);
         if (told.Add(D.Hwnd)) Notices.Add($"开始操作“{TitleOf(D.Hwnd)}”");   // product: shown in the assistant's status area, once per app
         string note = $"已切换到“{TitleOf(D.Hwnd)}”";

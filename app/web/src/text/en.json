@@ -384,7 +384,8 @@
     "next": "Next one",
     "writing": "Still writing. Choose when it's done",
     "answered": "Answered",
-    "how": "Click a button, or say what's on it"
+    "how": "Click a button, or say what's on it",
+    "enter": "Press Enter to choose “{{button}}”"
   },
   "changes": {
     "count_one": "Changed 1 file",

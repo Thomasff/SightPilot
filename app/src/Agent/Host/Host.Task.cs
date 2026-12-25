@@ -150,7 +150,7 @@ public sealed partial class Host {
             var ui = new Ui(this, over);
             ex = await desktop.Open(ui, Target, Setup, model);
             if (!Live(over)) return;   // stopped meanwhile
-            var trace = new Trace(Setup, Conversation, task);
+            var trace = Trace = new Trace(Setup, Conversation, task);
             if (left is not null) {
                 trace.Write(new() { ["kind"] = "again" });
             } else {

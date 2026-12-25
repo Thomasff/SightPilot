@@ -66,6 +66,7 @@ public sealed partial class Host {
     internal int Decided;                           // answered since the last time none was open
     internal (object? Which, double Since) Asked;   // what Buttons() last found, and since when
     internal double? WordsAt;                       // when the user began what is in the box, by voice or by hand
+    internal Trace? Trace;                          // of the task that runs, or ran last
     internal JsonObject? Draft;                     // a confirmation shown while the model still writes it: cannot be answered
     internal Telling? Telling;
     internal string LastTold = "";                  // what it told them last since they spoke
