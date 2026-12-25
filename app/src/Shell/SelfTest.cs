@@ -302,5 +302,9 @@ static class SelfTest {
         Is("a drag through it", StepAside.Crosses(r, [new(0, 0), new(400, 250)]), true);
         Is("a drag past it", StepAside.Crosses(r, [new(0, 0), new(400, 0)]), false);
         Is("a drag around it", StepAside.Crosses(r, [new(50, 50), new(350, 50), new(350, 300)]), false);
+        Is("looked for at a click", StepAside.Along([new(150, 120)]).Contains(new(150, 120)) && StepAside.Along([new(150, 120)]).All(p => Math.Abs(p.X - 150) <= 4 && Math.Abs(p.Y - 120) <= 4), true);
+        Rectangle narrow = new(203, 0, 5, 300);
+        Is("looked for along a drag", StepAside.Along([new(0, 0), new(400, 250)]).Any(narrow.Contains), true);
+        Is("up to its end", StepAside.Along([new(0, 0), new(401, 251), new(10, 7)]).Intersect([new Point(401, 251), new(10, 7)]).Count(), 2);
     }
 }

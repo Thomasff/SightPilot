@@ -134,7 +134,7 @@ public class Desk : ApplicationContext {
 
         bar.Show();
         bar.Page.Start();
-        if (!welcomed) manager.Open(null, quiet: false);
+        if (play is null) manager.Open(null, quiet: false);
     }
 
     bool Dark => theme == "system" ? Theme.AppsDark : theme == "dark";
@@ -433,7 +433,7 @@ public class Desk : ApplicationContext {
     /// <summary>Another start of the app. May be called from any thread.</summary>
     public void Wake() => ui.Post(_ => {
         if (welcomed) ShowBar();
-        else Call();   // which sees to the first-run page
+        manager.Open(null, quiet: false);
     }, null);
 
     void ShowBar() {

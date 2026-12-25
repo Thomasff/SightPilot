@@ -143,7 +143,9 @@ public class ManagerWindow : Form {
     public bool Covers => Visible && WindowState != FormWindowState.Minimized;
 
     /// <summary>Out of the way of a click for a moment.</summary>
-    public void StepAside(bool on) => Cloak(Handle, on);
+    public void StepAside(bool on) => Cloak(Handle, IsAside = on);
+
+    public bool IsAside { get; private set; }
 
     // ---------- beside another window ----------
 

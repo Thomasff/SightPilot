@@ -56,7 +56,9 @@ public class StepAside {
     }
 
     IDisposable? Go(Point[] path) {
-        bool onBar = bar.OnScreen && Crosses(bar.Area, path), onManager = manager.Covers && Crosses(manager.Bounds, path);
+        bool onBar = bar.OnScreen && Crosses(bar.Area, path), onManager = manager.Covers && Crosses(manager.Bounds, path)
+            // Behind another window it is in nobody's way, and what shows of it beside that one would flash with every click.
+            && (manager.IsAside || Along(path).Any(p => Native.IsAt(manager.Handle, p)));
         if (onBar && (Confirming || bar.Typing)) return null;
         marks.StepAside(path);
         if (!onBar && !onManager) return path.Any(Native.OursAt) ? null : new Way(() => { });   // a dialog, or the tray menu
@@ -86,6 +88,21 @@ public class StepAside {
         back.Stop();
         if (bar.OnScreen) bar.StepAside(false);
         if (manager.Covers) manager.StepAside(false);
+    }
+
+    /// <summary>The points of a path and those between them, close enough together to meet any window on the way, each with the
+    /// margin around it.</summary>
+    public static IEnumerable<Point> Along(IReadOnlyList<Point> path) {
+        for (int i = 0; i < path.Count; i++) {
+            var (a, b) = (path[Math.Max(i - 1, 0)], path[i]);
+            int steps = Math.Max(1, Math.Max(Math.Abs(b.X - a.X), Math.Abs(b.Y - a.Y)) / Margin);
+            for (int s = 1; s <= steps; s++) {
+                Point p = new(a.X + (int)((long)(b.X - a.X) * s / steps), a.Y + (int)((long)(b.Y - a.Y) * s / steps));
+                yield return p;
+                foreach (int x in (int[])[-Margin, Margin])
+                    foreach (int y in (int[])[-Margin, Margin]) yield return new(p.X + x, p.Y + y);
+            }
+        }
     }
 
     /// <summary>Whether a point, or the line through several, touches a rectangle.</summary>
