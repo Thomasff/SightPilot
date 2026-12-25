@@ -717,7 +717,7 @@ class DeskEx:
         # On a button Enter and Space are a click on it
         presses = submits or combo is not None and combo.split("+")[-1] in ("enter", "space")
         on = self.d.pressed() if presses else None
-        press, dialog = (f"，按下“{desk.one_line(on[0])}”", on[1]) if on else ("", False)
+        press = f"，按下“{desk.one_line(on[0])}”" if on else ""
         if a["do"] == "type":
             if submits and not where and self.in_chat():
                 if on:   # the app may pass the text on to its input, which shows nothing yet to ask about
@@ -725,7 +725,7 @@ class DeskEx:
                 if self.judge:
                     return self.type_lines(text)
             doing = ("在终端里运行" if where else "输入") + f"“{text[:30]}”" + press
-            if refusal := self.gate(doing, where + [on[0]] if on else where, ["enter"] if submits else [], dialog=dialog):
+            if refusal := self.gate(doing, where + [on[0]] if on else where, ["enter"] if submits else [], on=on):
                 return False, refusal
             self.d.type(text)
             return True, "已输入"
@@ -737,7 +737,7 @@ class DeskEx:
             said = "、".join(f"“{x}”" for x in names[:5]) + (f"等 {len(names)} 项" if len(names) > 5 else "")
             where, doing = where + ["删除"], f"按 {combo} 删除{said}" + (f"（共 {len(names)} 项）" if 1 < len(names) <= 5 else "")
             doing += often
-        if refusal := self.gate(doing, where, [combo, "enter"] if shell else [combo], dialog=dialog):
+        if refusal := self.gate(doing, where, [combo, "enter"] if shell else [combo], on=on):
             return False, refusal
         for i in range(a.get("times") or 1):
             if i and presses and (now := self.d.pressed()) and now != on:   # asked about for the first alone
@@ -797,10 +797,10 @@ class DeskEx:
         app = (r.get("app") or "").strip().lower()
         return not app or app in title(self.d.hwnd).lower() or APP_EXE.get(app, app) == desk.exe_of(self.d.hwnd)
 
-    def gate(self, doing, names=(), keys=(), node=None, dry=False, dialog=False):
+    def gate(self, doing, names=(), keys=(), node=None, dry=False, on=None):
         """None to go ahead, else the refusal note. The user's own rules come before the defaults.
         dry: do not ask the user yet; where a rule would, return ("ask", *what put() is to be given) instead.
-        dialog: names are of something in a dialog, where there is no node to tell."""
+        on: the button the keys press, see Desk.pressed()."""
         self.fresh()
         names = [plain(x) for x in names if x]
         keys = {desk.canon(k) for k in keys}
@@ -822,9 +822,9 @@ class DeskEx:
         other = next((r for r in rules if r["id"] != "send"
                       and ((r.get("names") and any(re.search(r["names"], x, re.I) for x in names if x))
                            or keys & set(r.get("keys", ())))
-                      and not (r.get("dialogs") is False and (dialog or node is not None and self.in_popup(node)))), None)
-        if sends and (named or not other) and any(r["id"] == "send" for r in rules):
-            return ask(f"{doing}（{DEFAULT_RULES[0]['what']}）", named)
+                      and not (r.get("dialogs") is False and (on and on[1] or node is not None and self.in_popup(node)))), None)
+        if sends and (named or not other or not on) and any(r["id"] == "send" for r in rules):   # a chat may look like a terminal
+            return ask(f"{doing}（{(DEFAULT_RULES[0] if named or not other else other)['what']}）", bool(named or other))
         # Enter on a button that deletes sends nothing, so whether and to whom it sends does not matter
         return ask(f"{doing}（{other['what']}）", sends=named) if other else None
 

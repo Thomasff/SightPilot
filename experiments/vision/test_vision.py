@@ -701,6 +701,18 @@ class Send(unittest.TestCase):
         self.said.clear()
         self.assertEqual((self.do(e, dict(do="key", keys="enter"))[0][0], self.said), (True, []))
 
+    def test_a_chat_that_looks_like_a_terminal_still_tells_the_message(self):
+        e = self.make(self.note())
+        e.d.path = ["输入框", "#console - Slack"]
+        self.said.clear()
+        self.do(e, dict(do="key", keys="enter"))
+        self.assertEqual((self.said, e.d.typed), (["发给“张三”"], ["enter"]))
+        e = self.make(self.note(None, "", sends=False), answers=[False])   # one that sends nothing may run something
+        e.d.path = ["输入框", "#console - Slack"]
+        self.said.clear()
+        self.assertFalse(self.do(e, dict(do="key", keys="enter"))[0][0])
+        self.assertIn("运行", self.said[0])
+
     def test_a_tab_before_the_line_end_may_lead_to_a_button(self):
         e = self.make(self.note(None, "", sends=False))
         def typed(text):
