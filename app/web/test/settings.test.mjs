@@ -2,6 +2,7 @@
 // Run: npm test   (build first: dotnet build app\src\Serve)
 import assert from "node:assert/strict";
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, test } from "node:test";
@@ -318,5 +319,22 @@ describe("settings", { concurrency: true }, () => {
     const c = await core(t, home);
     assert.deepEqual([c.settings.welcomed, c.settings.bar.scale, c.settings.bar.theme, c.settings.trustedDirs, c.settings.old], [true, 1, "light", ["E:\\演示"], undefined], "what is usable is kept");
     assert.equal(aside().length, 1);
+  });
+
+  // "localhost" is IPv6 first, where nobody listens: a service whose IPv6 leads nowhere looks the same, only slower.
+  test("a service is reached at the address that answers first", async (t) => {
+    const service = createServer((_, answer) => answer.writeHead(200, { "Content-Type": "text/event-stream" })
+      .end('data: {"choices":[{"delta":{"content":"好"},"finish_reason":"stop"}]}\n\ndata: [DONE]\n\n'));
+    await new Promise((done) => service.listen(0, "127.0.0.1", done));
+    t.after(() => service.close());
+    const took = [];
+    for (let i = 0; i < 3 && took.every((ms) => ms >= 1800); i++) {   // by itself .NET takes 2 s and more; a busy computer is slow now and then
+      const c = await core(t, newHome(t));
+      assert.equal((await c.ask({ type: "settings.quick", name: "local", url: `http://localhost:${service.address().port}/v1`, key: "k" })).error, undefined);
+      const { data, error } = await c.ask({ type: "settings.test", quick: true });
+      assert.equal(error, undefined);
+      took.push(data.ms);
+    }
+    assert.ok(took.at(-1) < 1800, took.join(" "));
   });
 });

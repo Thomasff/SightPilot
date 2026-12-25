@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Net;
+using System.Net.Sockets;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
@@ -59,7 +60,44 @@ public static class ModelClient {
     static HttpClient Client(bool proxy) => new(new SocketsHttpHandler {
         AllowAutoRedirect = false, UseProxy = proxy, UseCookies = false,
         ConnectTimeout = TimeSpan.FromSeconds(15), PooledConnectionLifetime = TimeSpan.FromMinutes(5),
+        ConnectCallback = (c, stop) => Connected(c.DnsEndPoint, stop),
     }) { Timeout = Timeout.InfiniteTimeSpan };
+
+    /// <summary>Tries the addresses of a host a quarter of a second apart, IPv6 and IPv4 in turn, and takes the first that answers.
+    /// By itself .NET waits for each to fail, which takes all the time there is where IPv6 leads nowhere.
+    /// As app/src/Agent/Host/Models.cs.</summary>
+    static async ValueTask<Stream> Connected(DnsEndPoint to, CancellationToken stop) {
+        var found = await Dns.GetHostAddressesAsync(to.Host, stop);
+        var left = new Queue<IPAddress>(found.GroupBy(a => a.AddressFamily).SelectMany(g => g.Select((a, i) => (a, i))).OrderBy(x => x.i).Select(x => x.a));
+        using var over = CancellationTokenSource.CreateLinkedTokenSource(stop);
+        var tries = new List<Task<Socket>>();
+        try {
+            while (true) {
+                if (left.TryDequeue(out var next)) tries.Add(Try(next));
+                var wait = Task.Delay(left.Count > 0 ? 250 : Timeout.Infinite, over.Token);
+                var done = await Task.WhenAny([.. tries, wait]);
+                stop.ThrowIfCancellationRequested();
+                if (done is not Task<Socket> tried) continue;
+                tries.Remove(tried);
+                if (tried.IsCompletedSuccessfully) return new NetworkStream(tried.Result, ownsSocket: true);
+                if (tries.Count == 0 && left.Count == 0) await tried;   // throws why
+            }
+        } finally {
+            over.Cancel();
+            foreach (var late in tries) _ = late.ContinueWith(t => { if (t.IsCompletedSuccessfully) t.Result.Dispose(); else _ = t.Exception; }, TaskScheduler.Default);
+        }
+
+        async Task<Socket> Try(IPAddress a) {
+            var s = new Socket(a.AddressFamily, SocketType.Stream, ProtocolType.Tcp) { NoDelay = true };
+            try {
+                await s.ConnectAsync(a, to.Port, over.Token);
+                return s;
+            } catch {
+                s.Dispose();
+                throw;
+            }
+        }
+    }
 
     /// <summary>Whether a service is asked without the proxy of Windows: one on this computer, and those we name ourselves.
     /// As app/src/Agent/Host/Models.cs.</summary>
