@@ -1,0 +1,5 @@
+- **Changing anything at all by command clears the undo history**: when the user then presses ctrl+z, nothing can be undone, not even what they did themselves before. So always SaveCopyAs before a change; it works for a workbook that was never saved too. Put the copy in a folder you can use directly, with the same extension as the original and the time in its name, so that no older copy is overwritten. When you are done, tell the user where the copy is, and that ctrl+z cannot undo it this time.
+- If a command reports busy (0x80010001, 0x800AC472), a cell is being edited or a dialog is open. If you left it so, finish with enter or esc and try again; if the user is typing, wait until they are done.
+- Write functions that return several rows (FILTER, UNIQUE, SORT and so on) with .Formula2. With .Formula an @ is added and only one value comes out.
+- Get the last row with `$ws.Cells.Item($ws.Rows.Count,1).End(-4162).Row`; UsedRange also counts empty rows that only have formats.
+- To change only the rows a filter shows: in a command, set values or formats on `$range.SpecialCells(12)`; when clicking, select the range and press alt+; before you fill it.

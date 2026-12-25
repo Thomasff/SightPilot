@@ -17,10 +17,12 @@ public partial class ModelTest(Models models, Action<JsonObject> note) : IServic
     // Where the red square is in the picture, 1024 x 576 with squares of 50. Far from there on a scale of 0 to 1000,
     // which some models answer in; the tasks go by the pixels of the picture.
     const int X = 760, Y = 420, Near = 30;
-    const string Ask = "图片宽 1024、高 576 像素。请调用 click，点红色方块的中心。x 和 y 是图片上的像素坐标，从左上角算起。";
-    const string Click = """
-        [{ "name": "click", "description": "点击图片上的一点", "parameters": { "type": "object", "required": ["x", "y"],
-           "properties": { "x": { "type": "integer", "description": "横向像素" }, "y": { "type": "integer", "description": "纵向像素" } } } }]
+    static string Ask => Language.Of(
+        "图片宽 1024、高 576 像素。请调用 click，点红色方块的中心。x 和 y 是图片上的像素坐标，从左上角算起。",
+        "The picture is 1024 pixels wide and 576 pixels high. Call click to click the center of the red square. x and y are pixel coordinates in the picture, counted from its top left corner.");
+    static string Click => $$"""
+        [{ "name": "click", "description": "{{Language.Of("点击图片上的一点", "Click a point in the picture")}}", "parameters": { "type": "object", "required": ["x", "y"],
+           "properties": { "x": { "type": "integer", "description": "{{Language.Of("横向像素", "Horizontal pixel")}}" }, "y": { "type": "integer", "description": "{{Language.Of("纵向像素", "Vertical pixel")}}" } } } }]
         """;
 
     const string Picture = "data:image/png;base64," +
@@ -41,7 +43,7 @@ public partial class ModelTest(Models models, Action<JsonObject> note) : IServic
         var model = (quick ? models.Quick() : models.Main())
             ?? throw new UserError(quick ? Texts.TestNoQuick : Texts.TestNoKey);
         long ms = 0;
-        var messages = new JsonArray(new JsonObject { ["role"] = "user", ["content"] = "测试连接，只回复一个字：好" });
+        var messages = new JsonArray(new JsonObject { ["role"] = "user", ["content"] = Language.Of("测试连接，只回复一个字：好", "Testing the connection. Reply with one word only: OK") });
         // An answer cut short is an answer too: some think first.
         await ModelClient.Ask(model, new("test", messages) { MaxTokens = 20, Limit = TimeSpan.FromSeconds(20) },
             record => { ms = (long)record["ms"]!; note(record); }, null, CancellationToken.None);

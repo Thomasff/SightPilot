@@ -151,16 +151,16 @@ public partial class DeskEx : TaskExecutor {
         Reader = !Vision ? null : options.Reader ?? Desktop.Reader.Local();
         Doc = OfficeText.ActionsDoc;
         if (Tools is not null) {
-            string shut = string.Join('、', Tools.ShownProtected);
-            Doc += OfficeText.ToolsDoc.Replace("{run}", options.RunDoc).Replace("{where}", options.WhereDoc).Replace("{roots}", string.Join('、', Tools.ShownRoots))
-                .Replace("{protected}", shut == "" ? "无" : shut).Replace("{home}", options.Home ?? "None").Replace("{index}", MemoryIndex(options.Home));
+            string comma = Lang.Of("、", ", "), shut = string.Join(comma, Tools.ShownProtected);
+            Doc += OfficeText.ToolsDoc.Replace("{run}", options.RunDoc).Replace("{where}", options.WhereDoc).Replace("{roots}", string.Join(comma, Tools.ShownRoots))
+                .Replace("{protected}", shut == "" ? Lang.Of("无", "none") : shut).Replace("{home}", options.Home ?? "None").Replace("{index}", MemoryIndex(options.Home));
             if (Recall(d) is { Length: > 0 } memory) toldDoc = "\n" + memory;
         }
         if (Desks.Count > 1) Doc += OfficeText.WindowsDoc;
         if (Vision) Doc += OfficeText.VisionDoc.Replace("{aim}", Pace.Aim ? OfficeText.AimDoc : "") + OfficeText.UntilDoc;
         firstRules = RuleList();
-        if (Rules.Count > 0) Doc += "\n用户定的规则：\n" + firstRules;
-        if (RuleFile is { Bad: true }) Doc += $"\n{RulesBad()}。先把这件事告诉用户";
+        if (Rules.Count > 0) Doc += Lang.Of("\n用户定的规则：\n", "\nRules the user set:\n") + firstRules;
+        if (RuleFile is { Bad: true }) Doc += "\n" + RulesBad() + Lang.Of("。先把这件事告诉用户", ". Tell the user about this first");
     }
 
     Loop? loop;                                 // for Message()
@@ -340,10 +340,12 @@ public partial class DeskEx : TaskExecutor {
             Sparse = PictureApps.Contains(Windows.ExeOf(D.Hwnd)) || PyText.Lines(text).Count < SparseLines;
             if (Sparse) Reader?.Warm();
         }
-        if (Desks.Count > 1) text = "窗口：" + string.Join('；', Desks.Select(x => TitleOf(x.Hwnd) + (x == D ? "（当前）" : ""))) + "\n" + text;
+        if (Desks.Count > 1) text = Lang.Of("窗口：", "Windows: ") + Titles(x => x == D ? Lang.Of("（当前）", " (current)") : "") + "\n" + text;
         text = Hide(text);
-        return PyText.Len(text) <= ViewChars ? text : PyText.Slice(text, 0, ViewChars) + "\n…（以下省略）";
+        return PyText.Len(text) <= ViewChars ? text : PyText.Slice(text, 0, ViewChars) + Lang.Of("\n…（以下省略）", "\n... (the rest is left out)");
     }
+
+    string Titles(Func<Desk, string>? tag = null) => string.Join(Lang.Of("；", "; "), Desks.Select(x => TitleOf(x.Hwnd) + tag?.Invoke(x)));
 
     /// <summary>Experiments send nothing personal: a view that holds any ends the trial.</summary>
     protected internal virtual string Hide(string text) =>
@@ -365,9 +367,11 @@ public partial class DeskEx : TaskExecutor {
 
     /// <summary>Whether the view is still what the model last saw, tooltips aside.</summary>
     protected internal virtual bool SameView() {
-        static string Told(List<Node> nodes) => V.Render([.. nodes.Where(n => n.Type != "工具提示" && n.Parent?.Type != "工具提示")]);
+        static string Told(List<Node> nodes) => V.Render([.. nodes.Where(n => n.Control != Controls.ToolTip && n.Parent?.Control != Controls.ToolTip)]);
         return Told(Nodes) == Told(D.Read());
     }
+
+    static readonly string[] Tip = ["- 工具提示 \"", "- tool tip \"", "- tooltip \""];   // as Windows calls them
 
     /// <summary>Tooltips aside, as in SameView(): the user's mouse brings them up.</summary>
     public override bool Alike(string a, string b) {
@@ -377,7 +381,7 @@ public partial class DeskEx : TaskExecutor {
             foreach (string line in view.Split('\n')) {
                 int at = line.Length - line.TrimStart(' ').Length;
                 if (tip >= 0 && at > tip) continue;
-                tip = line.AsSpan(at).StartsWith("- 工具提示 \"") ? at : -1;
+                tip = Tip.Any(t => line.AsSpan(at).StartsWith(t)) ? at : -1;
                 if (tip < 0) kept.Add(line);
             }
             return string.Join('\n', kept);
@@ -391,7 +395,8 @@ public partial class DeskEx : TaskExecutor {
     protected internal virtual (bool Ok, string Note) Use(string name) {
         string part = PyText.Lower(PyText.Strip(name));
         List<Desk> hits = [.. Desks.Where(x => PyText.Lower(TitleOf(x.Hwnd)).Contains(part))];
-        if (hits.Count != 1) return (false, $"{(hits.Count > 0 ? "有几个" : "没有")}窗口的标题含“{name}”，可选：{string.Join('；', Desks.Select(x => TitleOf(x.Hwnd)))}");
+        if (hits.Count != 1) return (false, Lang.Of($"{(hits.Count > 0 ? "有几个" : "没有")}窗口的标题含“{name}”，可选：{Titles()}",
+            $"{(hits.Count > 0 ? "Several windows have" : "No window has")} “{name}” in the title. To choose from: {Titles()}"));
         return (true, Switch(hits[0]));
     }
 
@@ -402,11 +407,12 @@ public partial class DeskEx : TaskExecutor {
         D = d;
         if (front) D.Front();
         string memory = Recall(D);
-        if (told.Add(D.Hwnd)) Notices.Add($"开始操作“{TitleOf(D.Hwnd)}”");   // product: shown in the assistant's status area, once per app
-        string note = $"已切换到“{TitleOf(D.Hwnd)}”";
+        if (told.Add(D.Hwnd)) Notices.Add(Lang.Of($"开始操作“{TitleOf(D.Hwnd)}”", $"Now working in “{TitleOf(D.Hwnd)}”"));   // product: shown in the assistant's status area, once per app
+        string note = Lang.Of($"已切换到“{TitleOf(D.Hwnd)}”", $"Switched to “{TitleOf(D.Hwnd)}”");
         if (Vision && left.GetValueOrDefault(D.Hwnd, Worked) < Worked && Pictorial()) {
             WantShot = "mid";   // taken once the screen settles, see Picture()
-            note += $"。附图 {Pics.Count + 1}（窗口，mid），离开期间别处有改动，以这张为准";
+            note += Lang.Of($"。附图 {Pics.Count + 1}（窗口，mid），离开期间别处有改动，以这张为准",
+                $". Attached: picture {Pics.Count + 1} (window, mid). Things were changed elsewhere while you were away, so go by this one");
         }
         return note + (memory != "" ? "\n" + memory : "");
     }
@@ -429,8 +435,10 @@ public partial class DeskEx : TaskExecutor {
         if (info.At is not { } p) return kind;
         var n = At(p.X, p.Y);
         if (Sparse && Reader is not null && TouchShot(kind, p, n) is { } said) return said;
-        return n is not null ? $"{kind}“{n.Name}”" : $"{kind}窗口外";
+        return n is not null ? Hit(kind, n.Name) : Lang.Of($"{kind}窗口外", $"{kind} outside the window");
     }
+
+    static string Hit(string kind, string what) => Lang.Of($"{kind}“{what}”", $"{kind} “{what}”");
 
     /// <summary>In a window whose view tells little: a stand-in for a click on something without a name of its own, with the
     /// picture from before it kept for Named() to read. null when the view does name it, or the click was elsewhere.</summary>
@@ -442,7 +450,8 @@ public partial class DeskEx : TaskExecutor {
         int x = point.X - at.Left, y = point.Y - at.Top;
         if (x < 0 || x >= img.Width || y < 0 || y >= img.Height) return null;
         if (n is not null && 4 * Area(n.Rect) < (long)img.Width * img.Height) return null;
-        string said = $"{kind}（第 {++touchesSeen} 处）";
+        touchesSeen++;
+        string said = Lang.Of($"{kind}（第 {touchesSeen} 处）", $"{kind} (place {touchesSeen})");
         var (part, px, py) = Around(img, x, y);
         TouchShots[said] = (kind, part, px, py);
         while (TouchShots.Count > TouchesRead) TouchShots.RemoveAt(0);
@@ -470,12 +479,12 @@ public partial class DeskEx : TaskExecutor {
                 double end = Clock.Now + Pace.TouchReadS;
                 foreach (string said in touches)
                     if (shots.TryGetValue(said, out var shot) && Clock.Now < end && WordsNear(shot.Image, shot.X, shot.Y) is { Count: > 0 } words)
-                        known[said] = $"{shot.Kind}“{PyText.Slice(string.Join(' ', words), 0, TextChars)}”";
+                        known[said] = Hit(shot.Kind, PyText.Slice(string.Join(' ', words), 0, TextChars));
             });
-        return [.. touches.Select(t => known.GetValueOrDefault(t) ?? Unread().Replace(t, "（没认出是什么）"))];
+        return [.. touches.Select(t => known.GetValueOrDefault(t) ?? Unread().Replace(t, Lang.Of("（没认出是什么）", " (could not make out what)")))];
     }
 
-    [GeneratedRegex(@"（第 \d+ 处）$")]
+    [GeneratedRegex(@"(?:（第 \d+ 处）| \(place \d+\))$")]
     private static partial Regex Unread();
 
     // ---------- marks ----------
@@ -540,8 +549,10 @@ public partial class DeskEx : TaskExecutor {
         if (V.Find(Nodes, target, InOf(m)).Node is not null) return null;   // there, but out of sight or the user is at it
         List<string> names = [.. Nodes.Where(n => V.Shown(n) && n.Name != "").Select(n => n.Name)];
         if (names.Count(x => x == name) is > 0 and var same)
-            return $"“{name}”没有圈出来：界面上同名的有 {same} 个，" + (Truthy(m["in"]) ? "in 没写对" : "用 in 指明在哪个区域里");
+            return Lang.Of($"“{name}”没有圈出来：界面上同名的有 {same} 个，" + (Truthy(m["in"]) ? "in 没写对" : "用 in 指明在哪个区域里"),
+                $"“{name}” was not circled: the view has {Lang.Count(same, "item")} with this name; " + (Truthy(m["in"]) ? "in is not right" : "say with in which area it is in"));
         List<string> near = [.. names.Where(x => x.Contains(name) || PyText.Len(x) > 1 && name.Contains(x)).Distinct().Take(6)];
-        return $"“{name}”没有圈出来：界面上没有这个名称" + (near.Count > 0 ? $"，相近的有：“{string.Join("”、“", near)}”" : "");
+        return Lang.Of($"“{name}”没有圈出来：界面上没有这个名称" + (near.Count > 0 ? $"，相近的有：“{string.Join("”、“", near)}”" : ""),
+            $"“{name}” was not circled: this name is not in the view" + (near.Count > 0 ? $". Similar ones: “{string.Join("”, “", near)}”" : ""));
     }
 }

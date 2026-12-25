@@ -19,13 +19,17 @@ public sealed partial class Host {
     void RunEnded(Run run) {
         if (run.Noted is not null) Later(Soon(() => Jobs.Noted(run)));
         if (run.EndedBy == "exit") return;
-        string how = run.EndedBy switch { "user" => "已按你的要求结束", "model" => "助手结束了它", "stop" => "随任务停止", _ => $"跑完了，退出码 {run.Code}" };
+        string how = run.EndedBy switch {
+            "user" => Lang.Of("已按你的要求结束", "ended as you asked"), "model" => Lang.Of("助手结束了它", "ended by the assistant"),
+            "stop" => Lang.Of("随任务停止", "stopped with the task"), _ => Lang.Of($"跑完了，退出码 {run.Code}", $"finished, exit code {run.Code}"),
+        };
+        string brief = Runs.Brief(run.Command), took = Runs.Span(run.Seconds());
         var item = new JsonObject {
-            ["kind"] = "notice", ["text"] = $"后台命令{how}：{Runs.Brief(run.Command)}（用时 {Runs.Span(run.Seconds())}）", ["id"] = NextId("i"), ["at"] = Now(),
+            ["kind"] = "notice", ["text"] = Lang.Of($"后台命令{how}：{brief}（用时 {took}）", $"Background command {how}: {brief} (took {took})"), ["id"] = NextId("i"), ["at"] = Now(),
         };
         if (run.Owner == Conversation) Items.Add(item);
         Send(new() { ["type"] = "item", ["item"] = item.DeepClone(), ["conversation"] = run.Owner });
-        if (string.IsNullOrEmpty(run.EndedBy) && !Busy()) Toast("done", "命令跑完了", Runs.Brief(run.Command));
+        if (string.IsNullOrEmpty(run.EndedBy) && !Busy()) Toast("done", Lang.Of("命令跑完了", "Command finished"), brief);
     }
 
     /// <summary>Keeps a task from being forgotten; its error is told.</summary>
@@ -101,7 +105,7 @@ public sealed partial class Host {
             now.Chat(messages, tools, maxTokens, purpose, think, cancel);
     }
 
-    static JsonObject NoKey(bool canRetry) => new() { ["kind"] = "key", ["text"] = "还没有填模型密钥", ["canRetry"] = canRetry };
+    static JsonObject NoKey(bool canRetry) => new() { ["kind"] = "key", ["text"] = Lang.Of("还没有填模型密钥", "There's no model key yet"), ["canRetry"] = canRetry };
 
     /// <summary>Tokens the model takes, if the user told.</summary>
     int? Room() => (int?)HostText.Number((Setup["model"] as JsonObject)?["context"]);
@@ -109,6 +113,7 @@ public sealed partial class Host {
     /// <param name="left">Goes on with this one. It stays the same task, so that what was changed before it broke off is listed at the end, too.</param>
     /// <param name="opening">With one it is a job in the background that starts it, see SessionOptions.Opening. words are the user's that job had.</param>
     public void Start(string text, bool voice = false, Left? left = null, string? opening = null, IReadOnlyList<string>? words = null, bool? accepted = null) {
+        Speak();
         Signal before = Over, over = new();
         JsonNode? at = left is null ? Now() : left.At?.DeepClone();
         string ident = left?.Task ?? NextId("t");
@@ -123,7 +128,7 @@ public sealed partial class Host {
             return;
         }
         var past = Items.Where(i => left is null || (HostText.Number(i["at"]) ?? 0) < HostText.Number(at)).Select(HostText.PastLine).OfType<string>().ToList();
-        if (!string.IsNullOrEmpty(Workspace)) past.Add($"（这个对话的工作区：{Workspace}）");
+        if (!string.IsNullOrEmpty(Workspace)) past.Add(Lang.Of($"（这个对话的工作区：{Workspace}）", $"(The workspace of this chat: {Workspace})"));
         if (Jobs.TakeLeft() is { } gone && left is null) past.Add(gone.Brief());
         bool tour = opening is null && True(Setup["tour"]);
         if (tour) past.Add(HostText.Tour);
@@ -185,7 +190,7 @@ public sealed partial class Host {
                 Touched = opening != "" ? desktop.Touched() : null,
             }, Pace) { Accepted = accepted, Reviews = !tour, Room = Room() };
             if (left is not null)   // the user wants it, as if they had just asked for it
-                (s.Shared, s.NeedSlow, s.Said) = (null, "程序中断过，接着做", [.. left.Said.Select(line => new Said(null, line.Text))]);
+                (s.Shared, s.NeedSlow, s.Said) = (null, Lang.Of("程序中断过，接着做", "The program was interrupted, go on with the task"), [.. left.Said.Select(line => new Said(null, line.Text))]);
             if (ex.Tools is { } tools) tools.Turn = $"{task}.0";
             if (Jobs.Here() is not null) Jobs.RulesFrom(Conversation!, ex.RulesTold);
             var early = Early!;
@@ -204,7 +209,7 @@ public sealed partial class Host {
             Console.Error.WriteLine(e);
             if (Live(over)) {
                 Jobs.FindLeft(Conversation);
-                Item(new() { ["kind"] = "notice", ["text"] = $"出错了，任务没能继续（{e.GetType().Name}）" });
+                Item(new() { ["kind"] = "notice", ["text"] = Lang.Of($"出错了，任务没能继续（{e.GetType().Name}）", $"Something went wrong and the task could not go on ({e.GetType().Name})") });
                 Finish("failed");
             }
         } finally {
@@ -241,12 +246,12 @@ public sealed partial class Host {
                 break;
             case "watching":
                 var watch = e["act"]!.AsObject();
-                string title = ex.Name(ex.Hwnd), app = title.StartsWith('（') ? "" : HostText.Wanted(watch, title);   // a private one, see LiveEx.Name()
+                string title = ex.Name(ex.Hwnd), app = title.StartsWith('（') || title == LiveText.Private ? "" : HostText.Wanted(watch, title);   // a private one, see LiveEx.Name()
                 Patch(("action", HostText.Wording(watch, app)), ("waiting", watch.ContainsKey("agent") ? true : null));
                 Waited = Text(Status["action"]);
                 break;
             case "noticed":
-                Patch(("action", True(e["on"]) ? "看到变化了，等它停下来" : Waited));
+                Patch(("action", True(e["on"]) ? Lang.Of("看到变化了，等它停下来", "Saw a change, waiting for it to settle") : Waited));
                 break;
             case "mail":
                 Patch(("outcome", null), ("endedAt", null), ("phase", Text(Status["phase"]) is "done" ? "working" : Text(Status["phase"])));
@@ -260,13 +265,13 @@ public sealed partial class Host {
                 break;
             case "covered":
                 UncoveredTo = Text(Status["action"]);
-                Patch(("action", "等你处理 Windows 的权限确认"));
+                Patch(("action", Lang.Of("等你处理 Windows 的权限确认", "Waiting for you to answer the Windows permission prompt")));
                 if (True(e["act"]) && True((Setup["notify"] as JsonObject)?["needed"])) desktop.Chime();   // the bar cannot be seen now, only heard
                 break;
             case "uncovered":
                 Patch(("action", UncoveredTo));
                 if (!True(e["act"])) break;
-                string by = $"刚才 Windows 的权限确认，可能来自这一步：{HostText.Wording(e["act"]!.AsObject())}";
+                string by = Lang.Of("刚才 Windows 的权限确认，可能来自这一步：", "The Windows permission prompt just now may have come from this step: ") + HostText.Wording(e["act"]!.AsObject());
                 Patch(("notice", by));
                 Tell(new() { ["kind"] = "notice", ["text"] = by, ["id"] = NextId("i"), ["at"] = Now() });
                 break;
@@ -286,7 +291,7 @@ public sealed partial class Host {
             case "watched":
                 bool ok = Text(e["end"]) is "met" or "already" or "moving";
                 Step(ok, Waited);
-                Patch(("waiting", null), ("action", ok ? "等到了，在想下一步" : "在想下一步"));   // it would look stuck otherwise
+                Patch(("waiting", null), ("action", ok ? Lang.Of("等到了，在想下一步", "It happened, thinking about the next step") : Lang.Of("在想下一步", "Thinking about the next step")));   // it would look stuck otherwise
                 break;
             case "mark":
                 Pending = (True(e["text"]) ? Left.Str(e["text"]) : "", ex.Marks.Count);
@@ -302,7 +307,7 @@ public sealed partial class Host {
                 if (Mic.Doubt) Mic.ShowDoubt();
                 break;
             case "failed":
-                Patch(("notice", HostText.Number(e["after"]) is { } after && after != 0 ? $"{HostText.Asked(after)}，到时自动重试" : "模型没有回应，正在重试"));
+                Patch(("notice", HostText.Number(e["after"]) is { } after && after != 0 ? Lang.Of($"{HostText.Asked(after)}，到时自动重试", $"{HostText.Asked(after)}, then it will try again by itself") : Lang.Of("模型没有回应，正在重试", "The model did not respond, trying again")));
                 break;
             case "retry":
                 Patch(("phase", "working"), ("error", null));
@@ -319,7 +324,7 @@ public sealed partial class Host {
                 Idle(Text(e["status"]), Text(e["why"]), HostText.Number(e["after"]));
                 break;
             case "stop":
-                if (!True(Status["outcome"])) Item(new() { ["kind"] = "notice", ["text"] = "已停止" });
+                if (!True(Status["outcome"])) Item(new() { ["kind"] = "notice", ["text"] = Lang.Of("已停止", "Stopped") });
                 Jobs.Stop();
                 string? its = Conversation;
                 Later(Soon(() => Commands.Stop(its)));   // before the end: the shell may be waiting for that to quit
@@ -337,10 +342,10 @@ public sealed partial class Host {
     void Idle(string? status, string? why, double? after) {
         if (status == "error") {
             Patch(("phase", "error"), ("error", !string.IsNullOrEmpty(why) ? HostText.ErrorOf(why, after) : Status["error"]), ("notice", null));
-            Toast("needed", "任务停下了", Text(Status["error"]!["text"])!);
+            Toast("needed", Lang.Of("任务停下了", "The task stopped"), Text(Status["error"]!["text"])!);
         } else if (status == "waiting") {
             Patch(("phase", "asking"));
-            Toast("needed", "等你回答", HostText.Plain(Text(Status["question"]?["text"]) ?? ""));
+            Toast("needed", Lang.Of("等你回答", "Waiting for your answer"), HostText.Plain(Text(Status["question"]?["text"]) ?? ""));
         } else if (status is "done" or "proposed") {
             Ended("ok");
         }
@@ -380,6 +385,6 @@ public sealed partial class Host {
         Patch([("phase", "done"), ("outcome", outcome), ("endedAt", Now()),
             .. ((string[])["action", "target", "say", "notice", "pause", "question", "error", "held", "waiting"]).Select(k => (k, (JsonNode?)null))]);
         if (outcome != "stopped" && !(outcome == "ok" && Jobs.Here()?.Live().Count > 0))   // what was asked for is not done yet
-            Toast("done", outcome == "ok" ? "做完了" : "没能做完", Text(Status["task"]) ?? "");
+            Toast("done", outcome == "ok" ? Lang.Of("做完了", "Done") : Lang.Of("没能做完", "Not finished"), Text(Status["task"]) ?? "");
     }
 }

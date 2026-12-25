@@ -59,10 +59,12 @@ public sealed partial class Worker {
 
     /// <summary>What it was sent out with.</summary>
     string Order() {
-        var parts = new List<string> { $"你的编号是 {Id}。主 Agent 派给你的任务：\n{Task}" };
-        if (Files.Count > 0) parts.Add("会用到的文件：\n" + string.Join('\n', Files));
-        if (Given.Count > 0) parts.Add(Quoted(Given) + "\n原话是整件事，供你理解用意。里面没有写进上面任务的部分由主 Agent 做，你不要做。");
-        if (!string.IsNullOrEmpty(Then)) parts.Add($"你做完以后主 Agent 会接着做：{Then}。这一步不归你做");
+        var parts = new List<string> { Lang.Of($"你的编号是 {Id}。主 Agent 派给你的任务：\n{Task}", $"Your id is {Id}. The task the main agent gave you:\n{Task}") };
+        if (Files.Count > 0) parts.Add(Lang.Of("会用到的文件：\n", "Files you will need:\n") + string.Join('\n', Files));
+        if (Given.Count > 0) parts.Add(Quoted(Given) + Lang.Of("\n原话是整件事，供你理解用意。里面没有写进上面任务的部分由主 Agent 做，你不要做。",
+            "\nThese words are about the whole matter, so that you understand the intention. Whatever in them is not part of the task above is done by the main agent; do not do it."));
+        if (!string.IsNullOrEmpty(Then)) parts.Add(Lang.Of($"你做完以后主 Agent 会接着做：{Then}。这一步不归你做",
+            $"Once you are done, the main agent goes on with: {Then}. That step is not yours to do"));
         if (crew.Hooks.Wishes() is { Length: > 0 } wishes) parts.Add(wishes);
         return string.Join("\n\n", parts);
     }
@@ -78,13 +80,15 @@ public sealed partial class Worker {
         }
         // Whatever it read before does not count as read any more, and what it read of skills is put back.
         string skills = kit!.Compacted(Skills);
-        List<string> told = [.. Mail.Take(Heard).Where(t => t.Keep).Select(t => t.Text)], parts = ["（更早的内容已换成总结）", Order()];
-        if (told.Count > 0) parts.Add("派出后收到的消息，原文，按先后：\n" + string.Join('\n', told));
-        if (!string.IsNullOrEmpty(Question)) parts.Add($"你问过、还没有得到回答的：\n{Question}");
-        if (Changed.Count > 0) parts.Add("你改过的文件（程序记录）：\n" + string.Join('\n', Changed));
-        if (skills != "") parts.Add($"已读过的 skill：\n{skills}");
+        List<string> told = [.. Mail.Take(Heard).Where(t => t.Keep).Select(t => t.Text)], parts = [Lang.Of("（更早的内容已换成总结）",
+            "(Earlier content has been replaced by a summary)"), Order()];
+        if (told.Count > 0) parts.Add(Lang.Of("派出后收到的消息，原文，按先后：\n", "Messages received since you were sent out, word for word, in order:\n") + string.Join('\n', told));
+        if (!string.IsNullOrEmpty(Question)) parts.Add(Lang.Of($"你问过、还没有得到回答的：\n{Question}", $"What you asked and has not been answered yet:\n{Question}"));
+        if (Changed.Count > 0) parts.Add(Lang.Of("你改过的文件（程序记录）：\n", "Files you have changed (recorded by the program):\n") + string.Join('\n', Changed));
+        if (skills != "") parts.Add(Lang.Of($"已读过的 skill：\n{skills}", $"Skills already read:\n{skills}"));
         if (kit.UnderWay() is { Length: > 0 } runs) parts.Add(runs);
-        parts.AddRange([$"到最近几步为止的总结：\n{text}", "要改的文件先重新读，不要凭总结改。"]);
+        parts.AddRange([Lang.Of($"到最近几步为止的总结：\n{text}", $"Summary of everything up to the last few steps:\n{text}"), Lang.Of("要改的文件先重新读，不要凭总结改。",
+            "Read a file again before you change it; do not change it going by the summary.")]);
         List<JsonObject> head = [Messages[0], Said("user", string.Join("\n\n", parts))];
         int keep = Tail();
         Messages = [.. head, .. Messages.TakeLast(keep)];
@@ -108,17 +112,17 @@ public sealed partial class Worker {
     string Short(string text) {
         if (PyText.Len(text) <= MessageChars) return text;
         string head = PyText.Slice(text, 0, MessageChars - 200);
-        const string Rest = "……\n（太长，后面省略了）";
-        if (crew.Folder is null) return head + Rest;
+        string rest = Lang.Of("……\n（太长，后面省略了）", "...\n(Too long; the rest is left out)");
+        if (crew.Folder is null) return head + rest;
         byte[] data = Utf8.GetBytes(text);
         string path = PyPath.Join(crew.Folder, "outputs", $"{Id}-{PictureFile.Crc(data):x8}.txt");   // the same text again, the same file
         try {
             Directory.CreateDirectory(PyPath.DirName(path));
             File.WriteAllBytes(path, data);
         } catch (Exception e) when (FileErrors.Any(e)) {
-            return head + Rest;
+            return head + rest;
         }
-        return head + $"……\n（太长，全文在 {path}，要看就用 read）";
+        return head + Lang.Of($"……\n（太长，全文在 {path}，要看就用 read）", $"...\n(Too long; all of it is in {path}, use read to see it)");
     }
 
     /// <summary>Keep a picture as it is sent, and return its name; null if it cannot be read.</summary>
@@ -160,7 +164,7 @@ public sealed partial class Worker {
                 crew.Shots[name] = DataUrl(FileText.Bytes(PyPath.Join(crew.Folder, "outputs", name)), name[(name.LastIndexOf('.') + 1)..]);
             } catch (Exception e) when (FileErrors.Any(e)) { }
         return crew.Shots.TryGetValue(name, out string? url) ? new() { ["type"] = "image_url", ["image_url"] = new JsonObject { ["url"] = url } }
-            : new() { ["type"] = "text", ["text"] = "（这张图片已经不在了，要看就重新读）" };
+            : new() { ["type"] = "text", ["text"] = Lang.Of("（这张图片已经不在了，要看就重新读）", "(This picture is no longer there; read it again if you need to see it)") };
     }
 
     // ---------- on disk ----------
@@ -284,7 +288,8 @@ public sealed partial class Worker {
         return w;
     }
 
-    static string Quoted(IEnumerable<string> words) => "用户的原话，按先后：\n" + string.Join('\n', words.Select(w => $"「{w}」"));
+    static string Quoted(IEnumerable<string> words) => Lang.Of("用户的原话，按先后：\n", "The user's own words, in order:\n") + string.Join('\n', words.Select(w => Lang.Of($"「{w}」",
+        $"“{w}”")));
 
     /// <summary>When a file or folder was last changed and its size; null if it is not there.</summary>
     static (long, long)? Stamp(string path) {

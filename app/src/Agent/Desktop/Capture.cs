@@ -133,9 +133,9 @@ public partial class WindowReader {
     internal virtual (Picture Image, Rect At) Shoot(nint h) {
         var all = WindowRect(h);
         int w = all.Right - all.Left, high = all.Bottom - all.Top;
-        if (!Answers(h)) throw new ToolError("截图失败");
+        if (!Answers(h)) throw new ToolError(Lang.Of("截图失败", "The screenshot failed"));
         var img = Drawn(w, high, dc => {
-            if (!PrintWindow(h, dc, 2)) throw new ToolError("截图失败");   // PW_RENDERFULLCONTENT
+            if (!PrintWindow(h, dc, 2)) throw new ToolError(Lang.Of("截图失败", "The screenshot failed"));   // PW_RENDERFULLCONTENT
         });
         // It draws itself smaller, and Windows enlarges that on screen.
         if (DrawnScale(h) is var k and < 1) img = Enlarged(img, (int)Math.Round(w * k), (int)Math.Round(high * k), w, high);
@@ -203,7 +203,7 @@ public partial class WindowReader {
             if (l >= r || t >= b) continue;
             int from = Math.Max(0, l), to = Math.Min(img.Width, r);
             for (int y = Math.Max(0, t); y < Math.Min(img.Height, b) && from < to; y++) img.Row(y)[(from * 4)..(to * 4)].Clear();
-            int size = Math.Min((b - t) * 3 / 5, (r - l) / 4);
+            int size = Math.Min((b - t) * 3 / 5, (r - l) / Wide);
             if (size < 8) continue;   // else a model takes it for a black bar
             var label = Label(size);
             Paste(label, img, (l + r - label.Width) / 2, (t + b - label.Height) / 2);
@@ -216,9 +216,13 @@ public partial class WindowReader {
             part.Row(y)[(from * 4)..(to * 4)].CopyTo(img.Row(top + y)[((left + from) * 4)..]);
     }
 
+    /// <summary>How many times its size the label is wide.</summary>
+    static int Wide => Lang.En ? 6 : 4;
+
     /// <summary>White on black, and no larger than the field it is for.</summary>
     static Picture Label(int size) {
-        int width = size * 4, height = size * 5 / 3;
+        string text = Lang.Of("密码框", "Password");
+        int width = size * Wide, height = size * 5 / 3;
         return Drawn(width, height, dc => {
             PatBlt(dc, 0, 0, width, height, 0x42);   // BLACKNESS
             nint font = CreateFontW(-size, 0, 0, 0, 400, 0, 0, 0, 1, 0, 0, 4, 0, "Microsoft YaHei"), old = SelectObject(dc, font);   // ANTIALIASED_QUALITY: in gray
@@ -226,7 +230,7 @@ public partial class WindowReader {
                 SetTextColor(dc, 0xFFFFFF);
                 SetBkMode(dc, 1);   // TRANSPARENT
                 var area = new Rect(0, 0, width, height);
-                DrawTextW(dc, "密码框", 3, ref area, 0x125);   // DT_CENTER, DT_VCENTER, DT_SINGLELINE, DT_NOCLIP
+                DrawTextW(dc, text, text.Length, ref area, 0x125);   // DT_CENTER, DT_VCENTER, DT_SINGLELINE, DT_NOCLIP
             } finally {
                 SelectObject(dc, old);
                 DeleteObject(font);

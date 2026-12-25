@@ -40,11 +40,15 @@ public partial class LiveEx : DeskEx, IOverlay {
         ["用量"] = ("settings", "usage"), ["信任的文件夹"] = ("settings", "folders"), ["隐私"] = ("settings", "privacy"), ["关于"] = ("settings", "about"),
         ["对话"] = ("history", null), ["记忆与规则"] = ("memory", null), ["Skill"] = ("skills", null),
     };
-    internal static readonly string OwnDoc = LiveText.OwnDoc.Replace("{pages}", string.Join('、', OwnPages.Keys)).Replace("{desktop}", LiveText.Desktop);
+    /// <summary>The same in English, in that order.</summary>
+    static readonly string[] OwnPagesEn = ["Interface", "Shortcuts", "Notifications & mic", "Model API", "Usage", "Trusted folders", "Privacy", "About", "Chats", "Memory & rules", "Skills"];
+    static string PageNames => Lang.Of(string.Join('、', OwnPages.Keys), string.Join(", ", OwnPagesEn));
+    internal static string OwnDoc => LiveText.OwnDoc.Replace("{pages}", PageNames).Replace("{desktop}", LiveText.Desktop);
 
     /// <summary>What else the desktop may be asked for by.</summary>
     static readonly HashSet<string> DesktopNames =
-        [LiveText.Desktop, "桌面", "任务栏", "托盘", "系统托盘", "通知区域", "任务栏和桌面", "program manager", "desktop", "taskbar", "system tray"];
+        ["桌面和任务栏", "桌面", "任务栏", "托盘", "系统托盘", "通知区域", "任务栏和桌面", "program manager", "desktop", "taskbar", "system tray",
+            "desktop and taskbar", "taskbar and desktop", "tray", "notification area"];
 
     /// <summary>When the latest input of ours was, and the main windows and all windows then.</summary>
     internal sealed record Input(double At, HashSet<nint> Windows, HashSet<nint> All);
@@ -134,14 +138,17 @@ public partial class LiveEx : DeskEx, IOverlay {
 
     // ---------- the interface ----------
 
+    /// <summary>What is asked about, as a question.</summary>
+    static string Title(string what) => Lang.En && what != "" ? $"{char.ToUpperInvariant(what[0])}{what[1..]}?" : what + "？";
+
     protected internal override string? Ask(string what, JsonObject? message = null, (string Text, bool Gap)? command = null) {
         Answer answer;
         if (message is not null) {
             var (detail, also) = MessageCard(what, message);
-            answer = ui.Allow("action", what + "？", Name(D.Hwnd), detail, also);
+            answer = ui.Allow("action", Title(what), Name(D.Hwnd), detail, also);
         } else if (command is { } typed) {
-            answer = ui.Allow("action", what + "？", Name(D.Hwnd), TypedCard(typed.Text, typed.Gap));
-        } else if (what.StartsWith("记住（", StringComparison.Ordinal) && what.Contains("）：", StringComparison.Ordinal)) {
+            answer = ui.Allow("action", Title(what), Name(D.Hwnd), TypedCard(typed.Text, typed.Gap));
+        } else if (Array.Exists(Noted, n => what.StartsWith(n.Start, StringComparison.Ordinal) && what.Contains(n.End, StringComparison.Ordinal))) {
             var card = MemoryCard(what);
             answer = ui.Allow(card.Kind, card.Title, card.About, card.Detail, card.Also);
         } else {
@@ -150,11 +157,11 @@ public partial class LiveEx : DeskEx, IOverlay {
                 agreed = null;
                 if (yes.What == what && yes.Menu.Pid == menu.Pid && yes.Menu.From == menu.From && menu.By is not null && Same(yes.Menu.By, menu.By) && Clock.Now - yes.At < AgreedS) return null;
             }
-            answer = ui.Allow(what.StartsWith("删除规则", StringComparison.Ordinal) ? "rule" : "action", what + "？", Name(D.Hwnd));
+            answer = ui.Allow(what.StartsWith("删除规则", StringComparison.Ordinal) || what.StartsWith("Delete rule", StringComparison.OrdinalIgnoreCase) ? "rule" : "action", Title(what), Name(D.Hwnd));
             if (menu is not null && answer != Answer.No) agreed = new(what, Pays ? menu with { By = null } : menu, Clock.Now);   // a payment is asked about each time
         }
         Asks.Add(new() { ["what"] = what, ["ok"] = AsOk(answer) });
-        return answer != Answer.No ? null : $"已拦截：用户没有同意{what}";
+        return answer != Answer.No ? null : Lang.Of($"已拦截：用户没有同意{what}", $"Blocked: the user did not allow: {what}");
     }
 
     [GeneratedRegex(@"[!-/:-@\[-`{-~]")] private static partial Regex Marked();
@@ -166,27 +173,33 @@ public partial class LiveEx : DeskEx, IOverlay {
 
     /// <summary>What is shown of a message before it goes out, see DeskEx.Put().</summary>
     internal static (string Detail, string? Also) MessageCard(string what, JsonObject m) {
-        if (m.Count == 0) return ("没看清会发给谁、发什么。先看一眼窗口，再决定。", null);
+        if (m.Count == 0) return (Lang.Of("没看清会发给谁、发什么。先看一眼窗口，再决定。", "Could not make out what will be sent or to whom. Look at the window before you decide."), null);
         string said = m["text"]!.GetValue<string>();
         List<string> files = [.. m["files"]!.AsArray().Select(x => Plainly(x!.GetValue<string>()))], parts = [];
         if (Plainly(said) is { Length: > 0 } text) parts.Add(text);
-        else if (files.Count == 0) parts.Add("没看清内容，先看一眼窗口。");
-        if (files.Count > 0) parts.Add("**附件**：" + string.Join("、", files));
-        if (Is(m["cut"]) || PyText.Len(said) > SendLong) parts.Add("内容较长，这里可能不全，全文看窗口。");   // of what is scrolled out of the box the picture may show no sign
-        return (string.Join("\n\n", [.. parts, "---", $"选“{LiveText.SendAlso}”，这次任务里再{Plainly(what)}就不问了。"]), LiveText.SendAlso);
+        else if (files.Count == 0) parts.Add(Lang.Of("没看清内容，先看一眼窗口。", "Could not make out the text. Look at the window first."));
+        if (files.Count > 0) parts.Add(Lang.Of("**附件**：" + string.Join("、", files), "**Attachments**: " + string.Join(", ", files)));
+        if (Is(m["cut"]) || PyText.Len(said) > SendLong) parts.Add(Lang.Of("内容较长，这里可能不全，全文看窗口。", "The text is long and may not be complete here. See the window for all of it."));   // of what is scrolled out of the box the picture may show no sign
+        return (string.Join("\n\n", [.. parts, "---", Lang.Of($"选“{LiveText.SendAlso}”，这次任务里再{Plainly(what)}就不问了。",
+            $"Choose “{LiveText.SendAlso}” and you won't be asked about this again during this task: {Plainly(what)}.")]), LiveText.SendAlso);
     }
 
     /// <summary>What is shown of a command before a terminal runs it. Only what we typed is known, not the line it stands in.</summary>
     static string TypedCard(string command, bool gap) {
-        if (command.Trim('\n') is not { Length: > 0 } text) return "没看到要运行什么。先看一眼终端，再决定。";
-        return (gap ? "助手后来输入的是下面这些，前面还有内容没列出。先看一眼终端，再决定：" : "助手输入的是下面这些，终端里可能还有别的，也可能已经改过：") + $"\n\n{Host.Fenced(text)}";
+        if (command.Trim('\n') is not { Length: > 0 } text) return Lang.Of("没看到要运行什么。先看一眼终端，再决定。", "Could not see what will be run. Look at the terminal before you decide.");
+        return (gap ? Lang.Of("助手后来输入的是下面这些，前面还有内容没列出。先看一眼终端，再决定：", "This is what the assistant typed last. There is more before it that is not listed. Look at the terminal before you decide:")
+            : Lang.Of("助手输入的是下面这些，终端里可能还有别的，也可能已经改过：", "This is what the assistant typed. There may be more in the terminal, or it may have been changed:")) + $"\n\n{Host.Fenced(text)}";
     }
+
+    /// <summary>How MemoryWrite() words it in either language: what stands before the path, and between that and the text.</summary>
+    static readonly (string Start, string End)[] Noted = [("记住（", "）："), ("Remember (", "): ")];
 
     /// <param name="what">See MemoryWrite().</param>
     internal static Card MemoryCard(string what) {
-        int at = what.IndexOf("）：", StringComparison.Ordinal);
+        var (start, end) = what.StartsWith(Noted[1].Start, StringComparison.Ordinal) ? Noted[1] : Noted[0];
+        int at = what.IndexOf(end, StringComparison.Ordinal);
         string path = what[..at];
-        return new("memory", "记住这条？", path.StartsWith("记住（", StringComparison.Ordinal) ? path[3..] : path, what[(at + 2)..]);
+        return new("memory", Lang.Of("记住这条？", "Remember this?"), path.StartsWith(start, StringComparison.Ordinal) ? path[start.Length..] : path, what[(at + end.Length)..]);
     }
 
     public override bool HasPreview => true;
@@ -235,7 +248,7 @@ public partial class LiveEx : DeskEx, IOverlay {
                 var (ok, note) = await On(() => Screen(detail));
                 return new(ok, note);
             } catch (Exception e) when (FileErrors.Any(e)) {
-                return new(false, "截图失败：" + TypeName(e));
+                return new(false, Lang.Of("截图失败：", "Screenshot failed: ") + TypeName(e));
             }
         }
         return await base.See(a, words);
@@ -247,33 +260,35 @@ public partial class LiveEx : DeskEx, IOverlay {
         var fields = Windows.PasswordFields(shared!, at, mine);
         Picture img;
         for (int left = 3; ; left--) {
-            if (left == 0) return (false, "截图失败：画面里有密码框，而且一直在动，等它停下来再截");
+            if (left == 0) return (false, Lang.Of("截图失败：画面里有密码框，而且一直在动，等它停下来再截", "Screenshot failed: there is a password box in the picture and it keeps moving. Take it again once it is still"));
             img = Windows.Screenshot(at);
             var before = fields;
             fields = Windows.PasswordFields(shared!, at, mine);
             if (fields.SequenceEqual(before)) break;
         }
         WindowReader.Cover(img, fields, at);
-        if (Ask("截整个屏幕（会拍到别的窗口）") is { } refusal) return (false, refusal);
+        if (Ask(Lang.Of("截整个屏幕（会拍到别的窗口）", "Take a screenshot of the whole screen (other windows will be in it)")) is { } refusal) return (false, refusal);
         var (n, (w, h)) = Keep(img, at, detail);
-        return (true, $"已截图：图 {n}（整个屏幕，{detail}，宽 {w} 高 {h}），是问用户之前的样子，菜单现在可能已经关了。" +
-            "图上只能点当前窗口，别的窗口先用 use 切换过去再截图" + WhereDesktop());
+        return (true, Lang.Of($"已截图：图 {n}（整个屏幕，{detail}，宽 {w} 高 {h}），是问用户之前的样子，菜单现在可能已经关了。" +
+            "图上只能点当前窗口，别的窗口先用 use 切换过去再截图",
+            $"Screenshot taken: picture {n} (the whole screen, {detail}, width {w} height {h}), as it was before the user was asked; a menu may have closed by now. " +
+            "Only the current window can be clicked in it. For another window, switch to it with use and take a new screenshot") + WhereDesktop());
     }
 
     // ---------- windows ----------
 
     /// <summary>To go with a refusal: how to get at the taskbar. "" when there already.</summary>
-    string WhereDesktop() => Windows.DesktopWindow() is var h && h != 0 && h != D.Hwnd ? "。" + LiveText.DesktopHint : "";
+    string WhereDesktop() => Windows.DesktopWindow() is var h && h != 0 && h != D.Hwnd ? Lang.Of("。", ". ") + LiveText.DesktopHint : "";
 
     bool IsDesktop(nint h) => h != 0 && h == Windows.DesktopWindow();
 
     /// <summary>A menu has none of its own, and that of the desktop says nothing.</summary>
     protected internal override string TitleOf(nint h) =>
-        h != 0 && unfolded?.Menu == h ? $"{Windows.ExeOf(h)} 的菜单" : IsDesktop(h) ? LiveText.Desktop : base.TitleOf(h);
+        h != 0 && unfolded?.Menu == h ? Lang.Of($"{Windows.ExeOf(h)} 的菜单", $"Menu of {Windows.ExeOf(h)}") : IsDesktop(h) ? LiveText.Desktop : base.TitleOf(h);
 
     public override string Name(nint h) {
         string text = h != 0 ? PyText.Slice(TitleOf(h), 0, TitleChars) : "";
-        return Personal.Any(text.Contains) ? "（标题含个人信息）" : text;
+        return Personal.Any(text.Contains) ? LiveText.Private : text;
     }
 
     public override string App(nint h) => h != 0 ? Windows.ExeOf(h) : "";
@@ -281,7 +296,7 @@ public partial class LiveEx : DeskEx, IOverlay {
     /// <summary>The same for as long as the window is open, whatever its title does (a page opened, a file edited).</summary>
     internal string Label(nint h) {
         if (!labels.TryGetValue(h, out var label)) {
-            string app = Windows.ExeOf(h) is { Length: > 0 } exe ? exe : "窗口";
+            string app = Windows.ExeOf(h) is { Length: > 0 } exe ? exe : Lang.Of("窗口", "window");
             labels[h] = label = $"{app} {labels.Values.Count(x => x.StartsWith(app + " ", StringComparison.Ordinal)) + 1}";
         }
         return label;
@@ -292,7 +307,7 @@ public partial class LiveEx : DeskEx, IOverlay {
 
     public override string Where() => D.Hwnd != 0 ? Label(D.Hwnd) : "";
 
-    string Named(nint h) => $"“{Name(h)}”（{Windows.ExeOf(h)}）";
+    string Named(nint h) => Lang.Of($"“{Name(h)}”（{Windows.ExeOf(h)}）", $"“{Name(h)}” ({Windows.ExeOf(h)})");
 
     protected internal override string ViewNow() {
         if (!Windows.Alive(D.Hwnd)) {   // closed: go on with what the user sees now
@@ -302,15 +317,15 @@ public partial class LiveEx : DeskEx, IOverlay {
                 bool shown = h != 0 && Windows.PidOf(h) == u.Pid && Windows.PidOf(Windows.Foreground()) == u.Pid;   // what was chosen brought up a window of its program
                 if (!shown && Windows.Alive(u.From.Hwnd)) h = u.From.Hwnd;
                 if (h == 0) return LiveText.None;
-                late = "菜单关了，" + Switch(Window(h), front: false);
+                late = Lang.Of("菜单关了，", "The menu closed. ") + Switch(Window(h), front: false);
             } else {
                 if (h == 0) return LiveText.None;
-                late = "原来的窗口关了，" + Switch(Window(h));
+                late = Lang.Of("原来的窗口关了，", "The window from before closed. ") + Switch(Window(h));
             }
         }
         Follow();
         string text = base.ViewNow();
-        return $"窗口：{Named(D.Hwnd)}\n{(Locked(D.Hwnd) ? LiveText.Locked + "\n" : "")}{text}";
+        return $"{Lang.Of("窗口：", "Window: ")}{Named(D.Hwnd)}\n{(Locked(D.Hwnd) ? LiveText.Locked + "\n" : "")}{text}";
     }
 
     /// <summary>Goes on with a window that our input brought to the front: one of another app (a screenshot tool's cover, a
@@ -328,11 +343,11 @@ public partial class LiveEx : DeskEx, IOverlay {
         Since = null;
         string name = Named(h);
         if (Locked(h)) {
-            late = $"前面弹出了新窗口{name}。{LiveText.Locked}";
+            late = Lang.Of($"前面弹出了新窗口{name}。", $"A new window came to the front: {name}. ") + LiveText.Locked;
             return true;
         }
-        string shot = Vision ? $"附图 {Pics.Count + 1}（窗口，mid）。" : "";
-        late = $"前面弹出了新窗口{name}，现在操作的是它。{shot}" + Switch(Window(h));
+        string shot = Vision ? Lang.Of($"附图 {Pics.Count + 1}（窗口，mid）。", $"Attached: picture {Pics.Count + 1} (window, mid). ") : "";
+        late = Lang.Of($"前面弹出了新窗口{name}，现在操作的是它。", $"A new window came to the front: {name}. You are working in it now. ") + shot + Switch(Window(h));
         if (Vision) WantShot = "mid";   // taken once the screen settles, see Picture()
         return true;
     }
@@ -352,8 +367,9 @@ public partial class LiveEx : DeskEx, IOverlay {
         var from = unfolded is { } u && u.Menu == D.Hwnd ? u.From : D;
         var by = latest is { } a && Text(a["do"]) == "click" && Text(a["target"]) is not null ? a : null;
         (unfolded, open[h]) = (new(h, Windows.PidOf(h), from, by, IsDesktop(from.Hwnd) ? earlier : null), menu);
-        string shot = Vision ? $"附图 {Pics.Count + 1}（菜单，mid）。" : "";
-        late = $"弹出了菜单，现在操作的是它，直接点要选的那一项，不选就按 esc。菜单关掉后会自动回到原来的窗口。{shot}" + Switch(menu, front: false);
+        string shot = Vision ? Lang.Of($"附图 {Pics.Count + 1}（菜单，mid）。", $"Attached: picture {Pics.Count + 1} (menu, mid). ") : "";
+        late = Lang.Of("弹出了菜单，现在操作的是它，直接点要选的那一项，不选就按 esc。菜单关掉后会自动回到原来的窗口。",
+            "A menu opened and you are working in it now. Click the item you want, or press esc to choose none. Once the menu closes you are back in the window from before. ") + shot + Switch(menu, front: false);
         if (Vision) WantShot = "mid";
         return true;
     }
@@ -396,9 +412,10 @@ public partial class LiveEx : DeskEx, IOverlay {
     List<nint> InOrder() => [.. Windows.MainWindows(mine).Order()];   // by handle: the same order each time
 
     string List() {
-        var rows = InOrder().Select((h, i) => $"{i + 1}. {Named(h)}{(h == D.Hwnd ? "（当前）" : "")}{(Locked(h) ? LiveText.LockedTag : "")}").ToList();
-        if (Windows.DesktopWindow() is var desktop and not 0) rows.Add($"{rows.Count + 1}. {Named(desktop)}{(desktop == D.Hwnd ? "（当前）" : "")}，任务栏和托盘图标也在里面");
-        return rows.Count > 0 ? "打开的窗口：\n" + string.Join('\n', rows) : "没有打开的窗口";
+        string now = Lang.Of("（当前）", " (current)");
+        var rows = InOrder().Select((h, i) => $"{i + 1}. {Named(h)}{(h == D.Hwnd ? now : "")}{(Locked(h) ? LiveText.LockedTag : "")}").ToList();
+        if (Windows.DesktopWindow() is var desktop and not 0) rows.Add($"{rows.Count + 1}. {Named(desktop)}{(desktop == D.Hwnd ? now : "")}{Lang.Of("，任务栏和托盘图标也在里面", ", with the taskbar and the tray icons in it")}");
+        return rows.Count > 0 ? Lang.Of("打开的窗口：\n", "Open windows:\n") + string.Join('\n', rows) : Lang.Of("没有打开的窗口", "No open windows");
     }
 
     (bool, string) Use(string name, int? nth) {
@@ -407,9 +424,9 @@ public partial class LiveEx : DeskEx, IOverlay {
         var hits = now.FindAll(h => PyText.Lower(Windows.Title(h)) == want);
         if (hits.Count == 0 && DesktopNames.Contains(want) && Windows.DesktopWindow() is var desktop and not 0) hits = [desktop];
         if (hits.Count == 0) hits = now.FindAll(h => PyText.Lower(Windows.Title(h)).Contains(want, StringComparison.Ordinal) || want == Windows.ExeOf(h));
-        if (hits.Count == 0) return (false, $"没有标题或软件名含“{name}”的窗口。{List()}");
+        if (hits.Count == 0) return (false, Lang.Of($"没有标题或软件名含“{name}”的窗口。", $"No window has “{name}” in its title or app name. ") + List());
         if (hits.Count > 1 && !(nth >= 1 && nth <= hits.Count))
-            return (false, $"有 {hits.Count} 个窗口符合，用 nth 指明：{string.Join('；', hits.Select((x, i) => $"nth={i + 1} {Named(x)}"))}");
+            return (false, Lang.Of($"有 {hits.Count} 个窗口符合，用 nth 指明：", $"{hits.Count} windows match, say which with nth: ") + string.Join(Lang.Of("；", "; "), hits.Select((x, i) => $"nth={i + 1} {Named(x)}")));
         nint h = hits[hits.Count > 1 ? nth!.Value - 1 : 0];
         if (Locked(h)) return (false, LiveText.Locked);   // once in front it would also keep the input from us that brings the next window up
         var d = Window(h);
@@ -431,9 +448,11 @@ public partial class LiveEx : DeskEx, IOverlay {
         var hits = apps.Find(name);
         if (hits.Count == 0) {
             var near = apps.Near(name);
-            return (false, $"开始菜单里没有叫“{name}”的软件" + (near.Count > 0 ? $"，相近的有：{string.Join('、', near)}。是其中一个就用完整名称再打开" : ""));
+            return (false, Lang.Of($"开始菜单里没有叫“{name}”的软件" + (near.Count > 0 ? $"，相近的有：{string.Join('、', near)}。是其中一个就用完整名称再打开" : ""),
+                $"There is no app called “{name}” in the Start menu" + (near.Count > 0 ? $". Similar ones: {string.Join(", ", near)}. If it is one of these, open it again by its full name" : "")));
         }
-        if (hits.Count > 1) return (false, $"有 {hits.Count} 个名称符合：" + string.Join('、', hits.Take(10).Select(x => x.Name)) + "。用完整名称再打开");
+        if (hits.Count > 1) return (false, Lang.Of($"有 {hits.Count} 个名称符合：" + string.Join('、', hits.Take(10).Select(x => x.Name)) + "。用完整名称再打开",
+            $"{hits.Count} names match: {string.Join(", ", hits.Take(10).Select(x => x.Name))}. Open it again by its full name"));
         var (app, id) = hits[0];
         string known = PyText.Lower(app), exe = AppExe.GetValueOrDefault(known, known);
         var on = Windows.MainWindows(mine).FindAll(h => PyText.Lower(Windows.Title(h)) == known || Windows.ExeOf(h) == exe);
@@ -442,10 +461,11 @@ public partial class LiveEx : DeskEx, IOverlay {
             Called[known] = Windows.ExeOf(on[0]);
             var d = Window(on[0]);   // the one the user was at last
             d.Front();
-            string more = string.Join('、', on.Skip(1).Select(Named));
-            return (true, $"“{app}”已经开着。" + Switch(d) + (more != "" ? $"\n它另外还开着：{more}，要用就 use 过去" : ""));
+            string more = string.Join(Lang.Of("、", ", "), on.Skip(1).Select(Named));
+            return (true, Lang.Of($"“{app}”已经开着。", $"“{app}” is open already. ") + Switch(d)
+                + (more != "" ? Lang.Of($"\n它另外还开着：{more}，要用就 use 过去", $"\nIt also has these open: {more}. Switch with use if you need one") : ""));
         }
-        if (Gate($"打开“{app}”", [app, app.Contains("卸载", StringComparison.Ordinal) ? "安装" : ""]) is { } refusal) return (false, refusal);
+        if (Gate(Lang.Of($"打开“{app}”", $"Open “{app}”"), [app, app.Contains("卸载", StringComparison.Ordinal) ? "安装" : ""]) is { } refusal) return (false, refusal);
         return Started(app, () => apps.Start(id));
     }
 
@@ -458,12 +478,12 @@ public partial class LiveEx : DeskEx, IOverlay {
         start();
         nint h = Windows.Opened(before, was, mine, () => Halt.On, page);
         if (h == 0) {
-            Halt.Check($"已启动“{app}”，还没等到窗口时用户开始自己操作");
-            return (false, $"已启动“{app}”，但没等到它的窗口。用 windows 看看");
+            Halt.Check(Lang.Of($"已启动“{app}”，还没等到窗口时用户开始自己操作", $"Started “{app}”, but the user took over before its window appeared"));
+            return (false, Lang.Of($"已启动“{app}”，但没等到它的窗口。用 windows 看看", $"Started “{app}”, but its window did not appear. Check with windows"));
         }
         if (page == "") Called[PyText.Lower(app)] = Windows.ExeOf(h);
-        if (Locked(h)) return (false, $"已打开“{app}”。{LiveText.Locked}");
-        return (true, $"已打开“{app}”。" + Switch(Window(h)));
+        if (Locked(h)) return (false, Lang.Of($"已打开“{app}”。", $"Opened “{app}”. ") + LiveText.Locked);
+        return (true, Lang.Of($"已打开“{app}”。", $"Opened “{app}”. ") + Switch(Window(h)));
     }
 
     public override string RulesTold() => Rules.Count > 0 ? RuleRows() : "";
@@ -497,7 +517,7 @@ public partial class LiveEx : DeskEx, IOverlay {
         bool ours = verb is null || !Free.Contains(verb) && verb is not ("use" or "open");
         Acted done;
         if (ours && await On(Follow)) {   // it came up since the model looked: this was meant for the one before
-            done = new(false, "未执行，先看清新窗口");
+            done = new(false, Lang.Of("未执行，先看清新窗口", "Not done, look at the new window first"));
         } else {
             if (ours) {
                 double now = Clock.Now;
@@ -513,8 +533,10 @@ public partial class LiveEx : DeskEx, IOverlay {
             if (!harmless && chosen && agreed == before) agreed = null;
             if (agreed is { } yes && yes != before) {   // asked about in this step
                 if (done.Ok) agreed = null;
-                else if (yes.Menu.By is not null) done = done with { Note = done.Note + "。用户已经同意这一步，菜单可能在问的时候关了：用刚才同样的点击重新打开它，再点同一项，不会再问" };
-                else done = done with { Note = done.Note + "。用户已经同意这一步，但菜单可能一问就会关。不要反复试，告诉用户自己点这一项" };
+                else if (yes.Menu.By is not null) done = done with { Note = done.Note + Lang.Of("。用户已经同意这一步，菜单可能在问的时候关了：用刚才同样的点击重新打开它，再点同一项，不会再问",
+                    ". The user has allowed this step, but the menu may have closed while they were asked: open it again with the same click as before and click the same item. They will not be asked again") };
+                else done = done with { Note = done.Note + Lang.Of("。用户已经同意这一步，但菜单可能一问就会关。不要反复试，告诉用户自己点这一项",
+                    ". The user has allowed this step, but the menu may close whenever they are asked. Do not keep trying; tell the user to click this item themselves") };
             }
             if (!done.Ok && done.Note.Contains(Desktop.Input.SystemRefused, StringComparison.Ordinal)) done = done with { Note = done.Note + WhereDesktop() };
             if (ours && Since is { } since) Since = since with { At = Clock.Now };   // judging and asking the user take a while: count from the input
@@ -527,13 +549,15 @@ public partial class LiveEx : DeskEx, IOverlay {
     async Task<Acted> Do(string? verb, JsonObject a, IReadOnlyList<string> words) {
         if (verb == "unmark") {
             ui.Unmark();
-            return new(true, "屏幕上的圈和字已经清掉");
+            return new(true, Lang.Of("屏幕上的圈和字已经清掉", "The circles and words on the screen are cleared"));
         }
         if (verb == "settings") {
             string page = PyText.Strip(Text(a["page"]) ?? "");
-            if (!OwnPages.TryGetValue(page, out var at)) return new(false, $"没有这一页，page 只能写：{string.Join('、', OwnPages.Keys)}");
+            int en = Array.FindIndex(OwnPagesEn, x => x.Equals(page, StringComparison.OrdinalIgnoreCase));
+            if (!OwnPages.TryGetValue(en < 0 ? page : OwnPages.GetAt(en).Key, out var at))
+                return new(false, Lang.Of("没有这一页，page 只能写：", "There is no such page. page can only be one of: ") + PageNames);
             ui.OpenPage(at.Tab, at.Section);
-            return new(true, $"已打开“{page}”页，用户看得到，你看不到也点不到");
+            return new(true, Lang.Of($"已打开“{page}”页，用户看得到，你看不到也点不到", $"Opened the page “{page}”. The user can see it; you can neither see nor click it"));
         }
         if (verb == "end_run") {
             var (run, wrong) = commands.FindRun(a);
@@ -544,7 +568,7 @@ public partial class LiveEx : DeskEx, IOverlay {
         if (verb is "windows" or "use" or "open") {
             string? key = verb switch { "use" => "window", "open" => "app", _ => null };
             string? name = key is null ? null : Text(a[key]);
-            if (key is not null && string.IsNullOrEmpty(PyText.Strip(name ?? ""))) return new(false, $"动作格式不对：{verb} 要写 {key}");
+            if (key is not null && string.IsNullOrEmpty(PyText.Strip(name ?? ""))) return new(false, Lang.Of($"动作格式不对：{verb} 要写 {key}", $"Wrong action format: {verb} needs {key}"));
             if (verb == "windows") return new(true, await On(List));
             bool ok;
             string note;
@@ -553,9 +577,9 @@ public partial class LiveEx : DeskEx, IOverlay {
             } catch (ToolError e) {
                 return new(false, e.Message);
             } catch (Exception e) when (FileErrors.Any(e)) {
-                return new(false, "打开失败：" + TypeName(e));
+                return new(false, Lang.Of("打开失败：", "Could not open it: ") + TypeName(e));
             } catch (Exception e) when (e is JsonException or DecoderFallbackException) {   // the list of the start menu makes no sense
-                return new(false, "打开失败：" + TypeName(e));
+                return new(false, Lang.Of("打开失败：", "Could not open it: ") + TypeName(e));
             }
             if (ok) {
                 Eyed = null;

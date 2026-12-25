@@ -285,7 +285,7 @@ public sealed class RealCore : IService, IDisposable {
             ["model"] = At(models.Main()), ["quick"] = At(models.Quick()),
             ["mic"] = mic,
             ["hotkey"] = settings.Current["hotkey"]!.DeepClone(), ["hold"] = settings.Current["mic"]!["hold"]!.DeepClone(),
-            ["tour"] = tour != "off",
+            ["tour"] = tour != "off", ["language"] = Language.Now,
         };
     }
 

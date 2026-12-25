@@ -52,7 +52,8 @@ public static partial class Input {
     // Keys that act outside the window: the Start menu and every Win shortcut (a baseline opened the Magnifier with
     // Win+=), and switching windows.
     static readonly string[][] SwitchKeys = [["alt", "tab"], ["alt", "esc"], ["ctrl", "esc"], ["ctrl", "alt", "delete"]];   // with others held as well
-    public const string SystemRefused = "已拦截：系统快捷键（Win 键、切换窗口）会离开这个窗口，只能操作当前窗口";
+    public static string SystemRefused => Lang.Of("已拦截：系统快捷键（Win 键、切换窗口）会离开这个窗口，只能操作当前窗口",
+        "Blocked: system shortcuts (the Win key, switching windows) leave this window, and only the current window can be operated");
 
     /// <summary>The parts a character that needs shift stands for.</summary>
     static string[] Unshifted(string p) {

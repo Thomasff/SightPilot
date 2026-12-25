@@ -18,12 +18,12 @@ public partial class Tools {
         Plain(path);
         var (folder, pats) = Pattern(path);
         var once = new List<string>();
-        string p = Checked(folder, look: true, folder: true, use: "列出这里面有什么", once: once);
+        string p = Checked(folder, look: true, folder: true, use: Lang.Of("列出这里面有什么", "list what is in here"), once: once);
         double end = Clock.Now + SearchS;   // not before: the user may have been asked
         List<string> hits;
         if (pats.Length > 0) hits = [.. Find(p, pats, end, Nothing, false, once).Distinct()];
         else if (IsDir(p)) hits = [.. Entries(p, once).Select(e => e.Path)];
-        else throw new ToolError($"{path} 不存在或不是目录");
+        else throw new ToolError(Lang.Of($"{path} 不存在或不是目录", $"{path} does not exist or is not a folder"));
         var rows = new List<string>();
         int size = 0;
         foreach (string h in hits.Take(ListMost)) {
@@ -31,31 +31,35 @@ public partial class Tools {
             if (size > ReadChars) break;
             rows.Add(h + (IsDir(h) ? @"\" : ""));
         }
-        if (hits.Count > rows.Count) rows.Add($"…（共 {hits.Count} 项，只显示前 {rows.Count} 项）");
-        if (pats.Length > 0 && Clock.Now > end) rows.Add($"…（找了 {SearchS} 秒还没找完，把范围写具体些）");
-        return rows.Count > 0 ? string.Join('\n', rows) : "（没有匹配项）";
+        if (hits.Count > rows.Count) rows.Add(Lang.Of($"…（共 {hits.Count} 项，只显示前 {rows.Count} 项）", $"... ({hits.Count} items in all, only the first {rows.Count} are shown)"));
+        if (pats.Length > 0 && Clock.Now > end) rows.Add(Lang.Of($"…（找了 {SearchS} 秒还没找完，把范围写具体些）",
+            $"... (not finished after searching for {SearchS} s; make the scope more specific)"));
+        return rows.Count > 0 ? string.Join('\n', rows) : Lang.Of("（没有匹配项）", "(no matches)");
     }
 
     /// <summary>Lines with a text, upper and lower case alike, in a file, a folder with its subfolders, or files matching a
     /// wildcard pattern. Numbered as Read does, under the path of their file.</summary>
     public virtual string Search(string path, string text, bool regex = false) {
-        if (string.IsNullOrEmpty(text) || text.Contains('\n')) throw new ToolError("text 要写要找的文字，只能是一行里的");
+        if (string.IsNullOrEmpty(text) || text.Contains('\n')) throw new ToolError(Lang.Of("text 要写要找的文字，只能是一行里的",
+            "text must be the text to find, and only from within one line"));
         Plain(path);
         var (folder, pats) = Pattern(path);
         var once = new List<string>();
-        string p = Checked(folder, look: true, folder: true, use: "搜索这里面的文件", once: once);
-        if (!There(p)) throw new ToolError($"{path} 不存在");
+        string p = Checked(folder, look: true, folder: true, use: Lang.Of("搜索这里面的文件", "search the files in here"), once: once);
+        if (!There(p)) throw new ToolError(Lang.Of($"{path} 不存在", $"{path} does not exist"));
         double end = Clock.Now + SearchS;   // not before: the user may have been asked
         double until = regex ? end - SearchS / 2 : end;
         List<string> files = IsFile(p) ? [p] : [.. Find(p, pats.Length > 0 ? pats : ["**"], until, Skip, pats.Length == 0, once).Distinct()];
         bool late = regex && Clock.Now > until;
         var got = regex ? Expression(files, text, end) : Hits(files, PyPattern.Literal(text), false, end);
         var rows = got.Rows;
-        if (got.More) rows.Add($"…（还有，只显示前 {got.Found} 处，把范围或文字写具体些）");
-        else if (late || got.Late) rows.Add($"…（找了 {SearchS} 秒还没找完，把范围写具体些）");
-        if (got.Found == 0) rows.Insert(0, "（没有找到）");
-        if (got.Left > 0) rows.Add($"（{got.Left} 个文件太大或只在云端，没有找）");
-        if (got.Shut > 0) rows.Add($"（有 {got.Shut} 个 Word、Excel、PPT 或 PDF 文件没有找，search 看不到里面的内容）");
+        if (got.More) rows.Add(Lang.Of($"…（还有，只显示前 {got.Found} 处，把范围或文字写具体些）",
+            $"... (there are more, only the first {got.Found} are shown; make the scope or the text more specific)"));
+        else if (late || got.Late) rows.Add(Lang.Of($"…（找了 {SearchS} 秒还没找完，把范围写具体些）", $"... (not finished after searching for {SearchS} s; make the scope more specific)"));
+        if (got.Found == 0) rows.Insert(0, Lang.Of("（没有找到）", "(nothing found)"));
+        if (got.Left > 0) rows.Add(Lang.Of($"（{got.Left} 个文件太大或只在云端，没有找）", $"({Lang.Count(got.Left, "file")} not searched: too big or only in the cloud)"));
+        if (got.Shut > 0) rows.Add(Lang.Of($"（有 {got.Shut} 个 Word、Excel、PPT 或 PDF 文件没有找，search 看不到里面的内容）",
+            $"({Lang.Count(got.Shut, "Word, Excel, PowerPoint or PDF file")} not searched: search cannot see what is inside)"));
         return string.Join('\n', rows);
     }
 
@@ -176,12 +180,13 @@ public partial class Tools {
     /// <summary>Hits() for a regular expression, some of which take forever. Python has a process of its own for them, .NET can
     /// give up in the middle.</summary>
     Hit Expression(List<string> files, string text, double end) {
-        const string slow = "这个正则太慢，没有找完。换个写法（不要在重复里面再套重复），或把范围写小";
+        string slow = Lang.Of("这个正则太慢，没有找完。换个写法（不要在重复里面再套重复），或把范围写小",
+            "This regular expression is too slow, so the search did not finish. Write it differently (no repetition nested inside a repetition), or narrow the scope");
         double left = Math.Max(0.1, end - Clock.Now), last = Clock.Now + left;
         try {
             return Hits(files, new PyPattern(text) { Until = last }, true, last - Math.Min(1, left / 4));   // between two files there is time to tell what was found
         } catch (PatternError e) {
-            throw new ToolError($"正则表达式写错了：{e.Message}", e);
+            throw new ToolError(Lang.Of($"正则表达式写错了：{e.Message}", $"The regular expression is wrong: {e.Message}"), e);
         } catch (Exception e) when (e is RegexMatchTimeoutException or ArgumentException or InsufficientExecutionStackException) {   // the second ends that process, too
             throw new ToolError(slow, e);
         }

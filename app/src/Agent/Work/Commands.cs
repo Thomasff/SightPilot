@@ -15,9 +15,15 @@ public static class Commands {
     internal const int Nested = 900;
 
     /// <summary>The kinds of danger, the first that fits counts, and what the user is told.</summary>
-    public static readonly OrderedDictionary<string, string> Why = new() {
+    public static OrderedDictionary<string, string> Why => Lang.En ? WhyEn : WhyZh;
+    static readonly OrderedDictionary<string, string> WhyZh = new() {
         ["delete"] = "会删除、清空或丢弃内容", ["install"] = "会安装、更新或卸载软件", ["power"] = "会关机、重启或结束程序", ["system"] = "会改系统或全局设置",
         ["admin"] = "要用管理员权限运行", ["send"] = "会向外发送内容，或连到别的电脑", ["opaque"] = "看不出实际会执行什么", ["own"] = "会动 SightPilot 自己的规则、设置或记忆",
+    }, WhyEn = new() {
+        ["delete"] = "This would delete, empty or discard content", ["install"] = "This would install, update or uninstall software",
+        ["power"] = "This would shut down or restart the computer, or end programs", ["system"] = "This would change system or global settings",
+        ["admin"] = "This needs administrator rights", ["send"] = "This would send content out or connect to another computer",
+        ["opaque"] = "Can't tell what would actually run", ["own"] = "This would touch SightPilot's own rules, settings or memory",
     };
 
     // Python compares characters; .NET's own StartsWith(string) would go by the language of Windows.

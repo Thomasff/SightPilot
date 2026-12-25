@@ -220,6 +220,22 @@ describe("the real core", { concurrency: true }, () => {
     for (const p of [flows, proposals, excel]) assert.deepEqual(p.tools, prefs.tools);
   });
 
+  test("in English no model is told anything in Chinese", async (t) => {
+    const c = await app(t);
+    await c.ask({ type: "settings.set", patch: { language: "en" } });
+    const url = `http://127.0.0.1:${titles.address().port}`, own = c.home.slice(-6);
+    await c.ask({ type: "settings.key", name: `main-${own}`, url, key: "sk-main" });
+    await c.ask({ type: "settings.quick", name: `quick-${own}`, url, key: "sk-quick" });
+    await c.say("Tidy up");
+    await c.until("a title", () => c.conversation.title === "整理好的标题");
+    for (const quick of [true, false]) await c.ask({ type: "settings.test", quick });
+    for (const page of ["prefs", "flows", "proposals", "app:excel"]) await c.ask({ type: "memory.say", page, text: "What is this for?" });
+    const mine = () => asked.filter((x) => x.includes(`-${own}"`));
+    for (let n = 0; n < 100 && mine().length < 8; n++) await new Promise((done) => setTimeout(done, 50));
+    assert.equal(mine().length, 8);
+    for (const body of mine()) assert.doesNotMatch(body, /[\u3000-\u303f\u3400-\u9fff\uff00-\uffef]/);
+  });
+
   test("it is told of the key, the folders and the conversation, also after they changed", async (t) => {
     const c = await app(t, { key: "sk-one" });
     let setup = await c.echo("setup");

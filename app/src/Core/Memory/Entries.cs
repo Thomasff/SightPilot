@@ -5,7 +5,7 @@ using System.Text.RegularExpressions;
 namespace SightPilot.Core;
 
 /// <summary>One thing remembered: a file, or a part of one. A file holds what came with the app or what the user wrote,
-/// then each note the model added, ending with 「（模型自记，2026-12-20）」.</summary>
+/// then each note the model added, ending with 「（模型自记，2026-12-20）」 or "(noted by the model, 2026-12-20)", whichever language it had then.</summary>
 /// <param name="Text">Without the model's signature.</param>
 /// <param name="Date">Of the model's note.</param>
 /// <param name="Start">Where the text starts in the file; it ends at TextEnd, and the entry with its signature at End.</param>
@@ -20,7 +20,7 @@ public record Entry(string Id, string Path, string From, string Text, string? Da
 }
 
 public static partial class EntryText {
-    [GeneratedRegex(@"[ \t]*(\r?\n)?[ \t]*（模型自记[，,] ?(\d{4}-\d{2}-\d{2})）[ \t]*(\r?\n|\z)")]
+    [GeneratedRegex(@"[ \t]*(\r?\n)?[ \t]*(?:（模型自记|\(noted by the model)[，,] ?(\d{4}-\d{2}-\d{2})[）)][ \t]*(\r?\n|\z)")]
     private static partial Regex Signature();
 
     /// <summary>The parts of a file.</summary>

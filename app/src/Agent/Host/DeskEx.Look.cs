@@ -52,13 +52,13 @@ public partial class DeskEx {
 
     /// <summary>What picture n shows of the screen, and its size.</summary>
     protected internal (Rect At, (int Width, int Height) Size) Pic(long n) {
-        if (n is < 1 or > int.MaxValue || !Pics.TryGetValue((int)n, out var shot)) throw new ToolError($"没有图 {n}，先用 look 截图");
-        if (Folded.Contains((int)n)) throw new ToolError($"图 {n} 已折叠，看不到了，先用 look 重新截图");
-        if (shot.Window == FromFile) throw new ToolError($"图 {n} 是文件里的图片，不在屏幕上，不能照着它点");
+        if (n is < 1 or > int.MaxValue || !Pics.TryGetValue((int)n, out var shot)) throw new ToolError(Lang.Of($"没有图 {n}，先用 look 截图", $"There is no picture {n}, take a screenshot with look first"));
+        if (Folded.Contains((int)n)) throw new ToolError(Lang.Of($"图 {n} 已折叠，看不到了，先用 look 重新截图", $"Picture {n} was folded away and can no longer be seen, take a new screenshot with look first"));
+        if (shot.Window == FromFile) throw new ToolError(Lang.Of($"图 {n} 是文件里的图片，不在屏幕上，不能照着它点", $"Picture {n} is from a file, not on the screen, so it cannot be clicked by"));
         if (shot.Window != D.Hwnd)   // its coordinates would land on whatever window is in front now
-            throw new ToolError($"图 {n} 是“{TitleOf(shot.Window)}”窗口的，先用 use 切过去");
+            throw new ToolError(Lang.Of($"图 {n} 是“{TitleOf(shot.Window)}”窗口的，先用 use 切过去", $"Picture {n} is of the window “{TitleOf(shot.Window)}”, switch to it with use first"));
         if (taken.TryGetValue((int)n, out var then) && D.FrameRect() != then.Frame)
-            throw new ToolError($"图 {n} 截下之后窗口移动过或改了大小，图上的坐标对不上了，先用 look 重新截图");
+            throw new ToolError(Lang.Of($"图 {n} 截下之后窗口移动过或改了大小，图上的坐标对不上了，先用 look 重新截图", $"The window was moved or resized after picture {n} was taken, so its coordinates no longer fit, take a new screenshot with look first"));
         return (shot.At, shot.Size);
     }
 
@@ -138,24 +138,25 @@ public partial class DeskEx {
     }
 
     protected internal string ChangesNow(Watched w) {
-        if (Pixels.Mask(w.Before, w.Last) is not { } m) return "\n画面：窗口大小变了";
+        if (Pixels.Mask(w.Before, w.Last) is not { } m) return Lang.Of("\n画面：窗口大小变了", "\nScreen: the size of the window changed");
         int n = Pixels.Count(m);
-        string text = "\n画面：没有变化";
+        string text = Lang.Of("\n画面：没有变化", "\nScreen: no change");
         if (n > Pixels.StillPx) {
             var found = Pixels.FindRegions(m);
             var parts = new List<string>();
             foreach (var (box, _) in found.Take(Pixels.Regions)) {
                 string part = Place(new(box[0], box[1], box[2], box[3]), w.Frame.At, w.On);
-                if ((box[2] - box[0]) * (box[3] - box[1]) > ReadArea) part += "，范围大，文字没读";
-                else if (w.Read && WordsIn(w.Frame.Image.Crop(box[0], box[1], box[2], box[3])) is { Length: > 0 } said) part += $"，文字：{said}";
+                if ((box[2] - box[0]) * (box[3] - box[1]) > ReadArea) part += Lang.Of("，范围大，文字没读", ", a large area, its text was not read");
+                else if (w.Read && WordsIn(w.Frame.Image.Crop(box[0], box[1], box[2], box[3])) is { Length: > 0 } said) part += Lang.Of($"，文字：{said}", $", text: {said}");
                 parts.Add(part);
             }
-            string more = found.Count > Pixels.Regions ? $"；另有 {found.Count - Pixels.Regions} 处小变化" : "";
-            text = $"\n画面：变了约 {PyText.Fixed((double)n / ((long)m.Width * m.Height) * 100, 1)}% 的像素，{found.Count} 处：" + string.Join('；', parts) + more;
+            string more = found.Count > Pixels.Regions ? Lang.Of($"；另有 {found.Count - Pixels.Regions} 处小变化", $"; and {Lang.Count(found.Count - Pixels.Regions, "more small change")}") : "";
+            string share = PyText.Fixed((double)n / ((long)m.Width * m.Height) * 100, 1);
+            text = Lang.Of($"\n画面：变了约 {share}% 的像素，{found.Count} 处：", $"\nScreen: about {share}% of the pixels changed, in {Lang.Count(found.Count, "place")}: ") + string.Join(Lang.Of("；", "; "), parts) + more;
         }
         if (w.Moving is not null) {   // settle ran out of time with the picture still changing
             var still = Pixels.FindRegions(w.Moving).Take(2).Select(f => Place(new(f.Box[0], f.Box[1], f.Box[2], f.Box[3]), w.Frame.At));
-            text += "。仍在变化：" + string.Join('；', still) + "，可能是动画或视频";
+            text += Lang.Of("。仍在变化：", ". Still changing: ") + string.Join(Lang.Of("；", "; "), still) + Lang.Of("，可能是动画或视频", ", perhaps an animation or a video");
         }
         return text;
     }
@@ -168,16 +169,18 @@ public partial class DeskEx {
             double sx = (double)size.Width / (r - l), sy = (double)size.Height / (b - t);
             int x = at.Left - l, y = at.Top - t;
             static double To(int v, double scale) => Math.Round(Math.Max(0, v) * scale);
-            return $"图 {picture} 上 [{To(box.Left + x, sx)}, {To(box.Top + y, sy)}, {To(box.Right + x, sx)}, {To(box.Bottom + y, sy)}]";
+            return Lang.Of($"图 {picture} 上 ", $"on picture {picture} ") + $"[{To(box.Left + x, sx)}, {To(box.Top + y, sy)}, {To(box.Right + x, sx)}, {To(box.Bottom + y, sy)}]";
         }
         foreach (int k in Pics.Keys.OrderDescending()) {
             var (shown, size, h) = Pics[k];
             if (h != D.Hwnd || shown != at) continue;   // another window, a zoom, or moved since
             if (Folded.Contains(k)) break;   // the model cannot see it any more; an older one would be older still
             double sx = (double)size.Width / (at.Right - at.Left), sy = (double)size.Height / (at.Bottom - at.Top);
-            return $"图 {k} 上 [{Math.Round(box.Left * sx)}, {Math.Round(box.Top * sy)}, {Math.Round(box.Right * sx)}, {Math.Round(box.Bottom * sy)}]";
+            return Lang.Of($"图 {k} 上 ", $"on picture {k} ") + $"[{Math.Round(box.Left * sx)}, {Math.Round(box.Top * sy)}, {Math.Round(box.Right * sx)}, {Math.Round(box.Bottom * sy)}]";
         }
-        return $"窗口内 [{box.Left}, {box.Top}, {box.Right}, {box.Bottom}]（窗口实际像素，宽 {at.Right - at.Left} 高 {at.Bottom - at.Top}）";
+        string where = $"[{box.Left}, {box.Top}, {box.Right}, {box.Bottom}]";
+        int wide = at.Right - at.Left, high = at.Bottom - at.Top;
+        return Lang.Of($"窗口内 {where}（窗口实际像素，宽 {wide} 高 {high}）", $"in the window {where} (actual pixels of the window, {wide} wide, {high} high)");
     }
 
     // ---------- text on pictures ----------
@@ -244,13 +247,17 @@ public partial class DeskEx {
             int x = l + r >> 1, y = t + b >> 1;   // too small a region tells the model nothing: widen it around its centre
             int w = Math.Max(r - l, MinZoom) / 2, h = Math.Max(b - t, MinZoom) / 2;
             var near = new Rect(Math.Max(at.Left, x - w), Math.Max(at.Top, y - h), Math.Min(at.Right, x + w), Math.Min(at.Bottom, y + h));
-            if (near.Right <= near.Left || near.Bottom <= near.Top) throw new ToolError("这块区域不在窗口里");
+            if (near.Right <= near.Left || near.Bottom <= near.Top) throw new ToolError(Lang.Of("这块区域不在窗口里", "This area is not in the window"));
             (shown, at) = (Part(shown, at, near), near);
         }
         if (string.IsNullOrEmpty(detail)) detail = "mid";   // coordinates read off a 512-pixel picture missed a 50-pixel toolbar
         if (sparing && SeenIn(shown, at, detail) is { } old) {
             var was = Pics[old];
             bool full = was.Size.Width >= 0.95 * (was.At.Right - was.At.Left);
+            if (Lang.En)
+                return $"No new picture attached: this is the same as in picture {old}, nothing has changed, so use picture {old}. "
+                    + (full ? "It already has the full resolution of the screen, and neither another screenshot nor enlarging will make it any clearer; if you still cannot place it, find a way that needs no measuring on the picture"
+                        : "To see more clearly, frame a smaller area with box, or set detail to high");
             return $"没有再附图：这里和图 {old} 一样，没有变过，直接用图 {old}。"
                 + (full ? "它已经是屏幕原来的清晰度，再截、再放大都不会更清楚；还是看不准，就换个不用在图上量位置的办法"
                     : "要看得更清楚，用 box 框小一点的区域，或 detail 写 high");
@@ -263,12 +270,12 @@ public partial class DeskEx {
             var frame = Part(shown, at, own);
             Eyed = new(D.Hwnd, (frame, own), new() { [new(0, 0, frame.Width, frame.Height)] = n });
         }
-        return $"已截图：图 {n}（{(box is null ? "窗口" : "区域")}，{detail}，宽 {width} 高 {height}）";
+        return Lang.Of($"已截图：图 {n}（{(box is null ? "窗口" : "区域")}，{detail}，宽 {width} 高 {height}）", $"Screenshot taken: picture {n} ({(box is null ? "window" : "area")}, {detail}, {width} wide, {height} high)");
     }
 
     protected internal virtual async Task<Acted> See(JsonObject a, IReadOnlyList<string> words) {
         bool click = Str(a["do"]) == "click_at";
-        if (!ValidVision(a)) return new(false, $"动作格式不对：{(click ? "click_at 要写 img、x、y 和 name" : "带 box 时要写 img")}，坐标是像素整数");
+        if (!ValidVision(a)) return new(false, Lang.Of($"动作格式不对：{(click ? "click_at 要写 img、x、y 和 name" : "带 box 时要写 img")}，坐标是像素整数", $"Wrong action format: {(click ? "click_at needs img, x, y and name" : "with box, img is needed too")}; coordinates are whole pixels"));
         if (Truthy(a["screen"])) return new(false, OfficeText.Screen);   // experiments never capture the whole screen: other windows may be the user's own
         try {
             Rect? box = ValidBox(a["box"]) ? BoxOf(a["box"]) : null;
@@ -283,7 +290,8 @@ public partial class DeskEx {
         return await ClickAt(a);
     }
 
-    static string OffPicture(JsonObject a, (int Width, int Height) size) => $"坐标超出图 {PyJson.Write(a["img"])}（宽 {size.Width} 高 {size.Height} 像素），未执行";
+    static string OffPicture(JsonObject a, (int Width, int Height) size) => Lang.Of($"坐标超出图 {PyJson.Write(a["img"])}（宽 {size.Width} 高 {size.Height} 像素），未执行",
+        $"The coordinates are outside picture {PyJson.Write(a["img"])} ({size.Width} pixels wide, {size.Height} high), not done");
 
     /// <summary>The picture to send with the latest action result, if any (see Session).</summary>
     public override async Task<IReadOnlyList<string>?> Picture() {

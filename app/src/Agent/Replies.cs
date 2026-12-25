@@ -19,7 +19,7 @@ public static partial class Replies {
     private static partial Regex Parameter();
     [GeneratedRegex(""" "do"\s*:\s*"check"\s*: """, RegexOptions.IgnorePatternWhitespace)]
     private static partial Regex CheckSlip();
-    [GeneratedRegex(@"(?:^|\n)\s*用户(?:插话)?(?:（语音）)?[：:].*", RegexOptions.Singleline)]
+    [GeneratedRegex(@"(?:^|\n)\s*用户(?:插话)?(?:（语音）)?[：:].*|(?:^|\n)\s*(?:The user|[Uu]ser)(?: says)?(?: ?\(voice\))?:.*", RegexOptions.Singleline)]
     private static partial Regex MadeUp();
 
     /// <summary>The lines that went (- ) and came (+ ), in order; null when that is no shorter than the text after, or
@@ -42,20 +42,22 @@ public static partial class Replies {
         foreach (string line in lines.Reverse()) {
             size += PyText.Len(line) + 1;
             if (size > PastChars) {
-                kept.Add("（更早的省略）");
+                kept.Add(Lang.Of("（更早的省略）", "(earlier ones left out)"));
                 break;
             }
             kept.Add(line);
         }
         if (kept.Count == 0) return "";
         kept.Reverse();
-        return "这个对话里之前的记录，用来理解用户说的“刚才”“那个”。里面的事已经结束，不要重做；界面可能变了，以当前界面为准：\n"
-            + string.Join('\n', kept) + "\n（记录结束）\n";
+        return Lang.Of("这个对话里之前的记录，用来理解用户说的“刚才”“那个”。里面的事已经结束，不要重做；界面可能变了，以当前界面为准：\n",
+                "The record of what came earlier in this chat, for understanding what the user means by “just now” or “that one”. What is in it is over, do not do it again; the view may have changed, go by the current view:\n")
+            + string.Join('\n', kept) + Lang.Of("\n（记录结束）\n", "\n(end of the record)\n");
     }
 
     /// <summary>For the model, which has no clock.</summary>
     public static string Clock() {
         var t = DateTime.Now;
+        if (Lang.En) return string.Create(CultureInfo.InvariantCulture, $"It is now {t:yyyy-MM-dd}, {t:dddd}, {t:HH:mm}.");
         return string.Create(CultureInfo.InvariantCulture, $"现在是 {t:yyyy-MM-dd} 周{"日一二三四五六"[(int)t.DayOfWeek]} {t:HH:mm}。");
     }
 
@@ -74,8 +76,9 @@ public static partial class Replies {
             if (runs.Count > 0 && runs[^1].What == t) runs[^1] = (t, runs[^1].Times + 1);
             else runs.Add((t, 1));
         }
-        string text = string.Join('，', runs.Select(r => r.Times == 1 ? r.What : $"{r.What}×{r.Times}"));
-        return PyText.Len(text) > TouchChars ? $"（{touches.Count} 下键鼠操作，太多不列）" : text == "" ? "" : "：" + text;
+        string text = string.Join(Lang.Of("，", ", "), runs.Select(r => r.Times == 1 ? r.What : $"{r.What}×{r.Times}"));
+        return PyText.Len(text) > TouchChars ? Lang.Of($"（{touches.Count} 下键鼠操作，太多不列）", $" ({touches.Count} keys and clicks, too many to list)")
+            : text == "" ? "" : Lang.Of("：", ": ") + text;
     }
 
     /// <summary>The action in a reply written in DeepSeek's own tool-call markup instead of JSON. Several make a list.</summary>

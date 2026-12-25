@@ -46,6 +46,9 @@ public partial class MemoryService {
         "prefs" => Texts.PagePrefs, "flows" => Texts.PageFlows, "proposals" => Texts.PageProposals, _ => KnownApps.NameOf(page["app:".Length..]),
     };
 
+    /// <summary>The same with what the model calls it.</summary>
+    static string Named(string page) => PageName(page) + Language.Of($"（{page}）", $" ({page})");
+
     static string Usual(string page) => page == "proposals" ? page : Place(page).App is { } app ? "app:" + app : page;
 
     /// <summary>What tells the user's rules apart: their whole text, and a number for those that are alike.</summary>
@@ -67,7 +70,7 @@ public partial class MemoryService {
         var (found, bad) = Load(page);
         foreach (var b in bad) unread?.Invoke((string)b!["path"]!);
         var all = found.SelectMany(f => f.Entries).Select(e => new OnDisk(Thing.Entry, page, Kind(e), e.Id, e.Text,
-            e.From switch { Entry.Shipped => "预装", Entry.Self => $"模型自记 {e.Date}", _ => "用户写的" })).ToList();
+            e.From switch { Entry.Shipped => Language.Of("预装", "preinstalled"), Entry.Self => Language.Of($"模型自记 {e.Date}", $"noted by the model {e.Date}"), _ => Language.Of("用户写的", "written by the user") })).ToList();
         if (page == "flows") return all;
         bool Here(string at) => at == page || at == "prefs";
         try {
@@ -83,7 +86,7 @@ public partial class MemoryService {
             unread?.Invoke(MemoryFiles.Words);
         }
         var off = rules.Off();
-        all.AddRange(Rules.Defaults.Select(d => new OnDisk(Thing.Default, RulePage(d.App), "", d.Id, DefaultJson(d, !off.Contains(d.Id)), "内置，"))
+        all.AddRange(Rules.Defaults.Select(d => new OnDisk(Thing.Default, RulePage(d.App), "", d.Id, DefaultJson(d, !off.Contains(d.Id)), Language.Of("内置，", "built-in, ")))
             .Where(r => Here(r.Page)));
         return all;
     }
@@ -113,51 +116,58 @@ public partial class MemoryService {
     /// a memory or a rule; everything taken from a file is indented, so that no file can pass for another one.</summary>
     internal string Describe(string page) {
         page = Usual(page);
-        var text = new StringBuilder($"# {PageName(page)}（{page}）\n");
+        var text = new StringBuilder($"# {Named(page)}\n");
         if (page == "proposals") {
             foreach (var p in ProposalFiles().Select(ReadProposal))
-                text.Append($"- {p.Kind}，要记到：{(p.Path is null ? "（写得不完整，没法直接记下）" : $"{PageName(PageOf(p.Path))}（{PageOf(p.Path)}）")}，来源：{p.Why}\n{Indent(p.Text)}\n");
-            return text.Append("这里的内容由用户自己选记或不记，你不能处理，可以帮用户判断。\n").ToString();
+                text.Append(Language.Of(
+                    $"- {p.Kind}，要记到：{(p.Path is null ? "（写得不完整，没法直接记下）" : Named(PageOf(p.Path)))}，来源：{p.Why}\n{Indent(p.Text)}\n",
+                    $"- {InEnglish(p.Kind)}, to be saved to: {(p.Path is null ? "(incomplete, cannot be saved as it is)" : Named(PageOf(p.Path)))}, source: {p.Why}\n{Indent(p.Text)}\n"));
+            return text.Append(Language.Of("这里的内容由用户自己选记或不记，你不能处理，可以帮用户判断。\n", "The user decides what is remembered here and what is skipped. You cannot do it for them, but you can help them judge.\n")).ToString();
         }
         var bad = new List<string>();
         var shown = Things(page, bad.Add).Select(x => (Thing: Known(x), x.Note)).ToList();
         shown.AddRange(things.Where(t => t.Key is null && t.Changed && (t.Page == page || t.Kind == Thing.Rule && t.Page == "prefs")).Select(t => (t, "")));
         if (page != "flows") {
-            text.Append("## 规则\n");
+            text.Append(Language.Of("## 规则\n", "## Rules\n"));
             foreach (var (t, note) in shown.Where(x => x.Thing.IsRule)) {
                 var r = Thing.Parse(t.Now ?? t.Was)!;
-                string app = (string?)r["app"] is { Length: > 0 } a ? $"只管 {KnownApps.NameOf(KnownApps.IdOf(a))}" : "所有软件";
-                text.Append($"[{t.Ref}] {(IsOn(r) ? "开" : "关")} · {((string?)r["then"] == "ask" ? "先问" : "拦下")} · {note}{app} · {OneLine((string)r["what"]!)}{Mark(t)}\n");
-                foreach (var (key, name) in ((string, string)[])[("names", "按钮"), ("keys", "按键")])
-                    if (r[key] is JsonArray { Count: > 0 } words) text.Append($"  {name}：{string.Join("、", words.Select(w => OneLine((string)w!)))}\n");
+                string app = (string?)r["app"] is { Length: > 0 } a ? Language.Of($"只管 {KnownApps.NameOf(KnownApps.IdOf(a))}", $"only {KnownApps.NameOf(KnownApps.IdOf(a))}") : Language.Of("所有软件", "all apps");
+                text.Append($"[{t.Ref}] {(IsOn(r) ? Language.Of("开", "on") : Language.Of("关", "off"))} · {((string?)r["then"] == "ask" ? Language.Of("先问", "ask first") : Language.Of("拦下", "block"))} · {note}{app} · {OneLine((string)r["what"]!)}{Mark(t)}\n");
+                foreach (var (key, name) in ((string, string)[])[("names", Language.Of("按钮", "Buttons")), ("keys", Language.Of("按键", "Keys"))])
+                    if (r[key] is JsonArray { Count: > 0 } words) text.Append($"  {name}{Language.Of("：", ": ")}{string.Join(Language.Of("、", ", "), words.Select(w => OneLine((string)w!)))}\n");
             }
         }
         foreach (var (t, _) in shown.Where(x => x.Thing.Kind == Thing.Words))
-            text.Append($"## 常用词（{t.Ref}）{Mark(t)}\n词：{(t.Now is { Length: > 0 } w ? w.Replace("\n", "、") : "（没有）")}\n");
-        text.Append("## 记忆\n");
+            text.Append(Language.Of(
+                $"## 常用词（{t.Ref}）{Mark(t)}\n词：{(t.Now is { Length: > 0 } w ? w.Replace("\n", "、") : "（没有）")}\n",
+                $"## Vocabulary ({t.Ref}){Mark(t)}\nWords: {(t.Now is { Length: > 0 } x ? x.Replace("\n", ", ") : "(none)")}\n"));
+        text.Append(Language.Of("## 记忆\n", "## Memory\n"));
         foreach (var (t, note) in shown.Where(x => x.Thing.Kind == Thing.Entry))
-            text.Append($"[{t.Ref}] {(page == "flows" ? "流程" : t.Group == "experience" ? "经验" : "称呼与偏好")}{(note == "" ? "" : " · " + note)}{Mark(t)}\n{Indent(t.Now ?? t.Was!)}\n");
-        foreach (string path in bad) text.Append($"读不出来：{path}\n");
+            text.Append($"[{t.Ref}] {(page == "flows" ? Language.Of("流程", "workflow") : t.Group == "experience" ? Language.Of("经验", "tip") : Language.Of("称呼与偏好", "names & preferences"))}{(note == "" ? "" : " · " + note)}{Mark(t)}\n{Indent(t.Now ?? t.Was!)}\n");
+        foreach (string path in bad) text.Append(Language.Of($"读不出来：{path}\n", $"Cannot be read: {path}\n"));
         return text.ToString();
 
-        static string Mark(Thing t) => !t.Changed ? "" : t.Was is null ? "（新增，未保存）" : t.Now is null ? "（将删除，未保存）" : "（已改，未保存）";
+        // The files have it in Chinese, whatever the language.
+        static string InEnglish(string kind) => kind switch { "经验" => "tip", "偏好" => "preference", "流程" => "workflow", "软件" => "app memory", _ => kind };
+        static string Mark(Thing t) => !t.Changed ? "" : t.Was is null ? Language.Of("（新增，未保存）", " (added, not saved)")
+            : t.Now is null ? Language.Of("（将删除，未保存）", " (to be deleted, not saved)") : Language.Of("（已改，未保存）", " (changed, not saved)");
         static string OneLine(string s) => s.ReplaceLineEndings(" ");
         static string Indent(string s) => "  " + s.ReplaceLineEndings("\n").Replace("\n", "\n  ");
     }
 
     /// <summary>The pages there are, for the model to choose from.</summary>
     internal string Pages() {
-        var apps = Overview()["apps"]!.AsArray().Select(a => $"app:{a!["id"]}（{a["name"]}）");
-        return string.Join("、", apps.Prepend("flows（任务流程）").Prepend("prefs（通用偏好）"));
+        var apps = Overview()["apps"]!.AsArray().Select(a => $"app:{a!["id"]}{Language.Of($"（{a["name"]}）", $" ({a["name"]})")}");
+        return string.Join(Language.Of("、", ", "), apps.Prepend(Language.Of("flows（任务流程）", "flows (Workflows)")).Prepend(Language.Of("prefs（通用偏好）", "prefs (General preferences)")));
     }
 
     // ---------- the model's changes ----------
 
     /// <summary>What a name stands for. The model is told if it is no longer there.</summary>
     Thing Find(string name) {
-        var t = things.FirstOrDefault(t => t.Ref == name.Trim('[', ']', ' ')) ?? throw new UserError($"没有编号 {name}，先用 read 看一遍");
+        var t = things.FirstOrDefault(t => t.Ref == name.Trim('[', ']', ' ')) ?? throw new UserError(Language.Of($"没有编号 {name}，先用 read 看一遍", $"There is no ref {name}. Look with read first"));
         if (t.Key is null || t.Changed || Things(t.Page).Any(x => x.Kind == t.Kind && x.Key == t.Key && x.Text == t.Was)) return t;
-        throw new UserError($"{name} 刚在别处被改过或删掉了，重新 read 再改");
+        throw new UserError(Language.Of($"{name} 刚在别处被改过或删掉了，重新 read 再改", $"{name} was just changed or deleted elsewhere. Read again before you change it"));
     }
 
     /// <param name="Answer">For the model.</param>
@@ -182,21 +192,24 @@ public partial class MemoryService {
         return Told(t, Texts.StepAdded);
     }
 
+    static string NotWords => Language.Of("这是常用词，用 words 改", "This is vocabulary, change it with words");
+    static string Dropped(string? name) => Language.Of($"{name} 已经标为删除，要改先 undo", $"{name} is marked as deleted. To change it, undo that first");
+
     internal Done EditEntry(string name, string old, string to) {
         var t = Find(name);
-        if (t.Kind != Thing.Entry) throw new UserError(t.IsRule ? "这是规则，用 rule 改" : "这是常用词，用 words 改");
-        if (t.Now is null) throw new UserError($"{name} 已经标为删除，要改先 undo");
+        if (t.Kind != Thing.Entry) throw new UserError(t.IsRule ? Language.Of("这是规则，用 rule 改", "This is a rule, change it with rule") : NotWords);
+        if (t.Now is null) throw new UserError(Dropped(name));
         old = old.ReplaceLineEndings("\n");
         int at = old.Length == 0 ? -1 : t.Now.IndexOf(old, StringComparison.Ordinal);
-        if (at < 0) throw new UserError("找不到这段原文，要和 read 看到的一字不差（不含每行开头的缩进）");
-        if (t.Now.IndexOf(old, at + 1, StringComparison.Ordinal) >= 0) throw new UserError("这段原文不止一处，多带上几个字");
+        if (at < 0) throw new UserError(Language.Of("找不到这段原文，要和 read 看到的一字不差（不含每行开头的缩进）", "This passage was not found. It must be exactly what read showed (without the indent at the start of each line)"));
+        if (t.Now.IndexOf(old, at + 1, StringComparison.Ordinal) >= 0) throw new UserError(Language.Of("这段原文不止一处，多带上几个字", "This passage occurs more than once. Include a few more words"));
         t.Now = Clean(t.Now[..at] + to.ReplaceLineEndings("\n") + t.Now[(at + old.Length)..]);
         return Told(t, Texts.StepChanged);
     }
 
     internal Done DeleteEntry(string name) {
         var t = Find(name);
-        if (t.Kind != Thing.Entry) throw new UserError(t.IsRule ? "这是规则，用 rule 的 drop 删" : "这是常用词，用 words 的 remove 删");
+        if (t.Kind != Thing.Entry) throw new UserError(t.IsRule ? Language.Of("这是规则，用 rule 的 drop 删", "This is a rule, delete it with drop of rule") : Language.Of("这是常用词，用 words 的 remove 删", "This is vocabulary, delete from it with remove of words"));
         return Delete(t);
     }
 
@@ -209,11 +222,11 @@ public partial class MemoryService {
     /// any of its names; an empty one stands for every app.</param>
     internal Done SetRule(string? name, JsonObject form, bool? on, bool drop) {
         var t = name is null ? null : Find(name);
-        if (t is { IsRule: false }) throw new UserError(t.Kind == Thing.Entry ? "这是记忆，用 edit 改" : "这是常用词，用 words 改");
-        if (t is not null && t.Now is null) throw new UserError($"{name} 已经标为删除，要改先 undo");
-        if (t?.Kind == Thing.Default && (drop || form.Count > 0)) throw new UserError("内置规则不能修改或删除，只能用 on 开关");
+        if (t is { IsRule: false }) throw new UserError(t.Kind == Thing.Entry ? Language.Of("这是记忆，用 edit 改", "This is a memory entry, change it with edit") : NotWords);
+        if (t is not null && t.Now is null) throw new UserError(Dropped(name));
+        if (t?.Kind == Thing.Default && (drop || form.Count > 0)) throw new UserError(Language.Of("内置规则不能修改或删除，只能用 on 开关", "Built-in rules cannot be changed or deleted, only turned on or off with on"));
         rules.Read();   // refused while the file is broken: it could not be saved
-        if (drop) return Delete(t ?? throw new UserError("删除规则要写 id"));
+        if (drop) return Delete(t ?? throw new UserError(Language.Of("删除规则要写 id", "Deleting a rule needs its id")));
         var rule = Thing.Parse(t?.Now)?.AsObject() ?? [];
         if (t is null || form.Count > 0) {
             var all = new JsonObject { ["then"] = "block" };
@@ -234,27 +247,27 @@ public partial class MemoryService {
         page = Usual(page);
         if (WordsOf(page) is not Words.Common and var app) files.Allowed($"{MemoryFiles.Apps}/{app}/x");
         words.Read();   // refused while the file is broken
-        if (add.Count + remove.Count == 0) throw new UserError("add 和 remove 至少写一个");
+        if (add.Count + remove.Count == 0) throw new UserError(Language.Of("add 和 remove 至少写一个", "Give at least one of add and remove"));
         var t = Known(Things(page).First(x => x.Kind == Thing.Words));
         var list = t.Now!.Split('\n').ToList();
         foreach (string w in Words.Clean(remove))
-            if (!list.Remove(w)) throw new UserError($"常用词里没有“{w}”");
+            if (!list.Remove(w)) throw new UserError(Language.Of($"常用词里没有“{w}”", $"“{w}” is not in the vocabulary"));
         t.Now = string.Join('\n', Words.Clean(list.Concat(add)));
         return Told(t, Texts.StepChanged);
     }
 
     internal Done Undo(string name) {
-        var t = things.FirstOrDefault(t => t.Ref == name.Trim('[', ']', ' ') && t.Changed) ?? throw new UserError($"{name} 没有未保存的改动");
+        var t = things.FirstOrDefault(t => t.Ref == name.Trim('[', ']', ' ') && t.Changed) ?? throw new UserError(Language.Of($"{name} 没有未保存的改动", $"{name} has no unsaved change"));
         string title = TitleOf(t);
         t.Now = t.Was;
-        return new("已撤回", string.Format(Texts.Step, Texts.StepUndone, title));
+        return new(Language.Of("已撤回", "Undone"), string.Format(Texts.Step, Texts.StepUndone, title));
     }
 
     static Done Told(Thing t, string what) =>
-        new(t.Changed ? $"[{t.Ref}] 已改到草稿，等用户保存" : $"[{t.Ref}] 和原来一样，没有改动", string.Format(t.IsRule ? Texts.StepRule : Texts.Step, what, TitleOf(t)));
+        new(t.Changed ? Language.Of($"[{t.Ref}] 已改到草稿，等用户保存", $"[{t.Ref}] changed in the draft, waiting for the user to save") : Language.Of($"[{t.Ref}] 和原来一样，没有改动", $"[{t.Ref}] same as before, nothing changed"), string.Format(t.IsRule ? Texts.StepRule : Texts.Step, what, TitleOf(t)));
 
     static string Clean(string text) =>
-        text.ReplaceLineEndings("\n").Trim() is { Length: > 0 } s ? s : throw new UserError("内容是空的。要删除整条用 delete");
+        text.ReplaceLineEndings("\n").Trim() is { Length: > 0 } s ? s : throw new UserError(Language.Of("内容是空的。要删除整条用 delete", "The content is empty. To delete the whole entry, use delete"));
 
     // ---------- for the page ----------
 
@@ -284,7 +297,8 @@ public partial class MemoryService {
         })]),
     };
 
-    /// <summary>After the language changed: the default rules are told in it, and so are the changes to them.</summary>
+    /// <summary>After the language changed: the default rules are told in it, and so are the changes to them. What came with
+    /// the app is put there in it.</summary>
     public void Reword() {
         for (int i = 0; i < things.Count; i++) {
             if (things[i] is not { Kind: Thing.Default } t) continue;
@@ -292,6 +306,8 @@ public partial class MemoryService {
             things[i] = t with { Was = Told(t.Was!), Now = Told(t.Now!) };
         }
         hub.Emit(DraftEvent());
+        preinstalled.Install();
+        Tell();
     }
 
     /// <summary>Drops the changes whose memory or rule is no longer what they were made from, and returns them.</summary>

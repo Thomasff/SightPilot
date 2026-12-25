@@ -1,0 +1,3 @@
+- Enter does not always send: when the formatting toolbar is expanded, or the user changed the setting, enter starts a new line and only ctrl+enter sends. Read the hint next to the input box, or just click the send button.
+- Desktop app: search ctrl+e, new chat ctrl+n, find text in the current chat ctrl+f. Web version: search ctrl+alt+e, new chat alt+n.
+- To continue what someone said in a channel, click “Reply” below that post. The button for a new post (开始新帖子) starts a separate post that everyone in the channel sees.

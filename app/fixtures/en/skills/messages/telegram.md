@@ -1,0 +1,5 @@
+- “Global search results” (全局搜索结果) in the lower part of the search results are strangers and public channels, often impostors with the same name. Choose only from the user's own chats and contacts above them; if the person is not there, ask the user for the username.
+- Pasting a picture or file opens a send box; write the caption in it. To send the original picture, choose to send it as a file (作为文件发送) or untick the option to compress images (压缩图片).
+- There is no “Recall”. Use “Delete” (删除) and tick “Also delete for …” with the person's name (同时为某某删除), in groups “Delete for everyone” (为所有人删除). Without the tick it is deleted only on this side.
+- With an empty input box, up edits the last message; scroll up with pageup.
+- To send later or without a sound: right-click the send button, which offers scheduled and silent sending.

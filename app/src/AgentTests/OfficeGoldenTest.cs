@@ -40,7 +40,7 @@ public class OfficeGoldenTest {
     [TestMethod] public void TextsAsInPython() => Golden.Check("office_texts", q => Text(q) switch {
         "ASK" => Waits.Ask,
         "ASK_NAME" => Waits.AskName,
-        var name => (string)typeof(OfficeText).GetField(string.Concat(name.Split('_').Select(x => x[0] + x[1..].ToLowerInvariant())))!.GetValue(null)!,
+        var name => (string)typeof(OfficeText).GetProperty(string.Concat(name.Split('_').Select(x => x[0] + x[1..].ToLowerInvariant())))!.GetValue(null)!,
     });
 
     [TestMethod] public void ActionsAsInPython() => Golden.Check("office_actions", q => {

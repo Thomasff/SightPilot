@@ -15,7 +15,7 @@ namespace SightPilot.Agent.Host;
 public sealed class Model(HttpClient client, string url, string key, string name, Action<JsonObject>? note = null) : IModel {
     const int FastTokens = 4000, SlowTokens = 4000, WorkTokens = 16000;
     /// <summary>How a turn of the user begins that the model writes itself after its action; in JSON a line break is escaped.</summary>
-    const string MadeUp = "\n用户";
+    static string MadeUp => Lang.Of("\n用户", "\nThe user");
 
     public string Url { get; } = url.TrimEnd('/') is var u && u.EndsWith("/chat/completions", StringComparison.Ordinal) ? u : u + "/chat/completions";
     public string Name => name;
@@ -37,8 +37,8 @@ public sealed class Model(HttpClient client, string url, string key, string name
     /// <summary>slow, fast, compact or review: what the main loop asks a call for, from its last message (see Session.Ask and Review).</summary>
     public static string PurposeOf(IReadOnlyList<JsonObject> messages) {
         string last = messages[^1]["content"] is JsonValue v && v.GetValueKind() == JsonValueKind.String ? v.GetValue<string>() : "";
-        bool Begins(string with) => last.StartsWith(with, StringComparison.Ordinal);
-        return Begins("【慢层】") ? "slow" : Begins("【快层】") ? "fast" : Begins("【总结】") ? "compact" : "review";
+        bool Begins(string with, string english) => last.StartsWith(with, StringComparison.Ordinal) || last.StartsWith(english, StringComparison.Ordinal);
+        return Begins("【慢层】", "[SLOW LAYER]") ? "slow" : Begins("【快层】", "[FAST LAYER]") ? "fast" : Begins("【总结】", "[SUMMARY]") ? "compact" : "review";
     }
 
     /// <summary>What to add to a request. Every service has its own word for thinking, and may refuse one it does not know, or a

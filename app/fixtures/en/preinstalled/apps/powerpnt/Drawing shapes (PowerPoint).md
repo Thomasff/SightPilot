@@ -1,0 +1,2 @@
+Drawing a shape: start and end the drag just inside the area
+Rectangles, ellipses and the like are drawn by their frame: the start and end of the drag are two corners of it. If a corner is right on a grid line or the edge of another shape, the new one will cover what is next to it, so leave a little space on all four sides. If the position has to be exact, enter the measurements in centimeters under “Size and Position” after drawing.

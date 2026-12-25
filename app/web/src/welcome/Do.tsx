@@ -2,6 +2,7 @@ import type { ComponentChildren } from "preact";
 import { effect, signal } from "@preact/signals";
 import { useEffect, useState } from "preact/hooks";
 import { send, settings, status } from "../link";
+import { waited } from "../steps";
 import { rich, t } from "../text";
 import { changed, example, go, lesson, since, sooner, tour } from "../tour";
 import { Button } from "../ui";
@@ -28,9 +29,8 @@ export function Do() {
   const over = phase === "idle" || phase === "done";
   const { at, before, know } = place.value;
   const ended = !!before && over && endedAt !== before.endedAt;   // not startedAt: right after a task the core goes on with that one
-  // The core's word for a step that waits, whatever the language here.
   // It may find nothing to teach, or fail; then the user decides what comes next.
-  const taught = ended && outcome === "ok" && since.value.some((i) => i.kind === "step" && i.at > (before.endedAt ?? 0) && i.text.startsWith("等"));
+  const taught = ended && outcome === "ok" && since.value.some((i) => i.kind === "step" && i.at > (before.endedAt ?? 0) && waited(i.text));
   const onward = taught || (ended && outcome === "stopped");
   useEffect(() => {
     if (!onward || at !== "task") return;

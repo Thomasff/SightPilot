@@ -1,0 +1,21 @@
+# Confirmations, rules and memory
+
+## Confirmation popups and rules
+
+- Before it sends, pays, deletes, empties or doesn't save, closes or restarts, installs, uninstalls or runs something, or runs a risky command, a popup asks. Click a button (with mouse, touch or pen), or say or type what is on it (“Allow”, “Don't allow”). Only the exact words count, “OK” doesn't. It never allows anything by itself after a while.
+- The popup for messages and mail shows who it goes to and what it says. Sending with Enter is asked about too. After “Allow, don't ask again”, it doesn't ask again in this task for the same person or group.
+- Users can set rules just by saying them, such as “Never click Send from now on” or “Ask me before deleting whole rows”. Rules are enforced by the program and don't depend on your remembering them.
+- Rules can be viewed, changed, turned off and deleted in “Memory & rules”. Built-in ones can only be turned off, not changed.
+- **To be asked before every command:** Choose “Always ask” below “Settings → Trusted folders”. No rule is needed.
+- **It asks too often:** Add folders used often to “Settings → Trusted folders”; choose “Auto review” for commands on the same page; turn off built-in rules that aren't wanted.
+
+## Memory
+
+- Say “Remember …” and click Allow in the popup, and it is remembered.
+- After a task, the bar may say “Wants to remember 2 things. Take a look”. Open it and choose for each one. Nothing is remembered unless it is chosen. Tricks for using apps it notes by itself, without asking.
+- It is all in “Memory & rules”: general preferences, workflows, and for each app its own rules, tips, names & preferences and vocabulary. A chat can be opened on the right to have the assistant help with changes. They take effect only once saved.
+- Something done often can be remembered as a workflow, for example “Remember the steps we just did as ‘Weekly report’”.
+
+## Skills
+
+The “Skills” page has instructions that teach the assistant to do a kind of task. They can be turned on and off and deleted. To install a downloaded one, click “Open folder” and put its whole folder there. It must contain an instruction file named SKILL. Only install ones you trust.

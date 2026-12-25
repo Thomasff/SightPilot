@@ -1,0 +1,15 @@
+- The unit is the point, 1 cm = 28.35 points. Read the page size from `$p.PageSetup.SlideWidth` and `SlideHeight`; do not assume it.
+- Color values are in the order blue, green, red, the reverse of web colors: dark blue #1F3864 is written 0x64381F. Copied as 0x1F3864 it turns brown.
+- For a newly drawn shape call `$shape.Fill.Solid()` before you set the color, or it mixes with the gradient of the theme.
+- Always give the type when you set position or size: `$shape.Left=[single]$x`. Without it, a loop that meets integers and then decimals, or the reverse, fails with “Specified cast is not valid” (指定的转换无效).
+- Text is in `$shape.TextFrame.TextRange`, for the title too: `$s.Shapes.Title.TextFrame.TextRange`. Leaving out TextFrame gives no error, you only read empty text.
+- `AddShape(type,left,top,width,height)`: 1 rectangle, 5 rounded rectangle, 9 oval, 33 right arrow.
+- Attach connectors to the shapes, so that the line follows when a shape is moved later and you need not work out its position: `$c=$s.Shapes.AddConnector(1,0,0,9,9)` (1 straight, 2 elbow), `$c.ConnectorFormat.BeginConnect($a,4); $c.ConnectorFormat.EndConnect($b,2); $c.Line.EndArrowheadStyle=2`. Connection points of a rectangle: 1 top, 2 left, 3 bottom, 4 right. For a line that goes back, use an elbow with both ends at 3, and it runs around below.
+- Give a new page the layout of an existing one: `$p.Slides.AddSlide($p.Slides.Count+1,$p.Slides.Item(2).CustomLayout)`.
+- The title placeholder is `$s.Shapes.Title`, the body placeholder `$s.Shapes.Placeholders.Item(2)`. Do not look for them by their English names; in the Chinese version the title is called “标题 1”.
+- Separate paragraphs with `('First paragraph','Second paragraph') -join "`r"`; `r within single quotes does nothing.
+- A font has to be set in two places: `Font.Name` is for Latin text, `Font.NameFarEast` for Chinese. If you set only the first, Chinese text does not change.
+- To give one page its own background, first set `$s.FollowMasterBackground=0`.
+- Text overflows when `$shape.TextFrame.TextRange.BoundHeight` is larger than the Height of the shape. A text box grows with its text, so read the height again after filling it.
+- Write `$pp.StartNewUndoEntry()` once before and once after the changes, and the user can undo all that this command did with one ctrl+z. When you are done, tell them so; if you used several commands, it takes one press for each.
+- At the end go to the changed page with `$pp.ActiveWindow.View.GotoSlide(page number)`.

@@ -6,6 +6,7 @@ import { dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, test } from "node:test";
 import { createServer } from "vite";
+import { added, cutShort, waited } from "../src/steps.ts";
 
 const web = join(dirname(fileURLToPath(import.meta.url)), "..");
 const read = (...path) => readFileSync(join(web, ...path), "utf8");
@@ -64,8 +65,8 @@ describe("texts", () => {
   });
 
   test("no page says anything that is not in these files", () => {
-    // What is compared with the steps the core sends, which are in Chinese for now, and with punctuation of both kinds.
-    const fine = { "tour.ts": 2, "welcome/Do.tsx": 1, "bar/Below.tsx": 1, "memory/rules.tsx": 1 };
+    // What is compared with the steps the core sends, which may be in either language, and with punctuation of both kinds.
+    const fine = { "steps.ts": 3, "bar/Below.tsx": 1, "memory/rules.tsx": 1 };
     const src = join(web, "src"), found = {};
     for (const f of readdirSync(src, { recursive: true, withFileTypes: true })) {
       const path = join(f.parentPath, f.name), name = relative(src, path).replaceAll("\\", "/");
@@ -78,6 +79,13 @@ describe("texts", () => {
     assert.deepEqual(found, {});
     for (const page of readdirSync(web).filter((f) => f.endsWith(".html") && f !== "dev.html"))
       assert.ok(!han.test(read(page).replace(/<!--[^]*?-->/g, "")), page);
+  });
+
+  test("the steps of the tour are known in both languages", () => {
+    for (const [step, n] of [["点击“加”", 1], ["Click “Plus”", 1], ["点击“Plus”", 1], ["Click “加”", 1], ["Click “Equals”", 0], ["点击“等于”", 0],
+      ["输入“1+2+3+”", 3], ["Type “1+2+3+”", 3], ["Read “a+b”", 0]]) assert.equal(added(step), n, step);
+    assert.deepEqual(["输入“1+2…”", "Type “1+2…”", "输入“1+2”", "Type “1+2”", "Click “More…”"].map(cutShort), [true, true, false, false, false]);
+    assert.deepEqual(["等画面变化", "Wait for “X” to appear", "Wait 3 s", "点击“X”", "Click “Wait”"].map(waited), [true, true, true, false, false]);
   });
 
   for (const part of ["Core", "Shell"])

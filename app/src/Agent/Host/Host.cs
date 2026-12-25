@@ -119,6 +119,7 @@ public sealed partial class Host {
                 var gone = m["trustedDirs"] is JsonArray now ? Folders(Setup["trustedDirs"]).Except(Folders(now)).ToList() : [];
                 foreach (var (key, value) in m)
                     if (key != "type") Setup[key] = value?.DeepClone();
+                Speak();
                 Jobs.Distrust(gone);
                 if (True(m["mic"])) Mic.Setup(m["mic"]!.AsObject());
                 Jobs.Sweep();
@@ -184,6 +185,11 @@ public sealed partial class Host {
         }
     }
 
+    /// <summary>Takes up the language of the interface, but not in the middle of a task: its prompt is in one already.</summary>
+    void Speak() {
+        if (!Busy() && Text(Setup["language"]) is { } language) Lang.En = language == "en";
+    }
+
     static IEnumerable<string> Folders(JsonNode? all) => (all as JsonArray ?? []).Select(d => Text(d) ?? "");
 
     public void Say(string text, bool voice = false) {
@@ -237,21 +243,22 @@ public sealed partial class Host {
     /// <summary>Whether the main task waits for a confirmation.</summary>
     internal bool Asking() => Confirms.Exists(c => c.Job is null);
 
-    /// <summary>What is asked of the user, and what they can say or write in place of pressing a button: just what stands on it.
+    /// <summary>What is asked of the user, and what they can say or write in place of pressing a button: just what stands on it,
+    /// or would in the other language, as Spoken() has it.
     /// Which: the id of a confirmation, or the conversation and id of a job; null if nothing is asked.</summary>
     public (object? Which, IReadOnlyDictionary<string, Answer> Answers) Buttons() {
         var answers = new Dictionary<string, Answer>();
         if (Confirms.Count > 0) {
             var c = Confirms[0].Card;
-            answers[Text(c["no"])!] = Answer.No;
-            answers[Text(c["yes"])!] = Answer.Yes;
-            if (Text(c["also"]) is { } also) answers[also] = Answer.Also;
+            foreach (string no in (string[])[Text(c["no"])!, "不同意", "Don't allow"]) answers[HostText.Spoken(no)] = Answer.No;
+            foreach (string yes in (string[])[Text(c["yes"])!, "同意", "Allow"]) answers[HostText.Spoken(yes)] = Answer.Yes;
+            if (Text(c["also"]) is { } also) answers[HostText.Spoken(also)] = Answer.Also;
             return (Text(c["id"]), answers);
         }
         var jobs = Jobs.Shown.Select(j => j!.AsObject()).ToList();
         if (jobs.Find(j => Text(j["state"]) == "offer") is { } offer && Text(offer["conversation"]) == Conversation && (!Busy() || True(Status["waiting"]))
             && !jobs.Exists(j => j.ContainsKey("question"))) {
-            (answers["先不用"], answers["继续"]) = (Answer.No, Answer.Yes);
+            (answers["先不用"], answers["继续"], answers["notnow"], answers["goon"]) = (Answer.No, Answer.Yes, Answer.No, Answer.Yes);
             return ((Text(offer["conversation"])!, Text(offer["id"])!), answers);
         }
         return (null, answers);
@@ -267,7 +274,7 @@ public sealed partial class Host {
     /// <param name="since">When the user began them. They must have had the question before their eyes by then, as for the mouse.</param>
     public Action? Chosen(string text, double? since) {
         var (which, answers) = Buttons();
-        if (!answers.TryGetValue(PyText.WordsOnly(text), out var yes) || since is null || !Equals(which, Asked.Which) || since < Asked.Since + ArmS) return null;
+        if (!answers.TryGetValue(HostText.Spoken(text), out var yes) || since is null || !Equals(which, Asked.Which) || since < Asked.Since + ArmS) return null;
         if (which is ValueTuple<string?, string> job)   // the conversation may have no id yet
             return () => Jobs.Handle("job.go", new() { ["conversation"] = job.Item1, ["id"] = job.Item2, ["yes"] = yes != Answer.No });
         return () => Decide((string)which!, yes);
@@ -318,7 +325,7 @@ public sealed partial class Host {
         } else if (Early is not null) {
             Early = null;
             Understood();
-            Item(new() { ["kind"] = "notice", ["text"] = "已停止" });
+            Item(new() { ["kind"] = "notice", ["text"] = Lang.Of("已停止", "Stopped") });
             Ended("stopped");
         } else if (Text(Status["phase"]) == "error") {   // no task came of it
             Patch(("phase", "idle"), ("task", null), ("error", null));

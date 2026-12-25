@@ -1,0 +1,8 @@
+- Hardly any text of the interface can be read; look at screenshots and click by coordinates.
+- Enter in the input box sends at once (the user may have changed it to ctrl+enter). The key for a new line differs between versions, so always paste several lines from the clipboard.
+- ctrl+f goes to the search box. The results also contain Chat History (聊天记录) and web search results (搜索网络结果), and pressing enter may open WeChat's web search (搜一搜). A result that says it includes a name (包含：某某) is a group with that person in it, not the person.
+- The title of the main window is always “WeChat” (微信) and does not show who the chat is with. If you will send several messages or wait for an answer, right-click the chat on the left and, if the menu has an item for a separate window (独立窗口), click it: the title of that window is the other person's name, which you can check directly with windows.
+- One click on an item in the emoji panel sends it at once. To have an emoji within a text, just type the emoji.
+- To send someone a screenshot: switch to the window to capture and press alt+a. The selection is another window titled Weixin; switch to it with use, then drag the frame and click the green check mark. The picture is now on the clipboard; go back to the chat and paste it.
+- Recall (撤回) in the right-click menu: text and pictures within 2 minutes, files within 3 hours. After a text is recalled you can click the re-edit link (重新编辑) within 5 minutes.
+- The number of chats you can forward to at once is limited (9 on the phone). If you cannot select more, do it in batches.

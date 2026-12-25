@@ -9,19 +9,19 @@ namespace SightPilot.Core;
 /// </summary>
 public class Preinstalled {
     readonly MemoryFiles files;
+    readonly string fixtures;
     readonly Action<Exception> failed;
-    readonly Dictionary<string, string> shipped = new(StringComparer.OrdinalIgnoreCase);
+    readonly Dictionary<string, string> shipped = new(StringComparer.OrdinalIgnoreCase);   // in every language
+    readonly HashSet<string> wanted = new(StringComparer.OrdinalIgnoreCase);               // those in the language in use
     readonly Dictionary<string, string> installed = new(StringComparer.OrdinalIgnoreCase);
     readonly Dictionary<string, string> edited = new(StringComparer.OrdinalIgnoreCase);
     readonly HashSet<string> seen = [];
 
-    /// <param name="folder">The originals, laid out like the memory folder.</param>
+    /// <param name="fixtures">Has the originals in preinstalled\, laid out like the memory folder, and the English ones in en\preinstalled\.</param>
     /// <param name="failed">Told when state.json cannot be written. The memories themselves are safe then, so nobody
     /// is bothered with it.</param>
-    public Preinstalled(MemoryFiles files, string folder, Action<Exception> failed) {
-        (this.files, this.failed) = (files, failed);
-        foreach (string f in Directory.Exists(folder) ? Directory.GetFiles(folder, "*.md", SearchOption.AllDirectories) : [])
-            shipped[Path.GetRelativePath(folder, f).Replace('\\', '/')] = File.ReadAllText(f).Replace("\r\n", "\n");
+    public Preinstalled(MemoryFiles files, string fixtures, Action<Exception> failed) {
+        (this.files, this.fixtures, this.failed) = (files, fixtures, failed);
         try {
             var state = JsonNode.Parse(files.Read(MemoryFiles.State) is { Mark: not "" } s ? s.Text : "{}") as JsonObject;
             foreach (var (path, hash) in state?["installed"] as JsonObject ?? []) installed[path] = (string?)hash ?? "";
@@ -30,6 +30,20 @@ public class Preinstalled {
         } catch (Exception e) when (e is System.Text.Json.JsonException or InvalidOperationException or UserError) {
             // Nothing here is worth stopping for: notes show as new again, edited originals count as edited.
         }
+    }
+
+    /// <summary>Takes the originals. They have other names in each language.</summary>
+    void Ship() {
+        string now = Path.Combine(fixtures, "preinstalled"), other = Path.Combine(fixtures, "en", "preinstalled");
+        if (Language.Now == Language.English && Directory.Exists(other)) (now, other) = (other, now);
+        shipped.Clear();
+        wanted.Clear();
+        foreach (string folder in (string[])[other, now])
+            foreach (string f in Directory.Exists(folder) ? Directory.GetFiles(folder, "*.md", SearchOption.AllDirectories) : []) {
+                string path = Path.GetRelativePath(folder, f).Replace('\\', '/');
+                shipped[path] = File.ReadAllText(f).Replace("\r\n", "\n");
+                if (folder == now) wanted.Add(path);
+            }
     }
 
     public List<Entry> Of(Source file) =>
@@ -43,18 +57,25 @@ public class Preinstalled {
     // ---------- installing ----------
 
     /// <summary>Brings the folder up to the originals of this version: adds what was never installed, updates what the
-    /// user did not touch. What the user edited or deleted stays that way.</summary>
+    /// user did not touch. What the user edited or deleted stays that way. Those of another language go if nothing was
+    /// changed in them or added. Call again after the language changed.</summary>
     public void Install() {
+        Ship();
+        bool gone = false;
         foreach (var (path, original) in shipped) {
             try {
                 var file = files.Read(path);
                 bool first = !installed.ContainsKey(path);
-                if (file.Mark == "" ? first : !first && BaseHash(file) == installed[path] && !Current(path))
+                if (!wanted.Contains(path) && file.Mark != "" && !first && EntryText.Hash(file.Text) == installed[path]) {
+                    files.Commit([new(path, file.Mark, null)]);
+                    gone |= installed.Remove(path);   // not deleted by the user: it comes back with its language
+                } else if (file.Mark == "" ? first && wanted.Contains(path) : !first && BaseHash(file) == installed[path] && !Current(path))
                     files.Commit([Restored(file)!]);
             } catch (Exception e) when (e is UserError or ChangedError) {
                 // Left as it is; the next start tries again.
             }
         }
+        if (gone) Save();
         Note();
     }
 
@@ -95,9 +116,17 @@ public class Preinstalled {
 
     // ---------- restoring ----------
 
-    /// <summary>The originals under a folder.</summary>
+    /// <summary>The originals under a folder: those in the language in use, and what is left of others.</summary>
     public IEnumerable<string> Under(string folder) =>
-        shipped.Keys.Where(p => p.StartsWith(folder + "/", StringComparison.OrdinalIgnoreCase)).Order();
+        shipped.Keys.Where(p => p.StartsWith(folder + "/", StringComparison.OrdinalIgnoreCase) && (wanted.Contains(p) || Left(p))).Order();
+
+    bool Left(string path) {
+        try {
+            return BaseHash(files.Read(path)) is not null;
+        } catch (UserError) {
+            return false;
+        }
+    }
 
     /// <summary>The file with its original back in place and everything added to it kept. Null if nothing would change.</summary>
     public Change? Restored(Source file) {

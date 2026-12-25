@@ -4,7 +4,10 @@ namespace SightPilot.Agent.Host;
 
 /// <summary>What the model is told besides its task.</summary>
 public sealed partial class Worker {
-    internal const string Sys = """
+    internal static string Sys => Lang.Of(SysZh, SysEn);
+    static string SummaryTail => Lang.Of(SummaryTailZh, SummaryTailEn);
+
+    const string SysZh = """
         你是在后台干活的子 Agent，由主 Agent 派出，负责读写文件和执行命令。主 Agent 正在和用户对话、操作屏幕；你看不到屏幕，也不碰鼠标键盘。用户可能同时在用电脑，也可能在改同样的文件。
 
         怎么做：
@@ -27,19 +30,22 @@ public sealed partial class Worker {
         ["type"] = "function",
         ["function"] = new JsonObject {
             ["name"] = "tell_main",
-            ["description"] = "发消息给主 Agent。最后的结果不用它发，直接写在回答里",
+            ["description"] = Lang.Of("发消息给主 Agent。最后的结果不用它发，直接写在回答里",
+                "Send a message to the main agent. The final result is not sent with this; write it directly in your answer"),
             ["parameters"] = new JsonObject {
                 ["type"] = "object",
                 ["required"] = new JsonArray("text", "wait"),
                 ["properties"] = new JsonObject {
-                    ["text"] = new JsonObject { ["type"] = "string", ["description"] = "要说的内容，对方看不到你的过程，要写完整" },
-                    ["wait"] = new JsonObject { ["type"] = "boolean", ["description"] = "true：这是提问，停下来等回答。false：只是告诉一声，发完接着做" },
+                    ["text"] = new JsonObject { ["type"] = "string", ["description"] = Lang.Of("要说的内容，对方看不到你的过程，要写完整",
+                        "What you have to say. The other side cannot see your work so far, so write it in full") },
+                    ["wait"] = new JsonObject { ["type"] = "boolean", ["description"] = Lang.Of("true：这是提问，停下来等回答。false：只是告诉一声，发完接着做",
+                        "true: this is a question; stop and wait for the answer. false: only to let it know; go on after sending") },
                 },
             },
         },
     };
 
-    const string SummaryTail = """
+    const string SummaryTailZh = """
         【总结】前面的内容太长，马上要换成你现在写的总结。之后你只看得到：任务、用户的原话、偏好和规则、主 Agent 后来的消息、改过的文件清单、已读的 skill 正文、还在后台运行的命令、最近几步，还有这份总结。前面这些由程序附上，不要写进总结。写给接着做的自己看，直接写正文，不要调用工具，也不要往下做：
         - 按先后写，由粗到细：早先的事一两句带过，越近写得越细。前面已经有总结的，和后来的事合成一份，更早的写得更粗。
         - 一定要写：做到哪一步，还剩什么；已经生效的改动，原来是什么、改成了什么；试过没成的办法和原因；没有得到同意的操作；问过什么、得到什么回答。

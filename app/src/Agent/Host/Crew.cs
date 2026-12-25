@@ -35,13 +35,17 @@ public sealed class Message(Worker worker, string kind, string text, string? the
     public double At { get; } = Clock.Now;
 
     public override string ToString() {
-        string who = $"子 Agent {worker.Id}（{worker.Title}）";
-        string head = kind switch { "note" => $"{who}说", "question" => $"{who}提问，停下来等回答", _ => $"{who}{Worker.States[State]}了，它说" };
-        var rows = new List<string> { $"{head}（不是用户的话）：\n{text}" };
-        if (kind == "result") rows.Add(Files.Count > 0 ? $"它这次改过的文件（程序记录）：{Crew.Named(Files)}" : "它这次没有改过文件（没声明的命令改动记录不到）");
+        string who = Lang.Of($"子 Agent {worker.Id}（{worker.Title}）", $"Helper agent {worker.Id} ({worker.Title})");
+        string head = kind switch { "note" => Lang.Of($"{who}说", $"{who} says"), "question" => Lang.Of($"{who}提问，停下来等回答",
+            $"{who} has a question and has stopped to wait for the answer"), _ => Lang.Of($"{who}{Worker.States[State]}了，它说", $"{who}: {Worker.States[State]}. It says") };
+        var rows = new List<string> { Lang.Of($"{head}（不是用户的话）：\n{text}", $"{head} (not the user's words):\n{text}") };
+        if (kind == "result") rows.Add(Files.Count > 0 ? Lang.Of($"它这次改过的文件（程序记录）：{Crew.Named(Files)}",
+            $"Files it changed this time (recorded by the program): {Crew.Named(Files)}") : Lang.Of("它这次没有改过文件（没声明的命令改动记录不到）",
+                "It changed no files this time (changes that a command made without declaring them cannot be recorded)"));
         if (Crew.Hints.TryGetValue(State, out string? hint)) rows.Add(hint);
-        if (!string.IsNullOrEmpty(Then)) rows.Add($"派它时定好你接着要做的：{Then}");
-        else if (kind == "result") rows.Add("用户已经看到这个结果，不用转述。你没有别的要做就结束");
+        if (!string.IsNullOrEmpty(Then)) rows.Add(Lang.Of($"派它时定好你接着要做的：{Then}", $"When you sent it out, this was set as what you do next: {Then}"));
+        else if (kind == "result") rows.Add(Lang.Of("用户已经看到这个结果，不用转述。你没有别的要做就结束",
+            "The user has already seen this result; no need to repeat it. If you have nothing else to do, finish"));
         return string.Join('\n', rows);
     }
 }
@@ -62,11 +66,15 @@ public sealed partial class Crew {
     internal const int Rounds = 10;    // messages from the main agent without a new word of the user's
     const int Listed = 10;             // in the roster, besides those that are live
     const int NamedFiles = 20;         // changed files named in one message or row
-    public const int TitleChars = 20;  // taken from the task where none was given
+    public static int TitleChars => Lang.En ? 40 : 20;  // taken from the task where none was given. English needs about twice the letters
     public static readonly string[] Alive = ["working", "queued", "asking"];   // LIVE
-    internal static readonly Dictionary<string, string> Hints = new() {
+    internal static Dictionary<string, string> Hints => Lang.En ? HintsEn : HintsZh;
+    static readonly Dictionary<string, string> HintsZh = new() {
         ["stopped"] = "上下文留着，可以叫醒它接着做", ["halted"] = "是用户停掉的，用户再开口之前不能叫醒它",
         ["left"] = "上下文留着，用户要接着做时可以叫醒它",
+    }, HintsEn = new() {
+        ["stopped"] = "Its context is kept; you can wake it to go on", ["halted"] = "The user stopped it; it cannot be woken until the user speaks again",
+        ["left"] = "Its context is kept; you can wake it when the user wants it to go on",
     };
 
     readonly IHooks? hooks;
@@ -132,8 +140,10 @@ public sealed partial class Crew {
     public Worker Tell(string ident, string text, IReadOnlyList<string>? words = null, string by = "main", string? then = null) {
         var w = Get(ident);
         if (by == "main") {
-            if (w.Locked) throw new ToolError($"{w.Id} 要等用户开口才能接着做，你不能自己叫它。需要的话先问用户");
-            if (rounds >= Rounds) throw new ToolError($"用户没有说新的话，你们已经来回 {Rounds} 次，这条没有发。先告诉用户现在的情况，问要不要接着做");
+            if (w.Locked) throw new ToolError(Lang.Of($"{w.Id} 要等用户开口才能接着做，你不能自己叫它。需要的话先问用户",
+                $"{w.Id} can only go on once the user speaks; you cannot wake it yourself. If you need it, ask the user first"));
+            if (rounds >= Rounds) throw new ToolError(Lang.Of($"用户没有说新的话，你们已经来回 {Rounds} 次，这条没有发。先告诉用户现在的情况，问要不要接着做",
+                $"The user has said nothing new and you two have gone back and forth {Rounds} times, so this was not sent. First tell the user how things stand and ask whether to go on"));
             rounds++;
         } else {
             (w.Locked, rounds) = (false, 0);
@@ -186,8 +196,9 @@ public sealed partial class Crew {
     /// <summary>ToolError if there is none.</summary>
     public Worker Get(string ident) {
         if (Workers.Find(w => w.Id == ident) is { } found) return found;
-        string there = string.Join('、', Workers.Select(w => w.Id));
-        throw new ToolError($"没有编号为 {ident} 的子 Agent。" + (there != "" ? $"现有的：{there}" : "还没有派出过"));
+        string there = string.Join(Lang.Of("、", ", "), Workers.Select(w => w.Id));
+        throw new ToolError(Lang.Of($"没有编号为 {ident} 的子 Agent。", $"There is no helper agent with the id {ident}. ") + (there != "" ? Lang.Of($"现有的：{there}",
+            $"Existing ones: {there}") : Lang.Of("还没有派出过", "None has been sent out yet")));
     }
 
     public void Spoke() {
@@ -222,17 +233,18 @@ public sealed partial class Crew {
     public string Roster() {
         if (Workers.Count == 0) return "";
         List<Worker> recent = [.. Workers.OrderBy(w => w.At).TakeLast(Listed)], rows = [.. Workers.Where(w => w.Live || recent.Contains(w))];
-        var all = new List<string> { "子 Agent 名单（程序记录，不是用户的话）：" };
+        var all = new List<string> { Lang.Of("子 Agent 名单（程序记录，不是用户的话）：", "Helper agents (recorded by the program, not the user's words):") };
         foreach (var w in rows) {
-            string row = $"{w.Id} {w.Title}：{Worker.States[w.State]}";
-            if (!string.IsNullOrEmpty(w.Action)) row += $"，{w.Action}";
-            if (w.Locked) row += "，用户再开口后才能叫醒";
-            if (w.Changed.Count > 0) row += $"；改过 {Named(w.Changed)}";
-            if (!string.IsNullOrEmpty(w.Question)) row += $"；还没得到回答的问题：{w.Question}";
-            if (!string.IsNullOrEmpty(w.Then)) row += $"；它做完后你要接着做：{w.Then}";
+            string row = Lang.Of($"{w.Id} {w.Title}：{Worker.States[w.State]}", $"{w.Id} {w.Title}: {Worker.States[w.State]}");
+            if (!string.IsNullOrEmpty(w.Action)) row += Lang.Of($"，{w.Action}", $" ({w.Action})");
+            if (w.Locked) row += Lang.Of("，用户再开口后才能叫醒", "; can only be woken after the user speaks again");
+            if (w.Changed.Count > 0) row += Lang.Of($"；改过 {Named(w.Changed)}", $"; has changed {Named(w.Changed)}");
+            if (!string.IsNullOrEmpty(w.Question)) row += Lang.Of($"；还没得到回答的问题：{w.Question}", $"; question not answered yet: {w.Question}");
+            if (!string.IsNullOrEmpty(w.Then)) row += Lang.Of($"；它做完后你要接着做：{w.Then}", $"; once it is done, you go on with: {w.Then}");
             all.Add(row);
         }
-        if (rows.Count < Workers.Count) all.Add($"更早的还有 {Workers.Count - rows.Count} 个没列出，编号仍然有效");
+        if (rows.Count < Workers.Count) all.Add(Lang.Of($"更早的还有 {Workers.Count - rows.Count} 个没列出，编号仍然有效",
+            $"{Workers.Count - rows.Count} earlier ones are not listed; their ids are still valid"));
         return string.Join('\n', all);
     }
 
@@ -298,7 +310,7 @@ public sealed partial class Crew {
     void Forget(Worker w) => Waiting.RemoveAll(m => m.Worker == w && m.Kind == "question");
 
     internal static string Named(IReadOnlyList<string> paths) =>
-        string.Join('、', paths.Take(NamedFiles)) + (paths.Count > NamedFiles ? $" 等 {paths.Count} 个" : "");
+        string.Join(Lang.Of("、", ", "), paths.Take(NamedFiles)) + (paths.Count > NamedFiles ? Lang.Of($" 等 {paths.Count} 个", $" and others, {paths.Count} in all") : "");
 
     /// <summary>In one line, and no longer than this.</summary>
     public static string Clip(string text, int most) {

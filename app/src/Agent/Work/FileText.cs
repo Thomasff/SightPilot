@@ -8,7 +8,8 @@ namespace SightPilot.Agent.Work;
 public class ToolError(string message, Exception? why = null) : Exception(message, why);
 
 /// <summary>The file is too big for a backup, so a change could not be taken back.</summary>
-public class TooBig(string path, long size) : ToolError($"{path} 有 {PyText.Fixed(size / (double)(1 << 20), 0)} MB，太大，存不了备份") {
+public class TooBig(string path, long size) : ToolError(Lang.Of($"{path} 有 {PyText.Fixed(size / (double)(1 << 20), 0)} MB，太大，存不了备份",
+    $"{path} is {PyText.Fixed(size / (double)(1 << 20), 0)} MB, too big to back up")) {
     public string Path => path;
     public long Size => size;
 }
@@ -54,7 +55,7 @@ public static partial class FileText {
 
     public static (string Text, string Encoding) Decode(byte[] raw) {
         var (name, bom) = Boms.FirstOrDefault(b => raw.AsSpan().StartsWith(b.Bom));
-        if (name is null && raw.AsSpan().Contains((byte)0)) throw new ToolError("不是文本文件");
+        if (name is null && raw.AsSpan().Contains((byte)0)) throw new ToolError(Lang.Of("不是文本文件", "Not a text file"));
         string text;
         try {
             if (name is not null) {
@@ -66,13 +67,14 @@ public static partial class FileText {
                     name = Ansi;
                     text = Codec(name).GetString(raw);
                     // Saving would change what was not edited.
-                    if (Unassigned(name, text) || !Codec(name).GetBytes(text).AsSpan().SequenceEqual(raw)) throw new ToolError("不是文本文件，或编码认不出来");
+                    if (Unassigned(name, text) || !Codec(name).GetBytes(text).AsSpan().SequenceEqual(raw)) throw new ToolError(Lang.Of("不是文本文件，或编码认不出来",
+                        "Not a text file, or its encoding is not recognized"));
                 }
             }
         } catch (Exception e) when (e is DecoderFallbackException or EncoderFallbackException) {
-            throw new ToolError("不是文本文件，或编码认不出来", e);
+            throw new ToolError(Lang.Of("不是文本文件，或编码认不出来", "Not a text file, or its encoding is not recognized"), e);
         }
-        return text.Contains('\0') ? throw new ToolError("不是文本文件") : (text, name);
+        return text.Contains('\0') ? throw new ToolError(Lang.Of("不是文本文件", "Not a text file")) : (text, name);
     }
 
     /// <summary>The text with \n line ends, and for each of them whether it was \r\n.</summary>

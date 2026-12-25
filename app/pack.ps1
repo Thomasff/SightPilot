@@ -40,7 +40,7 @@ Push-Location (Join-Path $PSScriptRoot 'web')
 try { Run $npm 'run', 'build', '--', '--outDir', (Join-Path $app 'web') } finally { Pop-Location }
 
 # What it reads.
-foreach ($f in 'skills', 'preinstalled') { Copy-Item -Recurse (Join-Path $PSScriptRoot "fixtures\$f") (Join-Path $app "fixtures\$f") -Force -Container }
+foreach ($f in 'skills', 'preinstalled', 'en') { Copy-Item -Recurse (Join-Path $PSScriptRoot "fixtures\$f") (Join-Path $app "fixtures\$f") -Force -Container }
 foreach ($f in 'models', 'llama') { Copy-Item -Recurse (Join-Path $lab "parts\$f") (Join-Path $app $f) }
 Remove-Item (Join-Path $app 'llama\version.txt')
 $where = & (First 'vswhere' (Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe')) -latest -products '*' -property installationPath
@@ -75,6 +75,7 @@ Licence 'entities' (Join-Path $PSScriptRoot 'web\node_modules\markdown-it\node_m
 # Everything there, and nothing of this computer in our own files.
 foreach ($f in 'SightPilot.exe', 'SightPilot.Agent.exe', 'SightPilot.Core.dll', 'en\SightPilot.resources.dll', 'coreclr.dll', 'onnxruntime.dll', 'sherpa-onnx-c-api.dll', 'Work\parse.ps1',
     'web\bar.html', 'web\manager.html', 'fixtures\skills\docx\SKILL.md', 'fixtures\skills\docx\LICENSE.txt', 'fixtures\skills\pdf\LICENSE.txt', 'fixtures\preinstalled\apps',
+    'fixtures\en\skills\docx\SKILL.md', 'fixtures\en\preinstalled\apps',
     'models\PP-OCRv6_det_small.onnx', 'models\PP-OCRv6_rec_small.onnx', 'models\silero_vad.onnx', 'llama\llama-server.exe', 'llama\ggml-cpu-x64.dll', 'llama\msvcp140.dll',
     'LICENSE', 'licenses\THIRD-PARTY-NOTICES.txt') {
     if (-not (Test-Path -LiteralPath (Join-Path $app $f))) { throw "$f is missing" }

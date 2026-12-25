@@ -147,15 +147,16 @@ public partial class Backup {
             string path = S(r, "path")!;
             string? made = S(r, "new") is null ? null : Blob(S(r, "new")!), old = S(r, "old") is null ? null : Blob(S(r, "old")!);
             bool known = made is null || PyPath.Exists(made);
-            note = known ? [] : [new("same", "（没有存下助手改完时的样子，下面是改之前和现在的区别）")];
+            note = known ? [] : [new("same", Lang.Of("（没有存下助手改完时的样子，下面是改之前和现在的区别）",
+                "(How it was right after the assistant's change was not kept. Below is the difference between before the change and now)"))];
             if (!known) made = path;
             var (from, to) = since && known ? (made, path) : (old, made);
             try {
                 (a, b) = (Text(from, most), Text(to, most));
             } catch (ToolError e) {
-                return [new("same", $"（{e.Message}）")];
+                return [new("same", Lang.Of($"（{e.Message}）", $"({e.Message})"))];
             } catch (Exception e) when (FileErrors.Any(e)) {
-                return [new("same", $"（打不开文件：{FileErrors.Why(e)}）")];
+                return [new("same", Lang.Of($"（打不开文件：{FileErrors.Why(e)}）", $"(Can't open the file: {FileErrors.Why(e)})"))];
             }
         }
         return [.. note, .. Compare(a, b)];
@@ -232,7 +233,8 @@ public partial class Backup {
     // --- inside ---
 
     JsonObject Get(string ident) =>
-        Rows.FirstOrDefault(r => S(r, "id") == ident && r.ContainsKey("new")) ?? throw new ToolError("没有这条改动的备份，可能已经过期");
+        Rows.FirstOrDefault(r => S(r, "id") == ident && r.ContainsKey("new")) ?? throw new ToolError(Lang.Of("没有这条改动的备份，可能已经过期",
+            "There is no backup of this change. It may have expired"));
 
     JsonObject? Last(string path, Func<JsonObject, bool>? fits = null) {
         string key = PyPath.NormCase(path);
@@ -244,8 +246,9 @@ public partial class Backup {
     /// <summary>The file, unless its path leads somewhere else by now.</summary>
     static string Place(JsonObject r) {
         string path = S(r, "path")!;
-        if (PyPath.NormCase(PyPath.RealPath(path)) != PyPath.NormCase(path)) throw new ToolError($"{path} 现在指向别的位置，没有动它");
-        return PyPath.IsDir(path) ? throw new ToolError($"{path} 现在是文件夹，没有动它") : path;
+        if (PyPath.NormCase(PyPath.RealPath(path)) != PyPath.NormCase(path)) throw new ToolError(Lang.Of($"{path} 现在指向别的位置，没有动它",
+            $"{path} now leads to another place, so it was left alone"));
+        return PyPath.IsDir(path) ? throw new ToolError(Lang.Of($"{path} 现在是文件夹，没有动它", $"{path} is now a folder, so it was left alone")) : path;
     }
 
     /// <summary>Copies a file here and returns its hash, null without a file.</summary>
@@ -283,7 +286,7 @@ public partial class Backup {
             return;
         }
         string blob = Blob(name);
-        if (Sum(blob) != name) throw new ToolError("存的备份丢了或坏了，没有动文件");
+        if (Sum(blob) != name) throw new ToolError(Lang.Of("存的备份丢了或坏了，没有动文件", "The backup is lost or damaged, so the file was left alone"));
         Directory.CreateDirectory(PyPath.DirName(path));
         using var src = FileText.Open(blob);
         FileText.Put(path, f => src.CopyTo(f, 1 << 20));
@@ -347,13 +350,13 @@ public partial class Backup {
     /// <summary>Nothing where there is no file.</summary>
     internal static Content Text(string? path, long most) {
         if (path is null || !PyPath.ExistsOrThrow(path)) return new([], null);
-        if (PyPath.IsFile(path) && Size(path) > most) throw new ToolError("文件太大，看不了区别");
+        if (PyPath.IsFile(path) && Size(path) > most) throw new ToolError(Lang.Of("文件太大，看不了区别", "The file is too big to show the difference"));
         byte[] raw = FileText.Bytes(path);
         string text, encoding;
         try {
             (text, encoding) = FileText.Decode(raw);
         } catch (ToolError) {
-            throw new ToolError("不是文本文件，看不了区别");
+            throw new ToolError(Lang.Of("不是文本文件，看不了区别", "Not a text file, so the difference can't be shown"));
         }
         (text, var ends) = FileText.Split(text);
         var lines = text.Split('\n');
@@ -366,7 +369,8 @@ public partial class Backup {
 
     internal static List<DiffRow> Compare(Content before, Content after) {
         string[] a = before.Lines, b = after.Lines;
-        if (a.AsSpan().SequenceEqual(b)) return SameForm(before, after) ? [] : [new("same", "（文字没有变，只有编码、换行符，或文件是空的还是没有，不一样）")];
+        if (a.AsSpan().SequenceEqual(b)) return SameForm(before, after) ? [] : [new("same", Lang.Of("（文字没有变，只有编码、换行符，或文件是空的还是没有，不一样）",
+            "(The text is the same. Only the encoding, the line endings, or whether the file is empty or missing differs)"))];
         int few = Math.Min(a.Length, b.Length), head = 0, tail = 0;
         while (head < few && a[head] == b[head]) head++;
         while (tail < few - head && a[^(1 + tail)] == b[^(1 + tail)]) tail++;
@@ -391,7 +395,7 @@ public partial class Backup {
             Add("del", a, i, iEnd);
             Add("add", b, j, jEnd);
             shown = iEnd;
-            if (rows.Count > DiffRows) return [.. rows.Take(DiffRows), new("same", "…（太多，后面的没有显示）")];
+            if (rows.Count > DiffRows) return [.. rows.Take(DiffRows), new("same", Lang.Of("…（太多，后面的没有显示）", "... (too much; the rest is not shown)"))];
         }
         Add("same", a, shown, Math.Min(a.Length, shown + Context));
         if (shown + Context < a.Length) rows.Add(new("same", "…"));
@@ -410,7 +414,7 @@ public partial class Backup {
             op = new() { Func = 3, Source = source, Flags = (ushort)(how | 0x414) };   // FO_DELETE; no window, question or message
             code = SHFileOperation(&op);
         }
-        if (code != 0 || op.Aborted != 0 || PyPath.Exists(path)) throw new IOException($"没能放进回收站（0x{code:x}）");
+        if (code != 0 || op.Aborted != 0 || PyPath.Exists(path)) throw new IOException(Lang.Of($"没能放进回收站（0x{code:x}）", $"Couldn't be moved to the Recycle Bin (0x{code:x})"));
     }
 
     [StructLayout(LayoutKind.Sequential)]

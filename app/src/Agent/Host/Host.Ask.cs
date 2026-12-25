@@ -8,14 +8,14 @@ namespace SightPilot.Agent.Host;
 public sealed partial class Host {
     /// <summary>host.card: a confirmation as the interface shows it, still without its id.</summary>
     public static JsonObject CardOf(Card card) {
-        var c = new JsonObject { ["kind"] = card.Kind, ["title"] = card.Title, ["object"] = card.About, ["yes"] = "同意", ["no"] = "不同意" };
+        var c = new JsonObject { ["kind"] = card.Kind, ["title"] = card.Title, ["object"] = card.About, ["yes"] = Lang.Of("同意", "Allow"), ["no"] = Lang.Of("不同意", "Don't allow") };
         if (!string.IsNullOrEmpty(card.Detail)) c["detail"] = card.Detail;
         if (!string.IsNullOrEmpty(card.Also)) c["also"] = card.Also;
         return c;
     }
 
     public static Card CommandCard(string command, string cwd, string why = "") =>
-        new("action", "运行这条命令？", cwd, Fenced(command) + (why != "" ? $"\n\n**为什么问你**：{why}" : ""));
+        new("action", Lang.Of("运行这条命令？", "Run this command?"), cwd, Fenced(command) + (why != "" ? "\n\n" + Lang.Of("**为什么问你**：", "**Why you are asked**: ") + why : ""));
 
     /// <summary>A command where Markdown is shown.</summary>
     internal static string Fenced(string command) {
@@ -30,7 +30,7 @@ public sealed partial class Host {
         Confirms.RemoveAt(0);
         Decided++;
         string title = Text(c["title"])!, about = Text(c["object"]) ?? "";
-        Put(job is null ? Conversation : job.Value.Conversation, new() { ["kind"] = "confirm", ["text"] = about != "" ? $"{title}（{about}）" : title, ["yes"] = yes != Answer.No });
+        Put(job is null ? Conversation : job.Value.Conversation, new() { ["kind"] = "confirm", ["text"] = about != "" ? Lang.Of($"{title}（{about}）", $"{title} ({about})") : title, ["yes"] = yes != Answer.No });
         ShowConfirms();
         answer.SetResult(yes);
         if (job is not null || Asking()) return;
@@ -140,7 +140,7 @@ public sealed partial class Host {
         Confirms.Add(new(card, answer, job));
         ShowConfirms();
         if (job is null) Patch(("phase", "asking"));
-        Toast("needed", "需要你确认", Text(card["title"])!);
+        Toast("needed", Lang.Of("需要你确认", "Needs your OK"), Text(card["title"])!);
     }
 
     /// <param name="mark">Still without its id.</param>

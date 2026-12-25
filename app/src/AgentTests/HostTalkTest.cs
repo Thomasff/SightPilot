@@ -172,6 +172,9 @@ namespace SightPilot.AgentTests;
 
     [TestMethod] public void AnsweredByVoice() {
         Answer(true, Onset(1.2), Words(1.3, "同意。"));
+        Answer(true, Onset(1.2), Words(1.3, "Allow."));
+        Answer(false, Onset(1.2), Words(1.3, "Don't allow."));
+        Answer(false, Onset(1.2), Ear(1.3, "words", ("text", "Allow."), ("cut", true)), At(1.5, Yes(false)));   // it may have been "don't allow"
         Same(["做事"], Items().Where(i => i.Kind == "user").Select(i => i.Text));
         Assert.AreEqual(2, model.Asked.Count);   // no model hears of it
         Answer(false, Onset(1.2), Words(1.3, "不同意"));

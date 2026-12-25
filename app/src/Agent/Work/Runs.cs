@@ -12,8 +12,11 @@ namespace SightPilot.Agent.Work;
 /// <summary>One command. Reads: it changes nothing, so it may be ended at any moment. Away: it went on in the background.
 /// Told: the model knows how it ended. Full: the file with all of its output, null as long as that is short.</summary>
 public sealed partial class Run {
-    static readonly Dictionary<string, string> Enders = new() {
+    static Dictionary<string, string> Enders => Lang.En ? EndersEn : EndersZh;
+    static readonly Dictionary<string, string> EndersZh = new() {
         ["user"] = "用户结束了它", ["model"] = "你结束了它", ["stop"] = "用户停止任务时结束了它", ["exit"] = "退出软件时结束了它" };
+    static readonly Dictionary<string, string> EndersEn = new() {
+        ["user"] = "the user ended it", ["model"] = "you ended it", ["stop"] = "it was ended when the user stopped the task", ["exit"] = "it was ended when the app closed" };
     internal static readonly UTF8Encoding Utf8 = new(false);
     internal static readonly Encoding Whole = Encoding.GetEncoding("utf-8", EncoderFallback.ReplacementFallback, new DecoderReplacementFallback(""));
 
@@ -128,7 +131,7 @@ public sealed partial class Run {
         string text = Decode(piece).Replace("\0", "");   // with those it would not count as text
         string kept = PyText.Slice(text, 0, Room);
         Room -= PyText.Len(text);
-        file.Write(Utf8.GetBytes(Room <= 0 ? kept + "\n…（太长，后面的没有存）" : kept));
+        file.Write(Utf8.GetBytes(Room <= 0 ? kept + Lang.Of("\n…（太长，后面的没有存）", "\n... (too long; the rest was not saved)") : kept));
     }
 
     /// <summary>The next piece of the output as text, where a character may be cut anywhere. A Decoder does the same but for
@@ -156,15 +159,17 @@ public sealed partial class Run {
             text = Whole.GetString(first).Replace("\r\n", "\n") + "\n" + Whole.GetString(last).Replace("\r\n", "\n");
         }
         int half = most / 2;
-        string full = Full is { } path ? $"，全文在 {path}，用 read 看" : "";
-        return PyText.Strip($"{PyText.Slice(text, 0, half)}\n…（中间省略{full}）…\n{PyText.Slice(text, -half)}");
+        string full = Full is { } path ? Lang.Of($"，全文在 {path}，用 read 看", $"; all of it is in {path}, use read to see it") : "";
+        return PyText.Strip(Lang.Of($"{PyText.Slice(text, 0, half)}\n…（中间省略{full}）…\n{PyText.Slice(text, -half)}",
+            $"{PyText.Slice(text, 0, half)}\n... (the middle is left out{full}) ...\n{PyText.Slice(text, -half)}"));
     }
 
     /// <summary>How it stands, for the model.</summary>
     public string Tell(int most = FileText.OutChars) {
-        string how = !Over.IsCompleted ? $"还在运行（{Id}，已 {Runs.Span(Seconds())}）"
-            : EndedBy is not null ? $"没跑完，{Enders[EndedBy]}" + (Reads ? "" : "，可能留下半成品。先检查，再跟用户说明，不要自己清理")
-            : $"退出码 {Code}";
+        string how = !Over.IsCompleted ? Lang.Of($"还在运行（{Id}，已 {Runs.Span(Seconds())}）", $"Still running ({Id}, {Runs.Span(Seconds())} so far)")
+            : EndedBy is not null ? Lang.Of($"没跑完，{Enders[EndedBy]}", $"Did not finish: {Enders[EndedBy]}") + (Reads ? "" : Lang.Of("，可能留下半成品。先检查，再跟用户说明，不要自己清理",
+                ". It may have left something half done. Check first, then explain it to the user; do not clean up yourself"))
+            : Lang.Of($"退出码 {Code}", $"Exit code {Code}");
         return PyText.RightStrip($"{how}\n{Output(most)}");
     }
 }
@@ -205,7 +210,7 @@ public sealed partial class Runs {
 
     /// <summary>An IOException if it cannot be started, a ToolError once closed. folder: for output that is long.</summary>
     public async Task<Run> Start(string command, string? cwd, bool reads, string? owner, string? folder = null, int fullMost = FullMost) {
-        if (closed) throw new ToolError("软件正在退出");
+        if (closed) throw new ToolError(Lang.Of("软件正在退出", "The app is closing"));
         var start = Begin(command, cwd, reads, owner, folder, fullMost);
         starting.Add(start);
         try {
@@ -290,7 +295,8 @@ public sealed partial class Runs {
     /// <summary>The whole tree, so a child the command started cannot keep running.</summary>
     static void Kill(int pid) => Child.Run(["taskkill", "/T", "/F", "/PID", $"{pid}"]);
 
-    public static string Span(double s) => s < 60 ? $"{PyText.Fixed(s, 0)} 秒" : $"{(long)s / 60} 分 {(long)s % 60} 秒";
+    public static string Span(double s) => s < 60 ? Lang.Of($"{PyText.Fixed(s, 0)} 秒", $"{PyText.Fixed(s, 0)} s") : Lang.Of($"{(long)s / 60} 分 {(long)s % 60} 秒",
+        $"{(long)s / 60} min {(long)s % 60} s");
 
     public static string Brief(string command) {
         string text = string.Join(' ', PyText.Split(command));

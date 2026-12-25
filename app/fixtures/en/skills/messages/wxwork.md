@@ -1,0 +1,3 @@
+- A name followed by “@company name” or “@WeChat” (@微信) is an external contact; colleagues have no such suffix. If the user means a colleague, do not choose one with a suffix. Before you send to a group that has external people in it, tell the user.
+- Global search is ctrl+alt+f (the user may have changed it).
+- Recall (撤回) in the right-click menu: within 24 hours if everyone in the chat uses WeCom; if there are WeChat users, within 2 minutes, and within 3 hours for a file sent on its own.

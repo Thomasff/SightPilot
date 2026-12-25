@@ -163,36 +163,57 @@ public static partial class Pythons {
         string exe = PyPath.Join(env, "Scripts", "python.exe");
         string call = $"& {Quoted(exe)}";
         var (made, libs) = (Base(env), Libs(env));
-        string how = $"""
+        string how = Lang.Of($"""
             - 运行：`{call} -X utf8 '脚本的完整路径' 参数`。不加 `-X utf8` 中文会乱码。skill 自带的脚本直接写完整路径，不要先存进变量，也不要进到 skill 的文件夹里运行，否则每次都要问用户。
             - 短代码不用另存文件，照下面写。代码里只用单引号，双引号会丢：
             {call} -X utf8 -c @'
             print('你好')
             '@
-            """;
+            """, $"""
+            - To run a script: `{call} -X utf8 'full path of the script' arguments`. Without `-X utf8`, text that is not ASCII, such as Chinese, comes out garbled. For a script that comes with a skill, write its full path directly; do not put it into a variable first, and do not go into the skill's folder to run it, or the user has to be asked every time.
+            - Short code need not be saved to a file; write it as below. Use only single quotes in the code, as double quotes get lost:
+            {call} -X utf8 -c @'
+            print('hello')
+            '@
+            """);
         if (PyPath.IsFile(exe) && made is not null && PyPath.IsFile(PyPath.Join(made, "python.exe")) && libs.ContainsKey("pip")) {
-            string has = string.Join("、", libs.Where(l => l.Key is not ("pip" or "setuptools")).OrderBy(l => l.Key, Comparer<string>.Create(PyText.Compare)).Select(l => $"{l.Key} {l.Value}"));
-            return $"""
+            string has = string.Join(Lang.Of("、", ", "), libs.Where(l => l.Key is not ("pip" or "setuptools")).OrderBy(l => l.Key, Comparer<string>.Create(PyText.Compare)).Select(l => $"{l.Key} {l.Value}"));
+            return Lang.Of($"""
                 跑脚本用这个 Python：{exe}
                 - 已装的库：{(has == "" ? "还没有" : has)}
                 - 缺库就装到这里，要用的一次装齐，会弹窗问用户：`{call} -m pip install 库名`
                 {how}
-                """;
+                """, $"""
+                Use this Python to run scripts: {exe}
+                - Libraries installed: {(has == "" ? "none yet" : has)}
+                - If a library is missing, install it here, all that are needed at once; a popup asks the user: `{call} -m pip install library-name`
+                {how}
+                """);
         }
         var found = find();
         if (found.Count == 0)
-            return $"""
+            return Lang.Of($"""
                 这台电脑上没有找到能用的 Python（要 3.9 以上）。要跑脚本时，先告诉用户需要装 Python，可以自己去 python.org 下载，也可以同意你来装：
                 - 安装，会弹窗问用户：`winget install --id Python.Python.3.13 --exact --source winget --scope user`
                 - 装好后一般在 `$env:LOCALAPPDATA\Programs\Python\Python313\python.exe`。不要往里面装库，先用它的 `-m venv` 在 `{env}` 建一个环境，库装在环境里。
-                """;
-        return $$"""
+                """, $"""
+                No usable Python was found on this computer (3.9 or later is needed). When a script has to be run, first tell the user that Python needs to be installed: they can download it from python.org themselves, or agree to you installing it:
+                - To install it, with a popup asking the user: `winget install --id Python.Python.3.13 --exact --source winget --scope user`
+                - Once installed, it is usually at `$env:LOCALAPPDATA\Programs\Python\Python313\python.exe`. Do not install libraries into it; first use its `-m venv` to create an environment at `{env}`, and install the libraries in that environment.
+                """);
+        return Lang.Of($$"""
             跑脚本用的 Python 环境还没建。要用时先建好并装上需要的库，只要一次，会弹窗问用户。库名照 skill 里写的，一次装齐：
             - `& {{Quoted(found[0].Path)}} -m venv --clear {{Quoted(env)}}; if ($?) { {{call}} -m pip install 库名 }`
             - 不要往用户自己的 Python 里装库。
             建好以后：
             {{how}}
-            """;
+            """, $$"""
+            The Python environment for running scripts has not been created yet. When you need it, first create it and install the libraries needed; this is done only once, and a popup asks the user. Use the library names given in the skill, and install them all at once:
+            - `& {{Quoted(found[0].Path)}} -m venv --clear {{Quoted(env)}}; if ($?) { {{call}} -m pip install library-name }`
+            - Do not install libraries into the user's own Python.
+            Once it is created:
+            {{how}}
+            """);
     }
 
     internal static string Quoted(string path) => "'" + path.Replace("'", "''") + "'";

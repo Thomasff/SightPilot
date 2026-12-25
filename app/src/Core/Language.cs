@@ -13,6 +13,9 @@ public static class Language {
 
     public static string Now { get; private set; } = Usual;
 
+    /// <summary>For what is told to a model, which is not in Texts.resx.</summary>
+    public static string Of(string chinese, string english) => Now == English ? english : chinese;
+
     /// <param name="setting">"system" or one of the above.</param>
     public static void Use(string setting) {
         Now = setting == "system" ? Usual : setting;

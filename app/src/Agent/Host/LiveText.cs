@@ -1,8 +1,9 @@
 namespace SightPilot.Agent.Host;
 
 /// <summary>What LiveEx tells the model, word for word that of executor.py.</summary>
-public static class LiveText {
-    public const string LiveDoc = """
+public static partial class LiveText {
+    public static string LiveDoc => Lang.Of(LiveDocZh, LiveDocEn);
+    const string LiveDocZh = """
 
 你运行在 SightPilot 里，用户通过屏幕上的状态条打字或说话找你，不是通过打开的某个窗口。SightPilot 自己的窗口不会出现在界面、截图和窗口清单里，你看不到也点不到，不要去找。
 窗口：界面第一行是现在操作的窗口，界面、截图和点击都对着它。
@@ -18,7 +19,8 @@ Windows 的权限确认弹窗（问是否允许应用对设备进行更改）你
 """;
 
     /// <summary>Of our own settings. Apart from LiveDoc, which is still that of executor.py: this came after the port.</summary>
-    public const string OwnDoc = """
+    public static string OwnDoc => Lang.Of(OwnDocZh, OwnDocEn);
+    const string OwnDocZh = """
 
 
 任务栏、右下角的托盘图标和桌面图标，都在“{desktop}”这个窗口里，随时可以用 {"do":"use","window":"{desktop}"} 切换过去，在别的窗口里看不到也点不到它们。托盘里没露出来的图标，先点任务栏上的“显示隐藏的图标”。右键图标弹出的菜单会自动切换过去，直接点就行，不用截整个屏幕。用户说从托盘或任务栏做，就照这样做，不要换成别的办法。
@@ -27,7 +29,8 @@ SightPilot 自己的设置（模型、语言、快捷键等）只能用户自己
 SightPilot 的 API 密钥和密码一样：不问用户要，不替他填，也不在 mark 里写出来。用户已经把密钥发给你的，告诉他这把已经发到云端、留在对话记录里，最好到服务商网站删掉，换一把新的，自己粘贴到设置里
 """;
 
-    public const string AgentDoc = """
+    public static string AgentDoc => Lang.Of(AgentDocZh, AgentDocEn);
+    const string AgentDocZh = """
 
 
 后台：文件工作可以交给后台去做。它和你用同一套文件与命令工具，看不到屏幕，也不碰键鼠。只有慢层能派，在 JSON 里加 "agent"，和 act 并列，所以派完可以马上接着操作界面：
@@ -46,17 +49,21 @@ SightPilot 的 API 密钥和密码一样：不问用户要，不替他填，也�
 """;
 
     /// <summary>What the window of Windows.DesktopWindow() is called.</summary>
-    public const string Desktop = "桌面和任务栏";
-    public const string DesktopHint = "任务栏、托盘图标和桌面图标在“" + Desktop + "”里，用 use 切换过去";
+    public static string Desktop => Lang.Of("桌面和任务栏", "Desktop and taskbar");
+    public static string DesktopHint => Lang.Of($"任务栏、托盘图标和桌面图标在“{Desktop}”里，用 use 切换过去", $"The taskbar, tray icons and desktop icons are in “{Desktop}”; switch to it with use");
 
     /// <summary>In place of a view.</summary>
-    public const string None = "（现在没有可以操作的窗口。用 windows 看有哪些，或用 open 打开软件）";
-    public const string NoWindow = "现在没有可以操作的窗口，未执行。先用 use 切换或用 open 打开";
-    public const string Locked = "这个窗口以管理员身份运行，Windows 不让助手操作它，未执行。不要再试，告诉用户这部分要自己做，或让用户不用管理员身份重新打开它";
-    public const string LockedTag = "（以管理员身份运行，助手操作不了）";
-    public const string WhereDoc = "在这些目录里直接用：{roots}。用户的事要用到别处的文件时也直接用，程序会先弹窗请用户同意，你不用另外问，也不用换地方";
-    public const string Hidden = "（这一行含个人信息，已省略）";
-    public const string InTheWay = "目标被助手自己的窗口挡住，现在移不开，未执行";
+    public static string None => Lang.Of("（现在没有可以操作的窗口。用 windows 看有哪些，或用 open 打开软件）", "(There is no window to work in now. See which there are with windows, or open an app with open)");
+    public static string NoWindow => Lang.Of("现在没有可以操作的窗口，未执行。先用 use 切换或用 open 打开", "There is no window to work in now, not done. Switch to one with use or open one with open first");
+    public static string Locked => Lang.Of("这个窗口以管理员身份运行，Windows 不让助手操作它，未执行。不要再试，告诉用户这部分要自己做，或让用户不用管理员身份重新打开它",
+        "This window runs as administrator, and Windows does not let the assistant operate it, not done. Do not try again. Tell the user that they have to do this part themselves, or ask them to reopen it without administrator rights");
+    public static string LockedTag => Lang.Of("（以管理员身份运行，助手操作不了）", " (runs as administrator, the assistant cannot operate it)");
+    public static string WhereDoc => Lang.Of("在这些目录里直接用：{roots}。用户的事要用到别处的文件时也直接用，程序会先弹窗请用户同意，你不用另外问，也不用换地方",
+        "use them directly in these folders: {roots}. When the user's task needs files elsewhere, use them directly too: the program first asks the user in a popup, so you need not ask separately or move to another place");
+    public static string Hidden => Lang.Of("（这一行含个人信息，已省略）", "(this line has personal information, left out)");
+    /// <summary>In place of a title.</summary>
+    public static string Private => Lang.Of("（标题含个人信息）", "(the title has personal information)");
+    public static string InTheWay => Lang.Of("目标被助手自己的窗口挡住，现在移不开，未执行", "The target is covered by the assistant's own window, which cannot be moved away now, not done");
     /// <summary>The third button about a message. It can be said aloud, so no "TA" in it.</summary>
-    public const string SendAlso = "同意，不再问";
+    public static string SendAlso => Lang.Of("同意，不再问", "Allow, don't ask again");
 }

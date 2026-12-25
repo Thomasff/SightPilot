@@ -21,7 +21,7 @@ public static class Names {
     // button, check box, combo box, edit, menu item, radio button, tab, split button
     static readonly HashSet<int> Common = [50000, 50002, 50003, 50004, 50011, 50013, 50019, 50031];
     static readonly HashSet<int> Content = [50005, 50007, 50024, 50029, 50035];   // link, list item, tree item, data item, header item
-    static readonly HashSet<string> Own = ["工作表标签", "幻灯片"];   // content of Office under names of its own
+    static readonly HashSet<string> Own = new(["工作表标签", "幻灯片", "sheet tab", "slide"], StringComparer.OrdinalIgnoreCase);   // content of Office under names of its own
     static readonly Regex Dash = PyRegex.Make(@"\s[-–—]\s");
 
     /// <summary>The names the recognizer can take, first come first.</summary>

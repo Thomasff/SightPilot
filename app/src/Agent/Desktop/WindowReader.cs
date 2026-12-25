@@ -17,6 +17,7 @@ public class Node {
     /// <summary>A password field: it is to be painted over in pictures.</summary>
     public bool Secret { get; init; }
     public string? Value { get; set; }
+    /// <summary>焦点, 已选, 不可用, 开 or 关. View writes them in the assistant's language.</summary>
     public List<string> States { get; } = [];
     /// <summary>For the text control with the focus: its text, and where the selection starts and ends.</summary>
     public (string Text, int? From, int? To)? Doc { get; set; }
@@ -33,7 +34,7 @@ public partial class WindowReader(IUIAutomation? uia, nint window, string me, Ha
         Selected = 30079, Expand = 30070, Bounds = 30001, HasTextPattern = 30040, HasToggle = 30041, Handle = 30020, Password = 30019, Id = 30000;
     const int TextPattern = 10014, Edit = 50004, Thumb = 50027, ScrollBar = 50014, TitleBar = 50037, ElementAndSubtree = 7;
     const int DocChars = 20000, ValueChars = 400;
-    const string Hidden = "（密码框，内容不显示）";   // stands for whatever is in a password field, also when it is empty
+    static string Hidden => Lang.Of("（密码框，内容不显示）", "(password field, content not shown)");   // stands for whatever is in a password field, also when it is empty
 
     IUIAutomationCacheRequest? request;   // made for the first read
     HashSet<(string, int, Rect)> focus = [];   // what had the focus when the window was last read in front

@@ -102,9 +102,9 @@ public partial class Tools {
     static string Real(string path) => PyPath.NormCase(PyPath.RealPath(PyPath.AbsPath(path)));
 
     static void Plain(string? path) {
-        if (string.IsNullOrEmpty(path)) throw new ToolError("path 不能为空");
-        if (path.Replace('/', '\\').StartsWith(@"\\", StringComparison.Ordinal)) throw new ToolError("不允许网络路径或设备路径");
-        if (PyText.Slice(path, 2).Contains(':')) throw new ToolError("路径里不能有冒号（只允许盘符后的冒号）");
+        if (string.IsNullOrEmpty(path)) throw new ToolError(Lang.Of("path 不能为空", "path must not be empty"));
+        if (path.Replace('/', '\\').StartsWith(@"\\", StringComparison.Ordinal)) throw new ToolError(Lang.Of("不允许网络路径或设备路径", "Network paths and device paths are not allowed"));
+        if (PyText.Slice(path, 2).Contains(':')) throw new ToolError(Lang.Of("路径里不能有冒号（只允许盘符后的冒号）", "A path must not contain a colon (except the one after the drive letter)"));
     }
 
     /// <summary>The full path as written, in lower case, and where it really leads.</summary>
@@ -142,18 +142,23 @@ public partial class Tools {
         if (there) folder = IsDir(real);
         string place = folder ? real : PyPath.DirName(real);
         bool wide = Wide(place);
-        if (folder && wide && use is null) throw new ToolError($"{why}。它是文件夹，范围太大，写明具体的文件");
-        string? also = wide ? null : "信任整个文件夹";
-        string what = folder ? "文件夹" : "文件";
-        string title = folder && wide ? $"让助手{use}？" : $"让助手读写这个{what}？";
+        if (folder && wide && use is null) throw new ToolError(Lang.Of($"{why}。它是文件夹，范围太大，写明具体的文件", $"{why}. It is a folder and covers too much; name the exact file"));
+        string? also = wide ? null : Lang.Of("信任整个文件夹", "Trust the whole folder");
+        string what = Lang.Of(folder ? "文件夹" : "文件", folder ? "folder" : "file");
+        string title = folder && wide ? Lang.Of($"让助手{use}？", $"Let the assistant {use}?") : Lang.Of($"让助手读写这个{what}？", $"Let the assistant read and change this {what}?");
         List<string> detail = folder && wide
-            ? ["它不在信任的文件夹里，而且范围很大。同意只管这一次，下次会再问，也不会放开修改里面的文件。" + (look ? "" : "命令本身照常检查。")]
-            : [$"它不在信任的文件夹里。同意后，助手可以读和改这个{what}" + (folder ? "里的所有内容，包括子文件夹。" : "。")];
-        if (name != key) detail.Add($"助手写的是 {path}，实际指向上面的位置。");
-        if (!there) detail.Add($"这个{what}现在还不存在。");
-        if (also is not null) detail.Add($"“{also}”会一直信任 {place}，包括里面的所有文件和子文件夹。");
+            ? [Lang.Of("它不在信任的文件夹里，而且范围很大。同意只管这一次，下次会再问，也不会放开修改里面的文件。",
+                "It isn't in a trusted folder, and it covers a lot. Allowing it counts only this once: you'll be asked again next time, and it doesn't allow changing the files inside.")
+                + (look ? "" : Lang.Of("命令本身照常检查。", " The command itself is checked as usual."))]
+            : [Lang.Of($"它不在信任的文件夹里。同意后，助手可以读和改这个{what}",
+                $"It isn't in a trusted folder. If you allow it, the assistant can read and change this {what}")
+                + (folder ? Lang.Of("里的所有内容，包括子文件夹。", " and everything in it, including subfolders.") : Lang.Of("。", "."))];
+        if (name != key) detail.Add(Lang.Of($"助手写的是 {path}，实际指向上面的位置。", $"The assistant wrote {path}, which actually leads to the place above."));
+        if (!there) detail.Add(Lang.Of($"这个{what}现在还不存在。", $"This {what} doesn't exist yet."));
+        if (also is not null) detail.Add(Lang.Of($"“{also}”会一直信任 {place}，包括里面的所有文件和子文件夹。",
+            $"“{also}” means {place} is always trusted from now on, including all files and subfolders in it."));
         var got = Ask("trust", title, real, string.Join("\n\n", detail), also);
-        if (got == Answer.No) throw new ToolError($"已拦截：用户没有同意使用 {path}");
+        if (got == Answer.No) throw new ToolError(Lang.Of($"已拦截：用户没有同意使用 {path}", $"Blocked: the user did not allow: using {path}"));
         if (folder && wide) {
             once!.Add(key);
         } else if (got == Answer.Also && also is not null) {
@@ -171,20 +176,24 @@ public partial class Tools {
     /// <param name="once">Folders the user allowed for this one use, never to write.</param>
     (string Why, bool Open) Barred(string path, string name, string real, bool write = false, bool look = false, List<string>? once = null) {
         string key = PyPath.NormCase(real);
-        if (name.StartsWith(@"\\", StringComparison.Ordinal) || key.StartsWith(@"\\", StringComparison.Ordinal)) return ("已拦截：不允许网络路径或设备路径", false);
+        if (name.StartsWith(@"\\", StringComparison.Ordinal) || key.StartsWith(@"\\", StringComparison.Ordinal)) return (Lang.Of("已拦截：不允许网络路径或设备路径",
+            "Blocked: network paths and device paths are not allowed"), false);
         // git runs what its settings name, even to tell the status, and that counts as only reading (Commands.cs).
         bool git = name.Split('\\').Concat(key.Split('\\')).Any(part => part.TrimEnd(' ', '.') == ".git");
-        if (write && Inside(key, guarded)) return ($"已拦截：{path} 受保护，不能用文件工具修改", false);
-        if (write && git) return ($"已拦截：{path} 在 .git 目录里，不能用文件工具修改", false);
+        if (write && Inside(key, guarded)) return (Lang.Of($"已拦截：{path} 受保护，不能用文件工具修改", $"Blocked: {path} is protected and cannot be changed with the file tools"), false);
+        if (write && git) return (Lang.Of($"已拦截：{path} 在 .git 目录里，不能用文件工具修改", $"Blocked: {path} is in a .git folder and cannot be changed with the file tools"), false);
         string[] files, folders;
         lock (granted) (files, folders) = ([.. granted.Files], [.. granted.Folders]);
         if (files.Contains(key) || Opened(key, folders) || !write && once is not null && Opened(key, once)) return ("", false);
         // Both the path as written and where links resolve to must stay inside.
         string[] roots = Now(Roots);
-        if (Opened(key, roots)) return Inside(name, roots) ? ("", false) : ($"已拦截：{path} 要写成完整的实际路径 {real}", false);
-        if (Opened(key, readable)) return look && Inside(name, readableNames) ? ("", false) : ($"已拦截：{path} 只能读，也不能在里面运行命令", false);
-        if (Inside(key, closed)) return ($"已拦截：{path} 在 SightPilot 自己的文件夹里，不能放开", false);
-        return ($"已拦截：{path} 不在允许的目录里，需要用户先信任该目录", !(git || Inside(key, guarded)));
+        if (Opened(key, roots)) return Inside(name, roots) ? ("", false) : (Lang.Of($"已拦截：{path} 要写成完整的实际路径 {real}",
+            $"Blocked: {path} must be written as the full actual path {real}"), false);
+        if (Opened(key, readable)) return look && Inside(name, readableNames) ? ("", false) : (Lang.Of($"已拦截：{path} 只能读，也不能在里面运行命令",
+            $"Blocked: {path} can only be read, and no commands can be run in it either"), false);
+        if (Inside(key, closed)) return (Lang.Of($"已拦截：{path} 在 SightPilot 自己的文件夹里，不能放开", $"Blocked: {path} is in SightPilot's own folder, which cannot be opened up"), false);
+        return (Lang.Of($"已拦截：{path} 不在允许的目录里，需要用户先信任该目录",
+            $"Blocked: {path} is not in an allowed folder; the user has to trust that folder first"), !(git || Inside(key, guarded)));
     }
 
     /// <summary>What a list holds while another thread may take something out, which leaves an empty place for a moment.</summary>
@@ -227,22 +236,26 @@ public partial class Tools {
     /// <summary>Lines numbered "n| " like the screen view; numbers are not file content. For a picture where it is.</summary>
     public virtual Told Read(string path, int? start = null, int? end = null) {
         string p = Checked(path, look: true);
-        if (!IsFile(p)) throw new ToolError($"{path} 不存在或不是文件");
+        if (!IsFile(p)) throw new ToolError(Lang.Of($"{path} 不存在或不是文件", $"{path} does not exist or is not a file"));
         long bytes = Stat(p).Size;
         string kind = PyText.Lower(PyPath.SplitExt(p).Ext);
-        if (kind is ".png" or ".jpg" or ".jpeg" or ".bmp" or ".gif" or ".webp") return new($"图片 {p}（{Math.Max(1, bytes >> 10)} KB）", p);
-        if (bytes > FileText.Big) throw new ToolError($"{path} 有 {bytes >> 20} MB，太大，不能整个读。用命令只取需要的部分");
+        if (kind is ".png" or ".jpg" or ".jpeg" or ".bmp" or ".gif" or ".webp") return new(Lang.Of($"图片 {p}（{Math.Max(1, bytes >> 10)} KB）",
+            $"Picture {p} ({Math.Max(1, bytes >> 10)} KB)"), p);
+        if (bytes > FileText.Big) throw new ToolError(Lang.Of($"{path} 有 {bytes >> 20} MB，太大，不能整个读。用命令只取需要的部分",
+            $"{path} is {bytes >> 20} MB, too big to read as a whole. Use a command to get only the part you need"));
         var st = Stat(p);   // before it is read, so that a change meanwhile counts as one
         string text;
         try {
             text = FileText.Load(p).Text;
         } catch (ToolError e) when (Documents.Contains(kind)) {
-            throw new ToolError($"{path} 是 {kind[1..]} 文档，不能直接读。看看有没有对应的 skill，有就先 read 它的 SKILL.md 再照着做", e);
+            throw new ToolError(Lang.Of($"{path} 是 {kind[1..]} 文档，不能直接读。看看有没有对应的 skill，有就先 read 它的 SKILL.md 再照着做",
+                $"{path} is a {kind[1..]} document and cannot be read directly. See whether there is a skill for it; if so, first read its SKILL.md with read, then follow it"), e);
         }
         string[] lines = text.Split('\n');
         if (lines[^1] == "") lines = lines[..^1];
         int a = Math.Max(1, start is null or 0 ? 1 : start.Value), b = Math.Min(lines.Length, end is null or 0 ? lines.Length : end.Value);
-        if (a > lines.Length && lines.Length > 0) throw new ToolError($"{path} 共 {lines.Length} 行，没有第 {a} 行");
+        if (a > lines.Length && lines.Length > 0) throw new ToolError(Lang.Of($"{path} 共 {lines.Length} 行，没有第 {a} 行",
+            $"{path} has {Lang.Count(lines.Length, "line")}; there is no line {a}"));
         var rows = new List<string>();
         int size = 0;
         bool part = false;
@@ -254,7 +267,8 @@ public partial class Tools {
                     break;
                 }
                 part = true;
-                row = $"{PyText.Slice(row, 0, ReadChars)}…（这一行共 {PyText.Len(lines[i - 1])} 字，后面的没有显示）";
+                row = Lang.Of($"{PyText.Slice(row, 0, ReadChars)}…（这一行共 {PyText.Len(lines[i - 1])} 字，后面的没有显示）",
+                    $"{PyText.Slice(row, 0, ReadChars)}... (this line has {PyText.Len(lines[i - 1])} characters; the rest is not shown)");
             }
             rows.Add(row);
             size += PyText.Len(row) + 1;
@@ -263,8 +277,9 @@ public partial class Tools {
         double upto = Seen.TryGetValue(key, out var old) && (old.Time, old.Size) == (st.Time, st.Size) ? old.Lines : 0;
         if (a <= upto + 1 && !part) upto = Math.Max(upto, b);
         Seen[key] = (st.Time, st.Size, upto >= lines.Length ? double.PositiveInfinity : upto);
-        if (lines.Length == 0) return "（空文件）";
-        if (b < lines.Length) rows.Add($"…（共 {lines.Length} 行，显示到第 {b} 行，用 start 继续读）");
+        if (lines.Length == 0) return Lang.Of("（空文件）", "(empty file)");
+        if (b < lines.Length) rows.Add(Lang.Of($"…（共 {lines.Length} 行，显示到第 {b} 行，用 start 继续读）",
+            $"... ({lines.Length} lines in all, shown up to line {b}; use start to read on)"));
         return string.Join('\n', rows);
     }
 
@@ -274,37 +289,43 @@ public partial class Tools {
             string text = content.Replace("\r\n", "\n");
             bool crlf = content.Contains("\r\n", StringComparison.Ordinal);
             if (!There(p)) return (text, FileText.Utf8, [.. Enumerable.Repeat(crlf, FileText.Count(text, '\n'))], double.PositiveInfinity);
-            if (!IsFile(p)) throw new ToolError($"{path} 是目录");
+            if (!IsFile(p)) throw new ToolError(Lang.Of($"{path} 是目录", $"{path} is a folder"));
             Fresh(p, path);
             var (old, encoding, ends) = FileText.Lines(p);
             bool usual = ends.Count > 0 ? ends.Count(e => e) * 2 > ends.Count : crlf;
             return (text, encoding, FileText.Carry(old, text, ends, usual), double.PositiveInfinity);
         });
-        return "已写入";
+        return Lang.Of("已写入", "Written");
     }
 
     /// <summary>Replaces the one place where old appears, or every one; old must be copied from the read result.</summary>
     public virtual string Edit(string path, string old, string @new, bool all = false) {
-        if (old == "") throw new ToolError("old 不能为空");
+        if (old == "") throw new ToolError(Lang.Of("old 不能为空", "old must not be empty"));
         (old, @new) = (old.Replace("\r\n", "\n"), @new.Replace("\r\n", "\n"));
-        if (old == @new) throw new ToolError("old 和 new 一样，没有要改的");
+        if (old == @new) throw new ToolError(Lang.Of("old 和 new 一样，没有要改的", "old and new are the same; there is nothing to change"));
         List<string> said = [];
         Change(path, p => {
-            if (!IsFile(p)) throw new ToolError($"{path} 不存在或不是文件");
-            if (!Seen.TryGetValue(PyPath.NormCase(p), out var got)) throw new ToolError($"请先用 read 读 {path}");
+            if (!IsFile(p)) throw new ToolError(Lang.Of($"{path} 不存在或不是文件", $"{path} does not exist or is not a file"));
+            if (!Seen.TryGetValue(PyPath.NormCase(p), out var got)) throw new ToolError(Lang.Of($"请先用 read 读 {path}", $"First read {path} with read"));
             var st = Stat(p);
             bool other = (got.Time, got.Size) != (st.Time, st.Size);
-            if (other && all) throw new ToolError($"{path} 在读取后被改动过，请重新 read");   // it may have come to stand in places the model never saw
+            if (other && all) throw new ToolError(Lang.Of($"{path} 在读取后被改动过，请重新 read",
+                $"{path} was changed after it was read; read it again"));   // it may have come to stand in places the model never saw
             var (text, encoding, ends) = FileText.Lines(p);
             int k = 0;
             if (!FileText.Broken(old))
                 for (int i = 0; (i = text.IndexOf(old, i, StringComparison.Ordinal)) >= 0; i += old.Length) k++;
-            if (k == 0) throw new ToolError("文件里没有这段原文，要逐字取自 read 的结果（不含行号）" + (other ? "。文件在读取后被改动过" : "") + FileText.Closest(text, old));
-            if (k > 1 && !all) throw new ToolError($"这段原文出现 {k} 次，请多带几行上下文使它唯一" + (other ? "" : "，或用 all 全部替换"));
+            if (k == 0) throw new ToolError(Lang.Of("文件里没有这段原文，要逐字取自 read 的结果（不含行号）",
+                "This passage is not in the file; it must be copied word for word from the result of read (without line numbers)") + (other ? Lang.Of("。文件在读取后被改动过",
+                    ". The file was changed after it was read") : "") + FileText.Closest(text, old));
+            if (k > 1 && !all) throw new ToolError(Lang.Of($"这段原文出现 {k} 次，请多带几行上下文使它唯一",
+                $"This passage occurs {k} times; include a few more lines around it to make it unique") + (other ? "" : Lang.Of("，或用 all 全部替换",
+                    ", or use all to replace every one")));
             int first = text.IndexOf(old, StringComparison.Ordinal);
             (text, ends) = FileText.Replace(text, ends, old, @new);
-            said = ["已修改" + (k > 1 ? $" {k} 处，第一处" : "") + "，现在是：", FileText.Around(text, first, @new.Length)];
-            if (other) said.Add("注意：这个文件在你读过之后还有别的改动，要看就重新 read");
+            said = [Lang.Of("已修改" + (k > 1 ? $" {k} 处，第一处" : "") + "，现在是：",
+                "Changed" + (k > 1 ? $" in {k} places. The first is now:" : ". It is now:")), FileText.Around(text, first, @new.Length)];
+            if (other) said.Add(Lang.Of("注意：这个文件在你读过之后还有别的改动，要看就重新 read", "Note: this file has other changes since you read it; read it again if you need to see them"));
             return (text, encoding, ends, double.IsInfinity(got.Lines) && !other ? double.PositiveInfinity : 0);
         });
         return string.Join('\n', said);
@@ -315,7 +336,8 @@ public partial class Tools {
     void Change(string path, Func<string, (string Text, string Encoding, List<bool> Ends, double Lines)> make) {
         while (true) {
             string p = Checked(path, write: true);
-            if (!May()) throw new ToolError("没有执行，刚收到新消息。看完再决定还要不要做");   // asking the user takes a while
+            if (!May()) throw new ToolError(Lang.Of("没有执行，刚收到新消息。看完再决定还要不要做",
+                "Not done: a new message just came in. Read it, then decide whether this still needs doing"));   // asking the user takes a while
             try {
                 using (Alone()) {
                     var (text, encoding, ends, lines) = make(p);
@@ -378,11 +400,11 @@ public partial class Tools {
 
     void Fresh(string p, string path) {
         string key = PyPath.NormCase(p);
-        if (!Seen.TryGetValue(key, out var got) || !double.IsInfinity(got.Lines)) throw new ToolError($"请先用 read 完整读一遍 {path}");
+        if (!Seen.TryGetValue(key, out var got) || !double.IsInfinity(got.Lines)) throw new ToolError(Lang.Of($"请先用 read 完整读一遍 {path}", $"First read all of {path} with read"));
         var st = Stat(p);
         if ((got.Time, got.Size) == (st.Time, st.Size)) return;
         Seen.TryRemove(key, out _);
-        throw new ToolError($"{path} 在读取后被改动过，请重新 read");
+        throw new ToolError(Lang.Of($"{path} 在读取后被改动过，请重新 read", $"{path} was changed after it was read; read it again"));
     }
 
     // --- taking back ---
@@ -393,7 +415,7 @@ public partial class Tools {
         try {
             backup.Keep(turn, p, By);
         } catch (Exception e) when (FileErrors.Any(e)) {
-            throw new ToolError($"没有改：备份不了 {p}（{FileErrors.Why(e)}）", e);
+            throw new ToolError(Lang.Of($"没有改：备份不了 {p}（{FileErrors.Why(e)}）", $"Not changed: {p} cannot be backed up ({FileErrors.Why(e)})"), e);
         }
     }
 
@@ -404,8 +426,9 @@ public partial class Tools {
     }
 
     void WithoutBackup(TooBig e) {
-        if (Ask is null || Ask("action", "改了不能撤回，仍要改吗？", e.Path, $"这个文件有 {e.Size >> 20} MB，太大，不存备份。") == Answer.No)
-            throw new ToolError($"已拦截：{e.Message}，用户没有同意在不能撤回的情况下修改", e);
+        if (Ask is null || Ask("action", Lang.Of("改了不能撤回，仍要改吗？", "This change can't be reverted. Make it anyway?"), e.Path, Lang.Of($"这个文件有 {e.Size >> 20} MB，太大，不存备份。",
+            $"This file is {e.Size >> 20} MB, too big to keep a backup.")) == Answer.No)
+            throw new ToolError(Lang.Of($"已拦截：{e.Message}，用户没有同意在不能撤回的情况下修改", $"Blocked: {e.Message}; the user did not allow: changing it without being able to revert"), e);
         large[PyPath.NormCase(e.Path)] = true;
     }
 
@@ -417,7 +440,8 @@ public partial class Tools {
         var real = new List<string>();
         foreach (string path in paths) {
             string p = Checked(path, write: true);
-            if (path.AsSpan().ContainsAny('*', '?') || IsDir(p)) throw new ToolError($"{path} 不是文件，要写明会改哪几个文件");
+            if (path.AsSpan().ContainsAny('*', '?') || IsDir(p)) throw new ToolError(Lang.Of($"{path} 不是文件，要写明会改哪几个文件",
+                $"{path} is not a file; say exactly which files will be changed"));
             real.Add(p);
         }
         foreach (string p in real)
@@ -448,7 +472,8 @@ public partial class Tools {
     /// <summary>Takes back the latest change of a file that was not taken back yet.</summary>
     public virtual string Restore(string path) {
         string p = Checked(path, write: true), key = PyPath.NormCase(p);
-        if (backup?.Changes().FindLast(c => PyPath.NormCase(c.Path) == key && c.State == "changed") is not { } last) throw new ToolError($"{path} 没有能撤回的改动");
+        if (backup?.Changes().FindLast(c => PyPath.NormCase(c.Path) == key && c.State == "changed") is not { } last) throw new ToolError(Lang.Of($"{path} 没有能撤回的改动",
+            $"{path} has no change that can be reverted"));
         Outcome got;
         using (Alone()) got = backup.Restore(last.Id);
         if (got.Touched) {
@@ -456,24 +481,29 @@ public partial class Tools {
             int ticks = 0, most = 0;
             foreach (char c in lines) most = Math.Max(most, ticks = c == '`' ? ticks + 1 : 0);
             string fence = new('`', Math.Max(3, 1 + most));
-            if (Ask is null || Ask("action", "这个文件后来又改过，仍要撤回吗？", p, $"撤回会连后来的改动一起去掉，之后还能恢复。后来的改动：\n\n{fence}diff\n{lines}\n{fence}") == Answer.No)
-                throw new ToolError($"没有撤回：{path} 在助手改过之后又有别的改动，用户没有同意去掉它们");
+            if (Ask is null || Ask("action", Lang.Of("这个文件后来又改过，仍要撤回吗？",
+                "This file was changed again later. Revert anyway?"), p, Lang.Of($"撤回会连后来的改动一起去掉，之后还能恢复。后来的改动：\n\n{fence}diff\n{lines}\n{fence}",
+                    $"Reverting also removes the later changes. They can be brought back afterwards. The later changes:\n\n{fence}diff\n{lines}\n{fence}")) == Answer.No)
+                throw new ToolError(Lang.Of($"没有撤回：{path} 在助手改过之后又有别的改动，用户没有同意去掉它们",
+                    $"Not reverted: {path} has other changes made after the assistant's, and the user did not allow: removing them"));
             Checked(path, write: true);
             using (Alone()) backup.Restore(last.Id, true);
         }
         Seen.TryRemove(key, out _);
         Restored(last.Id);
-        return last.Op == "new" ? "已撤回，这个新建的文件放进了回收站" : "已恢复到这次改动之前，要再改先重新 read";
+        return last.Op == "new" ? Lang.Of("已撤回，这个新建的文件放进了回收站", "Reverted; the newly created file was moved to the Recycle Bin") : Lang.Of("已恢复到这次改动之前，要再改先重新 read",
+            "Put back to how it was before this change; read it again before changing it further");
     }
 
     // --- commands ---
 
     /// <summary>The real folder a command is to run in, checked like the command itself.</summary>
     public virtual string Place(string command, string cwd) {
-        if (PyText.Strip(command ?? "") == "") throw new ToolError("command 不能为空");
-        if (command!.Contains(@"\\", StringComparison.Ordinal) || command.Replace("://", "").Contains("//", StringComparison.Ordinal)) throw new ToolError("命令里不允许网络路径");
-        string d = Checked(cwd, folder: true, use: "在这里运行一条命令", once: []);
-        return IsDir(d) ? d : throw new ToolError($"{cwd} 不存在或不是目录");
+        if (PyText.Strip(command ?? "") == "") throw new ToolError(Lang.Of("command 不能为空", "command must not be empty"));
+        if (command!.Contains(@"\\", StringComparison.Ordinal) || command.Replace("://", "").Contains("//", StringComparison.Ordinal)) throw new ToolError(Lang.Of("命令里不允许网络路径",
+            "Network paths are not allowed in a command"));
+        string d = Checked(cwd, folder: true, use: Lang.Of("在这里运行一条命令", "run a command here"), once: []);
+        return IsDir(d) ? d : throw new ToolError(Lang.Of($"{cwd} 不存在或不是目录", $"{cwd} does not exist or is not a folder"));
     }
 
     /// <summary>type(err).__name__ of what is an OSError there.</summary>

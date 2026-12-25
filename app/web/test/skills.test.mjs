@@ -9,7 +9,7 @@ import { fileURLToPath } from "node:url";
 import { serve } from "./port.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
-const shipped = join(here, "../../fixtures/skills");
+const shipped = join(here, "../../fixtures/skills"), english = join(here, "../../fixtures/en/skills");
 const OURS = ["documents", "docx", "messages", "pdf", "pptx", "shapes", "sheets", "sightpilot-guide", "webpages", "xlsx"];
 
 /** A data folder, a user's folder and a stand-in for the recycle bin, all of them made up. */
@@ -113,6 +113,29 @@ describe("skills", { concurrency: true }, () => {
     assert.deepEqual([(await c.one("docx")).changed, (await c.one("docx")).on], [false, false]);
     assert.equal((await c.one("pdf")).changed, true, "its license is not the old version's, so it was edited");
     assert.deepEqual([p.state().installed.docx, p.state().installed.pdf], [sum.docx, sum.xlsx]);
+  });
+
+  test("another language replaces only what the user left alone", async (t) => {
+    const p = places(t);
+    let c = await core(t, p);
+    const text = (from, name) => readFileSync(join(from, name, "SKILL.md"), "utf8");
+    const is = (name, from) => assert.equal(readFileSync(p.own(name, "SKILL.md"), "utf8"), text(from, name), name);
+    assert.notEqual(text(english, "sheets"), text(shipped, "sheets"));
+    appendFileSync(p.own("shapes", "SKILL.md"), "我加的");
+    rmSync(p.own("messages"), { recursive: true });
+    await c.do("settings.set", { patch: { language: "en" } });
+    is("sheets", english);
+    assert.ok(readFileSync(p.own("shapes", "SKILL.md"), "utf8").endsWith("我加的"));
+    assert.deepEqual([(await c.one("sheets")).changed, (await c.one("shapes")).changed, (await c.one("messages")).missing], [false, true, true]);
+    assert.equal(c.told, 1);
+    await c.do("skills.restore", { name: "shapes" });
+    is("shapes", english);
+    await c.quit();
+    // Also when it changed while the app was closed.
+    rmSync(join(p.home, "settings.json"));
+    c = await core(t, p);
+    for (const name of ["sheets", "shapes"]) is(name, shipped);
+    assert.deepEqual([(await c.list()).filter((s) => s.changed), (await c.one("messages")).missing], [[], true]);
   });
 
   test("the user's own, and those shared with other assistants", async (t) => {

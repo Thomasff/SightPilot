@@ -115,9 +115,19 @@ public sealed partial class Session : IListener {
     internal const int LooksTold = 3, MaxLooks = 8;
     /// <summary>A wait with one of these ends when something happened, see Watch().</summary>
     static readonly string[] Waits = ["until", "run", "agent"];
-    /// <summary>Executors start a refusal note with this: the step needs the user's permission. In such a note: the user was
-    /// asked and has decided.</summary>
-    internal const string Blocked = "已拦截", SaidNo = "用户没有同意";
+    /// <summary>Executors start a refusal note like this: the step needs the user's permission. SaidNo, in such a note: the user
+    /// was asked and has decided.</summary>
+    static bool IsBlocked(string note) => note.StartsWith("已拦截", StringComparison.Ordinal) || note.StartsWith("Blocked", StringComparison.Ordinal);
+    static bool SaidNo(string note) => note.Contains("用户没有同意", StringComparison.Ordinal) || note.Contains("the user did not allow", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>NeedSlow as the task begins.</summary>
+    static bool Begins(string? why) => why is "任务开始" or "The task begins";
+
+    /// <summary>Text that more is put after: notes and the model's own words in English may end with a full stop.</summary>
+    static string Bare(string? text) => Lang.En ? (text ?? "").TrimEnd('.', ' ') : text ?? "";
+
+    /// <summary>The user's words as they stand in the trunk.</summary>
+    static string Quoted(string text) => Lang.Of($"「{text}」", $"“{text}”");
 
     public string Goal { get; }
     public Executor Ex { get; }
@@ -276,7 +286,7 @@ public sealed partial class Session : IListener {
         Unasked = pace.RemindEvery;
         Words = opening ? [.. options.Words] : [goal];
         if (!opening) Latest.Add(goal);
-        NeedSlow = opening ? "后台来了消息" : "任务开始";
+        NeedSlow = opening ? Lang.Of("后台来了消息", "A message came from the background") : Lang.Of("任务开始", "The task begins");
         if (opening) Shared = "agent";
         Told = pace.Now();
         Touched = options.Touched ?? 0;
@@ -294,7 +304,8 @@ public sealed partial class Session : IListener {
         Heard.Clear();
         Emit("onset");
         if (options.Listen) {
-            Add("user", $"（用户开始说话，还没听清{(Doing is { Count: > 0 } ? $"，此时正在执行 {PyJson.Write(Doing)}" : "")}）");
+            string during = Doing is { Count: > 0 } ? Lang.Of("，此时正在执行 ", ", while this was being done: ") + PyJson.Write(Doing) : "";
+            Add("user", Lang.Of($"（用户开始说话，还没听清{during}）", $"(The user began to speak, the words are not known yet{during})"));
         } else {
             Version++;
             Wake.Set();
@@ -306,7 +317,7 @@ public sealed partial class Session : IListener {
     public void Misheard() {
         if (!Speaking) return;
         (Speaking, Unheard, Freed) = (false, true, pace.Now());
-        if (options.Listen) Add("user", "（没有听清内容）");
+        if (options.Listen) Add("user", Lang.Of("（没有听清内容）", "(could not make out any words)"));
         if (Inbox.Count == 0) Wake.Clear();
         Emit("misheard");
         Heard.Set();
@@ -402,11 +413,13 @@ public sealed partial class Session : IListener {
         if (Status is not null || !Uncovered) return;
         var by = Blame;
         Uncovered = false;
-        string meant = reply is not null ? $"你刚才的回复没有执行：{Replies.OwnWords(reply.Raw)}\n" : "";
-        string cause = by is { Count: > 0 } ? $"可能是这一步引起的：{PyJson.Write(by)}" : "不确定是什么引起的，也可能是用户自己的操作";
-        Add("user", $"{meant}Windows 刚才弹出了权限确认，{cause}。用户已经处理完，但不知道选了“是”还是“否”，按现在的界面判断。");
+        string meant = reply is not null ? Lang.Of("你刚才的回复没有执行：", "Your last reply was not carried out: ") + Replies.OwnWords(reply.Raw) + "\n" : "";
+        string cause = by is { Count: > 0 } ? Lang.Of("可能是这一步引起的：", "possibly because of this step: ") + PyJson.Write(by)
+            : Lang.Of("不确定是什么引起的，也可能是用户自己的操作", "it is not certain why, it may also have been something the user did");
+        Add("user", meant + Lang.Of($"Windows 刚才弹出了权限确认，{cause}。用户已经处理完，但不知道选了“是”还是“否”，按现在的界面判断。",
+            $"Windows just showed a permission prompt, {cause}. The user has dealt with it, but it is not known whether they chose “Yes” or “No”: judge by the view as it is now."));
         Fresh = false;   // the view may have changed: see Ask()
-        if (string.IsNullOrEmpty(NeedSlow)) NeedSlow = "Windows 刚弹过权限确认";
+        if (string.IsNullOrEmpty(NeedSlow)) NeedSlow = Lang.Of("Windows 刚弹过权限确认", "Windows just showed a permission prompt");
     }
 
     /// <summary>The user says to try again after an error.</summary>
@@ -471,7 +484,7 @@ public sealed partial class Session : IListener {
     /// is the same as the last one written there.</summary>
     /// <param name="full">In full whatever the rules say.</param>
     internal string Screen(string view, bool full = false) {
-        if (view == LastView && !full) return "无变化";
+        if (view == LastView && !full) return Lang.Of("无变化", "no change");
         LastView = view;
         Views++;
         string window = Window(), block;
@@ -484,10 +497,11 @@ public sealed partial class Session : IListener {
             if (used < 1 && gap <= GapTokens * (1 - used)) delta = Replies.ViewDelta(prev.View, view);
         }
         if (delta is null) {
-            block = $"界面 {Views}\n{view}";
+            block = Lang.Of("界面", "View") + $" {Views}\n{view}";
             now = new(Views, view, 0, 0, Math.Max(1, PyText.Len(view)), 0);
         } else {
-            block = delta != "" ? $"界面 {Views}：界面 {prev!.N} 按下面改动（- 去掉，+ 加上）\n{delta}" : $"界面 {Views}：与界面 {prev!.N} 相同";
+            block = delta != "" ? Lang.Of($"界面 {Views}：界面 {prev!.N} 按下面改动（- 去掉，+ 加上）\n{delta}", $"View {Views}: View {prev.N} with these changes (- gone, + new)\n{delta}")
+                : Lang.Of($"界面 {Views}：与界面 {prev!.N} 相同", $"View {Views}: the same as View {prev.N}");
             now = prev with { N = Views, View = view, K = prev.K + (delta != "" ? 1 : 0), Chars = prev.Chars + PyText.Len(delta) };
         }
         Seen[window] = now with { At = Written + PyText.Len(block) / pace.CharsPerToken };   // its message is written right after

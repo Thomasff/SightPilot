@@ -1,8 +1,9 @@
 namespace SightPilot.Agent.Host;
 
-/// <summary>The prompts of office.py, letter by letter. What stands in braces is filled in with Replace.</summary>
-public static class OfficeText {
-    public const string ActionsDoc = """
+/// <summary>The prompts of office.py, letter by letter, and in English. What stands in braces is filled in with Replace.</summary>
+public static partial class OfficeText {
+    public static string ActionsDoc => Lang.Of(ActionsDocZh, ActionsDocEn);
+    const string ActionsDocZh = """
         {"do":"click","target":"名称","in":"所在区域","nth":2} 点击按钮、选项卡、菜单项、列表项或单元格（如 "D3"）。in、nth 可选：同名时 in 填上层区域的名称，仍分不开时 nth 填第几个。"right":true 为右键，打开右键菜单；"with":"ctrl" 或 "shift" 为按住它点击，用来多选、连选
         {"do":"double","target":"名称","in":"所在区域","nth":2} 双击，例如进入文本框编辑文字
         {"do":"scroll","target":"名称","dir":"down","times":3} 鼠标移到控件上转滚轮。dir 为 up、down、left、right，times 是格数（默认 3，最多 20）；"with":"ctrl" 一般是缩放。翻页键只滚动有焦点的区域，要滚动别处用它
@@ -16,12 +17,14 @@ public static class OfficeText {
         {"do":"rule","drop":2} 删掉第 2 条规则，会弹窗请用户确认
         """;
     /// <summary>Several windows, offered only when the executor is given more than one.</summary>
-    public const string WindowsDoc = """
+    public static string WindowsDoc => Lang.Of(WindowsDocZh, WindowsDocEn);
+    const string WindowsDocZh = """
 
         {"do":"use","window":"窗口标题里的文字"} 切换到“窗口：”清单里的另一个窗口，之后界面、截图和点击都对着它。要看或操作别的窗口，先切换过去
         """;
     /// <summary>File and command tools, offered only when the executor is given them.</summary>
-    public const string ToolsDoc = """
+    public static string ToolsDoc => Lang.Of(ToolsDocZh, ToolsDocEn);
+    const string ToolsDocZh = """
 
         文件与命令工具，{where}
         {"do":"read","path":"完整路径","start":1,"end":80} 读文本文件，返回带行号的内容（“3| ”是行号，不是内容）；start、end 可选。也能看图片文件，图会附上
@@ -43,12 +46,14 @@ public static class OfficeText {
         现有记忆（文件和首行，正文需要时再 read）：
         {index}
         """;
-    public const string WhereDoc = "只能用于这些目录：{roots}";
-    public const string RunDoc = """
+    public static string WhereDoc => Lang.Of("只能用于这些目录：{roots}", "they only work in these folders: {roots}");
+    public static string RunDoc => Lang.Of(RunDocZh, RunDocEn);
+    const string RunDocZh = """
         {"do":"run","command":"PowerShell 语句","cwd":"工作目录"} 执行命令，每次都要用户确认；用户要求运行或检查时可用。command 本身就在 PowerShell 里执行，不要再套一层 powershell -Command
         """;
     /// <summary>Asked once the task has ended, only with a memory folder.</summary>
-    public const string ReviewDoc = """
+    public static string ReviewDoc => Lang.Of(ReviewDocZh, ReviewDocEn);
+    const string ReviewDocZh = """
         【复盘】任务已结束，不再操作界面。回顾这次任务，找出以后用得上、但还没记下的东西，只输出一个 JSON 对象：
         {"items":[{"kind":"经验|偏好|流程|软件","path":"相对 M 的文件路径","text":"要写的内容","why":"从这次的哪件事得出"}]}，没有就 {"items":[]}。
         - 经验：操作某个软件时试错才找到的做法。只记换一个新会话从头来还会再犯、能给下次操作带来有用信息的，比如某功能藏在哪个菜单、某步之前要先做什么。一次就顺利做成的、只和这次数据有关的不记。经验直接写入，不问用户，path 在 apps\<软件名>\ 下。
@@ -62,7 +67,8 @@ public static class OfficeText {
 
         """;
     /// <summary>Screenshots, offered unless the executor is built without vision.</summary>
-    public const string VisionDoc = """
+    public static string VisionDoc => Lang.Of(VisionDocZh, VisionDocEn);
+    const string VisionDocZh = """
 
         看截图：无障碍树是主要依据，有名称的控件按名称操作，比按坐标可靠。截图用来看树里没有或看不出的东西：画布、图片、图表等自绘内容，格式、颜色、布局等视觉效果，或拿不准界面现在什么样。
         每张截图有编号，结果里写明“图 N”、范围和宽高。图 N 是那次截到的画面，不是现在的界面。坐标是那张图上的像素位置，左上角 0,0；带坐标的动作都要用 "img" 写明是在哪张图上量的。
@@ -78,7 +84,8 @@ public static class OfficeText {
         界面几乎没有内容的窗口（画布、自绘界面）里，本地程序会比对动作前后窗口的像素，在结果里写“画面：”哪几块变了、变了多少、本地文字识别在那里认出的字，等画面停住才返回；还在动（动画、视频）就写“仍在变化”。click_at 的结果里写点位上认出的字，drag 写起点和终点的字。这些都是本地粗算，不附图、不花你的用量：只说明哪里变了，不说明变得对不对，小字、图标可能认错或认不出。变化和预期一致就接着做；没变化、变化很小、位置不对，或要看清效果时，自己 look。
         """;
     /// <summary>Waiting on a condition, see Watch. The session takes it as its own action, never in a list.</summary>
-    public const string UntilDoc = """
+    public static string UntilDoc => Lang.Of(UntilDocZh, UntilDocEn);
+    const string UntilDocZh = """
 
         等一件事发生：等用户落子或操作、等对方回应、等安装下载完成、盯着有没有报错，用带 "until" 的 wait。本地程序替你盯着，等的时候不花你的用量；等到了、超时、这个软件弹出新窗口，都会附上现在的截图叫你。不要反复 look 来等。
         {"do":"wait","until":"change","max":600} 等画面变了并停住，等用户或对方走一步用它就够。和你上次看到的画面比，所以你看完之后马上发生的变化也算。进度条、计时这类中途一直在变的不要用它，每变一下都会叫醒你，用下面两种
@@ -91,29 +98,33 @@ public static class OfficeText {
         - 等到以后由慢层接着做；计划照旧时可以只写下一个动作。
         - 用户想学、要自己点时，不替他点，一次只教一处：mark 圈出现在该点的那一项，同一次的 act 写 {"do":"wait","until":"change"}。他一点你就会被叫醒，接着圈下一处，所以不要请他点完告诉你。画面变了但还没点，或点错了，就重新圈、再等。都点完了，用 mark 说一句做成了什么，act 为 null、plan 写 []。
         """;
-    public const string AimDoc = """
+    public static string AimDoc => Lang.Of(AimDocZh, AimDocEn);
+    const string AimDocZh = """
         click_at、drag 之前，本地程序在截图上标出点位（drag 标出起点、终点和路线），另请一个不看任务的模型核对是不是 name 写的东西和位置，对上才做；对不上就不做，附图告诉你落在什么上。所以 name 写在坐标前面，先写清是哪一个、拖到哪，再量坐标，比如“第二行第三格”“工具栏第 3 个图标”“在第二行第三格里画圆”
 
         """;
     /// <summary>The same words lead every ask, ahead of the pictures and the name, so the provider can cache them. DeepSeek caches
     /// whole 128-token blocks: at 86 tokens nothing was cached, so the cross is described until it is past 128.</summary>
-    public const string AimAsk = """
+    public static string AimAsk => Lang.Of(AimAskZh, AimAskEn);
+    const string AimAskZh = """
         下面图 1 是一个软件窗口，图 2 是它的一部分放大。两张图上的黑白十字标的是同一个点，是准备点击的位置。十字由上下左右四段黑边白芯的短线组成，中间留空不遮挡，留空处的正中就是点击点；十字是后来画上去的，不是软件界面的一部分。图 1 上的十字较小，先找到它；图 2 按原比例放大，没有变形。
         先看十字落在什么上：是哪个东西，在第几行第几个，左右挨着什么。再判断它是不是准备点击的东西。
         只输出一个 JSON：{"on":"十字落在什么上","match":true 或 false}
         """;
-    public const string AimName = "准备点击的是：“{name}”。";
+    public static string AimName => Lang.Of("准备点击的是：“{name}”。", "What is about to be clicked: “{name}”.");
     /// <summary>The same for a drag, past 128 tokens on its own: both ends and the line between them are marked.</summary>
-    public const string AimDragAsk = """
+    public static string AimDragAsk => Lang.Of(AimDragAskZh, AimDragAskEn);
+    const string AimDragAskZh = """
         下面图 1 是一个软件窗口，图 2 是它的一部分放大。两张图上画的是同一次准备做的拖动：在起点十字处按住左键，沿黑白线拖到带箭头的终点十字处松开。十字由上下左右四段黑边白芯的短线组成，中间留空不遮挡，留空处的正中就是那个点；十字和线是后来画上去的，不是软件界面的一部分。画矩形、椭圆这类形状时，起点和终点是形状外框的两个对角。
         先分别看起点和终点落在什么上：是哪个东西，在第几行第几个，左右挨着什么。再判断这次拖动是不是准备做的事。
         只输出一个 JSON：{"from":"起点落在什么上","to":"终点落在什么上","match":true 或 false}
         """;
-    public const string AimDragName = "准备做的拖动是：“{name}”。";
+    public static string AimDragName => Lang.Of("准备做的拖动是：“{name}”。", "The drag about to be made: “{name}”.");
     /// <summary>Before a message goes out the user is told whom it goes to and what it says. The task's model cannot be asked for that:
     /// in the wrong chat it would still name the one it meant. So another one reads it off the window, without the task. On drawn chats
     /// at the high level 52 of 54 names were read to the letter, at mid 44: look-alikes such as 陈浩 and 陈洁.</summary>
-    public const string SendAsk = """
+    public static string SendAsk => Lang.Of(SendAskZh, SendAskEn);
+    const string SendAskZh = """
         下面是一个软件窗口的截图，接下来准备在这个窗口里做一步操作。判断做了这一步，会不会把内容发给别人，比如发出聊天消息、评论或邮件。在搜索框里按回车、打开一个会话、在邮件正文里换行，都没有发出去。输入框空着，也发不出去。
         会发出去的，照图写清楚发给谁、发什么：
         - to 是收到的人或群。聊天看聊天区最上面的名字，逐字照抄，不看左边的会话列表；邮件和转发把每个收件人都写上。
@@ -122,6 +133,6 @@ public static class OfficeText {
         看不清的写 null，不要猜。
         只输出一个 JSON：{"sends":true 或 false,"to":["名字"],"text":"文字","files":["名称"],"cut":true 或 false}
         """;
-    public const string SendStep = "{before}准备做的操作是：{step}。";
-    public const string Screen = "已拦截：截整个屏幕会拍到别的窗口，需要用户同意";
+    public static string SendStep => Lang.Of("{before}准备做的操作是：{step}。", "{before}The step about to be taken: {step}.");
+    public static string Screen => Lang.Of("已拦截：截整个屏幕会拍到别的窗口，需要用户同意", "Blocked: capturing the whole screen shows other windows too, so the user has to agree");
 }

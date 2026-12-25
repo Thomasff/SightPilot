@@ -20,25 +20,45 @@ public interface IKit {
 /// <param name="rules">The user's rules as told to the reviewer of commands.</param>
 public sealed class Toolkit(string who, Tools tools, Shell shell, IAsk ui, IReadOnlyList<string> personal, Func<string> rules, Skills? skills = null)
     : CommandRunner(who, JobChars, tools, shell, ui, personal, rules), IKit {
-    const string PathAbout = "完整路径";
+    static string PathAbout => Lang.Of("完整路径", "Full path");
 
-    static readonly JsonArray All = [
-        Tool("read", "读文本文件，返回带行号的内容（“3| ”是行号，不是内容）。也能看图片文件，图会附在后面", ["path"], ("path", "string", PathAbout),
-            ("start", "integer", "从第几行"), ("end", "integer", "到第几行")),
-        Tool("list", "列出目录，或按 * 和 ** 通配符找文件", ["path"], ("path", "string", "目录或通配符")),
-        Tool("search", "在文件内容里找，返回文件、行号和那一行", ["path", "text"], ("path", "string", "目录、文件或通配符"), ("text", "string", "要找的文字"),
-            ("regex", "boolean", "text 是正则")),
-        Tool("write", "新建文件（缺的上级目录会自动建好）或整体覆写。覆写前要完整 read 过", ["path", "content"], ("path", "string", PathAbout), ("content", "string", "全部内容")),
-        Tool("edit", "把文件里唯一的一段原文换成新文", ["path", "old", "new"], ("path", "string", PathAbout), ("old", "string", "原文，逐字取自 read 的结果，不含行号"),
-            ("new", "string", "新文"), ("all", "boolean", "原文出现多次时全部换掉")),
-        Tool("restore", "把文件恢复到最近一次修改之前。要撤回时用它，不要凭记忆改回去", ["path"], ("path", "string", PathAbout)),
-        Tool("run", "执行命令。系统会自动检查，只有危险或拿不准的才弹窗问用户。60 秒没跑完会转到后台接着跑，结果里写明编号。只写任务需要的事；"
-            + "用户没同意的，不要换个写法再试。名称像密钥或值里带密码的环境变量不会传给命令", ["command", "cwd"],
-            ("command", "string", "PowerShell 语句，本身就在 Windows PowerShell 5.1 里执行：不要再套一层 powershell -Command，也没有 && 和 ||"),
-            ("cwd", "string", "在哪个文件夹里运行"), ("changes", "array", "会改动的已有文件的完整路径，好先存一份原文。能用 write、edit 改的就用它们"),
-            ("bg", "boolean", "不用等结果，直接放到后台")),
-        Tool("wait_run", "等后台的命令跑完，最多 10 分钟", ["run"], ("run", "string", "命令编号，如 r1")),
-        Tool("end_run", "结束后台的命令。只在它卡住或不再需要时用", ["run"], ("run", "string", "命令编号")),
+    /// <summary>Made anew each time, as they follow the language, and for whoever puts them into a request.</summary>
+    static JsonArray All => [
+        Tool("read", Lang.Of("读文本文件，返回带行号的内容（“3| ”是行号，不是内容）。也能看图片文件，图会附在后面",
+                "Read a text file; returns its content with line numbers (“3| ” is the line number, not content). It can also show picture files; the picture is attached after the results"),
+            ["path"], ("path", "string", PathAbout),
+            ("start", "integer", Lang.Of("从第几行", "First line to read")), ("end", "integer", Lang.Of("到第几行", "Last line to read"))),
+        Tool("list", Lang.Of("列出目录，或按 * 和 ** 通配符找文件", "List a folder, or find files with the wildcards * and **"),
+            ["path"], ("path", "string", Lang.Of("目录或通配符", "Folder or wildcard pattern"))),
+        Tool("search", Lang.Of("在文件内容里找，返回文件、行号和那一行", "Search inside files; returns the file, the line number and that line"),
+            ["path", "text"], ("path", "string", Lang.Of("目录、文件或通配符", "Folder, file or wildcard pattern")), ("text", "string", Lang.Of("要找的文字", "Text to find")),
+            ("regex", "boolean", Lang.Of("text 是正则", "text is a regular expression"))),
+        Tool("write", Lang.Of("新建文件（缺的上级目录会自动建好）或整体覆写。覆写前要完整 read 过",
+                "Create a file (missing parent folders are created automatically) or overwrite one as a whole. Before overwriting, you must have read all of it with read"),
+            ["path", "content"], ("path", "string", PathAbout), ("content", "string", Lang.Of("全部内容", "The whole content"))),
+        Tool("edit", Lang.Of("把文件里唯一的一段原文换成新文", "Replace a passage that occurs only once in the file with new text"),
+            ["path", "old", "new"], ("path", "string", PathAbout),
+            ("old", "string", Lang.Of("原文，逐字取自 read 的结果，不含行号", "The original passage, copied word for word from the result of read, without line numbers")),
+            ("new", "string", Lang.Of("新文", "The new text")), ("all", "boolean", Lang.Of("原文出现多次时全部换掉", "If the passage occurs several times, replace them all"))),
+        Tool("restore", Lang.Of("把文件恢复到最近一次修改之前。要撤回时用它，不要凭记忆改回去",
+                "Put a file back to how it was before its latest change. Use this to revert; do not change it back from memory"),
+            ["path"], ("path", "string", PathAbout)),
+        Tool("run", Lang.Of("执行命令。系统会自动检查，只有危险或拿不准的才弹窗问用户。60 秒没跑完会转到后台接着跑，结果里写明编号。只写任务需要的事；"
+                + "用户没同意的，不要换个写法再试。名称像密钥或值里带密码的环境变量不会传给命令",
+                "Run a command. The system checks it automatically, and a popup asks the user only if it is dangerous or in doubt. If it has not finished after 60 seconds, it goes on "
+                + "in the background, and the result gives its id. Write only what the task needs; what the user did not allow must not be tried again in another form. "
+                + "Environment variables whose name looks like a key or whose value contains a password are not passed to the command"),
+            ["command", "cwd"],
+            ("command", "string", Lang.Of("PowerShell 语句，本身就在 Windows PowerShell 5.1 里执行：不要再套一层 powershell -Command，也没有 && 和 ||",
+                "PowerShell statements, which already run in Windows PowerShell 5.1: do not wrap them in another powershell -Command, and there is no && or ||")),
+            ("cwd", "string", Lang.Of("在哪个文件夹里运行", "The folder to run it in")),
+            ("changes", "array", Lang.Of("会改动的已有文件的完整路径，好先存一份原文。能用 write、edit 改的就用它们",
+                "Full paths of the existing files it will change, so that the originals are saved first. If write or edit can make the change, use them")),
+            ("bg", "boolean", Lang.Of("不用等结果，直接放到后台", "No need to wait for the result; put it in the background right away"))),
+        Tool("wait_run", Lang.Of("等后台的命令跑完，最多 10 分钟", "Wait for a background command to finish, 10 minutes at most"),
+            ["run"], ("run", "string", Lang.Of("命令编号，如 r1", "The id of the command, such as r1"))),
+        Tool("end_run", Lang.Of("结束后台的命令。只在它卡住或不再需要时用", "End a background command. Use it only if the command is stuck or no longer needed"),
+            ["run"], ("run", "string", Lang.Of("命令编号", "The id of the command"))),
     ];
 
     static JsonObject Tool(string name, string about, string[] needs, params (string Name, string Kind, string About)[] fields) {
@@ -58,8 +78,7 @@ public sealed class Toolkit(string who, Tools tools, Shell shell, IAsk ui, IRead
         };
     }
 
-    /// <summary>A copy each time, for whoever puts it into a request.</summary>
-    public JsonArray Schemas => (JsonArray)All.DeepClone();
+    public JsonArray Schemas => All;
 
     /// <summary>The context is about to be summed up.</summary>
     public string Compacted(IReadOnlyList<string> files) {
@@ -69,12 +88,12 @@ public sealed class Toolkit(string who, Tools tools, Shell shell, IAsk ui, IRead
 
     public async Task<(bool Ok, string Text, IReadOnlyList<string> Pictures)> Call(string name, JsonObject? args, Worker worker, Func<bool, Task<bool>> mayStart, Func<bool> stopped) {
         var want = All.Select(t => t!["function"]!).FirstOrDefault(f => f["name"]!.GetValue<string>() == name)?["parameters"];
-        if (want is null) return (false, $"没有 {name} 这个工具", []);
+        if (want is null) return (false, Lang.Of($"没有 {name} 这个工具", $"There is no tool named {name}"), []);
         var given = new JsonObject((args ?? []).Where(p => p.Value is not null).Select(p => KeyValuePair.Create(p.Key, (JsonNode?)p.Value!.DeepClone())));
         var props = want["properties"]!.AsObject();
         string[] wrong = [.. want["required"]!.AsArray().Select(k => k!.GetValue<string>()).Where(k => !given.ContainsKey(k)),
             .. given.Where(p => props[p.Key] is not { } about || !Fits(p.Value!, about["type"]!.GetValue<string>())).Select(p => p.Key)];
-        if (wrong.Length > 0) return (false, "参数不对：" + string.Join('、', wrong), []);
+        if (wrong.Length > 0) return (false, Lang.Of("参数不对：", "Wrong parameters: ") + string.Join(Lang.Of("、", ", "), wrong), []);
         var (ok, text, pictures) = await Do(name, given, worker, mayStart, stopped);
         return (ok, News() is { Length: > 0 } news ? $"{text}\n\n{news}" : text, pictures);
     }
@@ -121,9 +140,10 @@ public sealed class Toolkit(string who, Tools tools, Shell shell, IAsk ui, IRead
         } catch (ToolError e) {
             return (false, e.Message, []);
         } catch (Exception e) when (FileErrors.Any(e)) {
-            return (false, "执行失败：" + Tools.ErrorName(e), []);
+            return (false, Lang.Of("执行失败：", "Failed: ") + Tools.ErrorName(e), []);
         }
-        if (Personal.Any(p => got.Text.Contains(p, StringComparison.Ordinal))) return (false, "输出含个人信息，未返回", []);
+        if (Personal.Any(p => got.Text.Contains(p, StringComparison.Ordinal))) return (false, Lang.Of("输出含个人信息，未返回",
+            "The output contains personal information and is not returned"), []);
         return (true, got.Text, got.Path is { } path ? [path] : []);
     }
 }

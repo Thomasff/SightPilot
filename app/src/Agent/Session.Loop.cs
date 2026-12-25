@@ -8,10 +8,10 @@ public sealed partial class Session {
     /// <summary>How it ended.</summary>
     public async Task<string> Run() {
         string view = await Ex.View();
-        string voice = options.Voice ? "（语音）" : "";
-        string first = options.Opening != "" ? options.Opening : $"用户{voice}：「{Goal}」";
-        Add("user", $"{pace.Clock()}\n{Replies.PastText(options.Past)}{first}\n{UnderWay()}当前界面：{Screen(view)}");
-        if (options.Opening == "") Said.Add(new(Trunk[^1], $"{voice}「{Goal}」"));
+        string voice = options.Voice ? Lang.Of("（语音）", "(voice)") : "";
+        string first = options.Opening != "" ? options.Opening : Lang.Of($"用户{voice}：", $"The user{(voice != "" ? " " + voice : "")}: ") + Quoted(Goal);
+        Add("user", $"{pace.Clock()}\n{Replies.PastText(options.Past)}{first}\n{UnderWay()}{Now(view)}");
+        if (options.Opening == "") Said.Add(new(Trunk[^1], Spoken(Goal, options.Voice)));
         Fresh = true;
         while (Status is null) {
             await Heard.Wait();   // nothing new starts while the user is talking
@@ -47,12 +47,12 @@ public sealed partial class Session {
                 }
                 if (!Stuck) {
                     Emit("limit", ("calls", Calls), ("actions", Actions));
-                    Halt("已经做了很多步还没做完", "告诉用户做到哪里、问要不要继续");
+                    Halt(Lang.Of("已经做了很多步还没做完", "Many steps were done and it is still not finished"), HowFar);
                 }
             }
             if (Spent >= pace.MaxTokens && !Stuck) {
                 Emit("spent", ("tokens", Spent));
-                Halt("这个任务的用量到了上限", "告诉用户做到哪里、问要不要继续");
+                Halt(Lang.Of("这个任务的用量到了上限", "This task has reached its usage limit"), HowFar);
             }
             if (Covered || Uncovered) {
                 await Uncover();
@@ -111,7 +111,7 @@ public sealed partial class Session {
             Emit("review", ("error", e.GetType().Name));
             return;
         }
-        var notes = Replies.Parse(reply.Raw) is { } answer ? Ex.Remember(answer) : ["复盘输出格式不对"];
+        var notes = Replies.Parse(reply.Raw) is { } answer ? Ex.Remember(answer) : [Lang.Of("复盘输出格式不对", "The review was not in the right format")];
         Emit("review", ("ms", Ms() - start), ("notes", new JsonArray([.. notes])), ("raw", reply.Raw), ("usage", reply.Usage?.DeepClone()), ("finish", reply.Finish));
     }
 
@@ -155,18 +155,19 @@ public sealed partial class Session {
         }
         Emit("resume", ("changed", true), ("touches", touches.Count));
         string? meant = held is { } unused ? Replies.OwnWords(unused.Reply.Raw) : Kept;
-        meant = string.IsNullOrEmpty(meant) ? "" : $"你原本要做的下一步，没有执行：{meant}\n";
+        meant = string.IsNullOrEmpty(meant) ? "" : Lang.Of("你原本要做的下一步，没有执行：", "The next step you were going to do, not carried out: ") + meant + "\n";
         (Kept, Undone) = (null, null);
         moved = moved && touches.Count == 0;
-        string did = moved ? "用户移动了鼠标，你停了一下，没有别的操作。现在接着做，界面有变化。"
-            : $"用户自己操作了一段{Replies.TouchSummary(await Named(touches))}。现在交还给你。";
-        Add("user", $"{meant}{did}\n当前界面：{Screen(view)}");
+        string did = moved ? Lang.Of("用户移动了鼠标，你停了一下，没有别的操作。现在接着做，界面有变化。",
+                "The user moved the mouse and you paused for a moment; they did nothing else. Go on now; the view has changed.")
+            : Lang.Of("用户自己操作了一段", "The user worked on it themselves for a while") + Replies.TouchSummary(await Named(touches)) + Lang.Of("。现在交还给你。", ". It is now handed back to you.");
+        Add("user", $"{meant}{did}\n{Now(view)}");
         Fresh = true;
         if (moved) {   // what the slow layer was to hear before still stands
-            if (string.IsNullOrEmpty(NeedSlow)) NeedSlow = "停下期间界面变了";
+            if (string.IsNullOrEmpty(NeedSlow)) NeedSlow = Lang.Of("停下期间界面变了", "The view changed during the pause");
             return;
         }
-        NeedSlow = "用户自己操作过";
+        NeedSlow = Lang.Of("用户自己操作过", "The user did something themselves");
         Replan = true;
         if (Before is not null) (Before.NeedSlow, Before.Replan) = (NeedSlow, true);   // words still to be answered may be ignored, what the user did may not
     }
@@ -182,6 +183,20 @@ public sealed partial class Session {
     /// leaves the computer to the user.</summary>
     bool HandsFree(List<JsonObject> steps) => Paused && OnlyMoved && !Typing
         && steps.TrueForAll(a => Verb(a) is "mark" or "wait" or "done" || In(Ex.FreeVerbs, a["do"]));
+
+    /// <summary>The end of most messages: the view as it is now, see Screen().</summary>
+    string Now(string view, bool full = false) => Lang.Of("当前界面：", "Current view: ") + Screen(view, full);
+
+    /// <summary>The user's words as they are kept, see Said.</summary>
+    static string Spoken(string text, bool voice) => (voice ? Lang.Of("（语音）", "(voice) ") : "") + Quoted(text);
+
+    static string NotDone(JsonNode act, string why) => Lang.Of($"未执行 {PyJson.Write(act)}：{why}", $"Not done {PyJson.Write(act)}: {why}");
+
+    static string Meanwhile => Lang.Of("用户说话期间你给出的回复，没有执行：", "The reply you gave while the user was speaking, not carried out: ");
+    static string Reported => Lang.Of("快层上报：", "The fast layer reports: ");
+    // What Halt() has the user told.
+    static string HowFar => Lang.Of("告诉用户做到哪里、问要不要继续", "tell the user how far you got and ask whether to go on");
+    static string WhereStuck => Lang.Of("向用户说明卡在哪里并询问", "explain to the user where you are stuck and ask them");
 
     /// <summary>What a reply says to do, none for a question; null if it makes no sense.</summary>
     static List<JsonObject>? StepsIn(Reply reply) =>
@@ -200,7 +215,7 @@ public sealed partial class Session {
         if (Interrupted(v, onset: false) is not null) return true;
         Emit("taking");
         if (Left && Overdue() is not null) {
-            Add("user", $"未执行 {PyJson.Write(act)}：用户在用别的窗口，还没轮到这一步");
+            Add("user", NotDone(act, Lang.Of("用户在用别的窗口，还没轮到这一步", "the user is in another window, it is not yet the turn of this step")));
             return false;
         }
         return true;
@@ -214,7 +229,7 @@ public sealed partial class Session {
     /// <summary>The background has something to tell. What is under way goes on, see MailS.</summary>
     public void Nudge() => Mail.Set();
 
-    string? Overdue() => Ex.MailSince is double since && pace.Now() - Math.Max(since, Freed) >= pace.MailS ? "后台来了消息，先看它" : null;
+    string? Overdue() => Ex.MailSince is double since && pace.Now() - Math.Max(since, Freed) >= pace.MailS ? Lang.Of("后台来了消息，先看它", "a message came from the background, look at it first") : null;
 
     /// <summary>Before a call: tell what came from the background. Only the slow layer can answer it.</summary>
     void HearBack() {
@@ -222,7 +237,7 @@ public sealed partial class Session {
         if (Ex.MailSince is null || Ex.Mail() is not { Length: > 0 } text) return;
         Emit("mail", ("text", text));
         Add("user", text);
-        if (string.IsNullOrEmpty(NeedSlow)) NeedSlow = "后台来了消息";
+        if (string.IsNullOrEmpty(NeedSlow)) NeedSlow = Lang.Of("后台来了消息", "A message came from the background");
     }
 
     /// <summary>The agent field of a slow reply: hand work to the background, or have a word with it. The id of the one it went to, null
@@ -233,8 +248,8 @@ public sealed partial class Session {
         Add("user", note);
         if (ok) return ident;
         Fails++;
-        NeedSlow = "给后台的话没有送到";
-        if (Fails >= MaxFails) Halt(NeedSlow, "向用户说明卡在哪里并询问");
+        NeedSlow = Lang.Of("给后台的话没有送到", "What you wrote for the background did not get there");
+        if (Fails >= MaxFails) Halt(NeedSlow, WhereStuck);
         return null;
     }
 
@@ -246,7 +261,7 @@ public sealed partial class Session {
         Emit("offered", ("yes", Accepted));
         if (Accepted is false && Status is null && Version == v) {
             Accepted = null;
-            Add("user", $"未执行 {PyJson.Write(act)}：用户正在用电脑，选了“先不用”。后面的步骤不做了，等用户再说");
+            Add("user", NotDone(act, Lang.Of("用户正在用电脑，选了“先不用”。后面的步骤不做了，等用户再说", "the user is using the computer and chose “Not now”. The steps after it are not done either, until the user says more")));
             await Rest("done");
             return false;
         }
@@ -272,7 +287,7 @@ public sealed partial class Session {
             else await Dispatch(undone!.Value.Steps, undone.Value.V, undone.Value.Layer);
             return;
         }
-        Add("user", $"用户说话期间你给出的回复，没有执行：{kept ?? "None"}\n{Moved}\n当前界面：{Screen(view)}");
+        Add("user", $"{Meanwhile}{kept ?? "None"}\n{Moved}\n{Now(view)}");
         Fresh = true;
     }
 
@@ -295,14 +310,14 @@ public sealed partial class Session {
         (Tries, Looks) = ([], 0);
         (Broken, Troubles) = (null, 0);   // a call follows anyway
         string view = await Ex.View();
-        string said = string.Join('\n', texts.Select(t => $"用户插话{(t.Voice ? "（语音）" : "")}：「{t.Text}」"));
-        string kept = string.IsNullOrEmpty(Kept) ? "" : $"用户说话期间你给出的回复，没有执行：{Kept}\n";
+        string said = string.Join('\n', texts.Select(t => Lang.Of($"用户插话{(t.Voice ? "（语音）" : "")}：", $"The user says{(t.Voice ? " (voice)" : "")}: ") + Quoted(t.Text)));
+        string kept = string.IsNullOrEmpty(Kept) ? "" : $"{Meanwhile}{Kept}\n";
         Kept = null;
         string moved = !Fresh && view != LastView ? Moved + "\n" : "";
-        Add("user", $"{kept}{said}\n{UnderWay()}{moved}当前界面：{Screen(view)}");
-        Said.AddRange(texts.Select(t => new Said(Trunk[^1], $"{(t.Voice ? "（语音）" : "")}「{t.Text}」")));
+        Add("user", $"{kept}{said}\n{UnderWay()}{moved}{Now(view)}");
+        Said.AddRange(texts.Select(t => new Said(Trunk[^1], Spoken(t.Text, t.Voice))));
         Fresh = true;
-        NeedSlow = "用户刚插话";
+        NeedSlow = Lang.Of("用户刚插话", "The user just cut in");
         Replan = true;
     }
 
@@ -335,14 +350,14 @@ public sealed partial class Session {
             string view = await Ex.View();
             if (view != LastView) {
                 Emit("moved");
-                Add("user", $"{Moved}\n当前界面：{Screen(view)}");
+                Add("user", $"{Moved}\n{Now(view)}");
             }
         }
         Fresh = false;
         if (Ex.News() is { Length: > 0 } news) Add("user", news);   // something in the background came to its end
         if (Ex.RuleNews() is { Length: > 0 } rules) Add("user", rules);
         int v = Version;
-        string tail = layer == "slow" ? $"【慢层】{NeedSlow}。按慢层格式输出。" : FastTail;
+        string tail = layer == "slow" ? Lang.Of($"【慢层】{NeedSlow}。按慢层格式输出。", $"[SLOW LAYER] {Bare(NeedSlow)}. Output in the format of the slow layer.") : FastTail;
         bool overthought = Overthought;
         Overthought = false;
         string think = layer == "slow" && !overthought ? options.SlowThink : "off";
@@ -381,7 +396,7 @@ public sealed partial class Session {
             Emit("stale", ("layer", layer), ("v", v), ("raw", raw));
         } else {
             Drop(cancel);
-            if (options.Listen && sink.Count > 0) Kept = Replies.OwnWords(string.Concat(sink)) + "……（输出到这里被打断）";
+            if (options.Listen && sink.Count > 0) Kept = Replies.OwnWords(string.Concat(sink)) + Lang.Of("……（输出到这里被打断）", "... (the output was cut off here)");
             Emit("preempted", ("layer", layer), ("v", v), ("raw", options.Listen ? string.Concat(sink) : null));
         }
         return null;
@@ -427,7 +442,7 @@ public sealed partial class Session {
             await Ignore(obj!, v);
             return;
         }
-        if (options.Voice && NeedSlow == "任务开始" && ignored) {
+        if (options.Voice && Begins(NeedSlow) && ignored) {
             Emit("ignored");
             Status = "ignored";   // nobody asked for anything: there is no task
             return;
@@ -437,8 +452,9 @@ public sealed partial class Session {
         if (layer == "slow" && !Replies.ValidSlow(obj)) {
             if (!KeepsPlan(obj)) {
                 Overthought = reply.Finish == "length" && raw == "";
-                string why = Overthought ? "上次想得太久，没写出答案，这次直接写" : "慢层输出格式不对，重写";
-                Bad(Stuck ? $"{why}。{Halted}" : why);
+                string why = Overthought ? Lang.Of("上次想得太久，没写出答案，这次直接写", "Last time you thought too long and wrote no answer, write it straight away this time")
+                    : Lang.Of("慢层输出格式不对，重写", "The output was not in the format of the slow layer, write it again");
+                Bad(Stuck ? Lang.Of($"{why}。{Halted}", $"{why}. {Halted}") : why);
                 return;
             }
             NeedSlow = null;
@@ -482,7 +498,7 @@ public sealed partial class Session {
                     if (steps.Count == 0) return;
                 }
                 if (Missed == 1 && plan > 0 && hired is null && steps.TrueForAll(a => Verb(a) == "wait")) {
-                    NeedSlow = "刚才没圈出来";   // the user would be waited for and not see where to click
+                    NeedSlow = Lang.Of("刚才没圈出来", "Nothing was circled just now");   // the user would be waited for and not see where to click
                     return;
                 }
             }
@@ -495,7 +511,7 @@ public sealed partial class Session {
                 Emit("held", ("act", obj["act"]!.DeepClone()));
                 if (mark is not { Count: > 0 } && !NeedWords) {   // the user would be waited for and not know why
                     NeedWords = true;
-                    NeedSlow = "刚才的动作没有执行。" + Halted;
+                    NeedSlow = Lang.Of("刚才的动作没有执行。", "The action just now was not carried out. ") + Halted;
                     return;
                 }
                 await Rest("waiting");
@@ -507,13 +523,13 @@ public sealed partial class Session {
             // Written into one of several steps, it holds for all of them.
             var report = obj is null ? null : Replies.Truthy(obj["report"]) ? obj["report"]
                 : steps?.Select(a => a["report"]).FirstOrDefault(Replies.Truthy)
-                ?? (Replies.Truthy(obj["agent"]) && !Replies.Awaits(obj) ? "要给后台派活或传话" : null);
+                ?? (Replies.Truthy(obj["agent"]) && !Replies.Awaits(obj) ? Lang.Of("要给后台派活或传话", "there is work or a message for the background") : null);
             if (report is not null) {
                 string why = Replies.Said(report) ?? "";
                 bool drafted = steps is { Count: > 0 } || obj!.ContainsKey("do") && Verb(obj) is not ("report" or "stop");
                 Invalid = 0;
                 Emit("report", ("why", why), ("act", drafted ? obj!.DeepClone() : null));
-                NeedSlow = "快层上报：" + why + (drafted ? "（它写下的动作没有执行）" : "") + ThinkHint;
+                NeedSlow = Reported + Bare(why) + (drafted ? Lang.Of("（它写下的动作没有执行）", " (the action it wrote was not carried out)") : "") + ThinkHint;
                 return;
             }
             if (hired is not null && steps is not { Count: > 0 } && !obj!.ContainsKey("do")) {
@@ -529,7 +545,7 @@ public sealed partial class Session {
             if (steps is not { Count: > 0 }) steps = [obj];
             var a = steps[0];
             if (steps.Count == 1 && Verb(a) is "report" or "stop") {   // the older form
-                NeedSlow = "快层上报：" + (Replies.Truthy(a["why"]) ? Str(a["why"]) : Replies.Truthy(a["reason"]) ? Str(a["reason"]) : "") + ThinkHint;
+                NeedSlow = Reported + Bare(Replies.Truthy(a["why"]) ? Str(a["why"]) : Replies.Truthy(a["reason"]) ? Str(a["reason"]) : "") + ThinkHint;
                 return;
             }
         }
@@ -537,7 +553,7 @@ public sealed partial class Session {
         // The slow layer asked to judge the result itself. What went wrong meanwhile is a reason of its own.
         if (think && string.IsNullOrEmpty(NeedSlow) && Verb(steps[0]) is not ("done" or "mark")) {
             Emit("think");
-            NeedSlow = "上一步的结果由你来看。看明白了就把后面交给快层";
+            NeedSlow = Lang.Of("上一步的结果由你来看。看明白了就把后面交给快层", "The result of the last step is for you to judge. Once you understand it, leave the rest to the fast layer");
         }
     }
 
@@ -567,15 +583,17 @@ public sealed partial class Session {
         }
         if (!asks && plan && hired is not null && Ex.AtWork(hired)) {
             Emit("loose_end");   // ended here, what the plan still says would never be done
-            NeedSlow = $"{hired} 没写 then，plan 里却还有步骤。它做完后还要你操作界面，就现在单独用 wait 等它；没有就 plan 写 []、act 为 null";
+            NeedSlow = Lang.Of($"{hired} 没写 then，plan 里却还有步骤。它做完后还要你操作界面，就现在单独用 wait 等它；没有就 plan 写 []、act 为 null",
+                $"There was no then for {hired}, yet plan still has steps. If there is something for you to do on screen once it is done, wait for it now with wait, on its own; if not, write plan as [] and act as null");
             return;
         }
         if (options.Patient && plan && !(asks || hired is not null || marked || Silent || Shared == "agent")) {
             Silent = true;   // the user would be waited for and not know why; once is enough, it may insist
             Emit("loose_end");
-            NeedSlow = "上次没写动作，也没对用户说话，plan 里却还有步骤。" + (
-                Stuck ? "act 仍为 null，在 mark 里告诉用户卡在哪里并询问"
-                : "能接着做，就现在写出 act；真要等用户，包括用户让你先等等，就在 mark 里说一声在等什么");
+            NeedSlow = Lang.Of("上次没写动作，也没对用户说话，plan 里却还有步骤。", "Last time you wrote no action and said nothing to the user, yet plan still has steps. ") + (
+                Stuck ? Lang.Of("act 仍为 null，在 mark 里告诉用户卡在哪里并询问", "act stays null; in mark, tell the user where you are stuck and ask them")
+                : Lang.Of("能接着做，就现在写出 act；真要等用户，包括用户让你先等等，就在 mark 里说一声在等什么",
+                    "If you can go on, write act now; if you really have to wait for the user, also because they told you to wait, say in mark what you are waiting for"));
             return;
         }
         // No plan and nothing asked: a question was answered, or the user wanted it to stop. Nor is anything asked of them by words
@@ -609,7 +627,7 @@ public sealed partial class Session {
             if (layer == "fast" && before is not null && Verb(before) == "mark" && JsonNode.DeepEquals(before["text"], a["text"])) {
                 Emit("said_twice", ("text", a["text"]?.DeepClone()));
                 if (Asks(a["text"])) await Rest("waiting");
-                else NeedSlow = "同一句话快层说了两遍，用户已经看到了，不要再说";
+                else NeedSlow = Lang.Of("同一句话快层说了两遍，用户已经看到了，不要再说", "The fast layer said the same thing twice; the user has seen it, do not say it again");
                 return;
             }
             await Mark(a);
@@ -640,7 +658,7 @@ public sealed partial class Session {
         } else if (why is not null) {
             NeedSlow = why;
         } else {
-            Add("user", "上条输出无效：只输出一个 JSON 对象。");
+            Add("user", Lang.Of("上条输出无效：只输出一个 JSON 对象。", "The last output was not valid: output only one JSON object."));
         }
     }
 

@@ -1,6 +1,7 @@
 import { computed } from "@preact/signals";
 import { conversation, request, settings, status } from "./link";
 import type { Settings } from "./protocol";
+import { added, cutShort } from "./steps";
 import { t } from "./text";
 
 // The first steps with the assistant: it does a real task, and the program tells what the user can do meanwhile. How far
@@ -30,10 +31,8 @@ export const changed = computed(() => since.value.some((i) => i.kind === "user")
 /** A number for the example to stop at instead, that much ahead of where it is; none before it began or so close to its
  *  end, when it cannot be told how far it is, or in a task of the user's own. */
 export function sooner(ahead: number) {
-  if (status.value.task !== example.value || since.value.length === 0 || since.value.some((i) => i.kind === "step" && /^输入.*…”$/.test(i.text))) return undefined;   // cut short
-  // As the core words its steps, whatever the language here.
-  const plus = (text: string) => (text.startsWith("点击“加") ? 1 : text.startsWith("输入") ? text.split("+").length - 1 : 0);
-  const at = 1 + since.value.reduce((n, i) => n + (i.kind === "step" ? plus(i.text) : 0), 0);
+  if (status.value.task !== example.value || since.value.length === 0 || since.value.some((i) => i.kind === "step" && cutShort(i.text))) return undefined;
+  const at = 1 + since.value.reduce((n, i) => n + (i.kind === "step" ? added(i.text) : 0), 0);
   const to = Math.max(15, Math.ceil((at + ahead) / 5) * 5);
   return to > 25 ? undefined : to;
 }

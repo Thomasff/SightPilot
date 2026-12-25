@@ -19,22 +19,21 @@ public partial class Skills : IService {
     static readonly string? TestBin = Environment.GetEnvironmentVariable("SIGHTPILOT_BIN");
 
     readonly Hub hub;
-    readonly string folder, shared, state, temp;
+    readonly string fixtures, folder, shared, state, temp;
     readonly Dictionary<string, string> shipped = new(StringComparer.OrdinalIgnoreCase);     // name -> folder of the original
     readonly Dictionary<string, string> installed = new(StringComparer.OrdinalIgnoreCase);   // name -> hash of the original
     readonly HashSet<string> off = new(StringComparer.OrdinalIgnoreCase);
 
     record Skill(string Name, string Folder, bool Shared);
 
-    /// <param name="originals">The skills that come with the app.</param>
-    public Skills(Hub hub, string home, string originals) {
-        this.hub = hub;
+    /// <param name="fixtures">Has the skills that come with the app in skills\, and the English ones in en\skills\, by the same names.</param>
+    public Skills(Hub hub, string home, string fixtures) {
+        (this.hub, this.fixtures) = (hub, fixtures);
         folder = Path.Combine(home, "skills");
         state = Path.Combine(home, "skills.json");
         temp = Path.Combine(home, "skills.tmp");
         // Where Python's expanduser looks, too.
         shared = Path.Combine(Environment.GetEnvironmentVariable("USERPROFILE") ?? Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".agents", "skills");
-        foreach (var s in In(originals, false)) shipped[s.Name] = s.Folder;
         try {
             var known = File.Exists(state) ? JsonNode.Parse(File.ReadAllText(state)) as JsonObject : null;
             foreach (var name in known?["off"] as JsonArray ?? []) off.Add((string?)name ?? "");
@@ -143,6 +142,9 @@ public partial class Skills : IService {
     /// <summary>Adds what was never installed and updates what the user did not touch. What they edited or deleted stays
     /// that way.</summary>
     void Install() {
+        // One that is missing in English is there in Chinese.
+        foreach (string originals in Language.Now == Language.English ? (string[])["skills", @"en\skills"] : ["skills"])
+            foreach (var s in In(Path.Combine(fixtures, originals), false)) shipped[s.Name] = s.Folder;
         bool changed = false;
         foreach (var (name, original) in shipped) {
             string to = Path.Combine(folder, name), hash = Hash(original);
@@ -163,6 +165,12 @@ public partial class Skills : IService {
         } catch (UserError e) {
             hub.Report(e);
         }
+    }
+
+    /// <summary>After the language changed: those the user did not touch are put there in it.</summary>
+    public void Reword() {
+        Install();
+        Tell();
     }
 
     /// <summary>Puts an original in place of whatever is there, all of it or nothing.</summary>

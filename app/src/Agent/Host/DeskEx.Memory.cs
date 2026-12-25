@@ -15,9 +15,12 @@ public partial class DeskEx {
     const int PrefsChars = 1500;
     const string Proposals = "提案";     // under the memory folder: proposals wait here for the user; the client files them
     const string Own = "-自记";          // what the model learns about a memory that came with the app goes to a file beside it, named so
-    static readonly HashSet<string> Kinds = ["经验", "偏好", "流程", "软件"];
-    /// <summary>Ends each note of the model's own, as in the front-end's Entries.cs.</summary>
-    static readonly Regex Signed = PyRegex.Make(@"\s*（模型自记[^）]*）[ \t]*(?:\r?\n|$)");
+    /// <summary>As the model may write them, and as they stand in the files.</summary>
+    static readonly Dictionary<string, string> Kinds = new(StringComparer.OrdinalIgnoreCase) {
+        ["经验"] = "经验", ["偏好"] = "偏好", ["流程"] = "流程", ["软件"] = "软件", ["tip"] = "经验", ["preference"] = "偏好", ["workflow"] = "流程", ["app"] = "软件",
+    };
+    /// <summary>Ends each note of the model's own, in either language, as in the front-end's Entries.cs.</summary>
+    static readonly Regex Signed = PyRegex.Make(@"\s*(?:（模型自记[^）]*）|\(noted by the model[^)]*\))[ \t]*(?:\r?\n|$)");
 
     // ---------- paths as pathlib has them ----------
 
@@ -106,18 +109,19 @@ public partial class DeskEx {
         if (sub == "") files = [.. files.Where(p => PartsUnder(root, p)![0] is not ("rules" or "apps" or Proposals or Prefs))];
         var rows = new List<string>();
         string? folder = null, last = null;
+        string colon = Lang.Of("：", ":"), space = Lang.Of("", " ");
         foreach (string p in files.Take(IndexMax)) {
             if (folder is null || PyText.Lower(PyPath.DirName(p)) != PyText.Lower(folder)) {
                 folder = PyPath.DirName(p);
-                rows.Add("M\\" + string.Concat(PartsUnder(Under(home, ""), folder)!.Select(x => x + "\\")) + "：");
+                rows.Add("M\\" + string.Concat(PartsUnder(Under(home, ""), folder)!.Select(x => x + "\\")) + colon);
             }
             var notes = NotesIn(p);
             bool adds = last is not null && PyText.Lower(last) == PyText.Lower(NotedOn(p));
-            rows.Add($"- {PyPath.BaseName(p)}{(adds ? "（补充上一个文件）" : "")}：{PyText.Slice(notes[0], 0, 60)}");
+            rows.Add($"- {PyPath.BaseName(p)}{(adds ? Lang.Of("（补充上一个文件）", " (adds to the file before)") : "")}{colon}{space}{PyText.Slice(notes[0], 0, 60)}");
             rows.AddRange(notes.Skip(1).TakeLast(NotesMax).Select(x => $"  - {PyText.Slice(x, 0, 60)}"));
             last = p;
         }
-        if (files.Count > IndexMax) rows.Add($"…（共 {files.Count} 个，其余用 list 查看）");
+        if (files.Count > IndexMax) rows.Add(Lang.Of($"…（共 {files.Count} 个，其余用 list 查看）", $"... ({files.Count} in all; use list to see the rest)"));
         return string.Join('\n', rows);
     }
 
@@ -137,19 +141,21 @@ public partial class DeskEx {
     /// <summary>Preferences in full, then every other memory file but the apps' (see AppMemory). Fixed for the whole task, so it
     /// sits in the system message without breaking the prefix cache.</summary>
     public static string MemoryIndex(string? home) {
-        if (string.IsNullOrEmpty(home)) return "（暂无）";
-        string text = Preferences(home, "\n…（以下省略，需要时 read）");
-        string told = string.Join('\n', new[] { text != "" ? $"M\\{Prefs}：\n{text}" : "", Listing(home) }.Where(x => x != ""));
-        return told != "" ? told : "（暂无）";
+        string none = Lang.Of("（暂无）", "(none yet)");
+        if (string.IsNullOrEmpty(home)) return none;
+        string text = Preferences(home, Lang.Of("\n…（以下省略，需要时 read）", "\n... (the rest is left out; read it when you need it)"));
+        string told = string.Join('\n', new[] { text != "" ? $"M\\{Prefs}{Lang.Of("：", ":")}\n{text}" : "", Listing(home) }.Where(x => x != ""));
+        return told != "" ? told : none;
     }
 
-    const string ReadFirst = "，首行和这次要做的事对得上的，动手前先 read";
+    static string ReadFirst => Lang.Of("，首行和这次要做的事对得上的，动手前先 read", ". Those whose first line fits what is to be done now: read them before you act");
 
     /// <summary>What is kept for one app.</summary>
     /// <param name="hint">What to do with it, told with the index.</param>
     public static string AppMemory(string? home, string app, string hint = "") {
         string rows = !string.IsNullOrEmpty(home) && app != "" ? Listing(home, $"apps/{app}") : "";
-        return $"软件：{app}。它的记忆" + (rows != "" ? $"{hint}：\n{rows}" : $"：暂无，要记时写在 M\\apps\\{app}\\ 下");
+        return Lang.Of($"软件：{app}。它的记忆" + (rows != "" ? $"{hint}：\n{rows}" : $"：暂无，要记时写在 M\\apps\\{app}\\ 下"),
+            $"App: {app}. Its memory" + (rows != "" ? $"{hint}:\n{rows}" : $": none yet; anything to note goes under M\\apps\\{app}\\"));
     }
 
     /// <summary>The memory of d's app the first time it comes up in this task, and the guides to such a window not told yet; else
@@ -175,8 +181,9 @@ public partial class DeskEx {
 
     public override string Lost() {
         var parts = new List<string>();
-        if (Instructions.Count > 0) parts.Add("读过的流程、记忆和 skill，正文已随总结去掉。没做完、还要照着做的，下一步先重新 read，再接着做，不要凭总结或印象做：\n" + string.Join('\n', Instructions.Select(p => "- " + p)));
-        if (RuleRows() is var rules && rules != firstRules) parts.Add("用户定的规则在任务中改过，以这份为准：\n" + RuleList());
+        if (Instructions.Count > 0) parts.Add(Lang.Of("读过的流程、记忆和 skill，正文已随总结去掉。没做完、还要照着做的，下一步先重新 read，再接着做，不要凭总结或印象做：\n",
+            "Workflows, memories and skills you have read; their text went when the summary took its place. For those not finished that you still have to follow, read them again as the next step and only then go on; do not work from the summary or from what you remember:\n") + string.Join('\n', Instructions.Select(p => "- " + p)));
+        if (RuleRows() is var rules && rules != firstRules) parts.Add(Lang.Of("用户定的规则在任务中改过，以这份为准：\n", "The rules the user set were changed during the task; go by this list:\n") + RuleList());
         return string.Join("\n\n", parts);
     }
 
@@ -206,22 +213,22 @@ public partial class DeskEx {
 
     /// <summary>What the review is asked, with the memory of the apps used as it is now; null without a memory folder.</summary>
     public override string? ReviewDoc => Home is null ? null
-        : OfficeText.ReviewDoc + (Recalled.Count > 0 ? string.Join('\n', Recalled.Keys.Select(app => AppMemory(Home, app))) : "（没有）");
+        : OfficeText.ReviewDoc + (Recalled.Count > 0 ? string.Join('\n', Recalled.Keys.Select(app => AppMemory(Home, app))) : Lang.Of("（没有）", "(none)"));
 
     /// <summary>The review's answer: experience is appended where the model said, marked as its own; anything else goes to the
     /// proposals folder for the user to confirm. A note per item.</summary>
     public override IReadOnlyList<string> Remember(JsonObject answer) {
-        if (answer["items"] is not JsonArray items) return ["复盘输出格式不对"];
+        if (answer["items"] is not JsonArray items) return [Lang.Of("复盘输出格式不对", "The output of the review is not in the right format")];
         var notes = new List<string>();
         string home = PyPath.RealPath(Home!);
         var stamp = DateTime.Now;
         string Stamp(string format) => stamp.ToString(format, CultureInfo.InvariantCulture);
         for (int i = 1; i <= items.Count; i++) {
             var it = items[i - 1] as JsonObject;
-            string? kind = Str(it?["kind"]), path = Str(it?["path"]), text = Str(it?["text"]);
+            string? kind = Str(it?["kind"]) is { } word ? Kinds.GetValueOrDefault(word) : null, path = Str(it?["path"]), text = Str(it?["text"]);
             string[] parts = [];
             string target = "";
-            if (kind is not null && Kinds.Contains(kind) && path is not null && PyText.Strip(path) != "" && text is not null && PyText.Strip(text) != "") {
+            if (kind is not null && path is not null && PyText.Strip(path) != "" && text is not null && PyText.Strip(text) != "") {
                 path = PyText.Strip(path);
                 if (path.StartsWith("M\\", StringComparison.Ordinal) || path.StartsWith("M/", StringComparison.Ordinal)) path = path[2..];   // also as M\apps\...
                 target = PyPath.RealPath(PyPath.Join(home, path));
@@ -232,7 +239,7 @@ public partial class DeskEx {
                 target = PyPath.Join(home, parts);
             }
             if (parts.Length == 0 || parts[0] is "rules" or Proposals || kind == "经验" && parts[0] != "apps") {
-                notes.Add($"第 {i} 条不合要求，未写入");
+                notes.Add(Lang.Of($"第 {i} 条不合要求，未写入", $"Item {i} is not as required, not written"));
                 continue;
             }
             if (kind == "经验") {
@@ -242,15 +249,16 @@ public partial class DeskEx {
                 }
                 Directory.CreateDirectory(PyPath.DirName(target));
                 string old = PyPath.Exists(target) ? ReadText(target, true) : "";
-                string note = PyText.Strip(Signed.Replace(text!, "\n")) + $"\n（模型自记，{Stamp("yyyy-MM-dd")}）\n";
+                string note = PyText.Strip(Signed.Replace(text!, "\n")) + Lang.Of($"\n（模型自记，{Stamp("yyyy-MM-dd")}）\n", $"\n(noted by the model, {Stamp("yyyy-MM-dd")})\n");
                 WriteText(target, old + (old != "" && !old.EndsWith('\n') ? "\n" : "") + note);
-                notes.Add("经验写入 " + string.Join('/', parts));
+                notes.Add(Lang.Of("经验写入 ", "Tip written to ") + string.Join('/', parts));
             } else {
                 string name = $"{Stamp("yyyyMMdd-HHmmss")}-{i}.md";
                 Directory.CreateDirectory(PyPath.Join(home, Proposals));
                 string why = PyText.Strip(Text(it!["why"]));
+                // The front-end finds the parts by these words, whatever the language.
                 WriteText(PyPath.Join(home, Proposals, name), $"类别：{kind}\n位置：{string.Join('/', parts)}\n来源：{why}\n内容：\n{PyText.Strip(text!)}\n");
-                notes.Add($"提案 {name}（{kind} → {string.Join('/', parts)}）");
+                notes.Add(Lang.Of($"提案 {name}（{kind} → {string.Join('/', parts)}）", $"Proposal {name} ({Str(it["kind"])} -> {string.Join('/', parts)})"));
             }
             var kept = (JsonObject)it!.DeepClone();
             kept["note"] = notes[^1];
@@ -267,7 +275,8 @@ public partial class DeskEx {
         if (Str(a["path"])!.Contains('\0')) throw new ToolError("stat: embedded null character in path");   // before the user is asked about it
         if (PartsUnder(PyPath.RealPath(Home), PyPath.RealPath(Str(a["path"])!)) is not { } parts) return null;
         string text = Str(a[verb == "write" ? "content" : "new"])!;
-        if (PyText.Len(text) > 200) text = PyText.Slice(text, 0, 200) + "…";
-        return $"记住（写入 M\\{(parts.Length > 0 ? string.Join('\\', parts) : ".")}）：{text}";
+        if (PyText.Len(text) > 200) text = PyText.Slice(text, 0, 200) + Lang.Of("…", "...");
+        string to = "M\\" + (parts.Length > 0 ? string.Join('\\', parts) : ".");
+        return Lang.Of($"记住（写入 {to}）：{text}", $"Remember ({to}): {text}");
     }
 }

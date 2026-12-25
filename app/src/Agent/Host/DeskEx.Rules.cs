@@ -16,7 +16,9 @@ public partial class DeskEx {
     public const string StatePath = "rules/state.json";
 
     /// <param name="Dialogs">Whether it also counts within a dialog or popup of the app.</param>
-    sealed record DefaultRule(string Id, string What, Regex? Names, string[] Keys, string? App = null, bool Dialogs = true);
+    sealed record DefaultRule(string Id, string Zh, string En, Regex? Names, string[] Keys, string? App = null, bool Dialogs = true) {
+        public string What => Lang.Of(Zh, En);
+    }
 
     /// <summary>re.compile(pattern, re.I) for patterns that need no \b: (?&lt;!\w) and (?!\w) stand for it.</summary>
     static Regex Any(string pattern) => PyRegex.Make(pattern, anyCase: true);
@@ -36,17 +38,17 @@ public partial class DeskEx {
     // goal, not its steps, so the words of the task neither allow nor forbid a step. The user can switch each off by its id
     // (OffPath); app/src/Core/Memory/Rules.cs lists the same ones.
     // Names only for running: F5 means different things per app.
-    static readonly DefaultRule Send = new("send", "发送", Any("发送|提交|发布|send|submit|publish"), []);
+    static readonly DefaultRule Send = new("send", "发送", "send", Any("发送|提交|发布|send|submit|publish"), []);
     // The end of a whole name: a letter to press as in "支付(P)", dots.
     const string End = @"(?: ?[(（]&?\w[)）])?(?:\.\.\.|…)? ?$";
     // More words for sending, apart from Send: beside another rule, or one of the user's, they must not have a step count as a
     // message, which is let through where messages to someone are agreed to.
-    static readonly DefaultRule SendToo = new("send", "发送", Any("發送|傳送|送出|發布|發佈"
+    static readonly DefaultRule SendToo = new("send", "发送", "send", Any("發送|傳送|送出|發布|發佈"
         + @"|(?<!\w)(?:立即|确认|確認)? ?(?:发表|發表)(?:评论|評論|回复|回覆|帖子|文章)?(?!\w)|^ ?post(?: (?:now|comment|reply))?" + End), []);
     // Not the bare words within others: 支付宝, 支付方式 and PayPal pay nothing. What may follow: 并发送, 订单, an amount. 转账.xlsx is a file.
     const string Paid = @"(?!(?!并|並|订单|訂單|定金|订金|訂金|押金|尾款|全款|给|給|到(?!账|帳|賬)|\d)\w|\.\w)";
     const string Money = @"(?:[a-zA-Z]{1,3} ?)?[¥￥$€£]";
-    static readonly DefaultRule Pay = new("pay", "付款", Any("^ ?[“\"「]?(?:支付|付款|pay)[”\"」]?(?: ?(?:按钮|按鈕|button)| ?[(（]\\d+[)）])?" + End
+    static readonly DefaultRule Pay = new("pay", "付款", "pay", Any("^ ?[“\"「]?(?:支付|付款|pay)[”\"」]?(?: ?(?:按钮|按鈕|button)| ?[(（]\\d+[)）])?" + End
         + "|(?:立即|确认|確認|确定|確定|马上|馬上|去|继续|繼續|提交|并|並|一键|一鍵|免密|极速|極速) ?(?:支付|付款)" + Paid
         + @"|(?<!\w)(?:支付|付款)(?:并|並|订单|訂單|定金|订金|訂金|押金|尾款|全款| ?\d+(?:[.,]\d+)*(?![\d年月]|[-/.]\d))"
         + "|(?<![已待未需实實应應])(?:支付|付款) ?(?:" + Money + @"|\d+(?:[.,]\d+)* ?元)"   // 微信支付 ¥12; 待付款 ¥12 tells of an order
@@ -58,17 +60,17 @@ public partial class DeskEx {
         + @"|(?<!\w)place (?:your |the )?order(?!\w)|(?<!\w)(?:transfer|send) (?:(?:money|funds)(?!\w)|" + Money + ")"), []);
     static readonly DefaultRule[] DefaultRules = [
         Send,
-        new("delete", "删除", Any("删除|刪除|delete"), []),
-        new("close", "关闭、重启、重置或关机", Any("关闭|重启|重新启动|重置|关机|關閉|重啟|重啓|重新啟動|重新啓動|重新開機|重設(?!大小)|關機|restart|relaunch|reset|close|shut ?down"),
+        new("delete", "删除", "delete", Any("删除|刪除|delete"), []),
+        new("close", "关闭、重启、重置或关机", "close, restart, reset or shut down", Any("关闭|重启|重新启动|重置|关机|關閉|重啟|重啓|重新啟動|重新啓動|重新開機|重設(?!大小)|關機|restart|reboot|relaunch|reset|close|shut ?down"),
             ["alt+f4", "ctrl+w", "ctrl+f4"], Dialogs: false),   // closing a dialog is routine
         // Opening or clicking into a terminal runs nothing; the Enter that submits a command does (see ActNow).
-        new("run", "运行或安装", Any(@"运行|调试|安装|運行|執行(?!長|緒|檔(?!案)|摘要)|調試|偵錯|安裝|(?<!\w)run(?!\w)|debug|install"), ["win+r"]),
+        new("run", "运行或安装", "run, install or uninstall", Any(@"运行|调试|安装|運行|執行(?!長|緒|檔(?!案)|摘要)|調試|偵錯|安裝|(?<!\w)run(?!\w)|debug|install"), ["win+r"]),
         // A key means this only in one app: in Excel Ctrl+- deletes cells or rows, elsewhere it zooms out.
-        new("excel-delete", "删除", null, ["ctrl+minus"], App: "excel"),
+        new("excel-delete", "删除", "delete", null, ["ctrl+minus"], App: "excel"),
         // Python has no rules from here on. Those before go first, so that what they ask stays the same.
-        new("delete", "清空或不保存", Any("清空(?!(?:搜索|搜尋|输入|輸入|筛选|篩選|条件|條件|选择|選擇|选取|選取|选区|選區)(?:框|栏|欄|条件|條件|内容|內容)?" + End + ")|抹掉|抹除|(?<!从|從)不保存|(?<!从|從)不儲存|不要(?:保存|儲存)|^ ?格式化" + End
+        new("delete", "清空或不保存", "empty, erase or not save", Any("清空(?!(?:搜索|搜尋|输入|輸入|筛选|篩選|条件|條件|选择|選擇|选取|選取|选区|選區)(?:框|栏|欄|条件|條件|内容|內容)?" + End + ")|抹掉|抹除|(?<!从|從)不保存|(?<!从|從)不儲存|不要(?:保存|儲存)|^ ?格式化" + End
             + @"|(?<!\w|create |new )empty (?:the )?(?:recycle bin|trash|bin|folder|junk|spam|cart)|(?<!\w)erase(?! border)(?!\w)|(?<!\w)(?:don['’]?t|do not) save(?!\w)"), []),
-        new("run", "卸载", Any("卸载(?!项目)|卸載(?!專案)"), []),
+        new("run", "卸载", "uninstall", Any("卸载(?!项目)|卸載(?!專案)"), []),
         Pay,
         SendToo,
     ];
@@ -81,8 +83,8 @@ public partial class DeskEx {
     static readonly HashSet<string> Chats = ["weixin", "wechat", "qq", "wxwork", "dingtalk", "feishu", "whatsapp.root", "whatsapp", "telegram", "discord", "slack",
         "ms-teams", "outlook", "olk", "foxmail"];
     static readonly HashSet<string> Browsers = ["msedge", "chrome", "firefox", "brave", "opera", "vivaldi", "qqbrowser", "360se", "360chromex"];
-    static readonly Regex ChatPages = Any(@"whatsapp|telegram|discord|slack|teams|messenger|outlook|gmail|(?<!\w)mail(?!\w)|微信|飞书|钉钉|邮箱|邮件");
-    static readonly Regex Shells = Any(@"终端|命令行|命令提示符|控制台|terminal|powershell|(?<!\w)cmd(?!\w)|(?<!\w)shell(?!\w)|console");
+    static readonly Regex ChatPages = Any(@"whatsapp|telegram|discord|slack|teams|messenger|outlook|gmail|(?<!\w)mail(?!\w)|wechat|wecom|dingtalk|feishu|(?<!\w)lark(?!\w)|微信|飞书|钉钉|邮箱|邮件");
+    static readonly Regex Shells = Any(@"终端|命令行|命令提示符|控制台|terminal|powershell|command prompt|command line|(?<!\w)cmd(?!\w)|(?<!\w)shell(?!\w)|console");
     static readonly Regex Members = PyRegex.Make(@"\s*[（(]\d+[）)]$");
 
     /// <summary>Process names of apps that rules call something else (KnownApps.cs).</summary>
@@ -91,6 +93,8 @@ public partial class DeskEx {
         ["visual studio"] = "devenv", ["edge"] = "msedge", ["文件资源管理器"] = "explorer", ["记事本"] = "notepad", ["画图"] = "mspaint",
         ["终端"] = "windowsterminal", ["微信"] = "weixin", ["企业微信"] = "wxwork", ["钉钉"] = "dingtalk", ["飞书"] = "feishu",
         ["计算器"] = "calculatorapp", ["设置"] = "systemsettings",
+        ["file explorer"] = "explorer", ["paint"] = "mspaint", ["terminal"] = "windowsterminal", ["wechat"] = "weixin", ["wecom"] = "wxwork",
+        ["lark"] = "feishu", ["calculator"] = "calculatorapp", ["settings"] = "systemsettings",
     };
 
     /// <summary>The refusal note for clicking node n (null if no node is known there), or null to go ahead.</summary>
@@ -109,15 +113,16 @@ public partial class DeskEx {
     }
 
     string RulesBad() {
-        string kept = Rules.Count > 0 ? "仍按之前读到的规则执行" : "用户定的规则没有生效";
-        return $"规则文件 rules\\rules.json 读不出来（格式坏了或打不开），{kept}，内置规则照常。修好或删掉它就会重新读取";
+        string kept = Rules.Count > 0 ? Lang.Of("仍按之前读到的规则执行", "the rules read before still apply") : Lang.Of("用户定的规则没有生效", "the user's own rules are not in force");
+        return Lang.Of($"规则文件 rules\\rules.json 读不出来（格式坏了或打不开），{kept}，内置规则照常。修好或删掉它就会重新读取",
+            $"The rules file rules\\rules.json cannot be read (it is damaged or cannot be opened); {kept}, and the built-in rules work as usual. It will be read again once it is repaired or deleted");
     }
 
     /// <summary>Whether a rule for this app is for the current window, by a word of its title, by its process, or by a word of what its
     /// program is called.</summary>
     bool Concerns(string? app) {
         app = PyText.Lower(PyText.Strip(app ?? ""));
-        return app == "" || PyText.Lower(TitleOf(D.Hwnd)).Contains(app) || AppExe.GetValueOrDefault(app, app) == Windows.ExeOf(D.Hwnd)
+        return app == "" || PyText.Lower(TitleOf(D.Hwnd)).Contains(app) || Windows.ExeOf(D.Hwnd) is var exe && (app == exe || AppExe.GetValueOrDefault(app) == exe)
             || Windows.ProductOf(D.Hwnd).Contains(app);
     }
 
@@ -137,6 +142,7 @@ public partial class DeskEx {
         List<string> said = [.. (names ?? []).Select(Plain).Where(x => x != "")];
         HashSet<string> pressed = [.. (keys ?? []).Select(Input.Canon)];
         bool named = said.Any(x => Hits(Send.Names!, x)), sends = named || pressed.Overlaps(SendKeys) && InChat();
+        string For(DefaultRule r) => Lang.Of($"{doing}（{r.What}）", $"{doing} ({r.What})");
         Weighed AskFirst(string what, bool sure, bool may) => new(null, what, may ? doing : "", sure);
         var rules = DefaultRules.Where(r => !Off.Contains(r.Id) && Concerns(r.App)).ToList();
         bool pays = Pays = rules.Contains(Pay) && said.Any(x => Hits(Pay.Names!, x));   // asked about each time, even if it sends to someone agreed to
@@ -144,15 +150,16 @@ public partial class DeskEx {
             if (r["off"]?.GetValueKind() == JsonValueKind.True || !Concerns(Str(r["app"]))) continue;
             if (!(r["names"] as JsonArray ?? []).Any(w => PyText.Lower(Plain(Str(w)!)) is { Length: > 0 } word && said.Any(x => PyText.Lower(x).Contains(word)))
                 && !(r["keys"] as JsonArray ?? []).Any(k => pressed.Contains(Input.Canon(Str(k)!)))) continue;
-            return Str(r["then"]) == "ask" ? AskFirst($"{doing}（规则：{Str(r["what"])}）", true, sends && !pays) : new($"已拦截：用户定了规则“{Str(r["what"])}”");
+            return Str(r["then"]) == "ask" ? AskFirst(Lang.Of($"{doing}（规则：{Str(r["what"])}）", $"{doing} (rule: {Str(r["what"])})"), true, sends && !pays)
+                : new(Lang.Of($"已拦截：用户定了规则“{Str(r["what"])}”", $"Blocked: the user set the rule “{Str(r["what"])}”"));
         }
-        if (pays) return AskFirst($"{doing}（{Pay.What}）", true, false);
+        if (pays) return AskFirst(For(Pay), true, false);
         var other = rules.Find(r => r != Send && (r.Names is not null && said.Any(x => Hits(r.Names, x)) || pressed.Overlaps(r.Keys))
             && !(!r.Dialogs && (on?.Dialog == true || node is not null && InPopup(node))));
         if (sends && (named || other is null || on is null) && rules.Contains(Send))   // a chat may look like a terminal
-            return AskFirst($"{doing}（{(named || other is null ? Send : other).What}）", named || other is not null, sends);
+            return AskFirst(For(named || other is null ? Send : other), named || other is not null, sends);
         // Enter on a button that deletes sends nothing, so whether and to whom it sends does not matter.
-        return other is null ? null : AskFirst($"{doing}（{other.What}）", true, named || other == SendToo);
+        return other is null ? null : AskFirst(For(other), true, named || other == SendToo);
     }
 
     /// <summary>Product: a popup that says what is about to happen; yes allows this one action, "also" the next messages to the
@@ -165,7 +172,7 @@ public partial class DeskEx {
         var asked = new JsonObject { ["what"] = what, ["ok"] = AsOk(answer) };
         if (message is not null) asked["message"] = message.DeepClone();
         Asks.Add(asked);
-        return answer != Answer.No ? null : $"已拦截：用户没有同意{what}";
+        return answer != Answer.No ? null : Lang.Of($"已拦截：用户没有同意{what}", $"Blocked: the user did not allow: {what}");
     }
 
     /// <summary>What is noted as "ok" of an answer.</summary>
@@ -205,10 +212,10 @@ public partial class DeskEx {
         var (img, m) = read.Value;
         if (m is null) return Ask(what, []);
         if (!Truthy(m["sends"])) return sure ? Ask(what, command: command) : null;
-        string to = string.Join('、', m["to"]!.AsArray().Select(Str));
+        string to = string.Join(Lang.Of("、", ", "), m["to"]!.AsArray().Select(Str));
         var whom = (Windows.ExeOf(D.Hwnd), to);
         if (Agreed.Contains(whom)) return null;
-        if (Ask($"发给“{to}”", m) is { } refusal) return refusal;
+        if (Ask(Lang.Of($"发给“{to}”", $"Send to “{to}”"), m) is { } refusal) return refusal;
         // They may look around before they decide, and leave another chat open.
         var then = Snap(true).Image;
         var same = Pixels.Mask(Gray(img), Gray(then));
@@ -216,7 +223,8 @@ public partial class DeskEx {
         if (same is null || Pixels.Count(same) > Pixels.StillPx) {
             var again = Message(step, then);
             if (again is null || Truthy(again["sends"]) && !Same(again["to"], m["to"]))
-                return $"用户同意了发给“{to}”，但之后窗口里变了，现在对着的不是同一个人或群，或者看不清，未执行。先 look 看清现在的样子";
+                return Lang.Of($"用户同意了发给“{to}”，但之后窗口里变了，现在对着的不是同一个人或群，或者看不清，未执行。先 look 看清现在的样子",
+                    $"The user allowed: Send to “{to}”, but the window changed afterwards, and it is now at a different person or group, or that cannot be made out. Not done. First look to see how it is now");
             sends = Truthy(again["sends"]);
         }
         if (Str(Asks[^1]["ok"]) == "also") Agreed.Add(whom);
@@ -228,7 +236,8 @@ public partial class DeskEx {
     /// know the task (see OfficeText.SendAsk). null where that cannot be told. On the desktop thread, which waits for it: the call
     /// itself runs on the loop.</summary>
     protected internal virtual JsonObject? Message(string step, Picture img) {
-        string before = Typed != "" ? $"前一步刚输入了“{PyText.Slice(Typed, 0, 100)}”。" : "", said = before + OfficeText.SendStep["{before}".Length..].Replace("{step}", step);
+        string before = Typed == "" ? "" : Lang.Of($"前一步刚输入了“{PyText.Slice(Typed, 0, 100)}”。", $"The step before has just typed “{PyText.Slice(Typed, 0, 100)}”. ");
+        string said = before + OfficeText.SendStep["{before}".Length..].Replace("{step}", step);
         JsonObject[] messages = [Told(OfficeText.SendAsk, [Scaled(img, "high").Uri], said)];
         var here = loop ?? throw new InvalidOperationException("no running loop");
         using var cancel = new CancellationTokenSource();
@@ -303,13 +312,13 @@ public partial class DeskEx {
     /// <summary>The user may change them on the page at any time.</summary>
     public override string RuleNews() {
         Fresh();
-        return RuleRows() == toldRules ? "" : "用户刚改过规则，以这份为准：\n" + RuleList();
+        return RuleRows() == toldRules ? "" : Lang.Of("用户刚改过规则，以这份为准：\n", "The user has just changed the rules; go by this list:\n") + RuleList();
     }
 
     /// <summary>The list alone, where the model is not told: its numbers stay those it knows.</summary>
     protected string RuleRows() {
-        if (Rules.Count == 0) return "（暂无）";
-        return string.Join('\n', Rules.Select((r, i) => $"{i + 1}. {Str(r["what"])}{(r["off"]?.GetValueKind() == JsonValueKind.True ? "（已关闭）" : "")}"));
+        if (Rules.Count == 0) return Lang.Of("（暂无）", "(none yet)");
+        return string.Join('\n', Rules.Select((r, i) => $"{i + 1}. {Str(r["what"])}{(r["off"]?.GetValueKind() == JsonValueKind.True ? Lang.Of("（已关闭）", " (off)") : "")}"));
     }
 
     /// <summary>Where rule r, told to the model as number n, is now; null if it was deleted or edited. Switching it on or off
@@ -332,21 +341,22 @@ public partial class DeskEx {
         bool drop = a.ContainsKey("drop");
         if (drop && RuleFile is not { Bad: true }) {
             n = Int(a["drop"]);
-            if (n < 1 || n > Listed.Count) return (false, $"没有第 {PyJson.Write(a["drop"])} 条规则。现有规则：\n{RuleList()}");
+            if (n < 1 || n > Listed.Count) return (false, Lang.Of($"没有第 {PyJson.Write(a["drop"])} 条规则。现有规则：\n", $"There is no rule {PyJson.Write(a["drop"])}. The rules there are now:\n") + RuleList());
             r = Listed[(int)n - 1];
             if (RuleAt(r, n) is not null) {
-                if (Ask($"删除规则“{Str(r["what"])}”") is { } refusal) return (false, refusal);   // the model may add rules, never loosen them alone
+                if (Ask(Lang.Of($"删除规则“{Str(r["what"])}”", $"Delete rule “{Str(r["what"])}”")) is { } refusal) return (false, refusal);   // the model may add rules, never loosen them alone
                 Fresh(true);   // the user may take their time, and change the rules meanwhile
             }
         }
-        if (RuleFile is { Bad: true }) return (false, "规则没有改动：" + RulesBad());
+        if (RuleFile is { Bad: true }) return (false, Lang.Of("规则没有改动：", "The rules were not changed. ") + RulesBad());
         List<JsonObject> rules = [.. Rules], known = [.. Listed];
         string note;
         if (drop) {
-            if (RuleAt(r!, n) is not { } i) return (false, $"第 {n} 条规则“{Str(r!["what"])}”已被用户改过或删掉，没有删除。现有规则：\n{RuleList()}");
+            if (RuleAt(r!, n) is not { } i) return (false, Lang.Of($"第 {n} 条规则“{Str(r!["what"])}”已被用户改过或删掉，没有删除。现有规则：\n",
+                $"The user has edited or deleted rule {n}, “{Str(r["what"])}”, so nothing was deleted. The rules there are now:\n") + RuleList());
             rules.RemoveAt(i);
             known.RemoveAt((int)n - 1);
-            note = $"已删除规则“{Str(r!["what"])}”";
+            note = Lang.Of($"已删除规则“{Str(r!["what"])}”", $"Deleted rule “{Str(r["what"])}”");
         } else {
             r = [];
             foreach (string k in (string[])["what", "names", "keys", "app"])
@@ -354,16 +364,18 @@ public partial class DeskEx {
             r["then"] = Truthy(a["then"]) ? Str(a["then"]) : "block";
             rules.Add(r);
             known.Add(r);
-            note = $"已记下规则 {rules.Count}：{Str(r["what"])}";
+            note = Lang.Of($"已记下规则 {rules.Count}：{Str(r["what"])}", $"Noted rule {rules.Count}: {Str(r["what"])}");
         }
         if (RuleFile is not null)
             try {
                 RuleFile.Save(new JsonArray([.. rules.Select(x => x.DeepClone())]));
             } catch (Exception e) when (FileErrors.Any(e)) {
-                return (false, "规则没有改动：规则文件写不进去，可能是只读的，或正被用户或别的程序改动");
+                return (false, Lang.Of("规则没有改动：规则文件写不进去，可能是只读的，或正被用户或别的程序改动",
+                    "The rules were not changed: the rules file cannot be written. It may be read-only, or the user or another program is changing it"));
             }
         Rules = rules;
         string told = RuleList();
-        return (true, rules.Count == known.Count && rules.Zip(known).All(p => Same(p.First, p.Second)) ? note : $"{note}。用户改过规则，现有规则：\n{told}");
+        return (true, rules.Count == known.Count && rules.Zip(known).All(p => Same(p.First, p.Second)) ? note
+            : note + Lang.Of("。用户改过规则，现有规则：\n", ". The user has changed the rules. The rules there are now:\n") + told);
     }
 }

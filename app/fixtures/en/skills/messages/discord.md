@@ -1,0 +1,6 @@
+- By default there is no send button; enter sends.
+- Find a chat with ctrl+k. Put @ before the name to search only people for direct messages, # to search only text channels. When the user says “send it to someone”, they mean a direct message; do not @ that person in a channel.
+- When the focus is on a message and not in the input box, keys are commands: backspace deletes, e edits, p pins. Click the input box before you type.
+- With an empty input box, up edits your own last message; it does not scroll up.
+- Text that starts with “/” is taken as a command.
+- A reply notifies the other person by default. If that is not wanted, turn off the mention switch above the input box.

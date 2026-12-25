@@ -34,24 +34,27 @@ public sealed class Background(Crew? crew) {
         var (title, task, to, tell) = (Text("title"), Text("task"), Text("to"), Text("tell"));
         string? then = Said(a?["then"]);   // "": nothing any more
         var files = a is null ? null : Replies.Truthy(a["files"]) ? a["files"] as JsonArray : [];
-        if (crew is null || files is null || files.Any(f => f?.GetValueKind() != JsonValueKind.String)) return (false, "agent 格式不对，没有送到", null);
+        if (crew is null || files is null || files.Any(f => f?.GetValueKind() != JsonValueKind.String)) return (false, Lang.Of("agent 格式不对，没有送到",
+            "The agent field is malformed; not delivered"), null);
         try {
             if (to is not null && a!["stop"]?.GetValueKind() == JsonValueKind.True) {
                 crew.Stop(to);
-                return (true, $"已叫停子 Agent {to}，它的上下文留着，以后还能接着做", to);
+                return (true, Lang.Of($"已叫停子 Agent {to}，它的上下文留着，以后还能接着做", $"Stopped helper agent {to}. Its context is kept, so it can still go on later"), to);
             }
             if (to is not null && tell is not null) {
                 crew.Tell(to, tell, latest, then: then);
-                return (true, $"已告诉子 Agent {to}", to);
+                return (true, Lang.Of($"已告诉子 Agent {to}", $"Told helper agent {to}"), to);
             }
             if (task is not null && to is null) {
                 var w = crew.Dispatch(task, [.. files.Select(f => f!.GetValue<string>())], Text("then"), words, title ?? "");
-                return (true, $"已派出子 Agent {w.Id}：{w.Title}" + (w.State == "queued" ? "（前面还有一项在做，排在它后面）" : ""), w.Id);
+                return (true, Lang.Of($"已派出子 Agent {w.Id}：{w.Title}", $"Sent out helper agent {w.Id}: {w.Title}") + (w.State == "queued" ? Lang.Of("（前面还有一项在做，排在它后面）",
+                    " (another job is still under way; this one is queued behind it)") : ""), w.Id);
             }
         } catch (ToolError e) {
-            return (false, $"没有送到：{e.Message}", null);
+            return (false, Lang.Of($"没有送到：{e.Message}", $"Not delivered: {e.Message}"), null);
         }
-        return (false, "agent 格式不对，没有送到：派出写 task，补充写 to 和 tell，叫停写 to 和 stop", null);
+        return (false, Lang.Of("agent 格式不对，没有送到：派出写 task，补充写 to 和 tell，叫停写 to 和 stop",
+            "The agent field is malformed; not delivered: write task to send one out, to and tell to add something, to and stop to stop one"), null);
     }
 
     /// <summary>The job under way after which there is something left to do, if any. Not one that waits for an answer itself.</summary>
@@ -63,7 +66,7 @@ public sealed class Background(Crew? crew) {
 
     /// <summary>As DeskEx.WaitUntil, for a job. stopped() is also true once there is a message.</summary>
     public async Task<Waited> WaitAgent(JsonObject a, Func<bool> stopped) {
-        if (crew is null) return new(false, "这里没有子 Agent", null);
+        if (crew is null) return new(false, Lang.Of("这里没有子 Agent", "There are no helper agents here"), null);
         Worker w;
         try {
             // Whatever else was written there is no job's id either.
@@ -77,6 +80,6 @@ public sealed class Background(Crew? crew) {
         while (!news.IsCompleted && !stopped()) await Task.WhenAny(news, Task.Delay(PollMs));
         if (Mail() is { Length: > 0 } text) return new(true, text, was ? "already" : "met");
         return Idle() ? new(true, w.Told(), was ? "already" : "met")   // it was told before
-            : new(true, $"{w.Id} 还在做", "stopped");
+            : new(true, Lang.Of($"{w.Id} 还在做", $"{w.Id} is still working"), "stopped");
     }
 }

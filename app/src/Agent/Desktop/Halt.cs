@@ -20,6 +20,6 @@ public sealed class Halt {
 
     /// <summary>check_halt(note)</summary>
     public void Check(string? note = null) {
-        if (on) throw new Halted(string.IsNullOrEmpty(note) ? "用户开始自己操作，这一步没有执行" : note);
+        if (on) throw new Halted(string.IsNullOrEmpty(note) ? Lang.Of("用户开始自己操作，这一步没有执行", "The user took over, this step was not done") : note);
     }
 }

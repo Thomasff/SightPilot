@@ -1,0 +1,5 @@
+- Enter sends by default; the user may have changed it to ctrl+enter.
+- Find people and groups with ctrl+k; ctrl+f searches only the current page.
+- To correct a typo there is no need to recall and send again: hover over the message, click “…” on its right and choose the edit item (编辑消息), by default within 24 hours. The other side is not notified again after an edit; if they should notice it, send another message.
+- Recall (撤回) is in “…” too; the administrator sets the time limit.
+- Screenshot is ctrl+shift+a. After you frame the area, click the toolbar button that saves it to the clipboard (保存到剪切板), then paste it in the chat.

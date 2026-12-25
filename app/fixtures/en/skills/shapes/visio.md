@@ -1,0 +1,6 @@
+- Connect with `$v=[Runtime.InteropServices.Marshal]::GetActiveObject('Visio.Application')`; the current page is `$v.ActivePage`.
+- Coordinates are in inches (1 cm = 0.3937). The origin is usually the bottom left corner of the page and **values grow upwards**, the opposite of PowerPoint. `DrawRectangle(x1,y1,x2,y2)` takes two opposite corners, `Drop(shape,x,y)` takes the center.
+- Write colors and sizes as formulas: `$s.CellsU('FillForegnd').FormulaU='RGB(255,0,0)'`, `$s.CellsU('Width').FormulaU='30 mm'`.
+- Connect shapes with `$a.AutoConnect($b,0)`, where 0 means the shapes are not moved. Do not draw plain lines: they do not follow when a shape is moved.
+- To let the user undo everything with one ctrl+z: `$id=$v.BeginUndoScope('name')` before the changes, `$v.EndUndoScope($id,$true)` after them, the latter in finally.
+- When clicking: enter values under “View” > “Task Panes” > “Size & Position”; with several shapes selected you can set width and height for all. If a flowchart is in a mess, use the automatic align and space item under “Home” > “Position”; with nothing selected it tidies the whole page.

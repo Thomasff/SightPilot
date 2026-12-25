@@ -55,8 +55,10 @@ public partial class Desk(Connection? shared, Halt halt, nint hwnd) : WindowRead
     const int MostHits = 50, MostNames = 60;
     const string Null = "NULL COM pointer access";
 
-    internal const string PasswordRefused = "焦点在密码框，密码由用户自己输，未输入。用 mark 请用户输，不要问密码是什么，也不要写出密码；同一次的 act 写 {\"do\":\"wait\",\"until\":\"password\"}，"
-        + "用户输完、焦点离开密码框就叫你";
+    internal static string PasswordRefused => Lang.Of("焦点在密码框，密码由用户自己输，未输入。用 mark 请用户输，不要问密码是什么，也不要写出密码；同一次的 act 写 {\"do\":\"wait\",\"until\":\"password\"}，"
+        + "用户输完、焦点离开密码框就叫你",
+        "The focus is in a password field. Users type their passwords themselves, so nothing was typed. Ask the user with mark to type it; do not ask what the password is, and do not write it out. "
+        + "In the same reply make act {\"do\":\"wait\",\"until\":\"password\"}: you are called once the user has typed it and the focus has left the password field");
 
     // About 0.3 s in all (was 0.85: 12 steps, 0.03, 0.2). On PowerPoint, once the end is reached twice (below), 8 steps
     // at 0.02 with a 0.1 hold and 12 steps with no hold both landed within a pixel; a short hold is kept for apps that
@@ -185,7 +187,7 @@ public partial class Desk(Connection? shared, Halt halt, nint hwnd) : WindowRead
             // PowerPoint drops at the second-to-last distinct position it was moved to, and a move to where the pointer
             // already is does not count: the end is reached twice, from one pixel back, so it is off by a pixel at most.
             for (int i = 1; i < DragSteps + 3; i++) {
-                halt.Check("拖动途中用户开始操作，已取消拖动，在起点松开");
+                halt.Check(Lang.Of("拖动途中用户开始操作，已取消拖动，在起点松开", "The user took over during the drag; it was canceled and let go at the start"));
                 int k = Math.Min(i, DragSteps);
                 Send([Input.Move(from.X + Part(to.X - from.X, k) + (i == DragSteps + 1 ? back : 0), from.Y + Part(to.Y - from.Y, k), all)]);
                 Rest(DragPause);
@@ -223,7 +225,7 @@ public partial class Desk(Connection? shared, Halt halt, nint hwnd) : WindowRead
             Clear([at], false, () => ClickPoint(at, twice, right, mods));
             return twice ? "double" : "mouse";
         }
-        if (right || mods is { Count: > 0 }) throw new ToolError("目标没有可点击的位置，不能右键或按住修饰键点击");
+        if (right || mods is { Count: > 0 }) throw new ToolError(Lang.Of("目标没有可点击的位置，不能右键或按住修饰键点击", "The target has no position to click, so it cannot be right-clicked or clicked with a key held"));
         halt.Check();
         if (Pattern(el, SelectionItemPattern) is { } item) {
             ((IUIAutomationSelectionItemPattern)item).Select();
@@ -233,7 +235,7 @@ public partial class Desk(Connection? shared, Halt halt, nint hwnd) : WindowRead
             ((IUIAutomationInvokePattern)button).Invoke();
             return "invoke";
         }
-        throw new ToolError("目标没有可点击的位置");
+        throw new ToolError(Lang.Of("目标没有可点击的位置", "The target has no position to click"));
     }
 
     static object? Pattern(IUIAutomationElement el, int which) {
@@ -261,7 +263,7 @@ public partial class Desk(Connection? shared, Halt halt, nint hwnd) : WindowRead
 
     /// <summary>Select the nth occurrence of text inside a text control through UIA, so typing replaces it.</summary>
     public virtual void Select(Node n, string text, int? nth = null) {
-        if (Pattern(n.Element, TextPattern) is not { } p) throw new ToolError("这个控件不支持按文字选中");
+        if (Pattern(n.Element, TextPattern) is not { } p) throw new ToolError(Lang.Of("这个控件不支持按文字选中", "This control does not support selecting by text"));
         var tp = (IUIAutomationTextPattern)p;
         var hits = new List<IUIAutomationTextRange>();
         var rest = tp.DocumentRange();
@@ -270,9 +272,9 @@ public partial class Desk(Connection? shared, Halt halt, nint hwnd) : WindowRead
             rest = rest.Clone();
             rest.MoveEndpointByRange(From, found, To);
         }
-        if (hits.Count == 0) throw new ToolError("控件里没有这段文字，要逐字取自界面");
-        if (nth is null && hits.Count > 1) throw new ToolError($"这段文字在控件里出现 {hits.Count} 次，请用 nth 指明第几处");
-        if (nth is int k && !(k >= 1 && k <= hits.Count)) throw new ToolError($"这段文字只出现 {hits.Count} 次，nth 超出范围");
+        if (hits.Count == 0) throw new ToolError(Lang.Of("控件里没有这段文字，要逐字取自界面", "This text is not in the control, take it from the view word for word"));
+        if (nth is null && hits.Count > 1) throw new ToolError(Lang.Of($"这段文字在控件里出现 {hits.Count} 次，请用 nth 指明第几处", $"This text appears {hits.Count} times in the control, use nth to say which one"));
+        if (nth is int k && !(k >= 1 && k <= hits.Count)) throw new ToolError(Lang.Of($"这段文字只出现 {hits.Count} 次，nth 超出范围", $"This text appears only {Lang.Count(hits.Count, "time")}, nth is out of range"));
         var hit = hits[(nth ?? 1) - 1];
         halt.Check();
         Front();
@@ -289,7 +291,7 @@ public partial class Desk(Connection? shared, Halt halt, nint hwnd) : WindowRead
                 Rest(0.3);
             }
         }
-        throw new ToolError("选中没有生效");
+        throw new ToolError(Lang.Of("选中没有生效", "The selection did not take effect"));
     }
 
     public virtual void Type(string text) {
@@ -297,11 +299,11 @@ public partial class Desk(Connection? shared, Halt halt, nint hwnd) : WindowRead
         int i = 0;   // characters so far
         for (int at = 0, units; at < text.Length; at += units, i++) {
             units = char.IsHighSurrogate(text[at]) && at + 1 < text.Length && char.IsLowSurrogate(text[at + 1]) ? 2 : 1;
-            halt.Check(i > 0 ? $"输入了前 {i} 个字时用户开始自己操作，余下的没有输入" : null);
-            if ((i == 0 || text[at - 1] is '\n' or '\t') && InPassword() is true) throw new ToolError(PasswordRefused + (i > 0 ? $"（前 {i} 个字已经输入在别处）" : ""));
+            halt.Check(i > 0 ? Lang.Of($"输入了前 {i} 个字时用户开始自己操作，余下的没有输入", $"The user took over after {Lang.Count(i, "character")}, the rest was not typed") : null);
+            if ((i == 0 || text[at - 1] is '\n' or '\t') && InPassword() is true) throw new ToolError(PasswordRefused + (i > 0 ? Lang.Of($"（前 {i} 个字已经输入在别处）", $" (the {Lang.Count(i, "character")} before that went in elsewhere)") : ""));
             // The first was asked about before typing; what went before may have led to another button since.
             if (text[at] == '\n' && text.AsSpan(0, at).IndexOfAny('\n', '\t') >= 0 && Pressed() is { } on)
-                throw new ToolError($"输入了前 {i} 个字后，焦点到了“{View.OneLine(on.Name)}”按钮上，没有按回车，余下的没有输入");
+                throw new ToolError(Lang.Of($"输入了前 {i} 个字后，焦点到了“{View.OneLine(on.Name)}”按钮上，没有按回车，余下的没有输入", $"After {Lang.Count(i, "character")} the focus moved to the button “{View.OneLine(on.Name)}”; Enter was not pressed and the rest was not typed"));
             Send(text[at] == '\n' ? Input.Keys(Input.Vk["enter"]) : Input.Char(text.AsSpan(at, units)));
         }
     }
@@ -347,11 +349,11 @@ public partial class Desk(Connection? shared, Halt halt, nint hwnd) : WindowRead
         if (Input.SystemKey(combo)) throw new ToolError(Input.SystemRefused);
         string[] parts = Input.Canon(combo).Split('+');
         // "a+enter" would get past every rule about Enter.
-        if (parts.Count(p => !Input.Modifiers.Contains(p)) > 1) throw new ToolError("一次只能按一个键，可以加 ctrl、shift、alt；要按几个键就分开写");
+        if (parts.Count(p => !Input.Modifiers.Contains(p)) > 1) throw new ToolError(Lang.Of("一次只能按一个键，可以加 ctrl、shift、alt；要按几个键就分开写", "Only one key can be pressed at a time, with ctrl, shift or alt if needed; to press several keys, write them separately"));
         Front();
         string key = parts[^1];
         if ((PyText.Len(key) == 1 || Input.Types.Contains(key)) && parts[..^1] is [] or ["shift"] && InPassword() is true) throw new ToolError(PasswordRefused);
-        int[] vks = [.. parts.Select(part => Input.Vk.TryGetValue(part, out int vk) ? vk : part.Length == 1 && !Input.Control(part[0]) && Input.KeyFor(part[0]) is { } own ? own : throw new ToolError($"不认识的按键：{part}"))];
+        int[] vks = [.. parts.Select(part => Input.Vk.TryGetValue(part, out int vk) ? vk : part.Length == 1 && !Input.Control(part[0]) && Input.KeyFor(part[0]) is { } own ? own : throw new ToolError(Lang.Of($"不认识的按键：{part}", $"Unknown key: {part}")))];
         halt.Check();
         Send(Input.Keys(vks));
     }

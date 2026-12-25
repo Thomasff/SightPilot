@@ -113,7 +113,7 @@ public static partial class FileText {
         int a = Math.Max(0, Array.FindIndex(lines, s => PyText.Strip(s) == near[0]) - k);
         var rows = new List<string>();
         for (int j = a; j < Math.Min(lines.Length, a + Math.Min(want.Length, 20)); j++) rows.Add($"{j + 1}| {Clip(lines[j])}");
-        return "。最像的是：\n" + string.Join('\n', rows);
+        return Lang.Of("。最像的是：\n", ". The closest passage is:\n") + string.Join('\n', rows);
     }
 
     internal static byte[] Encode(string text, string encoding) {
@@ -139,9 +139,11 @@ public static partial class FileText {
         } catch (EncoderFallbackException e) {
             string bad = string.Concat(PyText.Chars(text).Distinct().Select(c => c is >= 0xd800 and < 0xe000 ? $"{(char)c}" : char.ConvertFromUtf32(c)).Where(c => !Fits(c, encoding)).Take(10));
             if (encoding.StartsWith("utf", StringComparison.Ordinal))
-                throw new ToolError($"没有写入，文件没有变：内容里有无效字符 '{string.Concat(bad.Select(c => $"\\u{(int)c:x4}"))}'", e);
+                throw new ToolError(Lang.Of($"没有写入，文件没有变：内容里有无效字符 '{string.Concat(bad.Select(c => $"\\u{(int)c:x4}"))}'",
+                    $"Not written, the file is unchanged: the content has invalid characters '{string.Concat(bad.Select(c => $"\\u{(int)c:x4}"))}'"), e);
             string name = encoding == "cp936" ? "GBK" : encoding;
-            throw new ToolError($"没有写入，文件没有变：它是 {name} 编码，写不了“{bad}”。换掉这些字，或问用户要不要把文件转成 UTF-8", e);
+            throw new ToolError(Lang.Of($"没有写入，文件没有变：它是 {name} 编码，写不了“{bad}”。换掉这些字，或问用户要不要把文件转成 UTF-8",
+                $"Not written, the file is unchanged: its encoding is {name}, which cannot hold “{bad}”. Replace these characters, or ask the user whether to convert the file to UTF-8"), e);
         }
         if (path.Contains('\0')) throw new ToolError("replace: embedded null character in dst");
         // As Python, whose name for the new file is as long: Windows would take it, but without the attributes of the old one.

@@ -162,7 +162,7 @@ public sealed unsafe partial class Recording(uint flow = Recording.Capture) {
         nint h = OpenProcess(0x1000, false, process);   // PROCESS_QUERY_LIMITED_INFORMATION
         bool known = h != 0 && QueryFullProcessImageName(h, 0, path, &size);
         if (h != 0) CloseHandle(h);
-        return known ? Name(new string(path)) : "别的软件";
+        return known ? Name(new string(path)) : Lang.Of("别的软件", "another app");
     }
 
     internal static string Name(string path) {

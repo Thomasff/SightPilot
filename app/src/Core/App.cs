@@ -27,8 +27,10 @@ public sealed class App : IDisposable {
         Hub.Add(Settings);
         var updates = new Updates(Hub, Settings, home, releases, install is not null);
         Hub.Add(updates);
-        string fixtures = Path.Combine(source, "fixtures"), shipped = Path.Combine(fixtures, "preinstalled");
-        Hub.Add(new Skills(Hub, home, Path.Combine(fixtures, "skills")));
+        string fixtures = Path.Combine(source, "fixtures");
+        var skills = new Skills(Hub, home, fixtures);
+        Hub.Add(skills);
+        Settings.Reworded += skills.Reword;
         var history = new History(home, core is null ? Path.Combine(fixtures, "history") : null);
         history.Failed += Hub.Report;
         var talks = new Conversations(Hub, Settings, history);
@@ -58,7 +60,7 @@ public sealed class App : IDisposable {
         }
 
         void Memory(string? sample, IMemoryAi ai) {
-            var memory = new MemoryService(Hub, home, shipped, sample, ai, history);
+            var memory = new MemoryService(Hub, home, fixtures, sample, ai, history);
             Hub.Add(memory);
             Settings.Reworded += memory.Reword;
             parts.Add(memory);

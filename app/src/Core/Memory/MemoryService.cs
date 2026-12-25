@@ -24,9 +24,9 @@ public partial class MemoryService : IService, IDisposable {
     readonly List<(string Id, List<Change> Changes)> offers = [];
     int lastOffer, lastCount;
 
-    /// <param name="shipped">The memories that come with this version of the app.</param>
+    /// <param name="fixtures">Where the memories that come with this version of the app are, see <see cref="Preinstalled"/>.</param>
     /// <param name="sample">Copied on the first run, to have something to show; null in the real product.</param>
-    public MemoryService(Hub hub, string home, string shipped, string? sample, IMemoryAi ai, History history) {
+    public MemoryService(Hub hub, string home, string fixtures, string? sample, IMemoryAi ai, History history) {
         (this.hub, this.ai, this.history) = (hub, ai, history);
         files = new(Path.Combine(home, "memory"));
         if (!Directory.Exists(files.Root)) {
@@ -38,7 +38,7 @@ public partial class MemoryService : IService, IDisposable {
                     File.Copy(f, to);
                 }
         }
-        preinstalled = new(files, shipped, e => hub.Run(() => Task.FromException(e)));   // the hub logs it
+        preinstalled = new(files, fixtures, e => hub.Run(() => Task.FromException(e)));   // the hub logs it
         preinstalled.Install();
         rules = new(files);
         words = new(files);

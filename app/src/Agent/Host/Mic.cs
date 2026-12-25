@@ -21,7 +21,6 @@ public class Mic : Link, IListener {
     internal double SoundS = 2.5;      // that long it has to work then: without any sound it breaks down again after 2 s
     const double OnsetS = 0.25;        // by when someone has been talking as the process tells of it
     const double JudgeS = 8;           // for one model to say whether words were meant for the assistant
-    const string GoOn = "继续";
 
     readonly Host host;
     string[] ears;
@@ -356,7 +355,7 @@ public class Mic : Link, IListener {
                 host.Send(new() { ["type"] = "mic.text", ["text"] = text });
             }
             Over(text == "");
-        } else if (kind == "words" && doubt && PyText.WordsOnly(Text(e)) == GoOn) {
+        } else if (kind == "words" && doubt && HostText.SaysGoOn(Text(e))) {
             Show(e);
             Taken();
             Resume();
@@ -364,7 +363,7 @@ public class Mic : Link, IListener {
             Show(e);
             if (host.Busy()) Misheard();   // nothing else was said
             else host.Understood();
-            if (True(e["cut"]) && host.Buttons().Answers[PyText.WordsOnly(Text(e))] != Answer.No) Tell(("unclear", "cut"));   // 不同意 without its first sound is 同意
+            if (True(e["cut"]) && host.Buttons().Answers[HostText.Spoken(Text(e))] != Answer.No) Tell(("unclear", "cut"));   // 不同意 without its first sound is 同意, "don't allow" is "allow"
             else {
                 if (boxed) {
                     Taken();
@@ -387,7 +386,7 @@ public class Mic : Link, IListener {
             Console.Error.WriteLine("mic: " + Text(e));
             if (!Lost(e)) return;
             Over(true);
-            host.Toast("needed", "没能录音", Text(e));
+            host.Toast("needed", Lang.Of("没能录音", "Could not record"), Text(e));
         } else {
             if (kind == "onset" && retry is not null) Works();
             bool again = kind == "error" && failed;
@@ -413,7 +412,7 @@ public class Mic : Link, IListener {
         if (!lost) return;   // what was recorded before is still recognized
         held = "recognizing";
         Over(true);
-        host.Toast("needed", "没能录音", why);
+        host.Toast("needed", Lang.Of("没能录音", "Could not record"), why);
     }
 
     /// <summary>It listens again.</summary>
@@ -492,7 +491,7 @@ public class Mic : Link, IListener {
 
     async Task Serve(CancellationToken cancel) {
         Listener? mine = null;
-        string why = "麦克风程序退出了";
+        string why = Lang.Of("麦克风程序退出了", "The microphone program quit");
         try {
             mine = await Task.Run(() => new Listener(ears));
             cancel.ThrowIfCancellationRequested();
@@ -505,7 +504,7 @@ public class Mic : Link, IListener {
         } catch (Exception) when (cancel.IsCancellationRequested) {
             return;
         } catch (Exception e) when (FileErrors.Any(e)) {
-            why = $"麦克风程序没能启动：{Told(e)}";
+            why = Lang.Of($"麦克风程序没能启动：{Told(e)}", $"The microphone program could not start: {Told(e)}");
         } catch (Exception e) {
             Console.Error.WriteLine(e);   // it ends the listening, not the core
             return;

@@ -1,8 +1,9 @@
 namespace SightPilot.Agent;
 
-// What the model is told, letter by letter as in core.py.
+// What the model is told, letter by letter as in core.py. In English: Session.Texts.En.cs.
 public sealed partial class Session {
-    public const string System = """
+    public static string System => Lang.Of(SystemZh, SystemEn);
+    const string SystemZh = """
         你是 Windows 桌面助手，在用户身边操作当前应用。用户随时可能插话、改口或提问。
         本地程序每步告诉你动作结果和最新界面（无障碍树文字，编号为“界面 N”，和上次相同时只写“无变化”）。界面常只写和同一窗口上一份相比的改动（- 去掉的行，+ 加上的行），把改动套到那一份上就是现在的界面。你有两种角色，每次请求的最后一条消息说明本次角色。
         任务很长时，较早的内容会换成一份总结，旧界面和旧截图就看不到了，要看就看最新界面或重新截图。读到以后还要用的内容（比如某格的数值）在 say 里写一句，总结时会留着。
@@ -41,7 +42,8 @@ public sealed partial class Session {
 
         """;
     /// <summary>Several steps in one call, offered to executors that name the verbs they can chain.</summary>
-    internal const string BatchDoc = """
+    internal static string BatchDoc => Lang.Of(BatchDocZh, BatchDocEn);
+    const string BatchDocZh = """
 
 
         一次做几步：act 可以写成动作列表，每步都是完整的动作对象，如 [{"do":"click","target":"A"}, {"do":"type","text":"1"}]，按顺序连着做完再告诉你结果，比一步一步快。慢层写在 "act" 里；快层写 {"act":[动作, ...],"say":"一句进度","step":2}，只做一步时照旧直接写动作对象。
@@ -52,15 +54,19 @@ public sealed partial class Session {
         - 哪一步没做成、用户说话或动手，或者弹出了新窗口，从那里起都不执行，结果里写明做到第几步。做完的保留，不要重做。
         {"do":"wait","s":0.5} 至少等这么多秒（最多 10），可以放在列表里，也可以单独用。等完本地程序还会等画面停住再告诉你结果。打开窗口、切换页面后等约 0.5 秒，打开链接、加载、上传可能要几秒；点颜色、勾选、输入这类马上有反应的不用写。
         """;
-    internal const string FastTail = "【快层】输出下一步。";
+    internal static string FastTail => Lang.Of(FastTailZh, FastTailEn);
+    const string FastTailZh = "【快层】输出下一步。";
     /// <summary>Added to the reason after trouble: from the rules alone the model looked first and left the picture to the fast layer.</summary>
-    internal const string ThinkHint = "。要先截图或试一下才知道怎么办的，加 \"think\":true，结果还由你来看";
+    internal static string ThinkHint => Lang.Of(ThinkHintZh, ThinkHintEn);
+    const string ThinkHintZh = "。要先截图或试一下才知道怎么办的，加 \"think\":true，结果还由你来看";
     /// <summary>Added to the tail now and then once the trunk is long: the model knows best when a stage is over.</summary>
-    internal const string RemindTail = """
+    internal static string RemindTail => Lang.Of(RemindTailZh, RemindTailEn);
+    const string RemindTailZh = """
 
         （前面的内容已经很长。如果眼下正好做完一个阶段，前面的细节以后用不上了，就在这次的 JSON 里加 "compact":true，本地会在后台把前面的内容换成总结，你照常往下做。还在一个阶段中间，或任务快做完了，就不用加，也不用提这件事。）
         """;
-    internal const string SummaryTail = """
+    internal static string SummaryTail => Lang.Of(SummaryTailZh, SummaryTailEn);
+    const string SummaryTailZh = """
         【总结】前面的内容太长，马上要换成你现在写的总结。之后你只看得到：最开头的系统说明（里面有规则、偏好、记忆和 skill 的目录）、这个对话里之前的记录、软件记忆的目录、操作引导、用户说过的每句话原文、正在运行的命令和后台的活、最近一次慢层的意图和计划、当前界面、最近几步，还有这份总结。前面这些由程序附上，不要写进总结。写给接着做的自己看，直接写正文，不要输出 JSON，也不要写下一步动作：
         - 用 read 读过的流程、软件记忆和 skill，里面的步骤和要求一条都不要写进总结，还没做完也一样：照概括的做会走样，换上总结后你会先重新读原文。只写一句“照 路径 做，做到第几步”，再写已经做了什么、还剩什么。
         - 按先后写，由粗到细：早先的事一两句带过，越近写得越细。前面已经有总结的，和后来的事合成一份，更早的写得更粗。
@@ -70,6 +76,8 @@ public sealed partial class Session {
         - 不超过 1000 字。
         """;
     /// <summary>A fact; who changed it (the user, the app itself) is the model's call.</summary>
-    internal const string Moved = "（上次之后你没有动作，界面变了）";
-    internal const string CoveredText = "Windows 弹出了权限确认";
+    internal static string Moved => Lang.Of(MovedZh, MovedEn);
+    const string MovedZh = "（上次之后你没有动作，界面变了）";
+    internal static string CoveredText => Lang.Of(CoveredTextZh, CoveredTextEn);
+    const string CoveredTextZh = "Windows 弹出了权限确认";
 }

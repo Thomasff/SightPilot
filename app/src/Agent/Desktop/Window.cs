@@ -20,11 +20,11 @@ public partial class Window(Windows windows, Connection? shared, Halt halt, nint
 
     /// <summary>In front and restored, or an error: input would land in another window.</summary>
     public override void Front() {
-        if (!windows.Alive(Hwnd)) throw new ToolError("这个窗口已经关了，未执行");
+        if (!windows.Alive(Hwnd)) throw new ToolError(Lang.Of("这个窗口已经关了，未执行", "This window has been closed, not done"));
         if (Ahead(Foreground())) return;
         Halt.Check();
         if (windows.Minimised(Hwnd)) {
-            if (!Answers(Hwnd)) throw new ToolError("没能把这个窗口切到前面，未执行");
+            if (!Answers(Hwnd)) throw new ToolError(Lang.Of("没能把这个窗口切到前面，未执行", "This window could not be brought to the front, not done"));
             ShowWindow(Hwnd, 9);   // SW_RESTORE
         }
         for (int i = 0; i < 3; i++) {
@@ -33,7 +33,7 @@ public partial class Window(Windows windows, Connection? shared, Halt halt, nint
             Rest(0.08);
             if (Ahead(Foreground())) return;
         }
-        throw new ToolError("没能把这个窗口切到前面，未执行");
+        throw new ToolError(Lang.Of("没能把这个窗口切到前面，未执行", "This window could not be brought to the front, not done"));
     }
 
     internal override nint Foreground() => windows.Foreground();
@@ -45,7 +45,8 @@ public partial class Window(Windows windows, Connection? shared, Halt halt, nint
 /// even when it has the focus.</summary>
 public sealed class DesktopWindow(Windows windows, Connection? shared, Halt halt, nint hwnd) : Window(windows, shared, halt, hwnd) {
     protected override void Reach(Spot at) {
-        if (!Ahead(Windows.At(at))) throw new ToolError("这个位置被别的窗口挡着，未执行。桌面上的图标被挡住时，先点任务栏最右端的“显示桌面”；要开软件或文件，也可以直接 open 或用命令打开");
+        if (!Ahead(Windows.At(at))) throw new ToolError(Lang.Of("这个位置被别的窗口挡着，未执行。桌面上的图标被挡住时，先点任务栏最右端的“显示桌面”；要开软件或文件，也可以直接 open 或用命令打开",
+            "Another window covers this position, not done. When an icon on the desktop is covered, first click “Show desktop” at the far right of the taskbar; to open an app or a file, you can also use open directly or a command"));
     }
 }
 
@@ -61,6 +62,6 @@ public sealed class MenuWindow(Windows windows, Connection? shared, Halt halt, n
     public override bool Ahead(nint h) => h != 0 && Windows.PidOf(h) == Windows.PidOf(Hwnd);
 
     public override void Front() {
-        if (!Windows.Alive(Hwnd) || !Ahead(Foreground())) throw new ToolError("菜单已经关了，未执行");
+        if (!Windows.Alive(Hwnd) || !Ahead(Foreground())) throw new ToolError(Lang.Of("菜单已经关了，未执行", "The menu has been closed, not done"));
     }
 }

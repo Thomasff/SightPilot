@@ -23,12 +23,20 @@ public class ModelMemoryAi(Func<ModelAt?> model, Action<JsonObject> note) : IMem
     const int KeepTurns = 2;
     /// <summary>What is left must be at most this share, or it is not worth losing the cache.</summary>
     const double Gain = 0.6;
-    const string SummaryAsk = """
+    static string SummaryAsk => Language.Of(SummaryAskZh, SummaryAskEn);
+    const string SummaryAskZh = """
         【总结】前面的对话太长，较早的部分马上要换成你现在写的总结。之后你只看得到：用户说过的每句话原文、最近两轮对话、这一页现在的内容，还有这份总结。写给接着聊的自己看，直接写正文，不要调用工具，也不要回答用户：
         - 按先后写，由粗到细。前面已经有总结的，合成一份，更早的写得更粗。
         - 一定要写：商量出的结论和理由；你提过、用户还没答复的建议；改了哪些、原来是什么；用户撤销或不同意的改动；哪些已经保存，哪些还没有。
         - 读过的别的页和历史对话里，只写以后还用得上的内容。编号（如 m3、r1）照原样写。
         - 不超过 1000 字。
+        """;
+    const string SummaryAskEn = """
+        [SUMMARY] The conversation so far is too long. Its earlier part is about to be replaced by the summary you write now. After that you will only see: every message of the user's word for word, the last two rounds of the conversation, what this page holds now, and this summary. Write it for yourself, who goes on with the conversation. Write the text directly, do not call any tool, and do not answer the user:
+        - Write in order of time, from rough to detailed. If there already is a summary above, merge it into this one, with the older parts rougher.
+        - Always include: conclusions reached and the reasons for them; suggestions you made that the user has not answered yet; what was changed and what it was before; changes the user undid or did not agree to; what has been saved and what has not.
+        - Of other pages and past conversations you read, write only what will still be of use. Copy refs (such as m3, r1) exactly.
+        - At most 700 words.
         """;
 
     sealed class Talk(string page) {
@@ -102,9 +110,11 @@ public class ModelMemoryAi(Func<ModelAt?> model, Action<JsonObject> note) : IMem
         if (talk.Summary is not { Text.IsCompleted: true } sum) return;
         talk.Summary = null;
         if (!sum.Text.IsCompletedSuccessfully || sum.Text.Result is not { Length: > 0 } text) return;
-        string said = string.Join('\n', talk.Words.Where(w => w.At < sum.Keep).Select(w => $"「{w.Said}」"));
+        string said = string.Join('\n', talk.Words.Where(w => w.At < sum.Keep).Select(w => Language.Of($"「{w.Said}」", $"“{w.Said}”")));
         JsonArray messages = [talk.Messages[0]!.DeepClone(),
-            Message("user", $"（更早的对话已换成总结）\n{now}\n用户说过的话，原文，按先后：\n{said}\n\n总结：\n{text}")];
+            Message("user", Language.Of(
+                $"（更早的对话已换成总结）\n{now}\n用户说过的话，原文，按先后：\n{said}\n\n总结：\n{text}",
+                $"(The earlier conversation was replaced by a summary)\n{now}\nWhat the user said, word for word, in order:\n{said}\n\nSummary:\n{text}"))];
         foreach (var m in talk.Messages.Skip(sum.Keep)) messages.Add(m!.DeepClone());
         if (messages.ToJsonString().Length > Gain * talk.Messages.ToJsonString().Length) return;
         talk.Messages = messages;
@@ -117,7 +127,7 @@ public class ModelMemoryAi(Func<ModelAt?> model, Action<JsonObject> note) : IMem
         var told = new StringBuilder();
         bool asked = false;
         foreach (var m in messages.Skip(talk.Heard)) {
-            if (m.Kind == "notice") told.Append($"（页面对用户说：{m.Text}）\n");
+            if (m.Kind == "notice") told.Append(Language.Of($"（页面对用户说：{m.Text}）\n", $"(The page tells the user: {m.Text})\n"));
             if (m.Kind != "user") continue;
             talk.Words.Add((talk.Messages.Count, m.Said));
             talk.Messages.Add(Message("user", told + m.Text));
@@ -127,7 +137,7 @@ public class ModelMemoryAi(Func<ModelAt?> model, Action<JsonObject> note) : IMem
         talk.Heard = messages.Count;
         // Tried again. After words of the user's or the result of a tool it can simply go on.
         if (!asked && (told.Length > 0 || (string?)talk.Messages[^1]!["role"] == "assistant"))
-            talk.Messages.Add(Message("user", told + "（刚才的回答中断了，请接着答完用户的上一句话。）"));
+            talk.Messages.Add(Message("user", told + Language.Of("（刚才的回答中断了，请接着答完用户的上一句话。）", "(Your answer was just cut off. Please go on and finish answering the user's last message.)")));
     }
 
     async Task<ModelAnswer> Ask(ModelAt at, Talk talk, string before, Action<string> say, CancellationToken stop) {
@@ -173,15 +183,15 @@ public class ModelMemoryAi(Func<ModelAt?> model, Action<JsonObject> note) : IMem
             foreach (var c in read) {
                 string result;
                 try {
-                    result = tools.Call(c.Name, c.Args ?? throw new UserError("参数不是完整的 JSON 对象"));
+                    result = tools.Call(c.Name, c.Args ?? throw new UserError(Language.Of("参数不是完整的 JSON 对象", "The arguments are not a complete JSON object")));
                     any = true;
                 } catch (UserError e) {
-                    result = "没有做成：" + e.Message;
+                    result = Language.Of("没有做成：", "Not done: ") + e.Message;
                 }
                 Answer(result);
             }
         } finally {
-            while (done < read.Count) Answer("没有执行，回答中断了");
+            while (done < read.Count) Answer(Language.Of("没有执行，回答中断了", "Not run: the answer was cut off"));
         }
     }
 

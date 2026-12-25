@@ -1,0 +1,4 @@
+- This is the new Outlook. It cannot be operated by commands (COM), only by clicking the interface.
+- ctrl+f is forward, not find. To search mail, click the search box at the top.
+- If “Undo” (撤消) appears after you click Send, clicking it within a few seconds stops the mail (it is there only if the user turned it on in the settings).
+- Recall: in the Sent Items folder, double-click the mail to open it and click the recall item (撤回) in the ribbon. It works only for mail within the same organization that the other side has not read yet. What went outside cannot be recalled: tell the user so plainly and send another mail with the correction.

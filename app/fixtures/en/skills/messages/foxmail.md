@@ -1,0 +1,3 @@
+- To let each recipient see only themselves: click the small triangle next to Send (发送) and choose the item for sending to each separately (设置分别发送).
+- The user may have turned on sending with a 1-minute delay (延迟1分钟发送), so after you click Send the mail first stays in Drafts (草稿箱). Do not take it as unsent and send it again; to cancel it, deal with it in Drafts within that minute.
+- Recall (撤回) works only for recipients with Tencent mailboxes, such as QQ Mail and Tencent Exmail.

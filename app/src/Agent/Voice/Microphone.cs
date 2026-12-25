@@ -90,7 +90,7 @@ public sealed class Microphone(Func<Action<float[]>, IDisposable> source, Func<I
 
     internal void Prepare() => beside = others?.Invoke();
 
-    internal void Silent() => Fail("麦克风没有声音传来，可能被拔掉了");
+    internal void Silent() => Fail(Lang.Of("麦克风没有声音传来，可能被拔掉了", "No sound comes from the microphone, it may have been unplugged"));
 
     internal void Do(object m) {
         if (m is JsonObject order) Obey(order);
@@ -145,7 +145,7 @@ public sealed class Microphone(Func<Action<float[]>, IDisposable> source, Func<I
             try {
                 stream = source(Sound);
             } catch (Exception e) {
-                Fail($"打不开麦克风：{e.Message}");
+                Fail(Lang.Of("打不开麦克风：", "Cannot open the microphone: ") + e.Message);
                 return;
             }
         } else if (!need && stream is not null) {
@@ -240,7 +240,7 @@ public sealed class Microphone(Func<Action<float[]>, IDisposable> source, Func<I
             if (text != "" && Cut(sound)) said["cut"] = true;
             emit(said);
         } catch (Exception e) {
-            emit(new JsonObject { ["type"] = "error", ["text"] = $"识别失败：{Ears.Kind(e)}", ["talk"] = new JsonObject { ["number"] = number, ["recorded"] = true } });
+            emit(new JsonObject { ["type"] = "error", ["text"] = Lang.Of("识别失败：", "Speech recognition failed: ") + Ears.Kind(e), ["talk"] = new JsonObject { ["number"] = number, ["recorded"] = true } });
         }
     }
 

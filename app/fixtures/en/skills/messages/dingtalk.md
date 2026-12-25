@@ -1,0 +1,5 @@
+- Enter sends, shift+enter starts a new line.
+- “DING” presses the other person with an in-app alert, a text message or a phone call. Do not click it unless the user explicitly says so.
+- To send later: click the arrow next to Send (发送) and choose the scheduled sending item (定时发送). Do not wait for the time yourself.
+- Right-clicking your own message offers Recall (撤回), within 24 hours only.
+- Screenshot is ctrl+shift+a (the user may have changed it).

@@ -14,19 +14,22 @@ public readonly record struct Touch(string? Key = null, Spot? At = null);
 /// assistant's own window is none: it would cut short the very step they agreed to. During a drag of ours, which it would steer,
 /// any move does. Esc twice within StopS stops the task.</summary>
 /// <param name="touch">kind "key" with what it was as text (null for a bare modifier), or the name of a button with the point, or
-/// 滚轮, or Moved.</param>
+/// for the wheel, or Moved.</param>
 /// <param name="go">F9 then stands for the button to go on, and never reaches the app. null: it is a key like any other.</param>
 /// <param name="mine">For a point, or a key (null): whether the assistant's own window is under it or has the focus. Using that
 /// is no takeover. It must be told quickly.</param>
 public sealed partial class Hands(Loop loop, Halt halt, Action<string, Touch> touch, Action stop, Action? go = null, Func<Spot?, bool>? mine = null) : IDisposable {
-    /// <summary>The kind of a touch that was only a move of the mouse.</summary>
+    /// <summary>The kind of a touch that was only a move of the mouse. Compared with, never told: the same in both languages.</summary>
     public const string Moved = "移动鼠标";
     // A move is measured from where the mouse last rested for RestS. FarPx: about 1 cm, on a screen without scaling.
     // MorePx: what goes on after that has to be more than a sensor that trembles.
     const double StopS = 0.6, RestS = 0.5, MoreS = 0.1, FarPx = 40, MorePx = 5;
     const int GoKey = 0x78, Esc = 0x1B;
     const int KeyboardHook = 13, MouseHook = 14, Quit = 0x12, Move = 0x200;
-    static readonly Dictionary<int, string> Buttons = new() { [0x201] = "单击", [0x204] = "右击", [0x207] = "中键单击", [0x20B] = "侧键单击" };
+    static string? Button(int message) => message switch {
+        0x201 => Lang.Of("单击", "click"), 0x204 => Lang.Of("右击", "right-click"), 0x207 => Lang.Of("中键单击", "middle-click"), 0x20B => Lang.Of("侧键单击", "side-button click"),
+        _ => null,
+    };
     static readonly Dictionary<int, string> Mods = new() {
         [0x10] = "shift", [0xA0] = "shift", [0xA1] = "shift", [0x11] = "ctrl", [0xA2] = "ctrl", [0xA3] = "ctrl",
         [0x12] = "alt", [0xA4] = "alt", [0xA5] = "alt", [0x5B] = "win", [0x5C] = "win",
@@ -53,7 +56,7 @@ public sealed partial class Hands(Loop loop, Halt halt, Action<string, Touch> to
         if (Mods.ContainsKey(vk)) return null;
         List<string> held = [.. Input.Modifiers.Where(mods.Contains)];
         string? name = Names.GetValueOrDefault(vk) ?? Input.Vk.FirstOrDefault(k => k.Value == vk).Key ?? (vk is >= 0x30 and <= 0x5A ? $"{char.ToLowerInvariant((char)vk)}" : null);
-        return name is not null && (Names.ContainsKey(vk) || held.Exists(m => m != "shift")) ? "按 " + string.Join('+', [.. held, name]) : "打字";
+        return name is not null && (Names.ContainsKey(vk) || held.Exists(m => m != "shift")) ? Lang.Of("按 ", "press ") + string.Join('+', [.. held, name]) : Lang.Of("打字", "typing");
     }
 
     /// <summary>IOException if Windows does not let us.</summary>
@@ -135,16 +138,16 @@ public sealed partial class Hands(Loop loop, Halt halt, Action<string, Touch> to
             return;
         }
         bool wheel = message is 0x20A or 0x20E;   // WM_MOUSEWHEEL, WM_MOUSEHWHEEL
-        string? button = Buttons.GetValueOrDefault(message);
+        string? button = Button(message);
         if ((button is not null || wheel) && mine?.Invoke(at) is true) {
             if (button is not null) (leaving, lastMove) = (true, Clock.Now);
             return;
         }
         if (button is not null || wheel) leaving = false;
         if (button is not null) Touched(button, new(At: at));
-        else if (wheel) Touched("滚轮", default);
+        else if (wheel) Touched(Lang.Of("滚轮", "scroll"), default);
         else if (message == Move && halt.Dragging) {
-            if (!halt.On) Touched("拖动时移动鼠标", default);
+            if (!halt.On) Touched(Lang.Of("拖动时移动鼠标", "move the mouse during the drag"), default);
         } else if (message == Move && Far(at)) Touched(Moved, default);
     }
 

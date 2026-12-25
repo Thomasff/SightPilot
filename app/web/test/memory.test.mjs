@@ -11,6 +11,7 @@ import { serve } from "./port.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const shipped = (path) => readFileSync(join(here, "../../fixtures/preinstalled", path), "utf8");
+const english = (path) => readFileSync(join(here, "../../fixtures/en/preinstalled", path), "utf8");
 const BLANK = "apps/excel/空单元格(Excel)必读.md";
 const hash = (text) => createHash("sha256").update(text.trim()).digest("hex").slice(0, 16);
 const BOM = "\uFEFF";
@@ -45,8 +46,17 @@ async function core(t, memory) {
     return data;
   };
   const open = (page) => ask("open", { page });
+  /** The language of the interface, once all is told in it. */
+  const speak = async (language) => {
+    const before = events.length;
+    socket.send(JSON.stringify({ type: "settings.set", patch: { language } }));
+    await until("the other language", () => {
+      const at = events.findIndex((e, i) => i >= before && e.type === "settings" && e.language === language);
+      return at >= 0 && events.slice(at).some((e) => e.type === "memory.changed");   // one before it may be of an earlier change
+    });
+  };
   return {
-    at, write, log, raw, ask, open, events, socket,
+    at, write, log, raw, ask, open, speak, events, socket,
     read: (path) => readFileSync(at(path), "utf8"),
     entry: async (page, start) => {
       const found = (await open(page)).entries.find((e) => e.title.startsWith(start));
@@ -274,6 +284,41 @@ describe("what came with the app", { concurrency: 4 }, () => {
     }
   });
 
+  test("in another language only what the user left alone is replaced", async (t) => {
+    const [paste, picture, slides, shape] = ["apps/excel/筛选后粘贴(Excel).md", "apps/powerpnt/替换图片(PowerPoint).md", "apps/powerpnt/选中幻灯片(PowerPoint)必读.md", "apps/mspaint/画形状(画图).md"];
+    const [blank, pasting, drawing] = ["apps/excel/Empty cells (Excel) must read.md", "apps/excel/Pasting after filtering (Excel).md", "apps/mspaint/Drawing shapes (Paint).md"];
+    const c = await core(t, { [slides]: shipped(slides) + note });
+    await c.ask("save", { ...pick(await c.entry("app:powerpnt", shipped(picture).split("\n")[0].replace(/^[#\-* ]+/, "").trim())), text: "用户改过的说明" });
+    await c.ask("delete", pick((await c.open("app:mspaint")).entries[0]));
+    await c.speak("en");
+    assert.deepEqual([BLANK, paste, shape].filter((p) => existsSync(c.at(p))), [], "nobody touched them, or they were gone already");
+    assert.deepEqual([c.read(blank), c.read(pasting)], [english(blank), english(pasting)]);
+    assert.equal(c.read(slides), shipped(slides) + note);
+    assert.equal(c.read(picture).trim(), "用户改过的说明");
+    const { entries } = await c.open("app:powerpnt");
+    const left = (path) => entries.filter((e) => e.path === path).map((e) => [e.from, e.changed]);
+    assert.deepEqual([left(slides), left(picture)], [[["self", null], ["preinstalled", null]], [["preinstalled", "edited"]]]);
+    const offer = await c.ask("restore", { page: "app:powerpnt" });
+    assert.equal(offer.files.length, 1, "what is left can be restored");
+    await c.ask("apply", { id: offer.id });
+    assert.equal(c.read(picture), shipped(picture));
+    assert.deepEqual((await c.ask("restore", { page: "app:excel" })).files, [], "but not what went with its language");
+    // And back.
+    await c.ask("delete", pick((await c.open("app:excel")).entries.find((e) => e.path === pasting)));
+    await c.speak("zh-CN");
+    assert.deepEqual([c.read(BLANK), c.read(paste), c.read(picture)], [shipped(BLANK), shipped(paste), shipped(picture)]);
+    assert.deepEqual([blank, pasting, drawing, shape].filter((p) => existsSync(c.at(p))), []);
+    await c.speak("en");
+    assert.deepEqual([existsSync(c.at(blank)), existsSync(c.at(pasting))], [true, false], "deleted by the user");
+  });
+
+  test("notes are told apart in both languages", async (t) => {
+    const c = await core(t, { "apps/excel/x.md": "第一条\n（模型自记，2026-12-18）\nThe second\nwith more\n(noted by the model, 2026-01-31)\nmine\n" });
+    const { entries } = await c.open("app:excel");
+    assert.deepEqual(entries.filter((e) => e.path === "apps/excel/x.md").map((e) => [e.from, e.text, e.date]).sort(),
+      [["self", "The second\nwith more", "2026-01-31"], ["self", "第一条", "2026-12-18"], ["user", "mine", null]]);
+  });
+
   test("a memory is saved though the notes about it cannot be", async (t) => {
     const c = await core(t);
     const e = await c.entry("app:excel", "点空单元格");
@@ -448,15 +493,10 @@ describe("the assistant", { concurrency: 4 }, () => {
       "apps/wechat/a.md": "发消息前先看一眼群名\n",
       "rules/rules.json": '[{"what": "先问一声", "names": null, "keys": ["enter"], "app": "微信", "then": "ask"}]',
     });
-    const speak = async (language) => {
-      const before = c.events.length;
-      c.socket.send(JSON.stringify({ type: "settings.set", patch: { language } }));
-      await until("the changes in it", () => c.events.slice(before).some((e) => e.type === "memory.draft"));
-    };
     const first = (await c.tool("read", { page: "prefs" })).match(/^\[(r\d+)\].*内置/m)[1];
     await c.tool("rule", { id: first, on: false });
     const [asked] = c.changes();
-    await speak("en");
+    await c.speak("en");
     const [now] = c.changes();
     assert.deepEqual([now.ref, now.key, now.by, now.was.on, now.now.on], [asked.ref, asked.key, asked.by, true, false]);
     assert.notEqual(now.title, asked.title);
@@ -470,6 +510,25 @@ describe("the assistant", { concurrency: 4 }, () => {
     assert.deepEqual([added.page, added.now.app, added.now.appName], ["app:weixin", "微信", "WeChat"]);
     await c.ask("commit");
     assert.deepEqual(JSON.parse(c.read("rules/defaults.json")).off, [asked.key]);
+  });
+
+  test("in English it reads and is answered in English", async (t) => {
+    const c = await talk(t);
+    await c.speak("en");
+    const own = /^\[r\d+\] on · ask first · only Excel · /m;
+    const page = await c.tool("read", { page: "app:excel" });
+    assert.match(page, own);
+    assert.match(page, /^\[r\d+\] on · ask first · built-in, all apps · Ask me before sending/m);
+    assert.match(page, /^## Vocabulary \(w\d+\)\nWords: /m);
+    assert.match(page, /^\[m\d+\] tip · preinstalled\n/m);
+    // Besides what the user wrote.
+    assert.deepEqual(page.split("\n").filter((l) => !l.startsWith("  ") && /[（）：、，]/.test(l)), []);
+    assert.match(await c.tool("read", { page: "proposals" }), /^# To review \(proposals\)\n- \w+( memory)?, to be saved to: [^（]+ \([\w:]+\), source: /);
+    assert.match(await c.refused("edit", { id: "m999", old: "a", new: "b" }), /^There is no ref m999/);
+    assert.equal(await c.tool("write", { page: "app:excel", content: "Freeze panes" }).then((s) => s.replace(/\d+/, "")), "[m] changed in the draft, waiting for the user to save");
+    assert.match(await c.say("app:excel", "Excel 老是问我，能少问一点吗"), /要这样改吗/);
+    await c.say("app:excel", "好的");
+    assert.ok(c.changes().some((x) => x.kind === "rule" && x.was.on && !x.now.on));
   });
 
   test("an edited original is still told apart, and its notes stay", async (t) => {

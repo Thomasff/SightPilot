@@ -9,27 +9,47 @@ namespace SightPilot.Agent.Host;
 /// <summary>One worker: a model with file and command tools in a loop of its own, out of sight of the screen.
 /// Its context only grows at the end, is kept on disk line by line just as it is sent, and goes on from there when woken.</summary>
 public sealed partial class Worker {
-    internal static readonly Dictionary<string, string> States = new() {
+    internal static Dictionary<string, string> States => Lang.En ? StatesEn : StatesZh;
+    static readonly Dictionary<string, string> StatesZh = new() {
         ["working"] = "在做", ["queued"] = "在排队", ["asking"] = "在等回答", ["done"] = "做完", ["failed"] = "没做成", ["stopped"] = "被叫停", ["halted"] = "被用户停掉",
         ["left"] = "上次没做完，软件关闭时停下",
+    }, StatesEn = new() {
+        ["working"] = "working", ["queued"] = "queued", ["asking"] = "waiting for an answer", ["done"] = "done", ["failed"] = "failed", ["stopped"] = "stopped",
+        ["halted"] = "stopped by the user", ["left"] = "not finished last time, stopped when the app closed",
     };
     /// <summary>These wait while the user speaks, and for what was said.</summary>
     static readonly HashSet<string> Changing = ["write", "edit", "restore", "run", "end_run"];
-    static readonly Dictionary<string, string> DoingWhat = new() {
+    static Dictionary<string, string> DoingWhat => Lang.En ? DoingEn : DoingZh;
+    static readonly Dictionary<string, string> DoingZh = new() {
         ["read"] = "正在看", ["list"] = "正在看", ["search"] = "正在搜索", ["write"] = "正在写", ["edit"] = "正在改", ["restore"] = "正在恢复", ["run"] = "正在执行命令",
         ["end_run"] = "正在结束命令", ["wait_run"] = "正在等命令跑完",
+    }, DoingEn = new() {
+        ["read"] = "Reading", ["list"] = "Looking at", ["search"] = "Searching", ["write"] = "Writing", ["edit"] = "Editing", ["restore"] = "Reverting",
+        ["run"] = "Running a command", ["end_run"] = "Ending a command", ["wait_run"] = "Waiting for a command to finish",
     };
-    internal const string NewMessage = "没有执行，刚收到新消息。看完再决定还要不要做";
-    internal const string StoppedText = "没有执行，工作被叫停了";
-    internal const string Unknown = "结果未知，可能已经执行。先检查再决定，不要直接重做";
-    internal const string LimitText = "这项工作的用量到上限了，先停在这里。要接着做吗？（只有用户能决定）";
+    internal static string NewMessage => Lang.Of("没有执行，刚收到新消息。看完再决定还要不要做", "Not done: a new message just came in. Read it, then decide whether this still needs doing");
+    internal static string StoppedText => Lang.Of("没有执行，工作被叫停了", "Not done: the work was stopped");
+    internal static string Unknown => Lang.Of("结果未知，可能已经执行。先检查再决定，不要直接重做",
+        "Result unknown; it may already have been done. Check first, then decide; do not simply do it again");
+    internal static string LimitText => Lang.Of("这项工作的用量到上限了，先停在这里。要接着做吗？（只有用户能决定）",
+        "This job has reached its usage limit, so it stops here for now. Go on with it? (Only the user can decide)");
     /// <summary>The user reads it, too.</summary>
-    static readonly Dictionary<string, string> Over = new() { ["stopped"] = "已经停下，还没做完", ["halted"] = "已经停下，还没做完", ["left"] = "上次软件关闭时还没做完" };
+    static Dictionary<string, string> Over => Lang.En ? OverEn : OverZh;
+    static readonly Dictionary<string, string> OverZh = new() { ["stopped"] = "已经停下，还没做完", ["halted"] = "已经停下，还没做完", ["left"] = "上次软件关闭时还没做完" };
+    static readonly Dictionary<string, string> OverEn = new() {
+        ["stopped"] = "Stopped before it was done", ["halted"] = "Stopped before it was done", ["left"] = "Not done yet when the app was last closed",
+    };
     /// <summary>Trying again changes nothing.</summary>
-    static readonly Dictionary<string, string> Refused = new() {
+    static Dictionary<string, string> Refused => Lang.En ? RefusedEn : RefusedZh;
+    static readonly Dictionary<string, string> RefusedZh = new() {
         ["no-key"] = "还没有填模型的密钥", ["http-400"] = "模型服务不接受这次请求", ["http-401"] = "模型不接受这个密钥", ["http-402"] = "模型账户余额不足",
         ["http-403"] = "这个密钥没有使用该模型的权限", ["http-404"] = "没有找到这个模型", ["http-413"] = "模型服务不接受这次请求，内容太长",
         ["http-422"] = "模型服务不接受这次请求", ["content_filter"] = "模型服务拦下了这次回答",
+    }, RefusedEn = new() {
+        ["no-key"] = "No key has been entered for the model", ["http-400"] = "The model service rejected this request", ["http-401"] = "The model doesn't accept this key",
+        ["http-402"] = "The model account has run out of credit", ["http-403"] = "This key isn't allowed to use the model", ["http-404"] = "Model not found",
+        ["http-413"] = "The model service rejected this request because it is too long", ["http-422"] = "The model service rejected this request",
+        ["content_filter"] = "The model service blocked this answer",
     };
     const int RemindFirst = 3, RemindAgain = 5;   // the same call so many times in a row
     const int Odds = 3;                           // replies in a row that are empty or cut
@@ -111,7 +131,8 @@ public sealed partial class Worker {
 
     /// <summary>How it stands, for the main agent, whose message may have been taken long ago.</summary>
     public string Told() {
-        if (State is "working" or "queued") return $"子 Agent {Id}（{Title}）{States[State]}" + (string.IsNullOrEmpty(Action) ? "" : $"，{Action}");
+        if (State is "working" or "queued") return Lang.Of($"子 Agent {Id}（{Title}）{States[State]}",
+            $"Helper agent {Id} ({Title}): {States[State]}") + (string.IsNullOrEmpty(Action) ? "" : Lang.Of($"，{Action}", $" ({Action})"));
         if (State == "asking") return new Message(this, "question", Short(Question!)).ToString();
         return new Message(this, "result", Over.GetValueOrDefault(State) ?? Short(Result!)).ToString();
     }
@@ -127,18 +148,22 @@ public sealed partial class Worker {
 
     internal void Hear(string text, IReadOnlyList<string> words, string by, string? then, bool early) {
         var parts = new List<string>();
-        if (by == "user") parts.Add($"用户直接回复你：\n「{text}」");
+        if (by == "user") parts.Add(Lang.Of($"用户直接回复你：\n「{text}」", $"The user answers you directly:\n“{text}”"));
         if (words.Count > 0 && by != "user") parts.Add(Quoted(words));
-        if (by != "user" && text != "") parts.Add($"主 Agent 说：\n{text}");
-        if (!string.IsNullOrEmpty(then)) parts.Add($"你做完以后主 Agent 接着要做的改成：{then}。这一步不归你做");
-        string note = early ? "\n（发这条时主 Agent 还没看到你的提问。如果它没有回答到，又非知道不可，就再问一次）" : "";
+        if (by != "user" && text != "") parts.Add(Lang.Of($"主 Agent 说：\n{text}", $"The main agent says:\n{text}"));
+        if (!string.IsNullOrEmpty(then)) parts.Add(Lang.Of($"你做完以后主 Agent 接着要做的改成：{then}。这一步不归你做",
+            $"What the main agent does next once you are done has changed to: {then}. That step is not yours to do"));
+        string note = early ? Lang.Of("\n（发这条时主 Agent 还没看到你的提问。如果它没有回答到，又非知道不可，就再问一次）",
+            "\n(When this was sent, the main agent had not seen your question yet. If this does not answer it and you cannot do without the answer, ask again)") : "";
         Post(new(string.Join('\n', parts), note, words.Count > 0 ? [.. words] : by == "user" ? [text] : [], true));
     }
 
     /// <summary>The user has it go on, with nothing more to say.</summary>
     internal void Again() {
-        string text = "（程序提示，不是用户的话）用户让你接着做。文件可能已经变了，先检查再往下做";
-        if (!string.IsNullOrEmpty(Question)) text += "。你的提问还没有得到回答：能自己判断就接着做，不能就再问一次";
+        string text = Lang.Of("（程序提示，不是用户的话）用户让你接着做。文件可能已经变了，先检查再往下做",
+            "(Note from the program, not the user's words) The user wants you to go on. Files may have changed; check first, then continue");
+        if (!string.IsNullOrEmpty(Question)) text += Lang.Of("。你的提问还没有得到回答：能自己判断就接着做，不能就再问一次",
+            ". Your question has not been answered yet: if you can judge for yourself, go on; if not, ask again");
         Post(new(text, "", [], false));
     }
 
@@ -174,7 +199,7 @@ public sealed partial class Worker {
             while (await Round()) { }
         } catch (Exception e) {   // a bug of ours must not take the others along
             Console.Error.WriteLine(e);
-            if (!Cut) Finish("failed", $"内部出错，停下了：{Kind(e)}");
+            if (!Cut) Finish("failed", Lang.Of($"内部出错，停下了：{Kind(e)}", $"Stopped because of an internal error: {Kind(e)}"));
         } finally {
             Job = null;
             Close();
@@ -221,9 +246,11 @@ public sealed partial class Worker {
         } else if (text != "" && reply.Finish != "length") {
             return Finish("done", text);
         } else {
-            if (++odd == Odds) return Finish("failed", "模型几次都没有给出完整的回答，停下了");
-            Add(Said("user", $"（程序提示，不是用户的话）刚才的输出{(reply.Finish == "length" ? "太长，没有写完" : "是空的")}。"
-                + "还没做完就接着做，长内容分几次写；做完了就用一小段话说明结果"));
+            if (++odd == Odds) return Finish("failed", Lang.Of("模型几次都没有给出完整的回答，停下了", "Stopped because the model failed several times to give a complete answer"));
+            Add(Said("user", Lang.Of($"（程序提示，不是用户的话）刚才的输出{(reply.Finish == "length" ? "太长，没有写完" : "是空的")}。"
+                + "还没做完就接着做，长内容分几次写；做完了就用一小段话说明结果",
+                $"(Note from the program, not the user's words) Your last output was {(reply.Finish == "length" ? "too long and was cut off" : "empty")}. "
+                + "If you are not done, go on, and write long content in several parts; if you are done, state the result in a short paragraph")));
         }
         return !limit || Cut || Pause();
     }
@@ -283,7 +310,8 @@ public sealed partial class Worker {
             });
             if (Cut) return null;
         }
-        Finish("failed", $"{Refused.GetValueOrDefault(why, "连不上模型服务，或它一直太忙")}（{why}），停下了，还没做完。做过的都留着，可以接着做");
+        Finish("failed", Lang.Of($"{Refused.GetValueOrDefault(why, "连不上模型服务，或它一直太忙")}（{why}），停下了，还没做完。做过的都留着，可以接着做",
+            $"{Refused.GetValueOrDefault(why, "Can't reach the model service, or it is still too busy")} ({why}). Stopped before it was done. What was done is kept, and it can go on from there"));
         return null;
     }
 
@@ -328,22 +356,23 @@ public sealed partial class Worker {
             if (Cut) {
                 result = StoppedText;
             } else if (asked is not null) {
-                result = "没有执行，先等提问的回答";
+                result = Lang.Of("没有执行，先等提问的回答", "Not done: wait for the answer to your question first");
             } else if (limit) {
-                result = "没有执行，用量到上限了";
+                result = Lang.Of("没有执行，用量到上限了", "Not done: the usage limit was reached");
             } else if (broken.Contains(id)) {
-                result = "没有执行：参数不是完整的 JSON 对象。内容太长时分几次写";
+                result = Lang.Of("没有执行：参数不是完整的 JSON 对象。内容太长时分几次写",
+                    "Not done: the parameters are not a complete JSON object. If the content is too long, write it in several parts");
             } else if (name == "tell_main") {
                 var wait = args["wait"]?.GetValueKind();
                 if (Text(args["text"]) is not { } text || PyText.Strip(text) == "" || wait is not (JsonValueKind.True or JsonValueKind.False)) {
-                    result = "没有发出：text 要写内容，wait 要填 true 或 false";
+                    result = Lang.Of("没有发出：text 要写内容，wait 要填 true 或 false", "Not sent: text must have content, and wait must be true or false");
                 } else if (wait == JsonValueKind.False) {
                     crew.Push(this, "note", Short(text));
-                    result = "已告诉主 Agent，接着做";
+                    result = Lang.Of("已告诉主 Agent，接着做", "The main agent has been told; go on");
                 } else if (Unheard()) {
-                    result = "没有发出，刚收到新消息。看完还需要问再问";
+                    result = Lang.Of("没有发出，刚收到新消息。看完还需要问再问", "Not sent: a new message just came in. Read it, and ask only if you still need to");
                 } else if (shots.Count > 0) {   // they can only follow after all results, and this one would be missing
-                    result = "没有发出，先看这次的附图，还需要问再问";
+                    result = Lang.Of("没有发出，先看这次的附图，还需要问再问", "Not sent: look at the pictures attached this time first, and ask only if you still need to");
                 } else {
                     asked = (id, text);
                     continue;
@@ -353,7 +382,8 @@ public sealed partial class Worker {
                 foreach (string p in pictures) {
                     var shot = await Shot(p);
                     if (shot is not null) shots.Add(shot);
-                    result += shot is not null ? $"\n（附图 {shots.Count}）" : $"\n（图片打不开：{p}）";
+                    result += shot is not null ? Lang.Of($"\n（附图 {shots.Count}）", $"\n(Attached: picture {shots.Count})") : Lang.Of($"\n（图片打不开：{p}）",
+                        $"\n(The picture cannot be opened: {p})");
                 }
             }
             Add(Answer(id, result));
@@ -362,7 +392,8 @@ public sealed partial class Worker {
             Add(new() {
                 ["role"] = "user",
                 ["content"] = new JsonArray([
-                    new JsonObject { ["type"] = "text", ["text"] = $"上面工具结果的附图，共 {shots.Count} 张，按编号排列" },
+                    new JsonObject { ["type"] = "text", ["text"] = Lang.Of($"上面工具结果的附图，共 {shots.Count} 张，按编号排列",
+                        $"Attached to the tool results above: {Lang.Count(shots.Count, "picture")}, in the order of their numbers") },
                     .. shots.Select(s => new JsonObject { ["type"] = "image_url", ["image_url"] = new JsonObject { ["url"] = "file:" + s } }),
                 ]),
             });
@@ -389,7 +420,7 @@ public sealed partial class Worker {
             if (!ended) done = (false, Unknown, []);
         } catch (Exception e) {
             Console.Error.WriteLine(e);
-            done = (false, $"执行失败：{Kind(e)}", []);
+            done = (false, Lang.Of($"执行失败：{Kind(e)}", $"Failed: {Kind(e)}"), []);
         }
         var (ok, text, pictures) = done;
         if (ok && Text(args["path"]) is { } path) {
@@ -402,7 +433,8 @@ public sealed partial class Worker {
         }
         Look();
         if (same.Times is RemindFirst or RemindAgain && name != "wait_run")
-            text += $"\n（程序提示：同样的调用已经连续 {same.Times} 次。结果不会因为重复而改变，换个办法，或说明卡在哪里）";
+            text += Lang.Of($"\n（程序提示：同样的调用已经连续 {same.Times} 次。结果不会因为重复而改变，换个办法，或说明卡在哪里）",
+                $"\n(Note from the program: this is the same call {same.Times} times in a row. Repeating it will not change the result; try another way, or say where you are stuck)");
         text = Encoding.UTF8.GetString(Utf8.GetBytes(text));   // half a character of a file name could not be sent
         crew.Hooks.Trail(this, new() { ["kind"] = "tool", ["name"] = name, ["args"] = args.DeepClone(), ["ok"] = ok, ["text"] = text });
         return (text, pictures);
@@ -428,7 +460,7 @@ public sealed partial class Worker {
     }
 
     void Doing(string name, JsonObject args) {
-        string action = DoingWhat.GetValueOrDefault(name, "正在做");
+        string action = DoingWhat.GetValueOrDefault(name, Lang.Of("正在做", "Working"));
         if (Text(args["path"]) is { } path) action += " " + (LastPart(path.TrimEnd('\\', '/')) is { Length: > 0 } last ? last : path);
         if (action == Action) return;
         Action = action;

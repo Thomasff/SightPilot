@@ -78,13 +78,13 @@ public sealed partial class Session {
             o.Folded = true;
             var parts = m["content"] as JsonArray;
             if (o.Kind == "pic") {   // a message may carry several pictures: drop this one
-                string text = $"{TextOf(m)}\n（图 {o.N} 已折叠，要看就重新 look）";
+                string text = $"{TextOf(m)}\n" + Lang.Of($"（图 {o.N} 已折叠，要看就重新 look）", $"(picture {o.N} is folded; to see it, look again)");
                 var left = parts?.Skip(1).Where(p => UrlOf(p) != o.Url).Select(p => p!.DeepClone()).ToList() ?? [];
                 m["content"] = left.Count > 0 ? new JsonArray([TextPart(text), .. left]) : text;
                 Ex.Fold(o.N);
                 continue;
             }
-            string note = $"（界面 {o.N}{(o.Window != "" ? $"，{o.Window}" : "")}，已折叠）", all = TextOf(m);
+            string note = Lang.En ? $"(View {o.N}{(o.Window != "" ? $", {o.Window}" : "")}, folded)" : $"（界面 {o.N}{(o.Window != "" ? $"，{o.Window}" : "")}，已折叠）", all = TextOf(m);
             int at = all.IndexOf(o.Block!, StringComparison.Ordinal);
             if (at >= 0) all = all[..at] + note + all[(at + o.Block!.Length)..];
             if (parts is not null) parts[0]!["text"] = all;
@@ -192,20 +192,23 @@ public sealed partial class Session {
         }
         if (!now.Exists(o => o.Kind == "pic" && o.Window == here)
             && old.FindLast(o => o.Kind == "pic" && o.Window == here && !o.Folded) is { } last) stay.Add(last);
-        List<string> texts = [TextOf(Trunk[0]), .. kept.Select(TextOf)], parts = ["（更早的内容已换成总结）", pace.Clock()];
+        List<string> texts = [TextOf(Trunk[0]), .. kept.Select(TextOf)], parts = [Lang.Of("（更早的内容已换成总结）", "(The earlier content has been replaced by a summary)"), pace.Clock()];
         if (!Stays(Trunk[1]) && Replies.PastText(options.Past) is { Length: > 0 } past) parts.Add(PyText.RightStrip(past));
         parts.AddRange(Ex.Recalled.Values.Concat(Ex.Guided.Values).Where(x => !string.IsNullOrEmpty(x) && !texts.Exists(t => t.Contains(x, StringComparison.Ordinal))));
         var words = Said.Where(s => !Stays(s.Message)).ToList();
-        if (words.Count > 0) parts.Add("用户说过的话，原文，按先后：\n" + string.Join('\n', words.Select(s => s.Text)));
+        if (words.Count > 0) parts.Add(Lang.Of("用户说过的话，原文，按先后：\n", "What the user said, in their own words, in order:\n") + string.Join('\n', words.Select(s => s.Text)));
         // Else neither the commands nor the jobs could be named again, even those that are over.
         if (UnderWay() is { Length: > 0 } going) parts.Add(PyText.RightStrip(going));
-        parts.Add("到最近几步为止的总结：\n" + text);
+        parts.Add(Lang.Of("到最近几步为止的总结：\n", "Summary of everything up to the last few steps:\n") + text);
         if (Ex.Lost() is { Length: > 0 } lost) parts.Add(lost);
         var planned = Planned is { } p && !Stays(p.Message) ? p : null;
-        if (planned is not null) parts.Add($"最近一次慢层的意图和计划{(Step != 0 ? $"，做到第 {stepTold ?? $"{Step}"} 步" : "")}：\n{planned.Text}");
+        if (planned is not null) parts.Add(Lang.En
+            ? $"Intent and plan of the latest slow layer reply{(Step != 0 ? $", now at step {stepTold ?? $"{Step}"}" : "")}:\n{planned.Text}"
+            : $"最近一次慢层的意图和计划{(Step != 0 ? $"，做到第 {stepTold ?? $"{Step}"} 步" : "")}：\n{planned.Text}");
         string Block(Obs o) {
-            string where = o.Window != "" ? $"“{o.Window}”" : "当前窗口";
-            return o.Kind == "view" ? $"界面 {o.N}（{where}，最近几步之前）\n{o.View}" : $"附图是图 {o.N}（{where}）";
+            string where = o.Window != "" ? $"“{o.Window}”" : Lang.Of("当前窗口", "the current window");
+            return o.Kind == "view" ? Lang.Of($"界面 {o.N}（{where}，最近几步之前）\n{o.View}", $"View {o.N} ({where}, from before the last few steps)\n{o.View}")
+                : Lang.Of($"附图是图 {o.N}（{where}）", $"Attached: picture {o.N} ({where})");
         }
         var blocks = stay.ConvertAll(Block);
         string said = string.Join("\n\n", parts.Concat(blocks));

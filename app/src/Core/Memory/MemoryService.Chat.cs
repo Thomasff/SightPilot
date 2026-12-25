@@ -77,11 +77,11 @@ public partial class MemoryService {
     }
 
     string Given(Talk talk) {
-        string now = Describe(talk.Page), name = $"{PageName(talk.Page)}（{talk.Page}）";
-        string start = talk.Shown is null ? $"所有的页：{Pages()}\n" : "";
-        if (talk.Shown == now) return $"用户正在看：{name}，内容没有变。\n";
+        string now = Describe(talk.Page), name = Named(talk.Page);
+        string start = talk.Shown is null ? Language.Of($"所有的页：{Pages()}\n", $"All pages: {Pages()}\n") : "";
+        if (talk.Shown == now) return Language.Of($"用户正在看：{name}，内容没有变。\n", $"The user is looking at: {name}. Its content has not changed.\n");
         talk.Shown = now;
-        return $"{start}用户正在看：{name}。这一页现在是：\n{now}";
+        return start + Language.Of($"用户正在看：{name}。这一页现在是：\n{now}", $"The user is looking at: {name}. This page is now:\n{now}");
     }
 
     /// <summary>The changes just made belong to a conversation; those answering meanwhile in the others do not know of them.</summary>
@@ -110,8 +110,11 @@ public partial class MemoryService {
         }
         hub.Emit(ChatEvent(talk));
         try {
-            var messages = talk.Lines.Select(l => new AiMessage(l.Kind, l.Given + (l.Kind == "user" ? "用户说：" : "") + l.Text, l.Text)).ToList();
-            await ai.Reply(new(talk.Page, messages, $"所有的页：{Pages()}\n用户正在看的页现在是：\n{Describe(talk.Page)}"), new MemoryTools(this, history, mine.Token, Did), Said, mine.Token);
+            var messages = talk.Lines.Select(l => new AiMessage(l.Kind, l.Given + (l.Kind == "user" ? Language.Of("用户说：", "The user says: ") : "") + l.Text, l.Text)).ToList();
+            string now = Language.Of(
+                $"所有的页：{Pages()}\n用户正在看的页现在是：\n{Describe(talk.Page)}",
+                $"All pages: {Pages()}\nThe page the user is looking at is now:\n{Describe(talk.Page)}");
+            await ai.Reply(new(talk.Page, messages, now), new MemoryTools(this, history, mine.Token, Did), Said, mine.Token);
             // The model knows what it changed itself.
             if (talk.Turn == mine && !talk.Stale) talk.Shown = Describe(talk.Page);
         } catch (OperationCanceledException) when (mine.IsCancellationRequested) {

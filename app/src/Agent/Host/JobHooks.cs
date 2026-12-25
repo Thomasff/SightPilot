@@ -51,7 +51,7 @@ sealed class JobHooks(Host host, Jobs jobs, string conversation) : IHooks {
             answer.SetResult(Answer.No);
             return;
         }
-        string by = $"后台：{worker.Title}";
+        string by = Lang.Of($"后台：{worker.Title}", $"Background job: {worker.Title}");
         host.Wonder(null, Host.CardOf(what with { About = what.About != "" ? $"{what.About}\n{by}" : by }), answer, (conversation, worker.Id));
     }
 

@@ -1,0 +1,6 @@
+- Enter sends by default, shift+enter starts a new line.
+- Pasting a picture or file first opens a preview. Write the caption in the input box of the preview, then click the send button there.
+- Photos are compressed. To send the original, click the attachment button and choose “Document” (文档), not “Photos & videos” (照片和视频).
+- Sent by mistake: when you delete, choose “Delete for everyone” (为所有人删除), not “Delete for me” (为我删除), which leaves it visible to the other side. To change only the wording use “Edit” (编辑), within 15 minutes.
+- You can forward to at most 5 chats at once; do more in batches.
+- The shortcuts differ from other apps: search ctrl+alt+/, new chat ctrl+alt+n; ctrl+shift+a archives the chat, it is not a screenshot.

@@ -1,0 +1,4 @@
+- Whether enter sends or starts a new line depends on the user's settings. Do not find out by pressing it; click the Send (发送) button.
+- The title of the main window is always “QQ” and does not show who the chat is with; look at the top of the chat. A chat opened in its own window has the other person's name as its title, which you can check directly with windows.
+- Screenshot is ctrl+alt+a (the user may have changed it).
+- Recall (撤回) in the right-click menu works within 2 minutes only.

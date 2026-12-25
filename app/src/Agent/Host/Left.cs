@@ -128,7 +128,7 @@ public sealed class Left {
                     break;
                 case "again":
                     Add(Unknown());
-                    Add("（程序中断过一次，之后接着做）");
+                    Add(Lang.Of("（程序中断过一次，之后接着做）", "(The program was interrupted once here, then the task went on)"));
                     act = null;
                     break;
                 case "reply":
@@ -138,7 +138,7 @@ public sealed class Left {
                         var kept = new JsonObject();
                         foreach (string k in (string[])["intent", "done_when", "plan"])
                             if (o.TryGetPropertyValue(k, out var v)) kept[k] = v?.DeepClone();
-                        (plan, step) = (Add("你的意图和计划：" + PyJson.Write(kept), true), "0");
+                        (plan, step) = (Add(Lang.Of("你的意图和计划：", "Your intent and plan: ") + PyJson.Write(kept), true), "0");
                     } else if (Whole(o?["step"])) {
                         step = PyJson.Write(o!["step"]);
                     }
@@ -148,20 +148,20 @@ public sealed class Left {
                     if (Replies.Truthy(e["window"])) window = Str(e["window"]);
                     break;
                 case "acted" or "watched" when Replies.Truthy(act):
-                    Add($"{(!e.ContainsKey("ok") || Replies.Truthy(e["ok"]) ? "已执行" : "未执行")} {PyJson.Write(act)}：{Str(Need(e, "note"))}");
+                    Add((!e.ContainsKey("ok") || Replies.Truthy(e["ok"]) ? Lang.Of("已执行", "Done") : Lang.Of("未执行", "Not done")) + $" {PyJson.Write(act)}{Lang.Of("：", ": ")}{Str(Need(e, "note"))}");
                     act = null;
                     break;
                 case "mark":
-                    Add($"你告诉用户：{Str(Need(e, "text"))}");
+                    Add(Lang.Of("你告诉用户：", "You told the user: ") + Str(Need(e, "text")));
                     break;
                 case "agent":
                     Add(Need(e, "note"));
                     break;
                 case "mail":
-                    Add($"后台来的消息：{Str(Need(e, "text"))}");
+                    Add(Lang.Of("后台来的消息：", "Message from the background: ") + Str(Need(e, "text")));
                     break;
                 case "resume" when Replies.Truthy(Need(e, "changed")):
-                    Add("用户自己操作了一段");
+                    Add(Lang.Of("用户自己操作了一段", "The user did some things themselves"));
                     break;
                 case "idle":
                     asked = Text(Need(e, "status")) == "waiting";
@@ -173,16 +173,16 @@ public sealed class Left {
                     int to = mark is null ? -1 : lines.IndexOf(mark);
                     if (to < 0) throw new InvalidOperationException("summed up without a beginning");
                     List<Line> old = [.. lines[..to].Where(x => x.Stays && x != summary)];
-                    summary = new($"（更早的内容已换成总结）\n{Str(Need(e, "text"))}", true);
+                    summary = new(Lang.Of("（更早的内容已换成总结）\n", "(What came earlier has been replaced by a summary)\n") + Str(Need(e, "text")), true);
                     lines = [.. old, summary, .. lines[(to + 1)..]];
                     break;
             }
         }
-        if (plan is not null && step != "0") plan.Text += $"，做到第 {step} 步";
+        if (plan is not null && step != "0") plan.Text += Lang.Of($"，做到第 {step} 步", $", at step {step}");
     }
 
     Line Add(string text, bool stays = false) =>
-        Add(new Line(stays || PyText.Len(text) <= LineChars ? text : PyText.Slice(text, 0, LineChars) + "…（后面省略）", stays));
+        Add(new Line(stays || PyText.Len(text) <= LineChars ? text : PyText.Slice(text, 0, LineChars) + Lang.Of("…（后面省略）", "… (the rest is left out)"), stays));
 
     Line Add(Line line) {
         lines.Add(line);
@@ -199,7 +199,7 @@ public sealed class Left {
 
     Line Say(string text, bool voice = false) {
         words.Add(text);
-        said.Add(Add($"用户{(voice ? "（语音）" : "")}：「{text}」", true));
+        said.Add(Add(Lang.Of($"用户{(voice ? "（语音）" : "")}：「{text}」", $"The user{(voice ? " (voice)" : "")}: “{text}”"), true));
         return said[^1];
     }
 
@@ -208,7 +208,8 @@ public sealed class Left {
         if (!Replies.Truthy(act)) return "";
         var verb = act!.AsObject()["do"];
         if (verb is JsonArray or JsonObject) throw new InvalidOperationException("no verb");
-        return Text(verb) is { } name && (name == "wait" || Replies.Reading.Contains(name)) ? "" : $"中断时正在执行 {PyJson.Write(act)}，没有记下结果，可能做成了，也可能没有";
+        return Text(verb) is { } name && (name == "wait" || Replies.Reading.Contains(name)) ? "" : Lang.Of($"中断时正在执行 {PyJson.Write(act)}，没有记下结果，可能做成了，也可能没有",
+            $"When it was interrupted, {PyJson.Write(act)} was being done. No result was noted: it may have worked or not");
     }
 
     /// <summary>What a task that goes on with this one starts with, see Session.</summary>
@@ -222,18 +223,25 @@ public sealed class Left {
             else if (line.Text != "") told.Add(line.Text);
         }
         var end = new List<string>();
-        if (window != "") end.Add($"最后在窗口“{window}”里");
-        if (Unknown() is { Length: > 0 } unknown) end.Add($"{unknown}。先看界面判断：做成了就不要再做；看不出来，而重做会有后果的，如发送、提交、付款、删除，先问用户");
-        if (fresh.Count > 0 && words.Count > 1) end.Add("用户最后说的话你还没有照着做");
-        if (asked) end.Add("你问了用户，还没有回答");
-        end.Add("界面可能和那时不一样，以当前界面为准。已经做成的不要重做，从没做完的地方接着做");
+        if (window != "") end.Add(Lang.Of($"最后在窗口“{window}”里", $"The last window was “{window}”"));
+        if (Unknown() is { Length: > 0 } unknown) end.Add(Lang.Of($"{unknown}。先看界面判断：做成了就不要再做；看不出来，而重做会有后果的，如发送、提交、付款、删除，先问用户",
+            $"{unknown}. Judge from the view first: if it worked, do not do it again; if you cannot tell and doing it again would have consequences, such as sending, submitting, paying or deleting, ask the user first"));
+        if (fresh.Count > 0 && words.Count > 1) end.Add(Lang.Of("用户最后说的话你还没有照着做", "You have not yet acted on what the user said last"));
+        if (asked) end.Add(Lang.Of("你问了用户，还没有回答", "You asked the user something and they have not answered yet"));
+        end.Add(Lang.Of("界面可能和那时不一样，以当前界面为准。已经做成的不要重做，从没做完的地方接着做", "The view may differ from then; go by the current view. Do not redo what already worked; go on from where it was left unfinished"));
         told.Reverse();
-        if (gone > 0) told.Insert(0, $"（更早的 {gone} 条省略）");
-        return "【接着做】这件事做到一半，程序中断了，现在用户要你接着做。以下是程序的记录，按先后：\n" + string.Concat(told.Select(t => t + "\n")) + string.Join("。\n", end) + "。";
+        if (gone > 0) told.Insert(0, Lang.Of($"（更早的 {gone} 条省略）", $"({Lang.Count(gone, "earlier entry", "earlier entries")} left out)"));
+        return Lang.Of("【接着做】这件事做到一半，程序中断了，现在用户要你接着做。以下是程序的记录，按先后：\n",
+            "[GO ON] The program was interrupted halfway through this task, and now the user wants you to go on with it. This is the program's record, in order:\n")
+            + string.Concat(told.Select(t => t + "\n")) + string.Join(Lang.Of("。\n", ".\n"), end) + Lang.Of("。", ".");
     }
 
     /// <summary>For another task, should the user mean this one.</summary>
-    public string Brief() => "（上面最后这件事没做完，程序就中断了" + (Unknown() is { Length: > 0 } unknown ? $"。{unknown}，要接着做就先看界面" : "") + "）";
+    public string Brief() {
+        string unknown = Unknown();
+        return Lang.Of("（上面最后这件事没做完，程序就中断了" + (unknown != "" ? $"。{unknown}，要接着做就先看界面" : "") + "）",
+            "(The program was interrupted before the last task above was finished" + (unknown != "" ? $". {unknown}. To go on with it, look at the view first" : "") + ")");
+    }
 
     internal static string? Text(JsonNode? o) => o?.GetValueKind() == JsonValueKind.String ? o.GetValue<string>() : null;
 

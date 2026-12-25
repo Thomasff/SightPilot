@@ -17,7 +17,7 @@ public sealed partial class RealDesktop(Halt halt, Windows windows, Apps apps) :
     IReadOnlySet<int> mine = new HashSet<int>();
     Hands? watching;
     CancellationTokenSource? guard;
-    (string Url, string Name)? primed;
+    (string Url, string Name, bool English)? primed;
     double letGo;
 
     /// <summary>With the start menu read ahead.</summary>
@@ -64,8 +64,8 @@ public sealed partial class RealDesktop(Halt halt, Windows windows, Apps apps) :
             Tools = tools, Home = home, Judge = Judge, Apps = apps, Mine = ours, Personal = personal,
             Shell = tools is null ? null : ui.Shell(tools), Crew = tools is null ? null : ui.Crew(), Skills = ui.Skills(), Guides = ui.Guides,
         });
-        if (primed != (model.Url, model.Name)) {
-            primed = (model.Url, model.Name);
+        if (primed != (model.Url, model.Name, Lang.En)) {
+            primed = (model.Url, model.Name, Lang.En);
             _ = Prime();
             async Task Prime() {
                 await Task.Yield();

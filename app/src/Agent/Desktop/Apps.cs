@@ -11,10 +11,18 @@ public class Apps(Windows windows) {
     // What people call an app: its name in the Start menu.
     static readonly Dictionary<string, string> Aliases = new() {
         ["ppt"] = "powerpoint", ["vscode"] = "visual studio code", ["vs code"] = "visual studio code", ["谷歌浏览器"] = "google chrome",
-        ["谷歌"] = "google chrome", ["edge 浏览器"] = "microsoft edge", ["edge浏览器"] = "microsoft edge", ["火狐"] = "firefox",
+        ["谷歌"] = "google chrome", ["chrome browser"] = "google chrome", ["edge browser"] = "microsoft edge", ["firefox browser"] = "firefox", ["edge 浏览器"] = "microsoft edge", ["edge浏览器"] = "microsoft edge", ["火狐"] = "firefox",
         ["火狐浏览器"] = "firefox", ["资源管理器"] = "文件资源管理器", ["文件管理器"] = "文件资源管理器", ["cmd"] = "命令提示符",
         ["notepad"] = "记事本", ["mspaint"] = "画图", ["calc"] = "计算器", ["calculator"] = "计算器", ["explorer"] = "文件资源管理器",
     };
+    // What comes with Windows or has a name in both languages is called by that of Windows in the Start menu, and by that of the
+    // assistant in what the model writes.
+    static readonly string[][] Both = [
+        ["文件资源管理器", "file explorer"], ["命令提示符", "command prompt"], ["记事本", "notepad"], ["画图", "paint"], ["计算器", "calculator"],
+        ["设置", "settings"], ["终端", "terminal"], ["截图工具", "snipping tool"], ["任务管理器", "task manager"], ["控制面板", "control panel"],
+        ["照片", "photos"], ["相机", "camera"], ["时钟", "clock"], ["日历", "calendar"], ["微信", "wechat"], ["企业微信", "wecom"], ["钉钉", "dingtalk"],
+        ["飞书", "feishu", "lark"], ["便笺", "sticky notes"], ["qq音乐", "qq music"], ["网易云音乐", "netease cloud music"], ["腾讯会议", "tencent meeting"],
+    ];
     static readonly Dictionary<string, string> Browsers = new() { ["chrome"] = "google chrome", ["msedge"] = "microsoft edge" };   // by process name
 
     protected Windows Windows => windows;
@@ -50,26 +58,33 @@ public class Apps(Windows windows) {
     string Wanted(string name) {
         string want = PyText.Lower(PyText.Strip(name));
         if (want.EndsWith(".exe", StringComparison.Ordinal)) want = want[..^4];
-        if (want is "浏览器" or "默认浏览器" or "browser") {
+        if (want is "浏览器" or "默认浏览器" or "browser" or "web browser" or "default browser") {
             if (Windows.DefaultBrowser() is { Length: > 0 } browser) want = browser;
             return Browsers.GetValueOrDefault(want, want);
         }
         return Aliases.GetValueOrDefault(want, want);
     }
 
+    /// <summary>The name in the Start menu, then what it may be called there in the other language.</summary>
+    List<string> Calls(string name) {
+        string want = Wanted(name);
+        return [want, .. (Both.FirstOrDefault(b => b.Contains(want)) ?? []).Where(x => x != want)];
+    }
+
     /// <summary>The apps a name may mean: those called so, else those whose name, else whose id, has it as whole words or, in
     /// the name, at the end. "QQ" is not taken for "QQ音乐": see Near.</summary>
     public virtual List<(string Name, string Id)> Find(string name) {
-        string want = Wanted(name);
-        Func<(string Name, string Id), bool>[] ways = [
-            x => PyText.Lower(x.Name) == want,
-            x => PyText.Lower(x.Name) is var low && (Whole(want, low) || low.EndsWith(want, StringComparison.Ordinal)),
-            x => Whole(want, PyText.Lower(x.Id)),
+        var calls = Calls(name);
+        Func<(string Name, string Id), string, bool>[] ways = [
+            (x, want) => PyText.Lower(x.Name) == want,
+            (x, want) => PyText.Lower(x.Name) is var low && (Whole(want, low) || low.EndsWith(want, StringComparison.Ordinal)),
+            (x, want) => Whole(want, PyText.Lower(x.Id)),
         ];
         foreach (bool fresh in (bool[])[All is null, true]) {
             if (fresh) Read();
             foreach (var fits in ways)
-                if (All!.Where(fits).ToList() is { Count: > 0 } hits) return hits;
+                foreach (string want in fits == ways[0] ? calls : calls[..1])   // in the other language only the whole name: 画图 is not Paint 3D
+                    if (All!.Where(x => fits(x, want)).ToList() is { Count: > 0 } hits) return hits;
         }
         return [];
     }
@@ -86,10 +101,10 @@ public class Apps(Windows windows) {
 
     /// <summary>Names to offer when Find has none: those that contain it, then those spelled like it.</summary>
     public virtual List<string> Near(string name) {
-        string want = Wanted(name);
+        List<string> calls = Lang.En ? Calls(name) : [Wanted(name)];
         var names = new OrderedDictionary<string, string>();
         foreach (var (each, _) in All ?? []) names[PyText.Lower(each)] = each;
-        var close = names.Keys.Where(x => x.Contains(want, StringComparison.Ordinal)).Concat(Difflib.CloseMatches(want, names.Keys, 5, 0.6));
+        var close = names.Keys.Where(x => calls.Exists(want => x.Contains(want, StringComparison.Ordinal))).Concat(calls.SelectMany(want => Difflib.CloseMatches(want, names.Keys, 5, 0.6)));
         return [.. close.Distinct().Select(x => names[x]).Take(5)];
     }
 

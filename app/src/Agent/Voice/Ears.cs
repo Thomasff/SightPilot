@@ -181,7 +181,7 @@ public sealed class Ears {
                 }
                 Done(job);
             } catch (Exception e) {
-                if (!job.Draft) Over(job.Turn, new JsonObject { ["type"] = "error", ["text"] = $"识别失败：{Kind(e)}" });   // a draft is tried again with the words
+                if (!job.Draft) Over(job.Turn, new JsonObject { ["type"] = "error", ["text"] = Lang.Of("识别失败：", "Speech recognition failed: ") + Kind(e) });   // a draft is tried again with the words
             }
         } finally {
             Interlocked.Decrement(ref left);
