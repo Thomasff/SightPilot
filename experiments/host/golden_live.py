@@ -48,6 +48,7 @@ class World:
     def note(self, *what):
         self.log.append(json.loads(json.dumps(what)))
         self.happen("note", len(self.log))
+        self.happen(what[0], sum(x[0] == what[0] for x in self.log))
 
     def happen(self, kind, n):
         for on, at, what in self.s["events"]:
@@ -431,6 +432,9 @@ def made(r):
                         r.random() < 0.4, r.choice(["", "内容", "机密的内容"]), r.choice([[], [], [], ["不可用"], ["焦点"], ["已选"]]), r.choice([None, r.randrange(i)]) if i else None])
         return out
 
+    def button():
+        return [r.choice(["删除", "删除\n全部", "发送", "关闭", "加粗", "下一步", "确定"]), r.random() < 0.3]
+
     def spots():
         return [[*rect(), r.randrange(0, 255, 50)] for _ in range(r.randrange(4))]
     handles, windows = [11, 12, 13, 14], []
@@ -439,7 +443,8 @@ def made(r):
         windows.append(dict(h=h, title=r.choice(["预算", "张三", "Gmail - 收件箱", "机密计划", "新标签页", "预算 副本", ""]) if h != 11 else r.choice(["预算", "Slack | 频道"]), exe=exe, pid=h*10,
                             owner=0, hidden=h == 14 or r.random() < 0.3 and h != 11, frame=r.choice([[0, 0, 300, 200], [0, 0, 300, 200], [40, 30, 240, 190]]), shade=r.randrange(0, 250, 40), spots=spots(),
                             nodes=nodes(), focus=r.choice([[], ["正文"], ["命令提示符", "终端"]]), items=r.choice([[50004, ["正文"]], [50007, ["一"]], [50024, ["一", "二", "三"]], [50007, list("一二三四五六七")]]),
-                            password=r.choice([None, False, False, False, True]), locked=r.random() < 0.08, menu=False, stuck=r.random() < 0.05))
+                            password=r.choice([None, False, False, False, True]), locked=r.random() < 0.08, menu=False, stuck=r.random() < 0.05,
+                            button=button() if r.random() < 0.35 else None))
     if r.random() < 0.3:   # a dialog or menu of the first
         windows.insert(0, dict(windows[0], h=15, title="", owner=11, hidden=r.random() < 0.5, frame=[100, 100, 340, 260], menu=r.random() < 0.5, locked=False, stuck=False, nodes=[]))
     r.random() < 0.2 and windows.append(dict(windows[-1], h=99, title="SightPilot", exe="sightpilot", pid=900, owner=0, hidden=False))
@@ -462,7 +467,7 @@ def made(r):
         h = r.choice([*handles, 15] if any(w["h"] == 15 for w in windows) else handles)
         return r.choice([["halt"], ["halt"], ["close", h], ["front", h], ["set", h, "shade", r.randrange(250)], ["set", h, "spots", spots()], ["set", h, "title", "改了标题"],
                          ["set", h, "frame", [40, 30, 250, 200]], ["lines", lines()], ["file", "rules/rules.json", rules()], ["set", h, "locked", True], ["set", h, "nodes", nodes()],
-                         ["set", h, "password", r.choice([True, False, None])], ["fields", [rect()]]])
+                         ["set", h, "password", r.choice([True, False, None])], ["fields", [rect()]], ["set", h, "button", r.choice([button(), None])]])
 
     def point():
         return [r.randrange(0, 400), r.randrange(0, 260)] if r.random() < 0.85 else [r.randrange(0, 1024), r.randrange(0, 700)]
@@ -475,10 +480,10 @@ def made(r):
         return r.choice([None, True, False, 0, 1, 1.0, -1, 3, 10**25, "", " ", "x", "\ud83d", "a\0b", [], {}, [1], [1, 2, 3, 4], {"a": 1}, "发送"])
 
     def text():
-        return r.choice(["你好", "你好\n", "一\n二", "\n", "", "三" * 40, "😀", "dir\n", "\ud83d"])
+        return r.choice(["你好", "你好\n", "一\n二", "\n", "", "三" * 40, "😀", "dir\n", "主题\t\n", "主题\t\n正文", "\ud83d"])
 
     def action(batch=False):
-        verbs = ["click", "click", "double", "select", "type", "type", "key", "key", "click_at", "click_at", "click_at", "scroll", "hover", "drag", "drag"]
+        verbs = ["click", "click", "double", "select", "type", "type", "type", "key", "key", "key", "key", "click_at", "click_at", "click_at", "scroll", "hover", "drag", "drag"]
         if not batch:
             verbs += ["look", "look", "rule", "rule", "read", "list", "write", "edit", "restore", "search", "windows", "use", "use", "open", "open", "unmark", "end_run"]
         do = r.choice(verbs)
@@ -495,7 +500,8 @@ def made(r):
         if do in ("select", "type", "search"):
             a["text"] = text()
         if do == "key":
-            a["keys"] = r.choice(["enter", "Ctrl+Enter", "delete", "backspace", "ctrl+s", "alt+f4", "win+r", "ctrl+-", "a", "alt+s"])
+            a["keys"] = r.choice(["enter", "enter", "enter", "space", "space", "Shift+Enter", "Ctrl+Enter", "ctrl+m", "delete", "backspace", "ctrl+s", "alt+f4", "win+r", "ctrl+-", "ctrl+_", "?", "é", "a", "alt+s"])
+            r.random() < 0.3 and a.update(times=r.randrange(2, 5))
         if do == "scroll":
             a["dir"] = r.choice(["up", "down", "left", "right"])
         if do == "look":
@@ -545,6 +551,13 @@ def made(r):
     steps = []
     if r.random() < 0.8:
         steps += [["tell", None], ["act", dict(do="look")], ["tell", None]]
+    presses = [[r.choice(["keys", "type"]), r.randrange(1, 3), ["set", r.choice([11, 11, 11, 12]), "button", r.choice([button(), button(), None])]] for _ in range(r.randrange(5))]
+    if r.random() < 0.15:   # a chat, where a tab in the first line leads to a button
+        next(w for w in windows if w["h"] == 11).update(exe="weixin", focus=["正文"], password=False, button=None)
+        presses = [["type", 1, ["set", 11, "button", button()]]]
+        steps.append(["act", dict(do="type", text=r.choice(["主题\t\n", "主题\t\n正文"]))])
+    elif r.random() < 0.6:
+        steps.append(["act", r.choice([dict(do="type", text=r.choice(["你好\n", "\n", "一\n二"])), dict(do="key", keys=r.choice(["enter", "space", "ctrl+enter"]), times=r.randrange(1, 5))])])
     for _ in range(r.randrange(2, 7)):
         kind = r.choice(["act"]*9+["list"]*3+["wait", "mark", "spot", "touch", "where", "preview", "happen", "fold"])
         a = dict(act=action, wait=wait, mark=mark, spot=mark, list=lambda: [action(True) for _ in range(r.randrange(1, 4))], happen=event, fold=lambda: r.randrange(1, 3),
@@ -564,7 +577,8 @@ def made(r):
         answers=[r.choice([True, True, False, "also"]) for _ in range(3)], judge=[r.choice([answer(True, ["张三"]), answer(True, ["张三（3）"]), answer(True, "李四"), answer(False, []), answer(False, []), answer(False, []), answer(True, []), "乱说", None if r.random() < 0.3 else ""]) for _ in range(4)],
         apps={"计算器": [["计算器", "calc"]], "微信": [["微信", "wx"]], "卸载": [["卸载 X", "calc"]], "多": [["多1", "1"], ["多2", "2"]]},
         starts=dict(calc=r.choice([14, 14, None]), wx=14, page=r.choice([14, 12])),
-        events=[[r.choice(["note", "note", "snap"]), r.randrange(1, 25), event()] for _ in range(r.randrange(4))],
+        events=[[r.choice(["note", "note", "snap"]), r.randrange(1, 25), event()] for _ in range(r.randrange(4))]
+        + presses,   # typing or a key leads to another button
         files={k: v for k, v in {"偏好.md": "用中文\n", "apps/excel/a.md": "# 表格\n第二行\n", "rules/rules.json": rules(), "rules/defaults.json": r.choice(['{"off": ["send"]}', '{"off": ["close", "delete"]}', "坏"])}.items() if r.random() < 0.5},
         steps=steps)
 

@@ -291,6 +291,9 @@ public partial class Desk(Connection? shared, Halt halt, nint hwnd) : WindowRead
             units = char.IsHighSurrogate(text[at]) && at + 1 < text.Length && char.IsLowSurrogate(text[at + 1]) ? 2 : 1;
             halt.Check(i > 0 ? $"输入了前 {i} 个字时用户开始自己操作，余下的没有输入" : null);
             if ((i == 0 || text[at - 1] is '\n' or '\t') && InPassword() is true) throw new ToolError(PasswordRefused + (i > 0 ? $"（前 {i} 个字已经输入在别处）" : ""));
+            // The first was asked about before typing; what went before may have led to another button since.
+            if (text[at] == '\n' && text.AsSpan(0, at).IndexOfAny('\n', '\t') >= 0 && Pressed() is { } on)
+                throw new ToolError($"输入了前 {i} 个字后，焦点到了“{View.OneLine(on.Name)}”按钮上，没有按回车，余下的没有输入");
             Send(text[at] == '\n' ? Input.Keys(Input.Vk["enter"]) : Input.Char(text.AsSpan(at, units)));
         }
     }
@@ -317,6 +320,19 @@ public partial class Desk(Connection? shared, Halt halt, nint hwnd) : WindowRead
         var names = new List<string>();
         for (var el = shared.Uia.GetFocusedElement(); el is not null && names.Count < MostNames; el = walker.GetParentElement(el)) names.Add(el.CurrentName() ?? "");
         return names;
+    }
+
+    /// <summary>The name of the button, link or menu item that Enter or Space would press now, and whether it is in a dialog; null
+    /// when something else has the focus, or it cannot be read: the key goes on then, see InPassword. Asked fresh, see Focused.</summary>
+    public virtual (string Name, bool Dialog)? Pressed() {
+        Front();
+        try {
+            if (shared!.Uia!.GetFocusedElement() is not { } el
+                || el.CurrentControlType() is not (Controls.Button or Controls.SplitButton or Controls.Hyperlink or Controls.MenuItem)) return null;
+            return (el.CurrentName() ?? "", Foreground() != Hwnd);
+        } catch (Exception e) when (Uia.Failed(e)) {
+            return null;
+        }
     }
 
     public virtual void Keys(string combo) {

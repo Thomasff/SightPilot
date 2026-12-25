@@ -33,7 +33,7 @@ public sealed class Toolkit(string who, Tools tools, Shell shell, IAsk ui, IRead
             ("new", "string", "新文"), ("all", "boolean", "原文出现多次时全部换掉")),
         Tool("restore", "把文件恢复到最近一次修改之前。要撤回时用它，不要凭记忆改回去", ["path"], ("path", "string", PathAbout)),
         Tool("run", "执行命令。系统会自动检查，只有危险或拿不准的才弹窗问用户。60 秒没跑完会转到后台接着跑，结果里写明编号。只写任务需要的事；"
-            + "用户没同意的，不要换个写法再试", ["command", "cwd"],
+            + "用户没同意的，不要换个写法再试。名称像密钥或值里带密码的环境变量不会传给命令", ["command", "cwd"],
             ("command", "string", "PowerShell 语句，本身就在 Windows PowerShell 5.1 里执行：不要再套一层 powershell -Command，也没有 && 和 ||"),
             ("cwd", "string", "在哪个文件夹里运行"), ("changes", "array", "会改动的已有文件的完整路径，好先存一份原文。能用 write、edit 改的就用它们"),
             ("bg", "boolean", "不用等结果，直接放到后台")),

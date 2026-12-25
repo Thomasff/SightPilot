@@ -165,6 +165,37 @@ class ListedDesk(Halt halt, Connection? shared = null) : Desk(shared, halt, 1) {
         }
     }
 
+    static Func<IUIAutomationElement?> Button(string name) {
+        var el = Fake.Of<IUIAutomationElement>((m, _) => m switch { "CurrentName" => name, "CurrentControlType" => 50000, _ => null });
+        return () => el;
+    }
+
+    [TestMethod] public void AButtonTheTextItselfLeadsToIsNotPressed() {
+        foreach (string text in (string[])["a\t\n", "a\n\n"]) {
+            var f = new Focus();
+            var (field, button) = (Field(false, "用户名"), Button("删除\n全部"));
+            f.On = () => (f.D.Sent.Count < 2 ? field : button)();
+            StringAssert.Matches(Assert.ThrowsException<ToolError>(() => f.D.Type(text)).Message, new("前 2 个字.*“删除⏎全部”"));
+            Assert.AreEqual(2, f.D.Sent.Count);
+        }
+    }
+
+    [TestMethod] public void TheButtonThatEnterPresses() {
+        Assert.AreEqual(("删除", false), new Focus { On = Button("删除") }.D.Pressed());
+        Assert.IsNull(new Focus { On = Field(false, "用户名") }.D.Pressed());
+        foreach (var nothing in (Func<IUIAutomationElement?>[])[() => throw new COMException(), () => null])   // keys go on as before
+            Assert.IsNull(new Focus { On = nothing }.D.Pressed());
+    }
+
+    [TestMethod] public void WhatEnterWouldPressIsTheButtonWithTheFocus() {
+        foreach (var (control, front, told) in ((int, nint, (string, bool)?)[])[(50000, 1, ("删除", false)), (50031, 1, ("删除", false)), (50005, 1, ("删除", false)), (50011, 2, ("删除", true)), (50004, 1, null)]) {
+            var el = Fake.Of<IUIAutomationElement>((m, _) => m switch { "CurrentName" => "删除", "CurrentControlType" => control, _ => null });
+            var f = new Focus { On = () => el };
+            f.D.InFront = front;
+            Assert.AreEqual(told, f.D.Pressed());
+        }
+    }
+
     // ---------- what is sent ----------
 
     static (int, uint)[][] Typed(string text) {
@@ -366,13 +397,21 @@ class ListedDesk(Halt halt, Connection? shared = null) : Desk(shared, halt, 1) {
 
     static JsonNode Bytes(InputEvent e) => Convert.ToHexStringLower(MemoryMarshal.AsBytes(new ReadOnlySpan<InputEvent>(in e)));
 
+    /// <summary>With the focus on a button once On says so.</summary>
+    sealed class Acting(Halt halt) : ListedDesk(halt) {
+        public Func<(string, bool)?> On = () => null;
+        public override (string Name, bool Dialog)? Pressed() => On();
+    }
+
     static JsonArray Acted(JsonArray q, Func<InputEvent, JsonNode> told) {
         var a = q[1]!.AsArray();
         int[] s = Ints(q[2]);
         int? stop = (int?)q[3];
         var halt = new Halt();
         if (stop == 0) halt.Set();
-        var d = new ListedDesk(halt) { All = new(s[0], s[1], s[0] + s[2], s[1] + s[3]) }.Ready();
+        var d = new Acting(halt) { All = new(s[0], s[1], s[0] + s[2], s[1] + s[3]) };
+        d.Ready();
+        if (q.Count > 4 && q[4] is { } on) d.On = () => d.Sent.Count >= (int)on[0]! ? ((string)on[1]!, false) : null;
         d.Then = () => {
             if (d.Sent.Count == stop) halt.Set();
         };

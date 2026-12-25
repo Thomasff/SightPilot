@@ -62,6 +62,7 @@ class StageDesk(Halt halt, nint h = 1) : Desk(null, halt, h) {
     public Spot Last;
     public IReadOnlyList<string> Path = ["编辑器"];
     public (int, IReadOnlyList<string>) Focus = (0, []);
+    public (string, bool)? Button;
     public bool? Password = false;
     public int Title;
     public List<nint> Open = [h];
@@ -98,6 +99,7 @@ class StageDesk(Halt halt, nint h = 1) : Desk(null, halt, h) {
     public override bool? InPassword() => Password;
     public override IReadOnlyList<string> FocusPath() => Path;
     public override (int Control, IReadOnlyList<string> Names) Focused() => Focus;
+    public override (string Name, bool Dialog)? Pressed() => Button;
 
     void Did(string what, bool twice = false, bool right = false, IReadOnlyList<string>? mods = null) =>
         Clicks.Add(string.Join(' ', [what, .. twice ? ["twice"] : (string[])[], .. right ? ["right"] : (string[])[], .. mods ?? []]));
@@ -125,8 +127,16 @@ class StageDesk(Halt halt, nint h = 1) : Desk(null, halt, h) {
         Did("on " + n.Name, twice, right, mods);
         return "mouse";
     }
-    public override void Type(string text) => Typed.Add(text);
-    public override void Keys(string combo) => Typed.Add(combo);
+    public override void Type(string text) {
+        Typed.Add(text);
+        Pressing?.Invoke();
+    }
+    /// <summary>After a key or a text.</summary>
+    public Action? Pressing;
+    public override void Keys(string combo) {
+        Typed.Add(combo);
+        Pressing?.Invoke();
+    }
 
     /// <summary>What was done but moving the pointer.</summary>
     public List<string> Done => [.. Clicks.Where(c => !c.StartsWith("hover ", StringComparison.Ordinal))];

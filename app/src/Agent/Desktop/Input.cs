@@ -54,9 +54,18 @@ public static partial class Input {
     static readonly string[][] SwitchKeys = [["alt", "tab"], ["alt", "esc"], ["ctrl", "esc"], ["ctrl", "alt", "delete"]];   // with others held as well
     public const string SystemRefused = "已拦截：系统快捷键（Win 键、切换窗口）会离开这个窗口，只能操作当前窗口";
 
-    /// <summary>One spelling per combination: lower case, aliases resolved, modifiers first in a fixed order, each once. canon(combo)</summary>
+    /// <summary>The parts a character that needs shift stands for.</summary>
+    static string[] Unshifted(string p) {
+        if (p.Length != 1 || char.IsSurrogate(p[0]) || p[0] != '_' && PyText.IsWord(new(p[0]))) return [p];
+        int at = (ushort)VkKeyScanW(p[0]);
+        char plain = (char)(at >> 8 == 1 ? MapVirtualKeyW((uint)at & 0xff, 2) : 0);   // MAPVK_VK_TO_CHAR
+        return plain != 0 && !Control(plain) ? ["shift", PyText.Lower(plain.ToString())] : [p];
+    }
+
+    /// <summary>One spelling per combination: lower case, aliases resolved, modifiers first in a fixed order, each once. A character
+    /// that takes shift on this keyboard is its key with shift: ctrl+_ is not ctrl+minus. canon(combo)</summary>
     public static string Canon(string combo) {
-        List<string> parts = [.. PyText.Lower(combo).Replace(" ", "").Split('+').Select(p => Aliases.GetValueOrDefault(p, p))];
+        List<string> parts = [.. PyText.Lower(combo).Replace(" ", "").Split('+').SelectMany(Unshifted).Select(p => Aliases.GetValueOrDefault(p, p))];
         return string.Join('+', Modifiers.Where(parts.Contains).Concat(parts.Where(p => !Modifiers.Contains(p))));
     }
 
@@ -124,6 +133,7 @@ public static partial class Input {
 
     [LibraryImport("user32")] private static unsafe partial uint SendInput(uint count, InputEvent* first, int size);
     [LibraryImport("user32")] private static partial short VkKeyScanW(ushort c);
+    [LibraryImport("user32")] private static partial uint MapVirtualKeyW(uint code, uint how);
     [LibraryImport("user32")] private static partial int GetSystemMetrics(int index);
     [LibraryImport("kernel32")] private static partial nint CreateWaitableTimerExW(nint security, nint name, uint flags, uint access);
     [LibraryImport("kernel32")] [return: MarshalAs(UnmanagedType.Bool)]

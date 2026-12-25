@@ -60,7 +60,7 @@ def actions(r):
         name=text, path=text, content=text, old=text, new=text, command=text, cwd=text, nth=number, times=number, start=number, end=number,
         right=lambda: r.choice([True, False, None, 1, 0, 1.0, "x"]), double=lambda: r.choice([True, False, None, 1, 0, 1.0, "x"]),
         img=number, x=number, y=number, box=box, dir=lambda: r.choice(["up", "down", "left", "right", "Up", None]),
-        **{"with": lambda: r.choice(["ctrl", "shift", "alt", "ctrl+shift", "Control + shift", "ctrl+ctrl", "win", "ctrl+", "", None]),
+        **{"with": lambda: r.choice(["ctrl", "shift", "alt", "ctrl+shift", "Control + shift", "ctrl+ctrl", "win", "ctrl+", "ctrl+_", "", None]),
            "in": text, "from": lambda: r.choice([[1, 2], many(2), many()])}, to=lambda: r.choice([[1, 2], many(2), many()]),
         screen=lambda: r.choice([True, False, None, 1]), detail=lambda: r.choice(["low", "mid", "high", "max", None]),
         what=text, names=lambda: r.choice([many(of=text), ["发送"], None]), app=text, then=lambda: r.choice(["block", "ask", "no", None]), drop=number,
@@ -114,7 +114,7 @@ def rule_files(r):
 
 WORDS = ["发送", "提交", "Send", "SEND", "ſend", "发布到", "Submit now", "删除", "Delete", "deleted", "关闭", "Shut down", "shutdown", "shut  down", "CLOSE", "Restart", "重置", "run",
          "Run", "rerun", "run_all", "运行", "𠀀run", "run𠀀", "run 2", "éRUN", "debugger", "Install", "ınstall", "INSTALL", "İnstall", "安装", "保存", "Save", "", "文档", "ok", "publısh", "publiſh", "a\u0301run", "run\u0301"]
-KEYS = ["enter", "Return", "ctrl+enter", "Control+Enter", "alt+s", "alt+f4", "f4+alt", "ctrl+w", "ctrl+f4", "win+r", "windows+R", "ctrl+-", "ctrl+minus", "ctrl+s", "shift+del", "tab"]
+KEYS = ["enter", "Return", "ctrl+enter", "Control+Enter", "alt+s", "alt+f4", "f4+alt", "ctrl+w", "ctrl+f4", "win+r", "windows+R", "ctrl+-", "ctrl+minus", "ctrl+s", "shift+del", "tab", "ctrl+_", "Ctrl+Shift+-", "_", "~", "?", "ctrl+²", "é"]
 EXES = ["excel", "weixin", "chrome", "msedge", "notepad", "windowsterminal", "outlook", "winword", "whatsapp.root", ""]
 TITLES = ["预算.xlsx - Excel", "微信", "Inbox - Gmail - Google Chrome", "mail", "mailbox", "my mail 2", "e_mail", "邮箱", "TEAMS", "WhatſApp", "无标题", "Windows PowerShell", "", "飞书 - 文档", "SLACK | general"]
 
@@ -155,12 +155,14 @@ def executor(title="", exe="", popup=False, **more):
 def gates(r):
     out = []
     for _ in range(9000):
-        q = dict(title=r.choice(TITLES), exe=r.choice(EXES), popup=r.random() < 0.3, node=r.random() < 0.6, names=[word(r) for _ in range(r.randint(0, 3))],
+        q = dict(title=r.choice(TITLES), exe=r.choice(EXES), popup=r.random() < 0.3, node=r.random() < 0.6, on=[word(r), r.random() < 0.3] if r.random() < 0.4 else None, names=[word(r) for _ in range(r.randint(0, 3))],
                  keys=r.choices(KEYS, k=r.choice([0, 0, 1, 2])), rules=[user_rule(r) for _ in range(r.choice([0, 0, 1, 2]))],
                  off=[x["id"] for x in O.DEFAULT_RULES if r.random() < 0.15])
+        if q["on"]:
+            q["names"].append(q["on"][0])
         ex = executor(q["title"], q["exe"], q["popup"])
         ex.rules, ex.off = q["rules"], set(q["off"])
-        got = ex.gate("点击“某处”", q["names"], q["keys"], object() if q["node"] else None, dry=True)
+        got = ex.gate("点击“某处”", q["names"], q["keys"], object() if q["node"] else None, dry=True, on=q["on"])
         out.append([q, list(got[1:]) if isinstance(got, tuple) else got])
     return out
 

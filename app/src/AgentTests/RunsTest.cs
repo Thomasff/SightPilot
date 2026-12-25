@@ -116,6 +116,31 @@ public class RunsTest {
         Assert.AreEqual(0, b.Seen.Count);   // it never went to the background
     });
 
+    [TestMethod] public void KeysOfTheUserAreNotHandedOn() => Go(async b => {
+        (string, string)[] all = [("SOME_API_KEY1", "k-1"), ("MY_TOKEN", "k-2"), ("API_TOKENS", "k-12"), ("DB_PASSWORD", "k-3"), ("KEYBOARD", "k-4"), ("TOKENIZERS_PARALLELISM", "no"), ("MY_CREDENTIALS", @"C:\a\b.json"), ("GITHUB_PAT", "k-5"),
+            ("SSH_PASSPHRASE", "k-6"), ("NPM_AUTH", "k-7"), ("PAT", "k-9"), ("GIT_URL", "https://k-10@github.com"), ("DB", "Server=x;Password=k-11"), ("DATABASE_URL", "postgres://me:k-8@host/db"), ("SITE_URL", "http://host:80/a@b")];
+        var had = all.ToDictionary(v => v.Item1, v => Environment.GetEnvironmentVariable(v.Item1));
+        foreach (var (name, value) in all) Environment.SetEnvironmentVariable(name, value);
+        try {
+            var run = await b.Start("$env:SOME_API_KEY1; $env:MY_TOKEN; $env:API_TOKENS; $env:DB_PASSWORD; $env:KEYBOARD; $env:GITHUB_PAT; $env:SSH_PASSPHRASE; $env:NPM_AUTH; $env:PAT; $env:GIT_URL; $env:DB; $env:DATABASE_URL; $env:SITE_URL; $env:TOKENIZERS_PARALLELISM; $env:MY_CREDENTIALS; [bool]$env:PATH");
+            await Ended(run);
+            CollectionAssert.AreEqual((string[])["k-4", "http://host:80/a@b", "no", @"C:\a\b.json", "True"], PyText.Split(Encoding.UTF8.GetString([.. run.Head])));
+        } finally {
+            foreach (var (name, value) in had) Environment.SetEnvironmentVariable(name, value);
+        }
+    });
+
+    [TestMethod] public void VariablesKeepTheirNames() => Go(async b => {
+        Environment.SetEnvironmentVariable("Mixed_Name", "1");
+        try {
+            var run = await b.Start("(Get-ChildItem env:mixed_name).Name");
+            await Ended(run);
+            CollectionAssert.AreEqual((string[])["Mixed_Name"], PyText.Split(Encoding.UTF8.GetString([.. run.Head])));
+        } finally {
+            Environment.SetEnvironmentVariable("Mixed_Name", null);
+        }
+    });
+
     [TestMethod] public void ALotOfOutput() => Go(async b => {
         var r = await b.Start("'first'; 'x'*400000; 'last'");
         await Ended(r);

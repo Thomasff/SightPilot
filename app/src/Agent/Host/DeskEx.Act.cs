@@ -91,28 +91,45 @@ public partial class DeskEx {
             string text = Ends(Str(a["text"])!);
             if (text.Any(c => Input.Control(c) && c is not ('\t' or '\n'))) return (false, "text 里有控制字符，没有输入；要按键用 key");
             bool submits = text.Contains('\n'), runs = submits && InShell();   // Enter in a shell runs the command
-            if (submits && !runs && Judge is not null && InChat()) return TypeLines(text);
-            if (Gate((runs ? "在终端里运行" : "输入") + $"“{PyText.Slice(text, 0, 30)}”", runs ? ["运行"] : [], submits ? ["enter"] : []) is { } refused) return (false, refused);
+            var (into, press) = submits ? OnButton() : default;
+            if (submits && !runs && InChat()) {
+                if (into is { } b) return (false, $"焦点在“{V.OneLine(b.Name)}”按钮上，不在输入框，没有输入。先点输入框");   // the app may pass the text on to its input, which shows nothing yet to ask about
+                if (Judge is not null) return TypeLines(text);
+            }
+            if (Gate((runs ? "在终端里运行" : "输入") + $"“{PyText.Slice(text, 0, 30)}”" + press, Touched(runs, into), submits ? ["enter"] : [], on: into) is { } refused)
+                return (false, refused);
             D.Type(text);
             return (true, "已输入");
         }
         string combo = Input.Canon(Str(a["keys"])!);
         // In a shell Enter works with other keys held as well, and has two more names.
-        bool shell = (combo.Split('+')[^1] == "enter" || combo is "ctrl+m" or "ctrl+j") && InShell();
-        List<string> where = shell ? ["运行"] : [];
-        string doing = (shell ? "在终端里" : "") + $"按 {combo}";
+        bool enters = combo.Split('+')[^1] == "enter" || combo is "ctrl+m" or "ctrl+j", shell = enters && InShell(), presses = enters || combo.Split('+')[^1] == "space";
+        var (on, pressing) = presses ? OnButton() : default;
+        var where = Touched(shell, on);
+        long all = a["times"] is { } times ? Int(times) : 1;
+        string often = all > 1 ? $"，连按 {all} 次" : "", doing = (shell ? "在终端里" : "") + $"按 {combo}" + pressing + (on is null ? "" : often);
         var (control, names) = DeleteKeys.Contains(combo) ? D.Focused() : (0, []);
         if (control is Controls.ListItem or Controls.TreeItem) {
             // On a list or tree item the key removes the items themselves: slides, files, messages. Cells and text are not
             // items: there it clears content, which undo brings back.
             string said = string.Join('、', names.Take(5).Select(x => $"“{x}”")) + (names.Count > 5 ? $"等 {names.Count} 项" : "");
             where.Add("删除");
-            doing = $"按 {combo} 删除{said}" + (names.Count is > 1 and <= 5 ? $"（共 {names.Count} 项）" : "") + (a["times"] is { } often && Int(often) > 1 ? $"，连按 {Int(often)} 次" : "");
+            doing = $"按 {combo} 删除{said}" + (names.Count is > 1 and <= 5 ? $"（共 {names.Count} 项）" : "") + often;
         }
-        if (Gate(doing, where, shell ? [combo, "enter"] : [combo]) is { } refusal) return (false, refusal);
-        for (long left = a["times"] is { } times ? Int(times) : 1; left > 0; left--) D.Keys(combo);
+        if (Gate(doing, where, shell ? [combo, "enter"] : [combo], on: on) is { } refusal) return (false, refusal);
+        for (long i = 0; i < all; i++) {
+            if (i > 0 && presses && D.Pressed() is { } now && now != on)   // asked about for the first alone
+                return (false, $"按了 {i} 次后，焦点到了“{V.OneLine(now.Name)}”按钮上，余下的没有按");
+            D.Keys(combo);
+        }
         return (true, "已按键");
     }
+
+    /// <summary>What Enter or Space would press, as on a button they are a click on it, and the words for it.</summary>
+    ((string Name, bool Dialog)? On, string? Said) OnButton() => D.Pressed() is { } on ? (on, $"，按下“{V.OneLine(on.Name)}”") : (null, null);
+
+    /// <summary>The names the rules go by: Enter in a shell runs the command, and what it presses.</summary>
+    static List<string> Touched(bool shell, (string Name, bool Dialog)? on) => [.. shell ? ["运行"] : (string[])[], .. on is { } b ? [b.Name] : (string[])[]];
 
     (bool Ok, string Note) ClickNamed(JsonObject a, bool twice) {
         string target = Str(a["target"])!;
@@ -151,6 +168,7 @@ public partial class DeskEx {
         var m = Message("按 enter", img);
         if (rest != "" && (m is null || Truthy(m["sends"]))) return (false, "没有输完：第一行已经在输入框里，这里再按回车就会发出去。先清掉它，多行的内容放进剪贴板粘贴");
         if (Put("按 enter（发送）", "按 enter", about.Sure, (img, m)) is { } refusal) return (false, refusal + "。文字已经在输入框里");
+        if (D.Pressed() is { } on) return (false, $"第一行已经输入，但焦点到了“{V.OneLine(on.Name)}”按钮上，没有按回车，余下的没有输入");   // a tab in the first line may have led there
         D.Type("\n" + rest);
         return (true, "已输入");
     }

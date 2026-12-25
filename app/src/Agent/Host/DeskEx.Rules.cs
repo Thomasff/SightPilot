@@ -95,32 +95,30 @@ public partial class DeskEx {
     }
 
     /// <summary>null to go ahead, else the refusal note. The user's own rules come before the defaults.</summary>
-    protected internal string? Gate(string doing, IReadOnlyList<string>? names = null, IReadOnlyList<string>? keys = null, Node? node = null) =>
-        Weigh(doing, names, keys, node) is not { } found ? null : found.Refusal ?? Put(found.What, found.Step, found.Sure);
+    /// <param name="on">The button the keys press, see Desk.Pressed.</param>
+    protected internal string? Gate(string doing, IReadOnlyList<string>? names = null, IReadOnlyList<string>? keys = null, Node? node = null, (string Name, bool Dialog)? on = null) =>
+        Weigh(doing, names, keys, node, on) is not { } found ? null : found.Refusal ?? Put(found.What, found.Step, found.Sure);
 
     /// <summary>gate(dry=True): null to go ahead, else a refusal or what Put() is to be given.</summary>
-    protected internal Weighed? Weigh(string doing, IReadOnlyList<string>? names = null, IReadOnlyList<string>? keys = null, Node? node = null) {
+    protected internal Weighed? Weigh(string doing, IReadOnlyList<string>? names = null, IReadOnlyList<string>? keys = null, Node? node = null, (string Name, bool Dialog)? on = null) {
         Fresh();
         List<string> said = [.. (names ?? []).Select(Plain).Where(x => x != "")];
         HashSet<string> pressed = [.. (keys ?? []).Select(Input.Canon)];
         bool named = said.Any(x => Hits(Send.Names!, x)), sends = named || pressed.Overlaps(SendKeys) && InChat();
-        Weighed AskFirst(string what, bool sure = true) => new(null, what, sends ? doing : "", sure);
+        Weighed AskFirst(string what, bool sure, bool may) => new(null, what, may ? doing : "", sure);
         foreach (var r in Rules) {
             if (r["off"]?.GetValueKind() == JsonValueKind.True || !Concerns(Str(r["app"]))) continue;
             if (!(r["names"] as JsonArray ?? []).Any(w => PyText.Lower(Plain(Str(w)!)) is { Length: > 0 } word && said.Any(x => PyText.Lower(x).Contains(word)))
                 && !(r["keys"] as JsonArray ?? []).Any(k => pressed.Contains(Input.Canon(Str(k)!)))) continue;
-            return Str(r["then"]) == "ask" ? AskFirst($"{doing}（规则：{Str(r["what"])}）") : new($"已拦截：用户定了规则“{Str(r["what"])}”");
+            return Str(r["then"]) == "ask" ? AskFirst($"{doing}（规则：{Str(r["what"])}）", true, sends) : new($"已拦截：用户定了规则“{Str(r["what"])}”");
         }
-        foreach (var r in DefaultRules) {
-            if (Off.Contains(r.Id) || !Concerns(r.App)) continue;
-            if (r == Send) {
-                if (sends) return AskFirst($"{doing}（{r.What}）", named);
-                continue;
-            }
-            if ((r.Names is not null && said.Any(x => Hits(r.Names, x)) || pressed.Overlaps(r.Keys)) && !(!r.Dialogs && node is not null && InPopup(node)))
-                return AskFirst($"{doing}（{r.What}）");
-        }
-        return null;
+        var rules = DefaultRules.Where(r => !Off.Contains(r.Id) && Concerns(r.App)).ToList();
+        var other = rules.Find(r => r != Send && (r.Names is not null && said.Any(x => Hits(r.Names, x)) || pressed.Overlaps(r.Keys))
+            && !(!r.Dialogs && (on?.Dialog == true || node is not null && InPopup(node))));
+        if (sends && (named || other is null || on is null) && rules.Contains(Send))   // a chat may look like a terminal
+            return AskFirst($"{doing}（{(named || other is null ? Send : other).What}）", named || other is not null, sends);
+        // Enter on a button that deletes sends nothing, so whether and to whom it sends does not matter.
+        return other is null ? null : AskFirst($"{doing}（{other.What}）", true, named);
     }
 
     /// <summary>Product: a popup that says what is about to happen; yes allows this one action, "also" the next messages to the

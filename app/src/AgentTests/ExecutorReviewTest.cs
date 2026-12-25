@@ -45,12 +45,15 @@ namespace SightPilot.AgentTests;
         public Rect Frame(nint h) => Get(h, "frame") is { } r ? R(r) : default;
 
         public void Note(params JsonNode?[] what) {
-            int n;
+            int n, same;
+            string kind = ExecutorReviewTest.S(what[0])!;
             lock (Log) {
                 Log.Add(new JsonArray(what));
                 n = Log.Count;
+                same = Log.Count(x => ExecutorReviewTest.S(x![0]) == kind);
             }
             Happen("note", n);
+            Happen(kind, same);
         }
 
         void Happen(string kind, int n) {
@@ -236,6 +239,10 @@ namespace SightPilot.AgentTests;
             Front();
             var items = w.Wins[Hwnd]["items"]!;
             return (I(items[0]), [.. items[1]!.AsArray().Select(x => S(x)!)]);
+        }
+        public override (string Name, bool Dialog)? Pressed() {
+            Front();
+            return w.Wins[Hwnd]["button"] is { } b ? (S(b[0])!, B(b[1])) : null;
         }
         public override bool? InPassword() => w.Get(Hwnd, "password") is { } p ? B(p) : null;
     }

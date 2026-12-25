@@ -256,6 +256,65 @@ public abstract class VisionBase {
         Has("别切换", e.Gate("按 ctrl+tab", [], ["ctrl+tab"])!);   // a rule matches however it was spelled
     }
 
+    [TestMethod] public void ACharacterWithShiftIsThatKeyWithShift() {
+        Assert.AreEqual("ctrl+shift+minus", Input.Canon("ctrl+_"));   // Excel takes borders off; without shift it deletes cells
+        Assert.AreEqual("shift+minus", Input.Canon("shift+_"));
+        Assert.AreEqual("shift+grave", Input.Canon("~"));
+        Assert.AreEqual("ctrl+a", Input.Canon("ctrl+a"));
+    }
+
+    [TestMethod] public void EnterAndSpaceOnAButtonAreAskedLikeAClick() {
+        e.Desk.Button = ("删除\n全部", false);
+        foreach (var a in (string[])["""{"do":"key","keys":"enter"}""", """{"do":"key","keys":"space"}""", """{"do":"key","keys":"shift+enter"}""", """{"do":"type","text":"好\n"}"""]) {
+            Answers(false);
+            var (ok, note) = e.ActNow(A(a));
+            Assert.IsFalse(ok);
+            Has("“删除⏎全部”", note);
+        }
+        Assert.AreEqual(0, e.Desk.Typed.Count);
+        Answers(true);
+        Assert.IsTrue(e.ActNow(A("""{"do":"key","keys":"enter"}""")).Ok);
+        Assert.IsTrue(e.ActNow(A("""{"do":"key","keys":"tab"}""")).Ok);   // does not press it
+        Assert.IsTrue(e.ActNow(A("""{"do":"type","text":"好"}""")).Ok);
+        e.Desk.Button = ("加粗", false);
+        Assert.IsTrue(e.ActNow(A("""{"do":"key","keys":"enter"}""")).Ok);
+        e.Desk.Button = ("关闭", true);   // closing a dialog is routine
+        Assert.IsTrue(e.ActNow(A("""{"do":"key","keys":"enter"}""")).Ok);
+        e.Desk.Button = ("关闭", false);
+        Answers(false);
+        Assert.IsFalse(e.ActNow(A("""{"do":"key","keys":"enter"}""")).Ok);
+    }
+
+    [TestMethod] public void AButtonInATerminalIsToldAsWell() {
+        (e.Desk.Path, e.Desk.Button) = (["删除实例", "Google Cloud Console - Chrome"], ("删除实例", false));   // taken for a terminal by its title
+        Answers(false);
+        Has("“删除实例”", e.ActNow(A("""{"do":"key","keys":"enter"}""")).Note);
+        e.Rule(A("""{"do":"rule","what":"别删实例","names":["删除实例"]}"""));
+        Has("别删实例", e.ActNow(A("""{"do":"key","keys":"enter"}""")).Note);
+        Assert.AreEqual(0, e.Desk.Typed.Count);
+    }
+
+    [TestMethod] public void PressingAgainLooksWhereTheFocusIs() {
+        e.Desk.Button = ("下一步", false);
+        e.Desk.Pressing = () => {
+            if (e.Desk.Typed.Count == 2) e.Desk.Button = ("删除", false);
+        };
+        var (ok, note) = e.ActNow(A("""{"do":"key","keys":"enter","times":5}"""));
+        Assert.IsFalse(ok);
+        CollectionAssert.AreEqual((string[])["enter", "enter"], e.Desk.Typed);
+        Has("按了 2 次后，焦点到了“删除”按钮上", note);
+        Assert.IsTrue(e.ActNow(A("""{"do":"key","keys":"tab","times":3}""")).Ok);   // presses nothing
+    }
+
+    [TestMethod] public void LinesForAChatAreNotTypedOnAButton() {
+        w.Exes = _ => "slack";
+        e.Desk.Button = ("表情", false);
+        var (ok, note) = e.ActNow(A("""{"do":"type","text":"好\n"}"""));
+        Assert.IsFalse(ok);
+        Assert.AreEqual(0, e.Desk.Typed.Count);
+        Has("先点输入框", note);
+    }
+
     [TestMethod] public void ClosingADialogIsNotAsked() {
         e.Popups = () => true;
         Assert.IsNull(e.Blocked(Node("关闭", StageDesk.Frame), "点击“关闭”"));
@@ -589,6 +648,50 @@ public abstract class VisionBase {
         Assert.IsFalse(ok);
         Same(["我晚点到"], e.Desk.Typed);
         Has("已经在输入框里", note);
+    }
+
+    [TestMethod] public void AButtonThatDeletesIsAskedAboutThoughNothingIsSent() {
+        foreach (string name in (string[])["删除", "永久关闭", "立即安装"])
+            foreach (string keys in (string[])["enter", "ctrl+enter"]) {
+                var e = Make([Note(null, "", false)], [Answer.No]);
+                e.Desk.Button = (name, false);
+                said.Clear();
+                Assert.IsFalse(Do(e, $$"""{"do":"key","keys":"{{keys}}","times":3}""").Single().Ok);
+                Assert.AreEqual((0, 1), (e.Desk.Typed.Count, said.Count));
+                Has(name, said[0]);
+                Has("连按 3 次", said[0]);
+            }
+        var agreed = Make([Note()], [Answer.No]);   // nor does it matter that messages to someone are agreed to
+        agreed.Agreed.Add((window.Exe, "张三"));
+        agreed.Desk.Button = ("删除", false);
+        said.Clear();
+        Assert.AreEqual((false, 1), (Do(agreed, """{"do":"key","keys":"enter"}""").Single().Ok, said.Count));
+        var other = Make(Note(null, "", false));   // any other button is as it was
+        other.Desk.Button = ("表情", false);
+        said.Clear();
+        Assert.AreEqual((true, 0), (Do(other, """{"do":"key","keys":"enter"}""").Single().Ok, said.Count));
+    }
+
+    [TestMethod] public void AChatThatLooksLikeATerminalStillTellsTheMessage() {
+        var e = Make(Note());
+        e.Desk.Path = ["输入框", "#console - Slack"];
+        Do(e, """{"do":"key","keys":"enter"}""");
+        Same(["发给“张三”"], said);
+        Same(["enter"], e.Desk.Typed);
+        e = Make([Note(null, "", false)], [Answer.No]);   // one that sends nothing may run something
+        e.Desk.Path = ["输入框", "#console - Slack"];
+        said.Clear();
+        Assert.IsFalse(Do(e, """{"do":"key","keys":"enter"}""").Single().Ok);
+        Has("运行", said[0]);
+    }
+
+    [TestMethod] public void ATabBeforeTheLineEndMayLeadToAButton() {
+        var e = Make(Note(null, "", false));
+        e.Desk.Pressing = () => e.Desk.Button = ("删除", false);
+        var (ok, note) = Do(e, """{"do":"type","text":"主题\t\n"}""").Single();
+        Assert.IsFalse(ok);
+        Same(["主题\t"], e.Desk.Typed);
+        Has("焦点到了“删除”按钮上，没有按回车", note);
     }
 
     [TestMethod] public void HalfAMessageIsNotSent() {
@@ -1028,6 +1131,13 @@ public abstract class VisionBase {
         Has("拖进回收站是删除", e.What());
         Assert.AreEqual(1, e.Desk.Clicks.Count(c => c.StartsWith("drag", StringComparison.Ordinal)));
         Assert.IsFalse(e.Do("""{"do":"drag","img":1,"from":[800,400],"to":[1700,0],"name":"圆"}""").Ok);
+    }
+
+    [TestMethod] public void DragOnAPictureThatIsNotThere() {
+        var e = Ex(new DeskExOptions { Reader = new StageReader(), Judge = (_, _, _) => throw new AssertFailedException("nothing to judge") });
+        var got = e.Do("""{"do":"drag","img":9,"from":[1,2],"to":[3,4],"name":"圆"}""");
+        Assert.IsFalse(got.Ok);
+        Has("没有图 9", got.Note);
     }
 
     [TestMethod] public void DragNeedsPictures() {

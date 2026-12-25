@@ -16,7 +16,7 @@ import hands  # noqa: E402
 import windows  # noqa: E402
 
 R = random.Random()
-KEYS = [*desk.VK, *desk.ALIASES, "a", "z", "7", "windows", "Ctrl", "SHIFT", "Alt", "Enter", "nokey", "", "f13", "=", "-", "`", " ", "\r", "\n", "\x1b", "\x85", "\xa0", "?", "你", "\U0001000d", "\U0001006d", "\ud83d"]
+KEYS = [*desk.VK, *desk.ALIASES, "a", "z", "7", "windows", "Ctrl", "SHIFT", "Alt", "Enter", "nokey", "", "f13", "=", "-", "`", " ", "\r", "\n", "\x1b", "\x85", "\xa0", "?", "_", "~", ":", '"', "!", "{", "<", "|", "&", "é", "²", "一", "？", "你", "\U0001000d", "\U0001006d", "\ud83d"]
 SCREENS = [(0, 0, 1920, 1080), (-1920, 0, 1920, 1080), (-2560, -300, 3840, 2160), (0, 0, 2880, 1800)]
 NAMES = ["QQ", "QQ音乐", "QQ 音乐", "微信", "微信开发者工具", "Google Chrome", "Microsoft Edge", "PowerPoint", "Excel", "Visual Studio Code", "文件资源管理器",
          "记事本", "计算器", "画图", "卸载 QQ", "ÉCLAIR", "Paint 3D", "a²", "Foo_Bar", "Foo Bar", "bar", "😀 表情", "C++ 工具", "(x86) x", "İstanbul", "命令提示符", ""]
@@ -31,10 +31,12 @@ def event(i):
     return [0, m.dx, m.dy, ((m.mouseData + 2**31) % 2**32) - 2**31, m.dwFlags, m.dwExtraInfo == desk.OURS]
 
 
-def acted(do, screen, stop, raw=False):
-    """What goes out, call by call, and the error. stop: the user is at it after so many calls."""
+def acted(do, screen, stop, on=None, raw=False):
+    """What goes out, call by call, and the error. stop: the user is at it after so many calls. on: [calls, name], the button that
+    has the focus after so many."""
     d, sent = desk.Desk(), []
     d.front, d.in_password = lambda: None, lambda: False
+    d.pressed = lambda: (on[1], False) if on and len(sent) >= on[0] else None
     desk.HALT.clear()
     if stop == 0:
         desk.HALT.set()
@@ -63,7 +65,7 @@ def combo():
 
 
 def text():
-    return "".join(R.choice(["a", "好", "\n", "😀", "é", " ", "\t", "\r", "𠮷", "\ud83d", "0"]) for _ in range(R.randint(0, 9)))
+    return "".join(R.choice(["a", "好", "\n", "\n", "😀", "é", " ", "\t", "\r", "𠮷", "\ud83d", "0"]) for _ in range(R.randint(0, 9)))
 
 
 def action():
@@ -75,7 +77,7 @@ def action():
     do = R.choice([lambda: ["type", text()], lambda: ["type", text()], lambda: ["keys", combo()], lambda: ["keys", combo()],
                    lambda: ["click_at", *point(), R.random() < .5, R.random() < .5, mods], lambda: ["click_at", *point(), R.random() < .5, R.random() < .5, mods],
                    lambda: ["wheel", *point(), R.randint(-6, 6), R.random() < .5, mods], lambda: ["hover", *point()], lambda: ["drag", *point(), *point(), mods]])()
-    return [do, screen, R.choice([None, None, 0, 1, 2, 3, 7, 12])]
+    return [do, screen, R.choice([None, None, 0, 1, 2, 3, 7, 12]), R.choice([None, [R.randint(0, 6), R.choice(["删除", "加粗", "删除\r\n全部\n", ""])]])]
 
 
 def hit(rect, line):

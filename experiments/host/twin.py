@@ -1204,6 +1204,39 @@ async def message_in_chat(t):
 
 
 @case
+async def enter_on_button(t):
+    """Enter and Space on a button are a click on it, Tab is not; closing a dialog is routine."""
+    t.world["windows"][0]["button"] = ["删除\n全部", False]
+    t.world["on"] = [dict(at=["keys", "tab"], do=[["set", 100, "button", ["关闭", True]]])]
+    t.plan(step("key", keys="enter"), R("next", fast("key", keys="space")), R("next", fast("key", keys="tab")), R("next", fast("key", keys="enter")))
+    await t.start()
+    t.say("按几下")
+    await t.confirm(False)
+    await t.confirm(True)
+    await t.done()
+
+
+@case
+async def type_on_button(t):
+    """No lines are typed into a chat while a button has the focus: the app may pass them on to its input."""
+    t.world["windows"][2]["button"] = ["发送", False]
+    t.plan(R("slow", slow(act("open", app="微信"), plan=A)), R("next", fast("type", text="明天见")), R("next", fast("type", text="改天\n再说")))
+    await t.start()
+    t.say("跟张三说一声")
+    await t.done()
+
+
+@case
+async def keys_and_missing_picture(t):
+    """In Excel ctrl+- deletes and ctrl+_ does not. A drag on a picture that is not there ends nothing."""
+    t.plan(step("key", keys="ctrl+_"), R("next", fast("key", keys="ctrl+-")), R("next", fast("drag", name="拖到右边", img=9, **{"from": [50, 80], "to": [250, 150]})), R("next", fast("click", "A")))
+    await t.start()
+    t.say("去掉边框")
+    await t.confirm(True)
+    await t.done()
+
+
+@case
 async def choice(t):
     t.plan(R("slow", slow(None, dict(text="哪一个？\n1. 第一个\n2. 第二个"), A)), R("slow", slow(act("click", "B"), plan=A)))
     await t.start()

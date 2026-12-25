@@ -409,6 +409,11 @@ sealed class TwinDesk(World w, nint h) : Desk(null, w.Halt, h) {
         return (w.Win(Hwnd)["control"] is { } c ? World.Int(c) : 50004, [.. Focus.Take(1)]);
     }
 
+    public override (string Name, bool Dialog)? Pressed() {
+        Front();
+        return w.Win(Hwnd)["button"] is { } b ? (World.Str(b[0])!, World.True(b[1])) : null;
+    }
+
     public override bool? InPassword() => w.Get(Hwnd, "password") is { } p ? World.True(p) : null;
 }
 

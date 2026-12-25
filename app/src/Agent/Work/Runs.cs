@@ -4,13 +4,14 @@ using System.Diagnostics;
 using System.Globalization;
 using System.Runtime.InteropServices;
 using System.Text;
+using System.Text.RegularExpressions;
 using Microsoft.Win32.SafeHandles;
 
 namespace SightPilot.Agent.Work;
 
 /// <summary>One command. Reads: it changes nothing, so it may be ended at any moment. Away: it went on in the background.
 /// Told: the model knows how it ended. Full: the file with all of its output, null as long as that is short.</summary>
-public sealed class Run {
+public sealed partial class Run {
     static readonly Dictionary<string, string> Enders = new() {
         ["user"] = "用户结束了它", ["model"] = "你结束了它", ["stop"] = "用户停止任务时结束了它", ["exit"] = "退出软件时结束了它" };
     internal static readonly UTF8Encoding Utf8 = new(false);
@@ -53,11 +54,19 @@ public sealed class Run {
     public Task? Noted { get; internal set; }
     public uint? Code { get; internal set; }
 
+    /// <summary>A command sees the user's variables but for what looks like a key: its output goes to the model.</summary>
+    [GeneratedRegex("keys?(?![a-z])|tokens?(?![a-z])|secret|passw|passphrase|credential|auth$|authorization|(^|[_.-])pat$|.pwd$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex Secret();
+    [GeneratedRegex(@"://[^/@\s]*:[^/@\s]+@|https?://[^/@\s]+@|\b(password|pwd)\s*=", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex Login();   // a password within a value
+    [GeneratedRegex(@"^[a-z]:[\\/]", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)] private static partial Regex Place();   // where a key is kept is no key
+
     internal void Launch() {
         using var write = Child.Pipe(out var read);
         pipe = new FileStream(read, FileAccess.Read, 0);
         try {
-            (process, Pid) = Child.Start(["powershell.exe", "-NoProfile", "-NonInteractive", "-Command", "[Console]::OutputEncoding=[Text.Encoding]::UTF8\n" + Command], Cwd, write);
+            (process, Pid) = Child.Start(["powershell.exe", "-NoProfile", "-NonInteractive", "-Command", "[Console]::OutputEncoding=[Text.Encoding]::UTF8\n" + Command], Cwd, write,
+                hide: (name, value) => Secret().IsMatch(name) && !Place().IsMatch(value) || Login().IsMatch(value));
         } catch {
             pipe.Dispose();
             throw;
@@ -306,7 +315,9 @@ static unsafe partial class Child {
     /// Ctrl+C would not reach it.</summary>
     /// <param name="input">What it reads, if anything.</param>
     /// <param name="errors">Whether its errors go where the output goes; else they are dropped.</param>
-    public static (SafeProcessHandle Process, int Pid) Start(string[] args, string? cwd = null, SafeFileHandle? output = null, SafeFileHandle? input = null, bool errors = true) {
+    /// <param name="hide">Which variables, by name and value, it does not get; null: it gets ours as they are.</param>
+    public static (SafeProcessHandle Process, int Pid) Start(string[] args, string? cwd = null, SafeFileHandle? output = null, SafeFileHandle? input = null, bool errors = true,
+            Func<string, string, bool>? hide = null) {
         string line = Line(args);
         if (line.Contains('\0') || cwd?.Contains('\0') == true) throw new ToolError("embedded null character");
         using var none = CreateFile("NUL", 0xc0000000, 3, 0, 3, 0, 0);   // GENERIC_READ | GENERIC_WRITE, shared, OPEN_EXISTING
@@ -319,13 +330,14 @@ static unsafe partial class Child {
         InitializeProcThreadAttributeList(null, 1, 0, ref room);
         var memory = new byte[room];
         fixed (byte* list = memory)
-        fixed (char* text = (line + '\0').ToCharArray()) {
+        fixed (char* text = (line + '\0').ToCharArray())
+        fixed (char* env = hide is null ? null : Variables(hide)) {
             if (!InitializeProcThreadAttributeList(list, 1, 0, ref room)) throw Error();
             try {
                 if (!UpdateProcThreadAttribute(list, 0, 0x20002, own, (nuint)(3 * sizeof(nint)), 0, 0)) throw Error();   // PROC_THREAD_ATTRIBUTE_HANDLE_LIST
                 var how = new Startup { Size = sizeof(Startup), Flags = 0x100, Input = own[0], Output = own[1], Error = own[2], List = list };   // STARTF_USESTDHANDLES
-                // CREATE_NO_WINDOW | EXTENDED_STARTUPINFO_PRESENT
-                if (!CreateProcess(null, text, 0, 0, true, 0x08080000, 0, cwd, &how, out var got)) throw Error();
+                // CREATE_NO_WINDOW | EXTENDED_STARTUPINFO_PRESENT | CREATE_UNICODE_ENVIRONMENT
+                if (!CreateProcess(null, text, 0, 0, true, 0x08080400, (nint)env, cwd, &how, out var got)) throw Error();
                 CloseHandle(got.Thread);
                 return (new SafeProcessHandle(got.Process, true), got.Pid);
             } finally {
@@ -333,6 +345,9 @@ static unsafe partial class Child {
             }
         }
     }
+
+    static string Variables(Func<string, string, bool> hide) => string.Concat(Environment.GetEnvironmentVariables().Cast<System.Collections.DictionaryEntry>()
+        .Where(v => !hide((string)v.Key, (string)v.Value!)).OrderBy(v => (string)v.Key, StringComparer.OrdinalIgnoreCase).Select(v => $"{v.Key}={v.Value}\0")) + '\0';
 
     /// <summary>Starts it and waits for its end; what it says is dropped.</summary>
     public static uint Run(string[] args) {

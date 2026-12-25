@@ -17,7 +17,7 @@ public sealed record Shell(Runs Runs, Reviewer Reviewer, string? Owner, Func<boo
 public class CommandRunner(string who, int most, Tools? tools, Shell? shell, IAsk ui, IReadOnlyList<string> personal, Func<string> rules) {
     public const int MainChars = 4000, JobChars = FileText.OutChars;   // of a command's output: the main agent has less room
     public const string RunDoc = """
-        {"do":"run","command":"PowerShell 语句","cwd":"工作目录"} 执行命令。系统会自动检查，只有危险或拿不准的才弹窗问用户，所以命令比操作界面更直接可靠时就用它。command 本身就在 Windows PowerShell 5.1 里执行：不要再套一层 powershell -Command，也没有 && 和 ||。只写任务需要的事，不要顺手多做；用户没同意的，不要换个写法再试
+        {"do":"run","command":"PowerShell 语句","cwd":"工作目录"} 执行命令。系统会自动检查，只有危险或拿不准的才弹窗问用户，所以命令比操作界面更直接可靠时就用它。command 本身就在 Windows PowerShell 5.1 里执行：不要再套一层 powershell -Command，也没有 && 和 ||。只写任务需要的事，不要顺手多做；用户没同意的，不要换个写法再试。名称像密钥或值里带密码的环境变量不会传给命令
         命令会改已有的文件时，加 "changes":["完整路径", ...] 写明是哪些，好先存一份原文，用户才能撤回。能用 write、edit 改的就用它们
         60 秒没跑完会转到后台接着跑，结果里写明编号和已有的输出。预计很久、不用等结果的（如启动服务），加 "bg":true 直接放到后台。后台的命令跑完会告诉你
         {"do":"wait","run":"r1"} 等后台的命令跑完，最多 10 分钟，用户说话会提前返回；要单独用

@@ -99,6 +99,7 @@ public partial class DeskEx {
                 return Done(await On(() => PointerNow(a, ahead.C)));
             }
             Aimed? c = null;
+            Pic(Int(a["img"]));   // says what is wrong with a number that cannot be used
             if (!CloseUp(Int(a["img"]))) {
                 var to = c = new() { Pts = await On(() => Spots(a)) };
                 var shot = await On(() => Aim(a, to));

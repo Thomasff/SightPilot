@@ -71,6 +71,7 @@ class LiveDesk(Halt halt, nint h) : Desk(null, halt, h) {
     public override void Keys(string combo) { }
     public override IReadOnlyList<string> FocusPath() => [];
     public override (int Control, IReadOnlyList<string> Names) Focused() => (0, []);
+    public override (string Name, bool Dialog)? Pressed() => null;
     public override void ClickAt(int x, int y, bool twice = false, bool right = false, IReadOnlyList<string>? mods = null, Action? last = null) =>
         ClickedAt.Add(new(x, y));
     public override string Click(Node n, bool twice = false, bool right = false, IReadOnlyList<string>? mods = null) {

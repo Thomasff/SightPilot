@@ -59,7 +59,7 @@ public class OfficeGoldenTest {
         var ex = Make(new() { Vision = false }, Text(q!["title"]), Text(q["exe"]), Bool(q["popup"]));
         (ex.Rules, ex.Off) = (Objects(q["rules"]), [.. Texts(q["off"])]);
         var node = Bool(q["node"]) ? new Node { Element = null!, Parent = null, Depth = 0, Name = "", Type = "", Control = 0, Rect = default, HasText = false } : null;
-        return ex.Weigh("点击“某处”", Texts(q["names"]), Texts(q["keys"]), node) is not { } found ? null
+        return ex.Weigh("点击“某处”", Texts(q["names"]), Texts(q["keys"]), node, q["on"] is { } on ? (Text(on[0]), Bool(on[1])) : null) is not { } found ? null
             : found.Refusal is { } no ? no : new JsonArray(found.What, found.Step, found.Sure);
     }, 4);
 
