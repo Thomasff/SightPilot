@@ -420,8 +420,8 @@ export type Command =
   | { type: "host.close" }
   // Only the stand-in core knows these.
   | { type: "dev.play"; name: string }
-  | { type: "dev.voice"; is: "offline" | "online" | "full" | "gone" }
-  | { type: "dev.update"; is: "offline" | "online" | "done" };
+  | { type: "dev.voice"; state: VoiceModel["state"]; got?: number; offline?: boolean; full?: boolean; problem?: "lost" | "room" | "wrong" }
+  | { type: "dev.update"; state: Update["state"]; got?: number; offline?: boolean };
 
 export interface Reply { type: "reply"; req: number; data?: unknown; error?: string }
 

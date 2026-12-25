@@ -4,10 +4,10 @@ namespace SightPilot.Core;
 
 /// <summary>
 /// Stands in for getting and installing a newer version: tells what the real one does, and changes nothing.
-///   "dev.update" { is }   "offline" and "online"; "done": as after an update
+///   "dev.update" { state, got?, offline? }   has it be like that, however it was; `got` is from 0 to 1
 /// </summary>
 public sealed class FakeUpdate : IService {
-    const long Total = 80_000_000, Speed = 12_000_000;   // bytes, and those a second
+    const long Total = 80_000_000, Speed = 8_000_000;   // bytes, and those a second
     const int TickMs = 500, CheckMs = 800, CountMs = 10_000, InstallMs = 3000;
 
     readonly Hub hub;
@@ -51,8 +51,11 @@ public sealed class FakeUpdate : IService {
                 Turn("none");
                 break;
             case "dev.update":
-                if ((string?)m["is"] == "done") Turn("done");
-                else offline = (string?)m["is"] == "offline";
+                turn++;
+                offline = (bool?)m["offline"] ?? false;
+                got = (long)(Total * ((double?)m["got"] ?? 0));
+                if ((string?)m["state"] == "downloading") Install();
+                else Turn((string)m["state"]!);
                 break;
             default: throw new UserError(string.Format(Texts.NoFeature, type));
         }
@@ -66,7 +69,7 @@ public sealed class FakeUpdate : IService {
             await Task.Delay(TickMs);
             if (mine != turn) return;
             if (offline) {
-                Turn("failed", "连不上 GitHub，没有下载成功");
+                Turn("failed", Texts.DownloadUnreached);
                 return;
             }
             got = Math.Min(Total, got + Speed * TickMs / 1000);
@@ -76,7 +79,7 @@ public sealed class FakeUpdate : IService {
         await Task.Delay(CheckMs);
         while (mine == turn) {
             if (busy) {
-                if (state != "waiting") Turn("waiting");
+                if (state != "waiting") Turn("waiting", Texts.UpdateAfterTask);
             } else if (state != "counting") {
                 until = Conversations.Now + CountMs;
                 Turn("counting");

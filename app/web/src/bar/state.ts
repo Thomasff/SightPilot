@@ -507,7 +507,7 @@ const voiceCame = signal(false);
 let voiceWas = voiceModel.peek()?.state;
 onEvent((e) => {
   if (e.type !== "voiceModel") return;
-  if (e.state === "ready" && voiceWas && voiceWas !== "ready" && voiceWas !== "moving" && !trying()) voiceCame.value = true;
+  if (e.state === "ready" && voiceWas && voiceWas !== "ready" && voiceWas !== "moving" && settings.peek()?.welcomed && !trying()) voiceCame.value = true;
   if (e.state !== "ready") voiceCame.value = false;
   if ((e.state === "downloading" || e.state === "ready") && explaining.peek() === "voice") explaining.value = false;
   voiceWas = e.state;
