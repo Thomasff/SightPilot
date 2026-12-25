@@ -284,17 +284,20 @@ public class RunsTest {
     });
 
     [TestMethod] public void NoneOfItsProcessesIsLeft() => Go(async b => {
-        var all = new List<int>();
+        var all = new List<Process>();   // not by number: another may have it soon
         foreach (bool reads in new[] { true, false }) {
             var r = await b.Start(b.Script(), reads);
             await Ready(r);
             var tree = await Task.Run(() => Tree(r.Pid));
             Assert.IsTrue(tree.Count >= 2, "PowerShell and Python");
-            all.AddRange(tree);
+            var held = tree.ConvertAll(Process.GetProcessById);
+            // One with the number of a program that ended long ago as its parent is not of this tree.
+            all.AddRange(held.Where(p => p.StartTime >= held[0].StartTime));
+            Assert.IsTrue(all.Count >= (reads ? 2 : 4), "PowerShell and Python");
             await b.Runs.End(r, "user");
         }
-        for (int i = 0; i < 40 && all.Any(Alive); i++) await Task.Delay(50);
-        Assert.IsFalse(all.Any(Alive));
+        for (int i = 0; i < 40 && all.Any(p => !p.HasExited); i++) await Task.Delay(50);
+        Assert.AreEqual("", string.Join(", ", all.Where(p => !p.HasExited).Select(p => $"{p.ProcessName} {p.Id}")));
     });
 
     /// <summary>The output of one ends with it, though others were started at the same moment and go on.</summary>
