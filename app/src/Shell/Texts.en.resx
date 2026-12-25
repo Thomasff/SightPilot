@@ -66,4 +66,5 @@ Details: {1}</value></data>
   <data name="TraySettings" xml:space="preserve"><value>Settings</value></data>
   <data name="TrayTour" xml:space="preserve"><value>Quick tour</value></data>
   <data name="TrayWorking" xml:space="preserve"><value>Working</value></data>
+  <data name="UpdateNotStarted" xml:space="preserve"><value>The installer could not be opened. {0}</value></data>
 </root>

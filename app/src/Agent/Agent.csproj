@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <OutputType>Exe</OutputType>
-    <TargetFramework>net9.0-windows</TargetFramework>
+    <TargetFramework>net10.0-windows</TargetFramework>
     <RootNamespace>SightPilot.Agent</RootNamespace>
     <AssemblyName>SightPilot.Agent</AssemblyName>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
@@ -15,13 +15,15 @@
     <InternalsVisibleTo Include="SightPilot.AgentCheck" />
     <Content Include="Work\parse.ps1" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
-  <!-- The library behind Voice/Silero.cs. Its C# package is not needed, and would bring the libraries for eight other systems along. -->
+  <!-- The library behind Voice/Silero.cs. Its C# package is not needed, and would bring the libraries for eight other systems along.
+       Desktop/Ocr.cs uses the onnxruntime.dll that comes with it, 1.28.2; the C# side of it has to be 1.28 too. -->
   <PropertyGroup>
     <Sherpa>org.k2fsa.sherpa.onnx.runtime.win-x64</Sherpa>
     <SherpaVersion>2.0.4</SherpaVersion>
     <SherpaFolder>$(NuGetPackageRoot)\$(Sherpa)\$(SherpaVersion)\runtimes\win-x64\native\</SherpaFolder>
   </PropertyGroup>
   <ItemGroup>
+    <PackageReference Include="Microsoft.ML.OnnxRuntime.Managed" Version="1.28.0" />
     <PackageDownload Include="$(Sherpa)" Version="[$(SherpaVersion)]" />
     <None Include="$(SherpaFolder)sherpa-onnx-c-api.dll;$(SherpaFolder)onnxruntime.dll" CopyToOutputDirectory="PreserveNewest" Visible="false" />
   </ItemGroup>

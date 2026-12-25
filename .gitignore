@@ -3,12 +3,19 @@
 /*
 !/.gitignore
 !/.gitattributes
+!/.github/
+!/LICENSE
 !/app/
 !/experiments/
 
 # The app, with the texts and samples it comes with
 /app/*
 !/app/Directory.Build.props
+!/app/Directory.Build.targets
+!/app/parts.ps1
+!/app/pack.ps1
+!/app/setup.iss
+!/app/licenses/
 !/app/fixtures/
 !/app/scenarios/
 !/app/src/

@@ -28,6 +28,12 @@
   <data name="CoreGoneTask" xml:space="preserve"><value>The assistant's core quit unexpectedly, and the task wasn't finished</value></data>
   <data name="CoreNotStarted" xml:space="preserve"><value>The assistant's core couldn't start. The log says why</value></data>
   <data name="CoreSilent" xml:space="preserve"><value>The assistant's core isn't responding</value></data>
+  <data name="DownloadGone" xml:space="preserve"><value>The file is no longer on the download sites. See whether there is a new version.</value></data>
+  <data name="DownloadNoRoom" xml:space="preserve"><value>Not enough space on {0}. {1} GB more is needed.</value></data>
+  <data name="DownloadNotWritten" xml:space="preserve"><value>The downloaded file could not be saved. {0}</value></data>
+  <data name="DownloadUnreached" xml:space="preserve"><value>The download sites cannot be reached. Check your network and try again. What was downloaded is kept.</value></data>
+  <data name="DownloadWaits" xml:space="preserve"><value>The network is down. The download goes on once it is back.</value></data>
+  <data name="DownloadWrong" xml:space="preserve"><value>The downloaded file was damaged and has been deleted. Try again.</value></data>
   <data name="FilesChanged" xml:space="preserve"><value>Files changed: {0}</value></data>
   <data name="Internal" xml:space="preserve"><value>Internal error: {0}</value></data>
   <data name="JobsNotStopped" xml:space="preserve"><value>The background work couldn't be stopped, so the chat wasn't deleted. {0}</value></data>
@@ -137,10 +143,17 @@
   <data name="TestNoKey" xml:space="preserve"><value>There's no usable key yet</value></data>
   <data name="TestNoQuick" xml:space="preserve"><value>The quick model has no usable key, so the main model does its work for now</value></data>
   <data name="TitleWords" xml:space="preserve"><value>Vocabulary</value></data>
+  <data name="UpdateAfterDrafts" xml:space="preserve"><value>It updates once the unsaved changes to memories are dealt with.</value></data>
+  <data name="UpdateAfterRuns" xml:space="preserve"><value>It updates after the running commands.</value></data>
+  <data name="UpdateAfterTask" xml:space="preserve"><value>It updates after the task.</value></data>
+  <data name="UpdateAfterText" xml:space="preserve"><value>It updates once the text in the input box is sent or cleared.</value></data>
   <data name="UpdateError" xml:space="preserve"><value>GitHub had an error ({0}). Try again later.</value></data>
   <data name="UpdateLater" xml:space="preserve"><value>GitHub isn't allowing checks from this network for now. Try again in an hour.</value></data>
   <data name="UpdateNone" xml:space="preserve"><value>No published version was found on GitHub.</value></data>
+  <data name="UpdateNotDone" xml:space="preserve"><value>The last update was not installed. Try again.</value></data>
   <data name="UpdateNotGitHub" xml:space="preserve"><value>What came back isn't version information. Your network may need you to sign in first. Check it and try again.</value></data>
+  <data name="UpdateNotInstalled" xml:space="preserve"><value>This copy was not installed, so it cannot update itself.</value></data>
+  <data name="UpdateNotThere" xml:space="preserve"><value>This version has no installer. Have a look at the download page.</value></data>
   <data name="UpdateSilent" xml:space="preserve"><value>GitHub didn't respond. Check your network or proxy and try again.</value></data>
   <data name="UpdateUnreached" xml:space="preserve"><value>Can't reach GitHub. Check your network or proxy and try again.</value></data>
   <data name="UsageBackwards" xml:space="preserve"><value>The start date is after the end date</value></data>
@@ -148,6 +161,13 @@
   <data name="UsageNotDeleted" xml:space="preserve"><value>Can't delete the usage file. {0}</value></data>
   <data name="UsageNotSaved" xml:space="preserve"><value>Couldn't save the usage</value></data>
   <data name="UsageNotSavedWhy" xml:space="preserve"><value>Can't write the usage file. The task is not affected. {0}</value></data>
+  <data name="VoiceInProgram" xml:space="preserve"><value>It cannot be kept in the folder of the program, which is emptied by updates.</value></data>
+  <data name="VoiceLost" xml:space="preserve"><value>The speech model was not found in {0}.</value></data>
+  <data name="VoiceMoving" xml:space="preserve"><value>It is being moved. Please wait.</value></data>
+  <data name="VoiceNoFolder" xml:space="preserve"><value>There is no folder {0}.</value></data>
+  <data name="VoiceNotDeleted" xml:space="preserve"><value>The speech model is in use and could not be deleted. Try again later. {0}</value></data>
+  <data name="VoiceNotMoved" xml:space="preserve"><value>It could not be moved there. Choose another folder. {0}</value></data>
+  <data name="VoiceOther" xml:space="preserve"><value>The files in {0} are not the ones needed.</value></data>
   <data name="WordsFileBroken" xml:space="preserve"><value>The vocabulary file is damaged and can't be read. Fix or delete rules\words.json, then try again</value></data>
   <data name="WordsLong" xml:space="preserve"><value>“{0}…” is too long. Write one word or name per line, at most {1} characters</value></data>
   <data name="WordsNotHere" xml:space="preserve"><value>This page has no vocabulary. Use prefs or an app's page</value></data>

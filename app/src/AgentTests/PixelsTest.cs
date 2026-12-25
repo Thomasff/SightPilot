@@ -211,8 +211,7 @@ public class PixelsTest {
     }
 
     [TestMethod] public void TheRealOne() {
-        string python = Path.Combine(TestEnv.Repo, @".lab\env\rapidocr\Scripts\python.exe"), server = Path.Combine(TestEnv.Repo, @"experiments\ocr\ocr_server.py");
-        if (!File.Exists(python) || !File.Exists(server) || !Directory.Exists(@"E:\Develop\models\RapidAI\RapidOCR")) Assert.Inconclusive("no local text recognition here");
+        if (!File.Exists(Path.Combine(Shipped.Models, Ocr.Finder))) Assert.Inconclusive("run app/parts.ps1 first");
         using var dir = new TempFolder();
         string png = dir.At("a.png");
         string draw = dir.Put("draw.py", """
@@ -223,7 +222,7 @@ public class PixelsTest {
             img.save(sys.argv[1])
             """);
         Assert.AreEqual(0u, Child.Run([TestEnv.Python, draw, png]));
-        var r = new Reader(python, server);
+        var r = Reader.Local();
         try {
             var lines = r.Read(File.ReadAllBytes(png));
             Assert.IsNull(r.Broken);

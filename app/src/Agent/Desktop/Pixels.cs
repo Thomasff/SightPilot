@@ -182,8 +182,8 @@ public static class Pixels {
     }
 }
 
-/// <summary>The child process for local text recognition (experiments/ocr/ocr_server.py), started on first use. Calls are
-/// serialised. If the environment is missing or the process fails, Broken says so and nothing is read from then on.</summary>
+/// <summary>The child process for local text recognition (Ocr), started on first use. Calls are serialised. If a model is missing
+/// or the process fails, Broken says so and nothing is read from then on.</summary>
 /// <param name="command">The program and what it is given.</param>
 public sealed class Reader(params string[] command) : ITextReader {
     const int CloseMs = 5000;
@@ -204,13 +204,8 @@ public sealed class Reader(params string[] command) : ITextReader {
     /// <summary>Ends the process unless disposed of in time. Its output ends with it, and so does the wait.</summary>
     Timer Limit(Server s) => new(_ => Child.Kill(s.Process), null, AnswerMs, Timeout.Infinite);
 
-    /// <summary>The one of this project, found from where the program lies: pixels.Reader() without arguments.</summary>
-    public static Reader Local() {
-        const string Python = @".lab\env\rapidocr\Scripts\python.exe", Server = @"experiments\ocr\ocr_server.py";
-        var at = new DirectoryInfo(AppContext.BaseDirectory);
-        while (at.Parent is { } up && !File.Exists(Path.Combine(at.FullName, Server))) at = up;
-        return new(Path.Combine(at.FullName, Python), Path.Combine(at.FullName, Server));
-    }
+    /// <summary>This program once more, with the models that come with it.</summary>
+    public static Reader Local() => new(Shipped.Self, "--ocr", Shipped.Models);
 
     void Start() {
         if (!PyPath.Exists(command[0])) throw new IOException($"missing {command[0]}");

@@ -25,7 +25,7 @@ public partial class SettingsStore : IService {
           "trustedDirs": [],
           "commands": "auto",
           "updates": { "auto": true },
-          "core": "python",
+          "core": "csharp",
           "welcomed": false,
           "tour": "off",
           "hints": []

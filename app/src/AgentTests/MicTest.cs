@@ -3,6 +3,7 @@ using System.Text;
 using System.Text.Json.Nodes;
 using SightPilot.Agent;
 using SightPilot.Agent.Host;
+using SightPilot.Agent.Voice;
 
 namespace SightPilot.AgentTests;
 
@@ -85,6 +86,34 @@ public class MicTest {
         Assert.IsTrue(mic.Serving!.IsCompleted);   // else it gave up waiting
         await Until(() => Gone(told[0]));
         Assert.AreEqual("automuted", State(sent));   // ended by us: no failure
+    });
+
+    [TestMethod] public void WithoutTheModel() => Loop.Run(async () => {
+        var (_, mic, sent) = Start([TestEnv.Python, "-c", Echo]);
+        var missing = Enabled(false);
+        missing["missing"] = true;
+        mic.Setup(missing);
+        Assert.IsNull(mic.Serving);   // nothing to start
+        mic.Setup(Enabled());         // it was downloaded
+        await Until(() => Told(sent).Count == 4);
+        string pid = Told(sent)[0];
+        mic.Setup(missing);           // and deleted: the process would keep it open
+        await Until(() => Gone(pid));
+        Assert.AreEqual("off", State(sent));
+        await mic.Close();
+    });
+
+    [TestMethod] public void AnotherPlaceForTheModel() => Loop.Run(async () => {
+        const string at = "import json, sys; print(json.dumps(dict(type='others', app=sys.argv[2])), flush=True); sys.stdin.read()";
+        var (_, mic, sent) = Start([TestEnv.Python, "-c", at, "--models", "first"]);
+        static JsonObject In(string folder) => new() { ["enabled"] = true, ["model"] = folder };
+        mic.Setup(In(@"D:\语音 模型"));
+        await Until(() => Told(sent).Count == 1);
+        mic.Setup(In(@"D:\语音 模型"));   // nothing new
+        mic.Setup(In(@"E:\b"));
+        await Until(() => Told(sent).Count == 2);
+        CollectionAssert.AreEqual((string[])[@"D:\语音 模型", @"E:\b"], Told(sent));
+        await mic.Close();
     });
 
     [TestMethod] public void EndedAndStartedAgain() => Loop.Run(async () => {
@@ -180,11 +209,10 @@ public class MicTest {
     }
 
     [TestMethod] public void TheCommand() {
-        CollectionAssert.AreEqual((string[])["a b", "--serve"], Mic.Ears("""["a b", "--serve"]""", null));
-        string[] with = ["--models", "E:/Develop/models", "--llama", Path.Combine(TestEnv.Repo, @".lab\env\llama-b13368-vulkan"), "--serve"];
-        const string Self = @"C:\x\sightpilot.agent.EXE";
-        CollectionAssert.AreEqual((string[])[Self, "--ears", .. with], Mic.Ears("", Self));
-        foreach (string? other in (string?[])[null, @"C:\x\testhost.exe"])
-            CollectionAssert.AreEqual((string[])[Path.Combine(TestEnv.Repo, @".lab\env\voice\Scripts\python.exe"), Path.Combine(TestEnv.Repo, @"experiments\voice\ears.py"), .. with], Mic.Ears(null, other));
+        CollectionAssert.AreEqual((string[])["a b", "--serve"], Mic.Ears("""["a b", "--serve"]"""));
+        string[] own = Mic.Ears(null);
+        CollectionAssert.AreEqual(own, Mic.Ears(""));
+        Assert.AreEqual(Path.Combine(AppContext.BaseDirectory, "SightPilot.Agent.exe"), own[0]);
+        Assert.AreEqual(new Listen.Arguments(Shipped.Voice, Shipped.Llama, 4, false, null, null, Path.Combine(Shipped.Models, "silero_vad.onnx")), Listen.Read(own[2..]));
     }
 }

@@ -28,6 +28,12 @@
   <data name="CoreGoneTask" xml:space="preserve"><value>助手的核心意外退出，任务没做完</value></data>
   <data name="CoreNotStarted" xml:space="preserve"><value>助手的核心没能启动，原因写在日志里</value></data>
   <data name="CoreSilent" xml:space="preserve"><value>助手的核心一直没有回应</value></data>
+  <data name="DownloadGone" xml:space="preserve"><value>下载网站上找不到这个文件了，请看看有没有新版本。</value></data>
+  <data name="DownloadNoRoom" xml:space="preserve"><value>{0} 的空间不够，还要 {1} GB。</value></data>
+  <data name="DownloadNotWritten" xml:space="preserve"><value>保存不了下载的文件。{0}</value></data>
+  <data name="DownloadUnreached" xml:space="preserve"><value>连不上下载网站，请检查网络后再试。已下载的部分会保留。</value></data>
+  <data name="DownloadWaits" xml:space="preserve"><value>网络断开了，连上后会自动接着下。</value></data>
+  <data name="DownloadWrong" xml:space="preserve"><value>下载的文件不对，已经删掉，请再试一次。</value></data>
   <data name="FilesChanged" xml:space="preserve"><value>改了 {0} 个文件</value></data>
   <data name="Internal" xml:space="preserve"><value>内部错误：{0}</value></data>
   <data name="JobsNotStopped" xml:space="preserve"><value>后台的工作没能停下，对话没有删除。{0}</value></data>
@@ -137,10 +143,17 @@
   <data name="TestNoKey" xml:space="preserve"><value>还没有可用的密钥</value></data>
   <data name="TestNoQuick" xml:space="preserve"><value>快速模型没有可用的密钥，现在由主模型代做</value></data>
   <data name="TitleWords" xml:space="preserve"><value>常用词</value></data>
+  <data name="UpdateAfterDrafts" xml:space="preserve"><value>记忆里有没保存的改动，处理后更新。</value></data>
+  <data name="UpdateAfterRuns" xml:space="preserve"><value>等正在运行的命令结束后更新。</value></data>
+  <data name="UpdateAfterTask" xml:space="preserve"><value>等任务做完后更新。</value></data>
+  <data name="UpdateAfterText" xml:space="preserve"><value>输入框里还有没发出的字，发出或清空后更新。</value></data>
   <data name="UpdateError" xml:space="preserve"><value>GitHub 出错了（{0}），请稍后再试。</value></data>
   <data name="UpdateLater" xml:space="preserve"><value>GitHub 暂时不让这个网络查询，请过一小时再试。</value></data>
   <data name="UpdateNone" xml:space="preserve"><value>GitHub 上没有找到已发布的版本。</value></data>
+  <data name="UpdateNotDone" xml:space="preserve"><value>上次没有装好，请再试一次。</value></data>
   <data name="UpdateNotGitHub" xml:space="preserve"><value>收到的不是版本信息。网络可能要先登录，请检查后再试。</value></data>
+  <data name="UpdateNotInstalled" xml:space="preserve"><value>这份程序不是安装的，不能自动更新。</value></data>
+  <data name="UpdateNotThere" xml:space="preserve"><value>这个版本没有安装包，请到下载页面看看。</value></data>
   <data name="UpdateSilent" xml:space="preserve"><value>GitHub 一直没有回应，请检查网络或代理后再试。</value></data>
   <data name="UpdateUnreached" xml:space="preserve"><value>连不上 GitHub，请检查网络或代理后再试。</value></data>
   <data name="UsageBackwards" xml:space="preserve"><value>开始日期晚于结束日期</value></data>
@@ -148,6 +161,13 @@
   <data name="UsageNotDeleted" xml:space="preserve"><value>删不掉用量文件。{0}</value></data>
   <data name="UsageNotSaved" xml:space="preserve"><value>用量没能保存</value></data>
   <data name="UsageNotSavedWhy" xml:space="preserve"><value>写不了用量文件，任务不受影响。{0}</value></data>
+  <data name="VoiceInProgram" xml:space="preserve"><value>不能放在程序所在的文件夹里，更新时会被清掉。</value></data>
+  <data name="VoiceLost" xml:space="preserve"><value>在 {0} 没有找到语音识别模型。</value></data>
+  <data name="VoiceMoving" xml:space="preserve"><value>正在搬动，请稍等。</value></data>
+  <data name="VoiceNoFolder" xml:space="preserve"><value>找不到文件夹 {0}。</value></data>
+  <data name="VoiceNotDeleted" xml:space="preserve"><value>语音识别模型正在使用，没能删除，请稍后再试。{0}</value></data>
+  <data name="VoiceNotMoved" xml:space="preserve"><value>没能换到这个位置，请换一个文件夹。{0}</value></data>
+  <data name="VoiceOther" xml:space="preserve"><value>{0} 里的文件和需要的不一样，不能用。</value></data>
   <data name="WordsFileBroken" xml:space="preserve"><value>常用词文件的格式坏了，读不出来。修好或删掉 rules\words.json 后再试</value></data>
   <data name="WordsLong" xml:space="preserve"><value>“{0}…”太长了，一行只写一个词，最多 {1} 个字</value></data>
   <data name="WordsNotHere" xml:space="preserve"><value>这一页没有常用词，写到 prefs 或某个软件的页</value></data>

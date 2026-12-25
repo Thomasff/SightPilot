@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <TargetFramework>net9.0-windows</TargetFramework>
+    <TargetFramework>net10.0-windows</TargetFramework>
     <RootNamespace>SightPilot.Core</RootNamespace>
     <AssemblyName>SightPilot.Core</AssemblyName>
     <NeutralLanguage>zh-CN</NeutralLanguage>

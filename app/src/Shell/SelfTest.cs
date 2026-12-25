@@ -21,6 +21,7 @@ static class SelfTest {
         Holding();
         Combos();
         Places();
+        Installed();
         Bubbles();
         Colours();
         Paths();
@@ -45,6 +46,13 @@ static class SelfTest {
             else if (t.Key(k[0] switch { 'L' => Keys.LControlKey, 'R' => Keys.RControlKey, _ => Keys.C }, k[1] == '+', alone, time)) fired.Add(k[2..]);
         }
         return string.Join(",", fired);
+    }
+
+    static void Installed() {
+        var at = Shell.Places.Find(@"C:\none\SightPilot", false);
+        Is("web beside the program", at.Web, @"C:\none\SightPilot\web");
+        Is("no repository", at.Root, null);
+        foreach (string own in new[] { at.Home, at.Voice }) Is("apart from the program", own.StartsWith(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile)), true);
     }
 
     static void Taps() {

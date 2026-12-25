@@ -1,3 +1,5 @@
+using System.ComponentModel;
+using System.Diagnostics;
 using System.Text.Json.Nodes;
 using Microsoft.Win32;
 using SightPilot.Core;
@@ -23,6 +25,7 @@ public class Desk : ApplicationContext {
     long? started;
     HashSet<string> wanting = [];
     bool working;                          // in the background
+    bool counting;                         // down to an update
     string? hotkey, hold;                  // as the settings had them last
     string? hotkeyProblem, holdProblem;
     string theme;
@@ -172,6 +175,11 @@ public class Desk : ApplicationContext {
             case "mark.hold": marks.Hold((bool)m["on"]!); break;
             case "way": MakeWay((string)m["id"]!, m["path"]!.AsArray()); break;
             case "way.done": EndWay((string?)m["id"]); break;
+            case "update":
+                bool counts = (string?)m["state"] == "counting";
+                if (counts && !counting) ShowBar();   // there it can be stopped
+                counting = counts;
+                break;
             case "toast":
                 // Someone at the computer has the bar to look at.
                 if (hotkeys.Presence.IdleMs >= Away) tray.Toast((string?)m["title"] ?? "SightPilot", (string?)m["text"] ?? "");
@@ -477,6 +485,16 @@ public class Desk : ApplicationContext {
             await Task.Delay(pause);
         }
     }
+
+    /// <summary>On the core's queue. Has the installer replace this program, which it waits for and starts again.</summary>
+    public void Install(string setup) => ui.Send(_ => {
+        try {
+            Process.Start(new ProcessStartInfo(setup, "/SILENT /SP- /NORESTART /update=1"))!.Dispose();
+        } catch (Win32Exception e) {
+            throw new UserError(string.Format(Texts.UpdateNotStarted, e.Message));
+        }
+        ExitThread();
+    }, null);
 
     async void Quit() {
         if (unsaved > 0 && MessageBox.Show(string.Format(Texts.QuitUnsaved, unsaved), "SightPilot",

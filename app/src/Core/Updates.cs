@@ -5,7 +5,7 @@ using System.Text.Json.Nodes;
 namespace SightPilot.Core;
 
 /// <summary>
-/// Looks for a newer version on GitHub. It only tells; getting and installing it is up to the user.
+/// Looks for a newer version on GitHub. It only tells; <see cref="Update"/> installs it.
 ///   "updates.check"   looks now, and answers with an error the user can read when that did not work
 /// By itself it looks once a day, says nothing when that fails, and tries again an hour later.
 /// </summary>
@@ -14,7 +14,7 @@ public class Updates : IService {
     const string Repo = "Thomasff/SightPilot";
 
     static readonly TimeSpan Apart = TimeSpan.FromDays(1), Retry = TimeSpan.FromHours(1);
-    static readonly Version Mine = Plain(typeof(Updates).Assembly.GetName().Version!);
+    public static readonly Version Mine = Plain(typeof(Updates).Assembly.GetName().Version!);
 
     readonly Hub hub;
     readonly SettingsStore settings;
@@ -23,11 +23,14 @@ public class Updates : IService {
     readonly HttpClient http = new() { Timeout = TimeSpan.FromSeconds(15), MaxResponseContentBufferSize = 1 << 20 };
 
     DateTimeOffset? checkedAt;
-    (Version Version, string Notes)? latest;   // null unless it is newer than this one
+    (Version Version, string Notes, long? Size)? latest;   // null unless it is newer than this one; the bytes of its installer
+
+    readonly bool installs;
 
     /// <param name="address">Where to ask instead of GitHub, for tests.</param>
-    public Updates(Hub hub, SettingsStore settings, string home, string? address = null) {
-        (this.hub, this.settings) = (hub, settings);
+    /// <param name="installs">Whether this program can be replaced, which is only so if it was installed.</param>
+    public Updates(Hub hub, SettingsStore settings, string home, string? address = null, bool installs = false) {
+        (this.hub, this.settings, this.installs) = (hub, settings, installs);
         path = Path.Combine(home, "updates.json");
         this.address = address ?? $"https://api.github.com/repos/{Repo}/releases/latest";
         http.DefaultRequestHeaders.UserAgent.ParseAdd("SightPilot/" + Mine);   // GitHub refuses those without a name
@@ -64,8 +67,10 @@ public class Updates : IService {
         }
     }
 
-    async Task Check() {
-        latest = Newer(Read(await Fetch(address)));
+    /// <summary>Gives what GitHub says of the latest version.</summary>
+    async Task<string> Check() {
+        string release = await Fetch(address);
+        latest = Newer(Read(release));
         checkedAt = DateTimeOffset.Now;
         // What the user asked for is done even if it cannot be kept.
         try {
@@ -74,6 +79,29 @@ public class Updates : IService {
             hub.Report(e);
         }
         hub.Emit(Event());
+        return release;
+    }
+
+    public sealed record Found(Version Version, Download.Part File, string Source);
+
+    /// <summary>Looks again, for the files may have been replaced since the last time. Null if there is nothing newer any more.</summary>
+    public async Task<Found?> Installer() {
+        string release = await Check();
+        if (latest is not { } l) return null;
+        if (Asset(release) is { Hash: { } hash } a) return new(l.Version, new(a.Name, a.Size, hash), a.Source);
+        throw new UserError(Texts.UpdateNotThere);
+    }
+
+    /// <summary>The installer among the files of a release. GitHub tells its SHA-256, but not of old ones.</summary>
+    static (string Name, long Size, string? Hash, string Source)? Asset(string json) {
+        try {
+            foreach (var a in JsonNode.Parse(json)!["assets"]!.AsArray()) {
+                string name = (string)a!["name"]!, from = (string)a["browser_download_url"]!;
+                if (!name.StartsWith("SightPilot-") || !name.EndsWith("-Setup.exe") || Path.GetFileName(name) != name || !from.EndsWith("/" + name)) continue;
+                return (name, (long)a["size"]!, (string?)a["digest"] is { } d && d.StartsWith("sha256:") ? d["sha256:".Length..].ToLowerInvariant() : null, from[..^name.Length]);
+            }
+        } catch (Exception e) when (e is JsonException or InvalidOperationException or FormatException or NullReferenceException) { }
+        return null;
     }
 
     async Task<string> Fetch(string from) {
@@ -93,28 +121,28 @@ public class Updates : IService {
         }
     }
 
-    static (Version, string) Read(string json) {
+    static (Version, string, long?) Read(string json) {
         try {
             var release = JsonNode.Parse(json)!.AsObject();
             string tag = (string)release["tag_name"]!;
-            return (Plain(Version.Parse(tag.TrimStart('v', 'V'))), ((string?)release["body"] ?? "").Trim());
+            return (Plain(Version.Parse(tag.TrimStart('v', 'V'))), ((string?)release["body"] ?? "").Trim(), Asset(json)?.Size);
         } catch (Exception e) when (e is JsonException or InvalidOperationException or FormatException or ArgumentException or OverflowException or NullReferenceException) {
             // A sign-in page of the network answers for every address too.
             throw new UserError(Texts.UpdateNotGitHub);
         }
     }
 
-    static (Version, string)? Newer((Version Version, string) found) => found.Version > Mine ? found : null;
+    static (Version, string, long?)? Newer((Version Version, string, long?) found) => found.Version > Mine ? found : null;
 
     /// <summary>Three numbers, so that 0.2 and 0.2.0 are the same.</summary>
-    static Version Plain(Version v) => new(v.Major, v.Minor, Math.Max(v.Build, 0));
+    public static Version Plain(Version v) => new(v.Major, v.Minor, Math.Max(v.Build, 0));
 
     /// <summary>What the last check found. After an update that is no longer news.</summary>
     void Load() {
         try {
             var saved = JsonNode.Parse(File.ReadAllText(path))!.AsObject();
             checkedAt = DateTimeOffset.FromUnixTimeMilliseconds((long)saved["checkedAt"]!);
-            if (saved["latest"] is { } l) latest = Newer((Plain(Version.Parse((string)l["version"]!)), (string)l["notes"]!));
+            if (saved["latest"] is { } l) latest = Newer((Plain(Version.Parse((string)l["version"]!)), (string)l["notes"]!, (long?)l["size"]));
         } catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException or InvalidOperationException or FormatException
             or ArgumentException or OverflowException or NullReferenceException) {
             (checkedAt, latest) = (null, null);   // none yet, or damaged: look again
@@ -123,7 +151,7 @@ public class Updates : IService {
 
     JsonObject State() => new() {
         ["checkedAt"] = checkedAt?.ToUnixTimeMilliseconds(),
-        ["latest"] = latest is { } l ? new JsonObject { ["version"] = l.Version.ToString(), ["notes"] = l.Notes } : null,
+        ["latest"] = latest is { } l ? new JsonObject { ["version"] = l.Version.ToString(), ["notes"] = l.Notes, ["size"] = l.Size } : null,
     };
 
     JsonObject Event() {
@@ -132,6 +160,7 @@ public class Updates : IService {
         var windows = Environment.OSVersion.Version;
         about["system"] = $"Windows {(windows.Build >= 22000 ? 11 : 10)} {windows.Build}";
         about["repo"] = Repo;
+        about["installs"] = installs;
         return new() { ["type"] = "updates", ["updates"] = about };
     }
 }

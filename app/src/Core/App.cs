@@ -12,17 +12,21 @@ public sealed class App : IDisposable {
     /// <param name="core">The program of the real core and its arguments; null for the stand-in with its samples.</param>
     /// <param name="releases">Where to look for a newer version instead of GitHub, for tests.</param>
     /// <param name="guard">See <see cref="RealCore"/>.</param>
-    /// <param name="csharp">Taken instead of core if the settings ask for the one in C#.</param>
-    public App(string home, string source, string[]? core, string? releases = null, bool guard = false, string[]? csharp = null) {
+    /// <param name="python">Taken instead of core if the settings ask for the one in Python.</param>
+    /// <param name="voice">The folder for the model that understands speech; null in tests that do without.</param>
+    /// <param name="other">Another model than that one, for tests.</param>
+    /// <param name="install">See <see cref="Update"/>; null if this is not installed.</param>
+    public App(string home, string source, string[]? core, string? releases = null, bool guard = false, string[]? python = null, string? voice = null, VoiceModel.Model? other = null, Action<string>? install = null) {
         Settings = new(Hub, home);
-        if (csharp is not null && (string?)Settings.Current["core"] == "csharp") core = csharp;
+        if (python is not null && (string?)Settings.Current["core"] == "python") core = python;
         var keys = new KeyStore(Settings, home);
         var models = new Models(Settings, keys);
         UsageLog? log = null;
         Hub.Add(keys);   // these two before Settings, which takes the rest of "settings."
         Hub.Add(new ModelTest(models, record => log?.Note(record)));
         Hub.Add(Settings);
-        Hub.Add(new Updates(Hub, Settings, home, releases));
+        var updates = new Updates(Hub, Settings, home, releases, install is not null);
+        Hub.Add(updates);
         string fixtures = Path.Combine(source, "fixtures"), shipped = Path.Combine(fixtures, "preinstalled");
         Hub.Add(new Skills(Hub, home, Path.Combine(fixtures, "skills")));
         var history = new History(home, core is null ? Path.Combine(fixtures, "history") : null);
@@ -38,9 +42,17 @@ public sealed class App : IDisposable {
             var usage = log = new UsageLog(Hub, history, home);
             Memory(null, new ModelMemoryAi(models.Main, usage.Note));
             Hub.Add(usage);
-            var real = new RealCore(Hub, Settings, models, talks, usage, Path.Combine(home, "memory"), core, guard);
+            var speech = voice is null ? null : new VoiceModel(Hub, Settings, home, voice, other);
+            if (speech is not null) {
+                Hub.Add(speech);
+                parts.Add(speech);
+            }
+            var real = new RealCore(Hub, Settings, models, talks, usage, Path.Combine(home, "memory"), core, guard, speech);
             Hub.Add(real);
             parts.Add(real);
+            var update = new Update(Hub, updates, home, () => real.Occupied, install);
+            Hub.Add(update);
+            parts.Add(update);
         }
 
         void Memory(string? sample, IMemoryAi ai) {
@@ -51,11 +63,12 @@ public sealed class App : IDisposable {
         }
     }
 
-    /// <summary>The real core as it is started from the repository.</summary>
-    /// <param name="csharp">The one in C#, which lies next to this program, instead of the one in Python.</param>
-    public static string[] CoreIn(string root, bool csharp = false) => csharp
-        ? [Path.Combine(AppContext.BaseDirectory, "SightPilot.Agent.exe"), "--host"]
-        : [Path.Combine(root, ".lab", "env", "office", "Scripts", "python.exe"), Path.Combine(root, "experiments", "host", "host.py")];
+    /// <summary>The real core, which lies next to this program.</summary>
+    public static string[] Core => [Path.Combine(AppContext.BaseDirectory, "SightPilot.Agent.exe"), "--host"];
+
+    /// <summary>The one before it, in Python, as it is started from the repository.</summary>
+    public static string[] PythonCore(string root) =>
+        [Path.Combine(root, ".lab", "env", "office", "Scripts", "python.exe"), Path.Combine(root, "experiments", "host", "host.py")];
 
     public void Dispose() => parts.ForEach(p => p.Dispose());
 }

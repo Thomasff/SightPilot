@@ -135,6 +135,7 @@ public class ListenTest {
         Assert.AreEqual(new Listen.Arguments("m", "l", 4, false, null, null), Listen.Read(["--models", "m", "--llama", "l", "--serve"]));
         Assert.AreEqual(new Listen.Arguments("m", "l", 2, true, null, "p"), Listen.Read(["--mic", "--play=p", "--threads", "2", "--llama=l", "--models=m"]));
         Assert.AreEqual(new Listen.Arguments("m", "l", 4, false, "a b.wav", null), Listen.Read(["--models", "m", "--llama", "l", "--wav", "a b.wav"]));
+        Assert.AreEqual(new Listen.Arguments("m", "l", 4, true, null, null, "d"), Listen.Read(["--models", "m", "--detector", "d", "--llama", "l", "--mic"]));
         foreach (string wrong in new[] { "", "--serve", "--models m --serve", "--models m --llama l", "--models m --llama l --serve --mic", "--models m --llama l --serve --wav x",
                                          "--models m --llama l --serve --threads x", "--models m --llama l --serve --play", "--models m --llama --serve", "--models m --llama l --serve more --other x" })
             Assert.IsNull(Listen.Read(wrong.Split(' ', StringSplitOptions.RemoveEmptyEntries)), wrong);

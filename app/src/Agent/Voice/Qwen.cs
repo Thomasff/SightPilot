@@ -14,7 +14,7 @@ namespace SightPilot.Agent.Voice;
 /// Threads: Text() and Warm() from any. Text() blocks its caller; Warm() leaves the work to one thread of its own. One of
 /// them at a time uses the server, and Text() goes before Warm().
 /// </summary>
-/// <param name="models">Folder of the models.</param>
+/// <param name="models">Folder of the models, or the one with the two files of this one.</param>
 /// <param name="llama">Folder of llama-server.exe.</param>
 public sealed class Qwen(string models, string llama, int threads) {
     const int Slots = 4;
@@ -68,7 +68,7 @@ public sealed class Qwen(string models, string llama, int threads) {
 
     static string[] Command(string models, string llama, int threads) {
         string At(string folder, string name) => PyPath.Join(folder, name).Replace('/', '\\');
-        string model = At(models, @"ggml-org\Qwen3-ASR-0.6B-GGUF");
+        string model = File.Exists(At(models, "Qwen3-ASR-0.6B-Q8_0.gguf")) ? models : At(models, @"ggml-org\Qwen3-ASR-0.6B-GGUF");
         return [At(llama, "llama-server.exe"), "-m", At(model, "Qwen3-ASR-0.6B-Q8_0.gguf"), "-mm", At(model, "mmproj-Qwen3-ASR-0.6B-Q8_0.gguf"),
                 "-dev", "none", "-ngl", "0", "-t", $"{threads}", "-np", $"{Slots}", "-c", $"{1024 * Slots}", "-cram", "0",
                 "--no-ui", "--host", "127.0.0.1", "--port"];

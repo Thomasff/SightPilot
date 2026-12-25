@@ -24,7 +24,7 @@ public class Mic : Link, IListener {
     const string GoOn = "继续";
 
     readonly Host host;
-    readonly string[] ears;
+    string[] ears;
     bool enabled;
     bool trying;             // the first steps have the user try it: what is heard is shown, and not done
     bool tried;              // they did when what is being said, or was said last, began
@@ -59,23 +59,12 @@ public class Mic : Link, IListener {
     internal Task? Serving;
 
     /// <param name="ears">The command that starts it; null: see Ears().</param>
-    public Mic(Host host, string[]? ears = null) => (this.host, this.ears) = (host, ears ?? Ears(Environment.GetEnvironmentVariable("SIGHTPILOT_EARS"), Environment.ProcessPath));
+    public Mic(Host host, string[]? ears = null) => (this.host, this.ears) = (host, ears ?? Ears(Environment.GetEnvironmentVariable("SIGHTPILOT_EARS")));
 
+    /// <summary>This program once more, with what comes with it and the model the user downloaded.</summary>
     /// <param name="own">The command in SIGHTPILOT_EARS, a JSON list, if there is one.</param>
-    /// <param name="self">This program: it listens itself if it is the core, or else the Python one does.</param>
-    internal static string[] Ears(string? own, string? self) {
-        if (!string.IsNullOrEmpty(own)) return [.. PyJson.Parse(own)!.AsArray().Select(a => a!.GetValue<string>())];
-        string root = AppContext.BaseDirectory;
-        for (var d = new DirectoryInfo(root); d is not null; d = d.Parent)
-            if (File.Exists(Path.Combine(d.FullName, @"experiments\voice\ears.py"))) {
-                root = d.FullName;
-                break;
-            }
-        string[] with = ["--models", "E:/Develop/models", "--llama", Path.Combine(root, @".lab\env\llama-b13368-vulkan"), "--serve"];
-        return self is not null && Path.GetFileName(self).Equals("SightPilot.Agent.exe", StringComparison.OrdinalIgnoreCase)
-            ? [self, "--ears", .. with]
-            : [Path.Combine(root, @".lab\env\voice\Scripts\python.exe"), Path.Combine(root, @"experiments\voice\ears.py"), .. with];
-    }
+    internal static string[] Ears(string? own) => !string.IsNullOrEmpty(own) ? [.. PyJson.Parse(own)!.AsArray().Select(a => a!.GetValue<string>())]
+        : [Shipped.Self, "--ears", "--models", Shipped.Voice, "--detector", Path.Combine(Shipped.Models, "silero_vad.onnx"), "--llama", Shipped.Llama, "--serve"];
 
     /// <summary>"talking" while the user holds to talk, then "recognizing" until the text of all they said has come.</summary>
     public virtual string? Held => held;
@@ -89,6 +78,18 @@ public class Mic : Link, IListener {
     public virtual void Setup(JsonObject m) {
         bool on = True(m["enabled"]);
         trying = True(m["trying"]);
+        if (True(m["missing"])) {   // the model was deleted, or never downloaded
+            stop?.Cancel();   // it would keep the file open
+            due.Clear();
+            (Serving, proc, Waiting, enabled, failed, held) = (null, null, [], false, false, null);
+            Listen();
+            return;
+        }
+        if (m["model"]?.GetValue<string>() is { } at && Array.IndexOf(ears, "--models") is > 0 and var i && ears[i + 1] != at) {
+            ears = [.. ears];
+            ears[i + 1] = at;
+            if (Serving is not null) Serve();
+        }
         if (Serving is null || on && !enabled && Serving.IsCompleted) Serve();   // it may have ended by itself
         if (True(m["soon"])) Send("warm", true);
         if (on == enabled && told is not null) return;
@@ -523,9 +524,8 @@ public class Mic : Link, IListener {
         Forget();
         Drop();
         retry?.Dispose();
-        if (stop is null) return;
-        stop.Cancel();
-        await Task.WhenAny(Serving!, Task.Delay(2000));
+        stop?.Cancel();
+        if (Serving is not null) await Task.WhenAny(Serving, Task.Delay(2000));
     }
 
     static bool True(JsonNode? o) => Replies.Truthy(o);

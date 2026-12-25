@@ -1,0 +1,14 @@
+<Project>
+  <!-- .NET 10 lies in .lab and is not installed, so what is built for use here gets launchers that look there first. The SDK
+       only does this when publishing. What goes to users brings its own .NET. -->
+  <PropertyGroup>
+    <DotNet10>$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)..\.lab\env\dotnet10\'))</DotNet10>
+  </PropertyGroup>
+  <Target Name="FindDotNet10" AfterTargets="_CreateAppHost" Inputs="@(IntermediateAssembly);$(MSBuildThisFileFullPath)" Outputs="$(IntermediateOutputPath)apphost.found"
+    Condition="'$(UseAppHost)' == 'true' and '$(_IsExecutable)' == 'true' and '$(SelfContained)' != 'true' and Exists('$(DotNet10)')">
+    <CreateAppHost AppHostSourcePath="$(AppHostSourcePath)" AppHostDestinationPath="$(AppHostIntermediatePath)" AppBinaryName="$(AssemblyName)$(TargetExt)"
+      IntermediateAssembly="@(IntermediateAssembly->'%(FullPath)')" WindowsGraphicalUserInterface="$(_UseWindowsGraphicalUserInterface)"
+      DotNetSearchLocations="AppRelative;EnvironmentVariable;Global" AppRelativeDotNet="$([MSBuild]::MakeRelative($(OutDir), $(DotNet10)))" />
+    <Touch Files="$(IntermediateOutputPath)apphost.found" AlwaysCreate="true" />
+  </Target>
+</Project>

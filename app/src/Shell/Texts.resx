@@ -66,4 +66,5 @@
   <data name="TraySettings" xml:space="preserve"><value>设置</value></data>
   <data name="TrayTour" xml:space="preserve"><value>首次引导</value></data>
   <data name="TrayWorking" xml:space="preserve"><value>工作中</value></data>
+  <data name="UpdateNotStarted" xml:space="preserve"><value>安装程序没能打开。{0}</value></data>
 </root>

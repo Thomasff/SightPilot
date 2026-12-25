@@ -1,0 +1,57 @@
+# Builds the installer. For a tag such as v0.1.0 it also makes a draft of a release with it, to be looked at and published by hand.
+# The tests in C# are not run here: they need the Python environments of the developer's computer.
+name: installer
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: windows-2025
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: The tag is the version
+        if: github.ref_type == 'tag'
+        shell: pwsh
+        run: |
+          $version = ([xml](Get-Content app/Directory.Build.props)).Project.PropertyGroup.Version
+          if ($env:GITHUB_REF_NAME -ne "v$version") { throw "tag $env:GITHUB_REF_NAME, but version $version" }
+      - name: Inno Setup
+        shell: pwsh
+        run: |
+          $to = "$env:RUNNER_TEMP\inno.exe"
+          Invoke-WebRequest https://github.com/jrsoftware/issrc/releases/download/is-7_1_1/innosetup-7.1.1-x64.exe -OutFile $to
+          if ((Get-FileHash $to -Algorithm SHA256).Hash -ne '8a5a6711c3766a6e5fb74f280ba0e3551e719ce94538d901fdbd1f8f9920b3f0') { throw 'not the Inno Setup it should be' }
+          Start-Process $to "/PORTABLE=1 /CURRENTUSER /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /DIR=$pwd\.lab\env\innosetup" -Wait
+      - run: npm --prefix app/web ci
+      - name: Tests of the pages and the core
+        shell: pwsh
+        run: |
+          foreach ($p in 'Serve', 'Agent', 'AgentCheck') {
+            dotnet build app/src/$p -v q -nologo
+            if ($LASTEXITCODE) { exit 1 }
+          }
+          npm --prefix app/web test
+      - name: Installer
+        shell: powershell
+        run: app\pack.ps1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: installer
+          path: .lab/dist/*.exe
+          if-no-files-found: error
+      - name: Draft of the release
+        if: github.ref_type == 'tag'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create $env:GITHUB_REF_NAME --draft --title "SightPilot $env:GITHUB_REF_NAME" --generate-notes (Get-Item .lab/dist/*.exe).FullName

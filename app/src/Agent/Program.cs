@@ -11,6 +11,7 @@ static partial class Program {
     static int Main(string[] args) => args switch {
         [] or ["--host"] => Core.Run(),
         ["--ears", .. var rest] => Voice.Listen.Main(rest),
+        ["--ocr", var folder] => Ocr.Main([folder]),
         ["--press", var pid] => Press(uint.Parse(pid)),
         _ => 2,
     };

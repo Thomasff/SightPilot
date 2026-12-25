@@ -1,12 +1,16 @@
 // Checks looking for a new version against a stand-in for GitHub, above all when the network does not play along.
 // Run: npm test   (build first: dotnet build app\src\Serve)
 import assert from "node:assert/strict";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { createHash, randomBytes } from "node:crypto";
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { test } from "node:test";
+import { fileURLToPath } from "node:url";
 import { freePort, serve } from "./port.mjs";
+
+const STUB = [process.execPath, join(dirname(fileURLToPath(import.meta.url)), "stub-core.mjs")];
 
 function newHome(t, settings) {
   const home = mkdtempSync(join(tmpdir(), "sightpilot-"));
@@ -30,21 +34,26 @@ async function github(t) {
   return g;
 }
 
-async function core(t, home, releases) {
-  const { child, port } = await serve(["--home", home, "--releases", releases]);
+async function core(t, home, releases, more = []) {
+  const { child, port, log } = await serve(["--home", home, "--releases", releases, ...more, ...(more.length ? ["--core", ...STUB] : [])]);
   const socket = new WebSocket(`ws://localhost:${port}/ws`, { headers: { Origin: "http://localhost" } });
   await new Promise((done, fail) => ((socket.onopen = done), (socket.onerror = fail)));
   const replies = new Map();
-  const c = { updates: undefined };
+  const c = { updates: undefined, told: [], log };
   let first;
   const ready = new Promise((done) => (first = done));
   socket.onmessage = (e) => {
     const m = JSON.parse(e.data);
     if (m.type === "reply") replies.get(m.req)(m);
     if (m.type === "updates") ((c.updates = m.updates), first());
+    if (m.type === "update") ((c.update = m), c.told.at(-1) !== m.state && c.told.push(m.state));
   };
   let req = 0;
   c.check = () => new Promise((done) => (replies.set(++req, done), socket.send(JSON.stringify({ type: "updates.check", req }))));
+  c.ask = (type, m = {}) => new Promise((done) => (replies.set(++req, done), socket.send(JSON.stringify({ type, req, ...m }))));
+  c.is = async (state) => {
+    for (const end = Date.now() + 25_000; c.update?.state !== state; await new Promise((r) => setTimeout(r, 20))) if (Date.now() > end) assert.fail(`${state}: ${JSON.stringify(c.update)} ${log()}`);
+  };
   c.quit = async () => {
     if (child.exitCode !== null || child.signalCode !== null) return;
     socket.close();
@@ -54,6 +63,7 @@ async function core(t, home, releases) {
   t.after(c.quit);
   socket.send(JSON.stringify({ type: "hello" }));
   await ready;
+  for (let i = 0; more.length && !c.update && i < 250; i++) await new Promise((r) => setTimeout(r, 20));
   return c;
 }
 
@@ -68,7 +78,7 @@ test("only a newer version counts, and it is remembered", async (t) => {
   for (const [tag, newer] of [["v0.1.0", null], ["0.1", null], ["v0.0.9", null], ["v0.1.1", "0.1.1"], ["V0.10", "0.10.0"], ["1.0.0", "1.0.0"]]) {
     g.answer = release(tag, " 说明 ");
     assert.equal((await c.check()).error, undefined, tag);
-    assert.deepEqual(c.updates.latest, newer && { version: newer, notes: "说明" }, tag);
+    assert.deepEqual(c.updates.latest, newer && { version: newer, notes: "说明", size: null }, tag);
     assert.ok(Math.abs(Date.now() - c.updates.checkedAt) < 10000);
   }
   assert.match(g.asked[0]["user-agent"], /^SightPilot\/0\.1\.0$/);
@@ -137,4 +147,88 @@ test("by itself it looks once a day, if it may", async (t) => {
   assert.deepEqual(await asked({ welcomed: true }, hours(24 * 365)), [1, "0.2.0"], "the clock was wrong");
   assert.deepEqual(await asked({ welcomed: false }), [0, undefined], "not before the first-run page is done");
   assert.deepEqual(await asked({ welcomed: true, updates: { auto: false } }), [0, undefined]);
+});
+
+test("the installer is downloaded, checked and started when nobody is in the middle of something", async (t) => {
+  const data = randomBytes(3 << 20), name = "SightPilot-0.2.0-Setup.exe";
+  let hold = false;
+  let asked = 0;
+  const files = createServer((req, res) => {
+    asked++;
+    const from = Number(/bytes=(\d+)-/.exec(req.headers.range ?? "")?.[1] ?? 0);
+    res.writeHead(req.headers.range ? 206 : 200, { "Content-Length": data.length - from, ...(req.headers.range && { "Content-Range": `bytes ${from}-${data.length - 1}/${data.length}` }) });
+    if (hold) res.write(data.subarray(from, from + 100_000));
+    else res.end(data.subarray(from));
+  });
+  const port = await freePort();
+  await new Promise((done) => files.listen(port, "localhost", done));
+  t.after(() => (files.closeAllConnections(), files.close()));
+  const g = await github(t);
+  const offer = (assets) => (g.answer = [200, JSON.stringify({ tag_name: "v0.2.0", body: "", assets })]);
+  const asset = (more = {}) => ({ name, size: data.length, digest: "sha256:" + createHash("sha256").update(data).digest("hex"), browser_download_url: `http://localhost:${port}/${name}`, ...more });
+  const home = newHome(t), at = join(home, "update", name);
+  let c = await core(t, home, g.url, ["--installs"]);
+  assert.deepEqual([c.updates.installs, c.update.state], [true, "none"]);
+  const fails = async (assets, says) => {
+    offer(assets);
+    assert.equal((await c.ask("update.install")).error, undefined);
+    await c.is("failed");
+    assert.match(c.update.problem, says);
+  };
+  await fails([asset({ name: "notes.txt" })], /没有安装包/);
+  assert.equal(c.updates.latest.size, null);
+  await fails([asset({ digest: null })], /没有安装包/);
+  assert.equal(c.updates.latest.size, data.length);
+  await fails([asset({ digest: "sha256:" + "0".repeat(64) })], /不对/);
+
+  offer([asset()]);
+  hold = true;
+  await c.ask("update.install");
+  for (let i = 0; !(c.update.got > 0) && i < 500; i++) await new Promise((r) => setTimeout(r, 20));
+  assert.deepEqual([c.update.state, c.update.total], ["downloading", data.length]);
+  await c.ask("update.cancel");
+  assert.equal(c.update.state, "none");
+
+  hold = false;
+  await c.ask("input", { focused: true, text: true });
+  await c.ask("update.install");
+  await c.is("waiting");
+  assert.match(c.update.problem, /输入框/);
+  await c.ask("input", { focused: true, text: false });
+  await c.is("counting");
+  assert.ok(Math.abs(c.update.until - Date.now() - 10_000) < 1500);
+  await c.ask("update.cancel");
+  assert.deepEqual([c.update.state, readFileSync(at).equals(data)], ["none", true]);
+  assert.doesNotMatch(c.log(), /install /);
+
+  const before = asked;
+  await c.ask("update.install");
+  await c.is("counting");
+  assert.equal(asked, before, "what was downloaded is kept");
+  await c.is("installing");
+  for (let i = 0; !c.log().includes("install ") && i < 100; i++) await new Promise((r) => setTimeout(r, 20));
+  assert.equal(/install (.+)/.exec(c.log())[1].trim(), at);
+  assert.equal(JSON.parse(readFileSync(join(home, "update.json"), "utf8")).to, "0.2.0");
+  await c.quit();
+
+  c = await core(t, home, g.url, ["--installs"]);   // still the old one
+  assert.deepEqual([c.update.state, /没有装好/.test(c.update.problem), existsSync(at)], ["failed", true, true]);
+  await c.quit();
+  writeFileSync(join(home, "update.json"), JSON.stringify({ to: c.updates.version }));
+  c = await core(t, home, g.url, ["--installs"]);
+  assert.deepEqual([c.update.state, existsSync(at)], ["done", false]);
+  await c.quit();
+  c = await core(t, home, g.url, ["--installs"]);
+  assert.equal(c.update.state, "none");
+});
+
+test("what is not installed cannot be replaced", async (t) => {
+  const { child, port } = await serve(["--home", newHome(t), "--core", ...STUB]);
+  t.after(() => child.kill());
+  const socket = new WebSocket(`ws://localhost:${port}/ws`, { headers: { Origin: "http://localhost" } });
+  await new Promise((done) => (socket.onopen = done));
+  const reply = new Promise((done) => (socket.onmessage = (e) => JSON.parse(e.data).type === "reply" && done(JSON.parse(e.data))));
+  socket.send(JSON.stringify({ type: "update.install", req: 1 }));
+  assert.match((await reply).error, /不是安装的/);
+  socket.close();
 });

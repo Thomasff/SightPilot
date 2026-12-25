@@ -14,6 +14,7 @@ namespace SightPilot.Core;
 /// </summary>
 /// <param name="program">What to start, and its arguments.</param>
 /// <param name="guard">For trying things out: text with the name of the Windows account is kept from the model.</param>
+/// <param name="speech">The model that understands speech; null if the core is to look for it itself.</param>
 public sealed class RealCore : IService, IDisposable {
     const int AnswerMs = 20000;
     const int EndMs = 12000;   // it gives its last action 5 s, and commands about as long to stop by themselves
@@ -27,6 +28,7 @@ public sealed class RealCore : IService, IDisposable {
     readonly string[] program;
     readonly string memory;
     readonly bool guard;
+    readonly VoiceModel? speech;
 
     JsonObject status = Idle();
     JsonArray confirms = [], runs = [], jobs = [];
@@ -45,9 +47,9 @@ public sealed class RealCore : IService, IDisposable {
     int lastAsked;
     readonly CancellationTokenSource stop = new();
 
-    public RealCore(Hub hub, SettingsStore settings, Models models, Conversations talks, UsageLog usage, string memory, string[] program, bool guard) {
+    public RealCore(Hub hub, SettingsStore settings, Models models, Conversations talks, UsageLog usage, string memory, string[] program, bool guard, VoiceModel? speech = null) {
         (this.hub, this.settings, this.models, this.talks, this.usage) = (hub, settings, models, talks, usage);
-        (this.memory, this.program, this.guard) = (memory, program, guard);
+        (this.memory, this.program, this.guard, this.speech) = (memory, program, guard, speech);
         talks.Busy = () => Busy && !Waiting;
         talks.Closing = Close;
         talks.Opened += () => {
@@ -56,7 +58,10 @@ public sealed class RealCore : IService, IDisposable {
         };
         talks.Changed += TellConversation;
         hub.Event += e => {
-            if ((string?)e["type"] != "settings") return;
+            if ((string?)e["type"] == "memory.draft") drafts = e["changes"] is JsonArray { Count: > 0 };
+            if ((string?)e["type"] == "voiceModel") {
+                if (heard == Hears) return;   // it tells often while it downloads
+            } else if ((string?)e["type"] != "settings") return;
             Tell(Setup());
         };
         hub.Run(() => {
@@ -108,6 +113,10 @@ public sealed class RealCore : IService, IDisposable {
                 Tell(m);
                 break;
             case "mark.closed": break;
+            case "input":
+                typing = (bool?)m["text"] ?? false;
+                Tell(m);
+                break;
             case "mic.locked":
                 locked = (bool)m["on"]!;
                 Tell(Setup());
@@ -117,6 +126,8 @@ public sealed class RealCore : IService, IDisposable {
                 talks.Open(its);   // refused while another task is worked on
                 Tell(m);
                 break;
+            case "mic.talk" when !Hears:
+                break;   // the bar offers to download it
             case "mic.restart" or "mic.talk":
                 Start();   // it may have broken down
                 Tell(m);
@@ -244,21 +255,35 @@ public sealed class RealCore : IService, IDisposable {
         }
     }
 
-    bool Listens => (bool)settings.Current["mic"]!["enabled"]! && !locked;
+    bool typing, drafts;   // there is something in the input box; changes to memories that are not saved yet
+
+    /// <summary>What would be lost or cut off if the program ended now, for the user to read.</summary>
+    public string? Occupied => Busy || jobs.Any(j => (string?)j!["state"] is "working" or "queued" or "asking") ? Texts.UpdateAfterTask
+        : runs.Any(r => !(bool)r!["reads"]!) ? Texts.UpdateAfterRuns
+        : typing ? Texts.UpdateAfterText
+        : drafts ? Texts.UpdateAfterDrafts : null;
+
+    bool Listens => (bool)settings.Current["mic"]!["enabled"]! && !locked && Hears;
+
+    /// <summary>The model that understands speech is there.</summary>
+    bool Hears => speech is null or { Ready: true };
+    bool heard = true;   // as the process was told last
 
     JsonObject Setup() {
         static JsonNode? At(ModelAt? m) => m is null ? null : new JsonObject { ["url"] = m.Url, ["name"] = m.Name, ["key"] = m.Key, ["context"] = m.Context };
         string? tour = (string?)settings.Current["tour"];
+        heard = Hears;
+        // The first steps have the user try the microphone: what is heard then is only shown. It takes a while to be ready.
+        var mic = new JsonObject { ["enabled"] = Listens, ["trying"] = tour is "hold" or "listen", ["soon"] = tour is "try" or "hold" or "listen" };
+        if (!heard) mic["missing"] = true;
+        else if (speech is not null) mic["model"] = speech.Folder;
         return new() {
             ["type"] = "setup", ["home"] = memory, ["guard"] = guard,
             ["trustedDirs"] = settings.Current["trustedDirs"]!.DeepClone(), ["notify"] = settings.Current["notify"]!.DeepClone(),
             ["commands"] = (string?)settings.Current["commands"],
             ["pids"] = new JsonArray(Environment.ProcessId),
             ["model"] = At(models.Main()), ["quick"] = At(models.Quick()),
-            // The first steps have the user try the microphone: what is heard then is only shown. It takes a while to be ready.
-            ["mic"] = new JsonObject {
-                ["enabled"] = Listens, ["trying"] = tour is "hold" or "listen", ["soon"] = tour is "try" or "hold" or "listen",
-            },
+            ["mic"] = mic,
             ["hotkey"] = settings.Current["hotkey"]!.DeepClone(), ["hold"] = settings.Current["mic"]!["hold"]!.DeepClone(),
             ["tour"] = tour != "off",
         };
