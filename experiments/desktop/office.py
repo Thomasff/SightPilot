@@ -715,11 +715,15 @@ class DeskEx:
             submits = combo.split("+")[-1] == "enter" or combo in ("ctrl+m", "ctrl+j")
         where = ["运行"] if submits and self.in_shell() else []   # Enter in a shell runs the command
         # On a button Enter and Space are a click on it
-        on = self.d.pressed() if not where and (submits or combo and combo.split("+")[-1] in ("enter", "space")) else None
+        presses = submits or combo is not None and combo.split("+")[-1] in ("enter", "space")
+        on = self.d.pressed() if presses else None
         press, dialog = (f"，按下“{desk.one_line(on[0])}”", on[1]) if on else ("", False)
         if a["do"] == "type":
-            if submits and not where and not on and self.judge and self.in_chat():
-                return self.type_lines(text)
+            if submits and not where and self.in_chat():
+                if on:   # the app may pass the text on to its input, which shows nothing yet to ask about
+                    return False, f"焦点在“{desk.one_line(on[0])}”按钮上，不在输入框，没有输入。先点输入框"
+                if self.judge:
+                    return self.type_lines(text)
             doing = ("在终端里运行" if where else "输入") + f"“{text[:30]}”" + press
             if refusal := self.gate(doing, where + [on[0]] if on else where, ["enter"] if submits else [], dialog=dialog):
                 return False, refusal
@@ -734,7 +738,9 @@ class DeskEx:
             doing += f"，连按 {a['times']} 次" if (a.get("times") or 1) > 1 else ""
         if refusal := self.gate(doing, where, [combo, "enter"] if shell else [combo], dialog=dialog):
             return False, refusal
-        for _ in range(a.get("times") or 1):
+        for i in range(a.get("times") or 1):
+            if i and presses and (now := self.d.pressed()) and now != on:   # asked about for the first alone
+                return False, f"按了 {i} 次后，焦点到了“{desk.one_line(now[0])}”按钮上，余下的没有按"
             self.d.keys(combo)
         return True, "已按键"
 

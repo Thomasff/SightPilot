@@ -366,6 +366,37 @@ class Rules(unittest.TestCase):
         self.answers[:] = [False]
         self.assertFalse(e._act(dict(do="key", keys="enter"), "")[0])
 
+    def test_a_button_in_a_terminal_is_told_as_well(self):
+        e = self.e
+        e.d.path, e.d.button = ["删除实例", "Google Cloud Console - Chrome"], ("删除实例", False)   # taken for a terminal by its title
+        self.answers[:] = [False]
+        self.assertIn("“删除实例”", e._act(dict(do="key", keys="enter"), "")[1])
+        e._rule({"do": "rule", "what": "别删实例", "names": ["删除实例"]})
+        self.assertIn("别删实例", e._act(dict(do="key", keys="enter"), "")[1])
+        self.assertEqual(e.d.typed, [])
+
+    def test_pressing_again_looks_where_the_focus_is(self):
+        e = self.e
+        e.d.button = ("下一步", False)
+        def keys(combo):
+            e.d.typed.append(combo)
+            if len(e.d.typed) == 2:
+                e.d.button = ("删除", False)
+        e.d.keys = keys
+        ok, note = e._act(dict(do="key", keys="enter", times=5), "")
+        self.assertEqual((ok, e.d.typed), (False, ["enter"]*2))
+        self.assertIn("按了 2 次后，焦点到了“删除”按钮上", note)
+        ok, _ = e._act(dict(do="key", keys="tab", times=3), "")   # presses nothing
+        self.assertTrue(ok)
+
+    def test_lines_for_a_chat_are_not_typed_on_a_button(self):
+        e = self.e
+        with mock.patch.object(O.desk, "exe_of", lambda h: "slack"):
+            e.d.button = ("表情", False)
+            ok, note = e._act(dict(do="type", text="好\n"), "")
+        self.assertEqual((ok, e.d.typed), (False, []))
+        self.assertIn("先点输入框", note)
+
     def test_closing_a_dialog_is_not_asked(self):
         e = self.e
         e.in_popup = lambda n: True
