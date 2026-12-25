@@ -83,7 +83,7 @@ public class ToolsGoldenTest {
                     Directory.Delete(d);
                 Directory.Delete(top, true);
             }
-        }, 4);
+        }, 8);
     }
 
     sealed class World {

@@ -1,8 +1,8 @@
 using System.Text.Json.Nodes;
 using SightPilot.Agent;
 
-// Not on all processors: some tests time programs they start.
-[assembly: Parallelize(Scope = ExecutionScope.MethodLevel, Workers = 8)]
+// Not on all processors: some tests time programs they start. Many only wait, so it is more than it seems.
+[assembly: Parallelize(Scope = ExecutionScope.MethodLevel, Workers = 12)]
 
 namespace SightPilot.AgentTests;
 
@@ -37,7 +37,8 @@ public sealed class TempFolder(string deep = "") : IDisposable {
 public static class Golden {
     /// <summary>Has C# answer what the Python core was asked. Each line of golden\[name].jsonl is [question, answer].</summary>
     /// <param name="threads">More than one if the answers do not depend on each other.</param>
-    public static void Check(string name, Func<JsonNode?, JsonNode?> ask, int threads = 1, int tries = 1) {
+    /// <param name="part">Only every so many-th line from this one on, and the first, which may prepare the rest.</param>
+    public static void Check(string name, Func<JsonNode?, JsonNode?> ask, int threads = 1, int tries = 1, int part = 0, int parts = 1) {
         string file = Path.Combine(AppContext.BaseDirectory, "golden", name + ".jsonl");
         if (!File.Exists(file)) Assert.Inconclusive($"no {name}.jsonl: record it first, see docs/csharp-port.md");
         int all = 0, off = 0;
@@ -54,7 +55,7 @@ public static class Golden {
                 }
             return (pair[0], wanted, got);
         }
-        var lines = File.ReadLines(file);
+        var lines = File.ReadLines(file).Where((_, i) => i == 0 || i % parts == part);
         foreach (var (asked, wanted, got) in threads == 1 ? lines.Select(Answer) : lines.AsParallel().AsOrdered().WithDegreeOfParallelism(threads).Select(Answer)) {
             all++;
             if (got == wanted || off++ >= 5) continue;

@@ -233,8 +233,9 @@ public class ReviewTest {
         Golden.Check("review_imports", q => new JsonArray([.. Reviewer.Imports(tmp.At(S(q![0])), S(q[1])).Select(p => (JsonNode)p.Replace(tmp.Path, "."))]));
     }
 
-    /// <summary>Steps in small folders, one after the other with the same Reviewer: see golden_review.py.</summary>
-    [TestMethod] public void GoesOnAsInPython() {
+    /// <summary>Steps in small folders, one after the other with the same Reviewer: see golden_review.py. In parts, each with folders
+    /// of its own, as it takes a minute in one.</summary>
+    [TestMethod, DataRow(0), DataRow(1), DataRow(2), DataRow(3), DataRow(4), DataRow(5)] public void GoesOnAsInPython(int part) {
         using var tmp = new TempFolder(@"x\y");
         using var own = new Parser();
         string top = PyPath.RealPath(tmp.Path), low = PyText.Lower(top), above = PyPath.DirName(PyPath.DirName(top));
@@ -311,6 +312,6 @@ public class ReviewTest {
             }
             Directory.Delete(tmp.At("gone"));
             return null;
-        });
+        }, part: part, parts: 6);
     }
 }

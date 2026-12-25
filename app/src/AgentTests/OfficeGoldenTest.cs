@@ -122,7 +122,7 @@ public class OfficeGoldenTest {
         Assert.AreEqual((shot.Width, shot.Height), (again.Width, again.Height));
         Assert.AreEqual(Md5(Rgb(shot)), Md5(Rgb(again)));
         return new JsonArray(shot.Width, shot.Height, Md5(Rgb(shot)));
-    }, 4);
+    }, 8);
 
     [TestMethod] public void PlacesAsInPython() => Golden.Check("office_screen", q => {
         int[] at = Ints(q![0]), size = Ints(q[1]), b = Ints(q[2]);
