@@ -179,6 +179,14 @@ public abstract class VisionBase {
         Assert.IsFalse(Ex().ViewNow().StartsWith("窗口", StringComparison.Ordinal));
     }
 
+    /// <summary>The mouse at rest on a button brings its tooltip up.</summary>
+    [TestMethod] public void ATooltipIsNoChange() {
+        const string A = "- 窗口 \"a\"\n  - 按钮 \"粗体\"\n  - 按钮 \"斜体\"", Tip = "\n  - 工具提示 \"粗体\"\n    - 文本 \"加粗\"";
+        var e = Ex();
+        Assert.IsTrue(e.Alike(A, A) && e.Alike(A + Tip, A) && e.Alike(A, A.Replace("\n  - 按钮 \"斜体\"", Tip + "\n  - 按钮 \"斜体\"")));
+        Assert.IsFalse(e.Alike(A + Tip + "\n  - 文本 \"新的\"", A) || e.Alike(A, A + "\n  - 按钮 \"工具提示\""));
+    }
+
     [TestMethod] public void UseSwitchesAndTiesPicturesToTheirWindow() {
         var e = Ex(2);
         e.Look();   // picture 1 is of Excel

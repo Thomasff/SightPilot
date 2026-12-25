@@ -85,8 +85,10 @@ public sealed partial class RealDesktop(Halt halt, Windows windows, Apps apps) :
                 Free();
                 return;
             }
-            session.Grab(live.Touch(kind, info), live.Elsewhere(kind, info));
-            if (!session.Paused) Free();   // resting: the user's hands are their own, ours are free again
+            bool moved = kind == Hands.Moved;
+            session.Grab(moved ? null : live.Touch(kind, info), live.Elsewhere(kind, info), moved);
+            if (session.Paused) Halt();   // again: it may have been lifted since, as the task was about to carry on
+            else Free();   // resting: the user's hands are their own, ours are free again
         }
         watching = Hook(new Hands(Loop.Here, halt, Touched, () => session.Stop(), null, point => windows.IsMine(point, mine)));
         _ = Prompts(session, (guard = new()).Token);

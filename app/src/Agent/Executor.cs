@@ -50,6 +50,8 @@ public abstract class Executor {
     // The user's own hands.
     public virtual Task<bool> Away() => Task.FromResult(false);
     public virtual void Resume() { }
+    /// <summary>Whether two views say the same, but for what comes and goes as the mouse passes.</summary>
+    public virtual bool Alike(string a, string b) => a == b;
     public virtual Task<IReadOnlyList<string>> Named(IReadOnlyList<string> touches) => Task.FromResult(touches);
 
     // Waits and commands.

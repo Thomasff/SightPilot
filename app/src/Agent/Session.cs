@@ -232,9 +232,14 @@ public sealed partial class Session : IListener {
     internal int Looks;
     // Takeover. Touches: what they did; Held: the reply of the call that was in flight, used only if nothing changed meanwhile.
     // Go, Spoke: they said to carry on, or said something, and did not touch anything since; the later act counts.
+    // Touched: when they last did something; Stirred: or moved the mouse. OnlyMoved: that is all they did in this takeover.
+    // Yielding: a step waits for their hands to rest. Cut: they had taken over by the end of the last action.
     internal bool Spoke, Go;
     internal List<string> Touches = [];
     internal double Touched;
+    double movedAt;
+    internal double Stirred => Math.Max(Touched, movedAt);
+    internal bool OnlyMoved, Yielding, Cut;
     internal (string Layer, Reply Reply, int V)? Held;
     /// <summary>When the result of the last wait was written.</summary>
     internal double Told;
@@ -325,16 +330,21 @@ public sealed partial class Session : IListener {
     /// window they went to.</summary>
     /// <param name="what">Tells the model what it was; null: nothing worth telling, such as a bare Shift.</param>
     /// <param name="elsewhere">This was not in the window the task is in.</param>
-    public void Grab(string? what = null, bool elsewhere = false) {
+    /// <param name="moved">They only moved the mouse. That changes nothing, so it takes back no leave they gave, such as when the
+    /// mouse leaves the button for it, and the task carries on by itself.</param>
+    public void Grab(string? what = null, bool elsewhere = false, bool moved = false) {
         if (Resting || Status is not null || Paused && Left && elsewhere) return;
-        Touched = pace.Now();
-        Go = Spoke = false;
+        if (moved) movedAt = pace.Now();
+        else Touched = pace.Now();
+        if (!moved || !Paused) Go = Spoke = false;
+        if (!moved) OnlyMoved = false;
         if (!string.IsNullOrEmpty(what)) Touches.Add(what);
-        Left = Left && elsewhere;
+        if (!moved) Left = Left && elsewhere;   // passing over a window is not going back to it
         if (Shared is not null || Left) return;
-        if (Paused) return;
+        if (Paused || moved && Yielding) return;
         Paused = true;
-        Emit("grab", ("what", what));
+        OnlyMoved = moved;
+        Emit("grab", [("what", what), .. moved ? [("moved", true)] : Array.Empty<(string, JsonNode?)>()]);
     }
 
     /// <summary>The user's touches as they are told: an executor may still have to read what some were on.</summary>

@@ -42,6 +42,9 @@ public partial class WindowReader {
         return GetDpiForWindow(h) is var dpi and not 0 ? dpi / (double)x : 1;
     }
 
+    /// <summary>The display scaling of the screen at a point: 1.5 for 150 %.</summary>
+    internal static double ScaleAt(Spot at) => GetDpiForMonitor(MonitorFromPoint(at, 2), 0, out uint x, out _) == 0 ? x / 96.0 : 1;   // the nearest one
+
     internal static Rect WindowRect(nint h) {
         GetWindowRect(h, out var r);
         return r;
@@ -245,6 +248,7 @@ public partial class WindowReader {
     [LibraryImport("user32")] internal static partial int GetWindowLongW(nint h, int index);
     [LibraryImport("user32")] internal static partial nint GetAncestor(nint h, uint which);
     [LibraryImport("user32")] internal static partial nint MonitorFromWindow(nint h, uint otherwise);
+    [LibraryImport("user32")] private static partial nint MonitorFromPoint(Spot at, uint otherwise);
     [LibraryImport("user32")] private static partial uint GetDpiForWindow(nint h);
     [LibraryImport("user32")] private static partial int GetSystemMetricsForDpi(int index, uint dpi);
     [LibraryImport("user32")] [return: MarshalAs(UnmanagedType.Bool)] private static partial bool ClientToScreen(nint h, ref Point p);

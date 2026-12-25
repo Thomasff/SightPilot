@@ -358,6 +358,22 @@ public partial class DeskEx : TaskExecutor {
         return Told(Nodes) == Told(D.Read());
     }
 
+    /// <summary>Tooltips aside, as in SameView(): the user's mouse brings them up.</summary>
+    public override bool Alike(string a, string b) {
+        static string Told(string view) {
+            var kept = new List<string>();
+            int tip = -1;   // how far in the tooltip is whose lines are left out
+            foreach (string line in view.Split('\n')) {
+                int at = line.Length - line.TrimStart(' ').Length;
+                if (tip >= 0 && at > tip) continue;
+                tip = line.AsSpan(at).StartsWith("- 工具提示 \"") ? at : -1;
+                if (tip < 0) kept.Add(line);
+            }
+            return string.Join('\n', kept);
+        }
+        return a == b || Told(a) == Told(b);
+    }
+
     // ---------- several windows ----------
 
     /// <summary>Switches every later view, picture and click to the listed window whose title contains name.</summary>

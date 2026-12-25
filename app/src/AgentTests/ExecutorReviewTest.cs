@@ -540,11 +540,15 @@ namespace SightPilot.AgentTests;
             await Touch(h => h.Key(0x100, 0x41, 0));
             Assert.IsFalse(halt.On || s.Paused, "while deciding");
             asking = false;
+            await Touch(h => h.Mouse(0x200, new(3, 3), 0));
+            Assert.IsFalse(halt.On || s.Paused, "not moved far");
+            await Touch(h => h.Mouse(0x200, new(3000, 3), 0));
+            Assert.IsTrue(halt.On && s.Paused && s.OnlyMoved);
             await Touch(h => {
                 h.Mouse(0x201, new(3, 3), 0);
                 Assert.IsTrue(halt.On, "not at once");
             });
-            Assert.IsTrue(halt.On && s.Paused);
+            Assert.IsTrue(halt.On && s.Paused && !s.OnlyMoved);
 
             prompt = true;
             for (int i = 0; i < 100 && !s.Covered; i++) await Task.Delay(20);

@@ -9,14 +9,21 @@ public readonly record struct Touch(string? Key = null, Spot? At = null);
 ///
 /// Low-level hooks see all input before any window does. Ours carries Input.Ours; anything else is the user's (or another
 /// program acting for them, such as remote desktop). A key, a mouse button or the wheel pauses the task at once: Halt
-/// drops our input not yet sent, then the session hears of it. Moving the mouse does not: our clicks are one SendInput, so a
-/// moving pointer cannot shift them. A drag takes many, so during one it does. Esc twice within StopS stops the task.</summary>
-/// <param name="touch">kind "key" with what it was as text (null for a bare modifier), or the name of a button with the point, or 滚轮.</param>
+/// drops our input not yet sent, then the session hears of it. Moving the mouse does so once it went further than FarPx: less
+/// may be a knock on the table. Until it rests, it is told again every MoreS that it goes on. Leaving what they clicked in the
+/// assistant's own window is none: it would cut short the very step they agreed to. During a drag of ours, which it would steer,
+/// any move does. Esc twice within StopS stops the task.</summary>
+/// <param name="touch">kind "key" with what it was as text (null for a bare modifier), or the name of a button with the point, or
+/// 滚轮, or Moved.</param>
 /// <param name="go">F9 then stands for the button to go on, and never reaches the app. null: it is a key like any other.</param>
 /// <param name="mine">For a point, or a key (null): whether the assistant's own window is under it or has the focus. Using that
 /// is no takeover. It must be told quickly.</param>
 public sealed partial class Hands(Loop loop, Halt halt, Action<string, Touch> touch, Action stop, Action? go = null, Func<Spot?, bool>? mine = null) : IDisposable {
-    const double StopS = 0.6;
+    /// <summary>The kind of a touch that was only a move of the mouse.</summary>
+    public const string Moved = "移动鼠标";
+    // A move is measured from where the mouse last rested for RestS. FarPx: about 1 cm, on a screen without scaling.
+    // MorePx: what goes on after that has to be more than a sensor that trembles.
+    const double StopS = 0.6, RestS = 0.5, MoreS = 0.1, FarPx = 40, MorePx = 5;
     const int GoKey = 0x78, Esc = 0x1B;
     const int KeyboardHook = 13, MouseHook = 14, Quit = 0x12, Move = 0x200;
     static readonly Dictionary<int, string> Buttons = new() { [0x201] = "单击", [0x204] = "右击", [0x207] = "中键单击", [0x20B] = "侧键单击" };
@@ -28,10 +35,15 @@ public sealed partial class Hands(Loop loop, Halt halt, Action<string, Touch> to
     // Keys told by name. Keys that write a character (space, minus, ...) count as typing unless ctrl, alt or win is held.
     static readonly Dictionary<int, string> Names = Input.Vk.Where(k => !Input.Modifiers.Contains(k.Key) && !Input.Types.Contains(k.Key)).ToDictionary(k => k.Value, k => k.Key);
 
+    /// <summary>How many pixels one of an unscaled screen has at a point.</summary>
+    internal Func<Spot, double> Scale { get; init; } = WindowReader.ScaleAt;
+
     readonly HashSet<string> mods = [];
     readonly ManualResetEventSlim ready = new();
     Hook? onKey, onMouse;   // kept alive while hooked
-    double lastEsc;
+    double lastEsc, lastMove, lastFar;
+    (Spot At, double Far)? from;   // where the move under way began, and how far from there counts
+    bool leaving;                  // they clicked in the assistant's own window, and the mouse did not rest since
     uint thread;
     volatile bool hooked;
 
@@ -118,13 +130,43 @@ public sealed partial class Hands(Loop loop, Halt halt, Action<string, Touch> to
     }
 
     internal void Mouse(int message, Spot at, nuint extra) {
-        if (extra == Input.Ours) return;
+        if (extra == Input.Ours) {
+            from = null;   // it may have put the pointer elsewhere
+            return;
+        }
         bool wheel = message is 0x20A or 0x20E;   // WM_MOUSEWHEEL, WM_MOUSEHWHEEL
         string? button = Buttons.GetValueOrDefault(message);
-        if ((button is not null || wheel) && mine?.Invoke(at) is true) return;
+        if ((button is not null || wheel) && mine?.Invoke(at) is true) {
+            if (button is not null) (leaving, lastMove) = (true, Clock.Now);
+            return;
+        }
+        if (button is not null || wheel) leaving = false;
         if (button is not null) Touched(button, new(At: at));
         else if (wheel) Touched("滚轮", default);
-        else if (message == Move && halt.Dragging && !halt.On) Touched("拖动时移动鼠标", default);
+        else if (message == Move && halt.Dragging) {
+            if (!halt.On) Touched("拖动时移动鼠标", default);
+        } else if (message == Move && Far(at)) Touched(Moved, default);
+    }
+
+    /// <summary>Whether the mouse has now gone far enough to count, and is not at the assistant itself. From there it is measured
+    /// anew.</summary>
+    bool Far(Spot at) {
+        double now = Clock.Now;
+        bool rested = now - lastMove > RestS;
+        lastMove = now;
+        if (rested) leaving = false;
+        if (!rested && from is var (start, far)) {
+            double x = at.X - start.X, y = at.Y - start.Y;
+            if (x * x + y * y < far * far) return false;
+            if (!leaving && mine?.Invoke(at) is not true) {
+                if (now - lastFar < MoreS) return false;
+                lastFar = now;
+                from = (at, MorePx * Scale(at));
+                return true;
+            }
+        }
+        from = (at, FarPx * Scale(at));
+        return false;
     }
 
     readonly record struct KeyInfo(int Vk, int Scan, int Flags, int Time, nuint Extra);   // KBDLLHOOKSTRUCT

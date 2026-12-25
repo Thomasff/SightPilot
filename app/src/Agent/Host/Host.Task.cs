@@ -184,7 +184,7 @@ public sealed partial class Host {
     /// <summary>Everything the session logs, turned into what the user sees.</summary>
     internal void On(Session s, string kind, JsonObject e) {
         if (s != Session) return;
-        if (kind is not ("held" or "onset" or "misheard" or "covered" or "uncovered")) Flush(question: kind == "idle" && Text(e["status"]) == "waiting");
+        if (kind is not ("held" or "onset" or "misheard" or "covered" or "uncovered") && !True(e["moved"])) Flush(question: kind == "idle" && Text(e["status"]) == "waiting");
         if (kind is "call" or "stale" or "preempted" or "kept" or "held" or "idle") Undraft();
         if (kind is "understood" or "ignored") {
             Understood();

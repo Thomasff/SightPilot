@@ -60,6 +60,7 @@ public sealed partial class Session {
             }
             string layer = string.IsNullOrEmpty(NeedSlow) ? "fast" : "slow";
             if (await Ask(layer) is not { } got) continue;
+            if (StepsIn(got.Reply) is { } said && HandsFree(said)) Unpause();   // to a question or a mark the mouse may be on its way already
             if (Paused) {   // the user took over during the call
                 Held = (layer, got.Reply, got.V);
                 continue;
@@ -117,36 +118,37 @@ public sealed partial class Session {
     /// <summary>The user took over. Each time their hands rest for QuietS, look: a view as it was means a touch by accident, and the
     /// task carries on as if nothing happened, with the held reply if still current. A changed view waits for the user to say go
     /// on (or to speak); then the slow layer hears what they did, sees the view and, as in listen mode, the held reply marked as
-    /// not done, so it can tell whether the user did that very step or went another way. In another window their hands need not
-    /// rest: nothing is done there.</summary>
+    /// not done, so it can tell whether the user did that very step or went another way. If they only moved the mouse, the change
+    /// is not theirs and nobody has to say go on. In another window their hands need not rest: nothing is done there.</summary>
     async Task Hold() {
         double looked = 0;
         string? view = null;
         while (Status is null && !Go && !Spoke) {
             await Poll();
-            if (Typing || Touched == looked) continue;
-            Left = await Ex.Away();
-            if (!Left && pace.Now() - Touched < pace.QuietS) continue;
-            looked = Touched;
+            if (Typing || Stirred == looked) continue;
+            if (!OnlyMoved) Left = await Ex.Away();   // the mouse alone takes them to no other window
+            if (!Left && pace.Now() - Stirred < pace.QuietS) continue;
+            looked = Stirred;
             view = await Ex.View();
-            if (Touched != looked) continue;   // they went on meanwhile
-            if (view == LastView) break;
+            if (Stirred != looked) continue;   // they went on meanwhile
+            if (OnlyMoved || AsLast(view)) break;
             Emit("awaiting");
         }
         if (Go) Left = false;
-        (Paused, Go, Freed) = (false, false, pace.Now());
+        bool moved = OnlyMoved;
+        (Paused, Go, OnlyMoved, Freed) = (false, false, false, pace.Now());
         var held = Held;
         Held = null;
         var touches = Touches;
         Touches = [];
         Ex.Resume();
         if (Status is not null) return;
-        if (view is null || Inbox.Count > 0 || view != LastView) view = await Ex.View();   // the user said go on or spoke: look again
+        if (view is null || Inbox.Count > 0 || !AsLast(view)) view = await Ex.View();   // the user said go on or spoke: look again
         if (Paused) {   // they took over again meanwhile
             (Held, Touches) = (held, [.. touches, .. Touches]);
             return;
         }
-        if (view == LastView) {
+        if (AsLast(view)) {
             Emit("resume", ("changed", false));
             if (held is { } h && h.V == Version) await Handle(h.Layer, h.Reply, h.V);
             return;
@@ -155,13 +157,38 @@ public sealed partial class Session {
         string? meant = held is { } unused ? Replies.OwnWords(unused.Reply.Raw) : Kept;
         meant = string.IsNullOrEmpty(meant) ? "" : $"你原本要做的下一步，没有执行：{meant}\n";
         (Kept, Undone) = (null, null);
-        var named = await Named(touches);
-        Add("user", $"{meant}用户自己操作了一段{Replies.TouchSummary(named)}。现在交还给你。\n当前界面：{Screen(view)}");
+        moved = moved && touches.Count == 0;
+        string did = moved ? "用户移动了鼠标，你停了一下，没有别的操作。现在接着做，界面有变化。"
+            : $"用户自己操作了一段{Replies.TouchSummary(await Named(touches))}。现在交还给你。";
+        Add("user", $"{meant}{did}\n当前界面：{Screen(view)}");
         Fresh = true;
+        if (moved) {   // what the slow layer was to hear before still stands
+            if (string.IsNullOrEmpty(NeedSlow)) NeedSlow = "停下期间界面变了";
+            return;
+        }
         NeedSlow = "用户自己操作过";
         Replan = true;
         if (Before is not null) (Before.NeedSlow, Before.Replan) = (NeedSlow, true);   // words still to be answered may be ignored, what the user did may not
     }
+
+    /// <summary>Goes on at once although the mouse is still moving, see HandsFree().</summary>
+    void Unpause() {
+        (Paused, OnlyMoved, Freed) = (false, false, pace.Now());
+        Ex.Resume();
+        Emit("resume", ("changed", false));
+    }
+
+    /// <summary>Whether it is paused only because the mouse moved, and these steps can do with that: they talk, show, wait or do what
+    /// leaves the computer to the user.</summary>
+    bool HandsFree(List<JsonObject> steps) => Paused && OnlyMoved && !Typing
+        && steps.TrueForAll(a => Verb(a) is "mark" or "wait" or "done" || In(Ex.FreeVerbs, a["do"]));
+
+    /// <summary>What a reply says to do, none for a question; null if it makes no sense.</summary>
+    static List<JsonObject>? StepsIn(Reply reply) =>
+        Replies.Parse(reply.Raw ?? "") is { } o ? o.ContainsKey("do") ? [o] : o["act"] is null ? [] : Replies.StepsOf(o["act"]) : null;
+
+    /// <summary>Whether the view is as the model last saw it.</summary>
+    bool AsLast(string view) => LastView is not null && Ex.Alike(view, LastView);
 
     /// <summary>The next step needs the window, and the user is in another one: wait until they are back or give leave. False when
     /// something came up that must not wait that long.</summary>
@@ -619,6 +646,10 @@ public sealed partial class Session {
     /// <summary>Nothing to do until the user speaks again; end if they stay quiet. With a patient session only a finished task ends that
     /// way: a question or an error stays until the user says something, retries or stops.</summary>
     async Task Rest(string status, params (string, JsonNode?)[] info) {
+        if (HandsFree([])) {   // from here on nobody tells what else they do; no "resume", or the question would be shown as told
+            (Paused, OnlyMoved) = (false, false);
+            Ex.Resume();
+        }
         Emit("idle", [("status", status), .. info]);
         Idle = status;
         bool mail = status == "waiting" || status == "done" && Ex.MailUrgent;

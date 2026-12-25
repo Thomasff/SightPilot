@@ -28,6 +28,7 @@ public sealed partial class Session {
     /// <summary>Whether a reply's action must not start: the user spoke, is speaking or took over since.</summary>
     /// <param name="act">One action or a list.</param>
     bool Outdated(JsonNode act, int v) {
+        if (HandsFree(Replies.StepsOf(act)!)) Unpause();   // they may be on the way to what was marked for them just before
         if (Version != v) {   // an utterance arrived after this reply: never act on it
             Emit("dropped", ("act", act.DeepClone()), ("v", v));
         } else if (Speaking) {   // listen mode: the user began talking after this reply; the slow layer decides
@@ -51,7 +52,7 @@ public sealed partial class Session {
         Emit("act", ("act", a.DeepClone()), ("v", v));
         Doing = a;
         var done = await Ex.Act(a, Words);
-        Doing = null;
+        (Doing, Cut) = (null, Paused);
         bool reads = In(Replies.Reading, a["do"]);
         if (!reads) Lately = (a, pace.Now());
         if (done.Ok) Actions++;
@@ -66,18 +67,27 @@ public sealed partial class Session {
     async Task<bool> HandsOff(JsonNode act, int v) {
         if (Shared is null && !Left) return true;
         if ((Shared == "agent" || Left) && Replies.StepsOf(act)!.TrueForAll(a => In(Ex.FreeVerbs, a["do"]))) return true;   // the computer stays the user's
-        bool lately = pace.Now() - Touched < pace.ActiveS;
+        Yielding = true;
+        try {
+            return await Yield(act, v);
+        } finally {
+            Yielding = false;
+        }
+    }
+
+    async Task<bool> Yield(JsonNode act, int v) {
+        bool lately = pace.Now() - Stirred < pace.ActiveS;
         if (Shared == "agent" && (Accepted is true || lately)) {
             if (Accepted is not true && !await Offer(act, v)) return false;
         } else if ((Left || lately) && await Ex.Away() && !await Bar(act, v)) {
             return false;
         }
         Accepted = null;
-        if (pace.Now() - Touched < pace.QuietS) Emit("yielding");
-        while (pace.Now() - Touched < pace.QuietS && Interrupted(v) is null) await Poll();
+        if (pace.Now() - Stirred < pace.QuietS) Emit("yielding");
+        while (pace.Now() - Stirred < pace.QuietS && Interrupted(v) is null) await Poll();
         if (Interrupted(v) is not null) return true;   // the step is dropped, see Outdated(); whose the computer is stays as it was
         string? shared = Shared;
-        (Shared, Left) = (null, false);
+        (Shared, Left, Yielding) = (null, false, false);
         IReadOnlyList<string> touches = Touches;
         Touches = [];
         if (Touched <= Told) return true;
@@ -283,7 +293,8 @@ public sealed partial class Session {
 
     /// <summary>What the outcome of the last action a means for the next call.</summary>
     async Task After(bool ok, string note, bool terminal, JsonObject a) {
-        if (!ok && (Paused || Covered || Uncovered)) return;   // cut short by the user's takeover (see Hold()) or by Windows: not the model's failure
+        bool cut = Paused && !(OnlyMoved && (!Cut || note.StartsWith(Blocked, StringComparison.Ordinal)));   // moving the mouse cuts short no answer
+        if (!ok && (cut || Covered || Uncovered)) return;   // cut short by the user's takeover (see Hold()) or by Windows: not the model's failure
         if (!ok) {
             int times = Failed(a);
             NeedSlow = "动作未执行：" + note;

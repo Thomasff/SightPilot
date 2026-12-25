@@ -135,6 +135,188 @@ public sealed class SessionTestTakeover : SessionTests {
         NotLogged("grab", s);
     }
 
+    // ---------- only the mouse was moved ----------
+
+    [TestMethod]
+    public void Moving_the_mouse_carries_on_with_the_held_reply() {
+        var m = Model(A, B, Done);
+        var ex = new FakeEx(Time);
+        var s = New(ex, m);
+        // On the move until 0.95 s.
+        Assert.AreEqual("done", Drive(s, [.. Enumerable.Range(0, 6).Select(i => (0.45 + 0.1 * i, (Action)(() => s.Grab(moved: true))))]));
+        Same("A B", ex.Done);
+        Same("slow fast fast", m.Layers);
+        Assert.AreEqual(1, Times("grab", s));
+        Assert.IsTrue((long)Of(s, "act").First(e => (string)e["act"]!["target"]! == "B")["t"]! > 1100);
+    }
+
+    /// <summary>Nobody has to say go on: what changed is not the user's work.</summary>
+    [TestMethod]
+    public void Changed_while_only_the_mouse_moved_goes_on_by_itself() {
+        var m = Model(A, B, C, Done);
+        var ex = new UserEx(Time);
+        var s = New(ex, m);
+        Assert.AreEqual("done", Drive(s, (0.45, () => {
+            s.Grab(moved: true);
+            ex.Extra = "，加载好了";
+        })));
+        Same("A C", ex.Done);   // B was meant for how it was before
+        NotLogged("awaiting", s);
+        string told = Content(m.Requests[2][^2]);
+        StringAssert.StartsWith(told, "你原本要做的下一步，没有执行：{\"do\": \"click\", \"target\": \"B\"}\n用户移动了鼠标，你停了一下，没有别的操作。现在接着做，界面有变化。");
+        Has("加载好了", told);
+        Has("停下期间界面变了", m.Tail(2));
+    }
+
+    [TestMethod]
+    public void A_click_after_moving_there_waits_for_go() {
+        var ex = new UserEx(Time);
+        var s = New(ex, Model(A, B, C, Done));
+        List<string> seen = [];
+        Assert.AreEqual("done", Drive(s, (0.45, () => s.Grab(moved: true)), (0.5, () => {
+            s.Grab("单击“C”");
+            ex.Extra = "，C 改了";
+        }), (0.6, () => s.Grab(moved: true)), (2, () => seen = [.. ex.Done]), (2, s.GoOn)));
+        Same("A", seen);
+        Same("A C", ex.Done);
+    }
+
+    /// <summary>The mouse leaves the button it clicked.</summary>
+    [TestMethod]
+    public void Moving_away_after_go_or_words_takes_nothing_back() {
+        foreach (var say in (Action<Session>[])[s => s.GoOn(), s => s.Say("改点 C")]) {
+            var ex = new UserEx(Time);
+            var s = New(ex, Model(A, B, C, Done));
+            Assert.AreEqual("done", Drive(s, [(0.45, () => {
+                s.Grab("单击“C”");
+                ex.Extra = "，C 改了";
+            }), (1.2, () => {
+                say(s);
+                s.Grab(moved: true);
+            }), .. Enumerable.Range(0, 5).Select(i => (1.25 + 0.1 * i, (Action)(() => s.Grab(moved: true))))]));
+            Same("A C", ex.Done);
+            Assert.AreEqual(1, Times("awaiting", s));
+        }
+    }
+
+    [TestMethod]
+    public void What_is_no_change_to_the_executor_is_none() {
+        var m = Model(A, B, Done);
+        var ex = new TipEx(Time);
+        var s = New(ex, m);
+        Assert.AreEqual("done", Drive(s, (0.45, () => {
+            s.Grab(moved: true);
+            ex.Extra = "，提示";
+        }), (1, () => ex.Extra = "")));
+        Same("A B", ex.Done);
+        Same("slow fast fast", m.Layers);
+    }
+
+    sealed class TipEx(FakeTime time) : UserEx(time) {
+        public override bool Alike(string a, string b) => a.Replace("，提示", "") == b.Replace("，提示", "");
+    }
+
+    /// <summary>A permission prompt that our own click brought up is still ours.</summary>
+    [TestMethod]
+    public void Moving_the_mouse_is_no_work_of_theirs() {
+        var s = New(new FakeEx(Time), Model(A, B, Done));
+        (bool, double, int)? seen = null;
+        Drive(s, (0.1, () => s.Grab(moved: true)), (0.2, () => seen = (s.Stirred > 0, s.Touched, s.Touches.Count)));
+        Assert.AreEqual((true, 0, 0), seen);
+    }
+
+    /// <summary>The user said no to B, and moves the mouse while the result is being written.</summary>
+    [TestMethod]
+    public void A_no_still_counts_when_the_mouse_moves_after_it() {
+        foreach (bool changes in (bool[])[false, true]) {
+            var ex = new UserEx(Time) { Deny = ["B"] };
+            var m = Model((Slow(Click("B")), 0), C, Done);
+            var s = New(ex, m);
+            int acted = 0;
+            Assert.AreEqual("done", Drive(s, (0.1, () => {
+                acted = Times("acted", s);
+                s.Grab(moved: true);
+            }), (0.6, () => ex.Extra = changes ? "，加载好了" : "")));
+            Assert.AreEqual(1, acted);
+            Assert.AreEqual(1, s.Refused);
+            Has("用户刚拒绝了这一步：不要再试", m.Tail(1));
+        }
+    }
+
+    sealed class TeachEx(FakeTime time) : WaitEx(time) {
+        public override async Task<string?> Mark(JsonObject m) {
+            await Time.Sleep(0.1);
+            return await base.Mark(m);
+        }
+    }
+
+    /// <summary>They see the circle before the reply is all there, and go there at once.</summary>
+    [TestMethod]
+    public void On_the_way_to_what_is_marked() {
+        var ex = new TeachEx(Time) { Waits = 1 };
+        var s = New(ex, Model((Slow(Obj("{\"do\":\"wait\",\"until\":\"change\",\"max\":60}"), Obj("{\"target\":\"A\",\"text\":\"点这里\"}")), 0.3), Done));
+        // During the call, while it is drawn, and the click itself.
+        Assert.AreEqual("done", Drive(s, (0.2, () => s.Grab(moved: true)), (0.35, () => s.Grab(moved: true)), (0.6, () => s.Grab("单击“A”"))));
+        Assert.AreEqual(1, Times("watching", s));
+        NotLogged("awaiting", s);
+        NotLogged("dropped", s);
+    }
+
+    /// <summary>What they do before they answer is not told as nothing.</summary>
+    [TestMethod]
+    public void Work_done_before_the_answer() {
+        var ex = new TeachEx(Time);
+        var m = Model((Slow(null, Obj("{\"text\":\"改好了吗？\"}")), 0.3), (Slow(Obj("{\"do\":\"done\"}")), 0));
+        var s = New(ex, m, 5);
+        Assert.AreEqual("done", Drive(s, (0.2, () => s.Grab(moved: true)), (0.35, () => s.Grab(moved: true)), (0.6, () => {
+            s.Grab("单击“C”");
+            ex.Done.Add("C");   // the view tells
+        }), (0.8, () => s.Say("改好了"))));
+        Assert.IsFalse(m.Text(1).Contains("没有别的操作"));
+    }
+
+    sealed class ReadEx(FakeTime time) : FakeEx(time) {
+        public override IReadOnlySet<string> FreeVerbs { get; } = new HashSet<string> { "read" };
+        public override async Task<string?> Mark(JsonObject m) {
+            await Time.Sleep(0.1);
+            return await base.Mark(m);
+        }
+    }
+
+    [TestMethod]
+    public void What_needs_no_hands_is_done_while_it_moves() {
+        var ex = new ReadEx(Time);
+        var m = Model((Slow(Obj("{\"do\":\"read\",\"path\":\"x\"}"), Obj("{\"text\":\"我看看\"}")), 0.3), Done);
+        var s = New(ex, m);
+        Assert.AreEqual("done", Drive(s, (0.2, () => s.Grab(moved: true)), (0.35, () => s.Grab(moved: true))));
+        Same("read", ex.Done);
+        NotLogged("dropped", s);
+    }
+
+    sealed class RefusedEx(FakeTime time) : FakeEx(time) {
+        public Session? S;
+        public override Task<Acted> Act(JsonObject a, IReadOnlyList<string> words) {
+            if ((string?)a["target"] == "B") S!.Grab(moved: true);   // before they are asked
+            return base.Act(a, words);
+        }
+    }
+
+    [TestMethod]
+    public void A_no_counts_when_the_mouse_moved_before_it() {
+        var ex = new RefusedEx(Time) { Deny = ["B"] };
+        var s = ex.S = New(ex, Model((Slow(Click("B")), 0), C, Done));
+        Assert.AreEqual("done", Drive(s));
+        Assert.AreEqual(1, s.Refused);
+    }
+
+    [TestMethod]
+    public void On_the_way_to_answer_a_question() {
+        var m = Model((Slow(null, Obj("{\"text\":\"要什么颜色？\"}")), 0.3), (Slow(Obj("{\"do\":\"done\"}")), 0));
+        var s = New(new FakeEx(Time), m, 5);
+        Assert.AreEqual("done", Drive(s, (0.2, () => s.Grab(moved: true)), (0.4, () => s.Say("红色"))));
+        Has("要什么颜色？", PyJson.Write(new JsonArray([.. m.Requests[1].Select(x => x.DeepClone())])));
+    }
+
     sealed class HaltEx(FakeTime time) : FakeEx(time) {
         public Session? S;
         bool cut;
@@ -273,6 +455,37 @@ public sealed class SessionTestLeft : SessionTests {
         Go([A, B, (Json(Click("C")), 0.4), End], (1.3, () => s.GoOn()), (1.9, () => s.Grab()), (3.2, Back));
         Same("A B", seen);
         Same("A B C", ex.Done);
+    }
+
+    /// <summary>They clicked "use it now", and the mouse goes on: that takes nothing back, but it waits until the mouse rests.</summary>
+    [TestMethod]
+    public void Moving_away_after_giving_leave() {
+        Assert.AreEqual("done", Go([A, B, End], [(1.5, () => s.GoOn()),
+            .. Enumerable.Range(0, 6).Select(i => (1.5 + 0.1 * i, (Action)(() => s.Grab(null, elsewhere: true, moved: true))))]));
+        Same("A B", ex.Done);
+        Assert.IsTrue(ex.Gone);
+        Assert.AreEqual(1, Times("away", s));
+        Assert.AreEqual(1, Times("grab", s));
+        Assert.IsTrue(First("act") > 2150);
+    }
+
+    /// <summary>Windows tells of no window in front for a moment while it changes: that looks as if they were back.</summary>
+    [TestMethod]
+    public void A_move_does_not_take_them_back() {
+        foreach (double at in (double[])[0.6, 1.2]) {   // during the call, and while a step waits
+            Assert.AreEqual("done", Go([A, ("{\"do\": \"read\", \"path\": \"x\"}", 0.4), B, End], (at, () => s.Grab(null, elsewhere: false, moved: true)), (2.5, Back)));
+            Same("A read", seen);
+            Same("A read B", ex.Done);
+        }
+    }
+
+    [TestMethod]
+    public void Moving_the_mouse_there_is_no_takeover() {
+        var busy = Enumerable.Range(0, 8).Select(i => (0.6 + 0.1 * i, (Action)(() => s.Grab(null, elsewhere: true, moved: true))));
+        Assert.AreEqual("done", Go([A, ("""{"do": "read", "path": "x"}""", 0.4), B, End], [.. busy, (2.2, Back)]));
+        Same("A read", seen);
+        Same("A read B", ex.Done);
+        Assert.AreEqual(1, Times("grab", s));
     }
 
     [TestMethod]
