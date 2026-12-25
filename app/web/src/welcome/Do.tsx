@@ -45,7 +45,7 @@ export function Do() {
       {at === "know" ? <Know at={know} onGo={(know) => to({ know })} onDone={() => to({ at: "start" })} />
         : taught ? <Told key="learnt" lit h={t("welcome.learnt.title")} sub={t("welcome.learnt.about")} />
         : ended ? <Missed onLesson={teach} onNext={() => to({ at: "know" })} />
-        : phase === "asking" || phase === "error" ? <Told key="asks" h={t("welcome.asks.title")} sub={t("welcome.asks.about")} />
+        : phase === "asking" || phase === "error" ? <Asks lesson={!!before} />
         : phase === "paused" && pause?.why === "away" ? <Away app={pause.app!} />
         : before ? <Told key="lesson" h={t("welcome.lesson.title")} sub={t("welcome.lesson.about")} />
         : over ? <Offer onLesson={teach} onNext={() => to({ at: "know" })} />
@@ -60,6 +60,17 @@ function Told(p: { h: ComponentChildren; sub: ComponentChildren; lit?: boolean; 
     <div class={`words ${p.lit ? "called" : ""} ${p.look ?? ""}`}>
       <h1>{p.h}</h1>
       <p class="sub" role="status">{p.sub}</p>
+    </div>
+  );
+}
+
+/** What it asks stands in the bar. In the lesson a click does not answer it, so there is a way on from here: stopped, it goes on. */
+function Asks(p: { lesson: boolean }) {
+  return (
+    <div class="words" key="asks">
+      <h1>{t("welcome.asks.title")}</h1>
+      <p class="sub" role="status">{t("welcome.asks.about")}</p>
+      {p.lesson && <div class="choices"><Button look="quiet" onClick={() => send({ type: "stop" })}>{t("welcome.next")}</Button></div>}
     </div>
   );
 }

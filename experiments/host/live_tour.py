@@ -11,7 +11,7 @@ import sys
 import live_jobs as L
 
 EXAMPLE = "用计算器从 1 加到 30，点按钮一个一个加"   # as in app/web/src/bar/tour.ts
-LESSON = "教我把计算器换成另一种类型，圈出来让我自己点"   # the same
+LESSON = "教我把计算器换成另一种类型，哪种都行，圈出来让我自己点"   # the same
 CLICK_S = 0.12
 DIGITS = "零一二三四五六七八九"
 KEYS = {**{name: str(i) for i, name in enumerate(DIGITS)}, "加": "+", "等于": "=", "清除": "C"}
@@ -111,7 +111,7 @@ def taught(run):
     did = [x for x in s["log"] if x[0] in ("click", "type", "key")]
     end = next((m["status"] for m in reversed(run.sent) if m["type"] == "status"), {})
     wrong = ["替用户点了"]*bool(did) + ["等用户说"]*any(i["kind"] == "question" for i in items) + ["没结束"]*(end.get("outcome") != "ok")
-    if not (s.get("mode") not in (None, "科学" if "back" in run.name else "标准", "程序员") or s["主题"] == "深色" and s["状态"] == "已保存"):
+    if not (s.get("mode") not in (None, "科学" if "back" in run.name else "标准", "程序员" if "slip" in run.name else None) or s["主题"] == "深色" and s["状态"] == "已保存"):
         wrong.append("没教完")
     return "、".join(wrong) or True
 
@@ -137,6 +137,8 @@ if __name__ == "__main__":
     kinds = {}
     if a.teach:
         says = dict(lesson=(Lesson, LESSON), back=(Back, LESSON), slip=(Slip, "教我把计算器换成科学型，圈出来让我自己点"), dialog=(Dialog, "教我怎么把主题换成深色再保存，我自己点"))
+        if a.sentences:   # other ways to ask for the same lesson, to compare them
+            says = {f"{name}{n}": (how, text) for n, text in enumerate(a.sentences, 1) for name, how in (("lesson", Lesson), ("back", Back))}
         kinds = {f"{name}-{i+1}": how for name, how in says.items() for i in range(a.rounds)}
         L.SCENES = {name: (lambda w: None, [(0, text)], taught) for name, (_, text) in kinds.items()}
     open_ = L.Desk.open
