@@ -402,7 +402,7 @@ public class ModelsTest {
         using (var gone = new Service("")) url = gone.Url;   // nobody there
         Fails(url, "network:ProxyError");
         Fails(null, "network:ConnectError");   // there is none: it is the service that is not there
-        Assert.AreEqual("系统代理连不上，请检查代理软件", S(HostText.ErrorOf("network:ProxyError")["text"]));
+        Assert.AreEqual("通过系统代理连不上模型，请检查代理软件", S(HostText.ErrorOf("network:ProxyError")["text"]));
     }
 
     /// <summary>All the way to the service, with the time limits there are without a proxy.</summary>

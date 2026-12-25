@@ -109,6 +109,22 @@ public class MicTest {
         await mic.Close();
     });
 
+    /// <summary>As when the computer is locked and unlocked.</summary>
+    [TestMethod] public void EndedThenTurnedOffAndOnItListensAgain() => Loop.Run(async () => {
+        var (_, mic, sent) = Start([TestEnv.Python, "-c", Echo]);
+        mic.Setup(Enabled());
+        await Until(() => Told(sent).Count == 4);
+        mic.Handle(M("mic.near", true));   // it ends by itself
+        await Until(() => State(sent) == "failed");
+        mic.Setup(Enabled(false));
+        Assert.IsTrue(mic.Serving!.IsCompleted);   // nothing to start it for
+        sent.Clear();
+        mic.Setup(Enabled());
+        await Until(() => Told(sent).Count == 4);
+        Assert.AreEqual("""{"listen": true}""", Told(sent)[^1]);
+        await mic.Close();
+    });
+
     [TestMethod] public void EndedWhileTurnedOffIsNoFailure() => Loop.Run(async () => {
         var (_, mic, sent) = Start([TestEnv.Python, "-c", "pass"]);
         mic.Setup(Enabled(false));

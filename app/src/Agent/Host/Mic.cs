@@ -88,7 +88,7 @@ public class Mic : Link, IListener {
     public virtual void Setup(JsonObject m) {
         bool on = True(m["enabled"]);
         trying = True(m["trying"]);
-        if (Serving is null) Serve();
+        if (Serving is null || on && !enabled && Serving.IsCompleted) Serve();   // it may have ended by itself
         if (True(m["soon"])) Send("warm", true);
         if (on == enabled && told is not null) return;
         (enabled, failed) = (on, false);
@@ -392,9 +392,10 @@ public class Mic : Link, IListener {
         }
     }
 
-    /// <summary>Whether it would be a yes, but its start was not recorded: 不同意 without its first sound is 同意.</summary>
+    /// <summary>Whether it would be a yes, but its start was not recorded: 不同意 without its first sound is 同意. The same goes for what
+    /// was said right before it and is lost.</summary>
     bool Missing(JsonObject e, double? since) =>
-        True(e["cut"]) && host.Chosen(Text(e), since) is not null && host.Buttons().Answers[PyText.WordsOnly(Text(e))] != Answer.No;
+        (True(e["cut"]) || missed is not null) && host.Chosen(Text(e), since) is not null && host.Buttons().Answers[PyText.WordsOnly(Text(e))] != Answer.No;
 
     /// <summary>The microphone is gone, or the whole process is ("ended"). Then it is not started again by itself: it may end each time.</summary>
     void Broke(JsonObject e) {

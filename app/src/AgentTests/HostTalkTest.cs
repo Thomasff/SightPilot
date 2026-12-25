@@ -249,9 +249,13 @@ namespace SightPilot.AgentTests;
 
     [TestMethod] public void EachSentenceIsCheckedByItself() {
         Timed[] Both() => [Hold(1.2, true), Level(1.25), Hold(1.4, false), Hold(1.5, true), Level(1.55)];
-        // the first lost its start, the second is whole
-        Answer(true, [.. Both(), Ear(1.6, "text", ("text", "同意"), ("cut", true)), Hold(1.7, false), Written(1.8, "同意"), At(1.85, Box(true, true)), .. Enter(2.1)]);
-        Assert.AreEqual(1, Of("mic.text").Count);
+        Answer(true, [.. Both(), Written(1.6, "嗯。"), Hold(1.7, false), Written(1.8, "同意"), At(1.85, Box(true, true)), .. Enter(2.1)]);
+        Assert.AreEqual(2, Of("mic.text").Count);
+        // the first lost its start, or is lost: with it the second may have been a no
+        foreach (var first in (Timed[])[Ear(1.6, "text", ("text", "同意"), ("cut", true)), Written(1.6, "")]) {
+            Answer(false, [.. Both(), first, Hold(1.7, false), Written(1.8, "同意"), At(2.1, Yes(false))]);
+            Assert.AreEqual(0, Of("mic.text").Count);
+        }
         // the other way round
         Answer(false, [.. Both(), Written(1.6, ""), Hold(1.7, false), Ear(1.8, "text", ("text", "同意"), ("cut", true)), At(2.1, Yes(false))]);
         Assert.AreEqual(0, Of("mic.text").Count);
