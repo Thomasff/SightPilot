@@ -18,6 +18,7 @@ static class Program {
         if (args.Contains("--selftest")) return SelfTest.Run();
 
         ApplicationConfiguration.Initialize();
+        Language.Use("system");   // until the settings are read
         string home = "";
         try {
             string root = Files.FindAbove(AppContext.BaseDirectory, Path.Combine("app", "Directory.Build.props")) ?? AppContext.BaseDirectory;
@@ -35,7 +36,7 @@ static class Program {
             Log.WatchThread();
             AppDomain.CurrentDomain.UnhandledException += (_, e) => {
                 Log.Write(e.ExceptionObject);
-                MessageBox.Show($"SightPilot 出错退出了，可以重新打开它。\n\n详细记录：{Log.File}", "SightPilot", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                MessageBox.Show(string.Format(Texts.Report, Texts.Crashed, Log.File), "SightPilot", MessageBoxButtons.OK, MessageBoxIcon.Error);
                 Environment.Exit(1);   // before Windows adds a message of its own
             };
             TaskScheduler.UnobservedTaskException += (_, e) => Log.Write(e.Exception);
@@ -50,7 +51,7 @@ static class Program {
             return 0;
         } catch (Exception e) {
             Log.Write(e);
-            MessageBox.Show($"SightPilot 没能启动。\n\n{e.Message}\n\n数据目录：{home}", "SightPilot", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            MessageBox.Show(string.Format(Texts.NotStarted, e.Message, home), "SightPilot", MessageBoxButtons.OK, MessageBoxIcon.Error);
             return 1;
         }
     }

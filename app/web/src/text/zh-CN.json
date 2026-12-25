@@ -1,0 +1,1137 @@
+{
+  "phase": {
+    "idle": "就绪",
+    "working": "工作中",
+    "paused": "已暂停",
+    "asking": "等你回答",
+    "done": "完成",
+    "error": "出错"
+  },
+  "keys": {
+    "space": "空格",
+    "double": "双击 {{key}}",
+    "pressDouble": "双击 {{keys}}",
+    "press": "按 {{keys}}",
+    "againDouble": "再双击一次",
+    "again": "再按一次",
+    "rightCtrl": "右 Ctrl",
+    "enter": "回车"
+  },
+  "tabs": {
+    "history": "对话",
+    "memory": "记忆与规则",
+    "skills": "Skill",
+    "settings": "设置",
+    "toReview": "{{count}} 条待确认"
+  },
+  "common": {
+    "system": "跟随系统",
+    "newVersion": "有新版本",
+    "undo": "撤销",
+    "dismiss": "关闭提示",
+    "remove": "移除",
+    "less": "收起",
+    "learnMore": "了解更多",
+    "named": "{{title}}。{{about}}",
+    "disconnected": "与核心的连接断开了",
+    "retry": "重试",
+    "resume": "接着做",
+    "turnOn": "打开",
+    "cancel": "取消",
+    "stop": "停止",
+    "newChat": "新对话",
+    "close": "关闭",
+    "skip": "跳过",
+    "delete": "删除",
+    "more": "更多",
+    "moreOf": "“{{name}}”的更多操作",
+    "comma": "、",
+    "semicolon": "；",
+    "sentence": "{{text}}。",
+    "look": "去看看",
+    "saved": "已保存。",
+    "discard": "放弃",
+    "save": "保存",
+    "again": "再试一次",
+    "send": "发送",
+    "keep": "不删",
+    "edit": "编辑",
+    "dropEdits": "放弃没保存的修改？",
+    "keepEditing": "继续编辑",
+    "gap": "",
+    "clause": "，",
+    "continue": "继续"
+  },
+  "settings": {
+    "language": {
+      "title": "语言",
+      "chinese": "简体中文",
+      "english": "English"
+    },
+    "pages": {
+      "bar": "界面",
+      "hotkey": "快捷键",
+      "notify": "通知和麦克风",
+      "key": "模型 API",
+      "usage": "用量",
+      "folders": "信任的文件夹",
+      "privacy": "隐私",
+      "about": "关于"
+    },
+    "bar": {
+      "onBar": "状态条上显示",
+      "inPanel": "展开对话后，在最下面一行显示",
+      "show": {
+        "action": {
+          "title": "当前动作",
+          "about": "正在点哪里、输入什么。关掉后显示这一步或这次任务的名字",
+          "sample": "点击“C4”"
+        },
+        "say": {
+          "title": "模型的说明",
+          "about": "模型边做边写的话，可能比较啰嗦。打开后工作时状态条会变宽",
+          "sample": "先找到备注那一列，再逐行填写。"
+        },
+        "step": {
+          "title": "计划步骤",
+          "about": "做到第几步，一共几步",
+          "sample": "第 2/4 步"
+        },
+        "target": {
+          "title": "目标窗口",
+          "about": "正在操作哪个窗口",
+          "sample": "预算.xlsx"
+        },
+        "tps": {
+          "title": "生成速度",
+          "about": "模型每秒写出多少 token。只反映写得快慢，不含等它开口的时间",
+          "sample": "85 tok/s"
+        },
+        "elapsed": {
+          "title": "已用时间",
+          "about": "这次任务花了多久",
+          "sample": "1:24"
+        },
+        "tokens": {
+          "title": "token 用量",
+          "about": "这次任务一共用了多少，输入有多少命中了缓存",
+          "sample": "1.8 万 token · 命中 82%"
+        }
+      },
+      "spots": {
+        "top-left": "左上角",
+        "top": "上方居中",
+        "top-right": "右上角",
+        "bottom-left": "左下角",
+        "bottom": "下方居中",
+        "bottom-right": "右下角",
+        "custom": "你拖到的位置"
+      },
+      "hard": {
+        "both": "在浅色和深色状态条上不容易看清，建议换一个颜色",
+        "light": "在浅色状态条上不容易看清，建议换深一点的颜色",
+        "dark": "在深色状态条上不容易看清，建议换浅一点的颜色"
+      },
+      "notes": {
+        "working": "整理报销表",
+        "asking": "等你回答",
+        "paused": "停手后自动继续",
+        "done": "完成",
+        "error": "出错了"
+      },
+      "looks": "状态条的样子：{{phase}}",
+      "where": "状态条的位置",
+      "backToTop": "回到上方居中",
+      "preview": "预览",
+      "previewOf": "预览哪种状态",
+      "alwaysMore": "运行状态、停止、继续、麦克风和出错提示不能关掉，否则你看不出它在不在操作，也不好叫停。",
+      "always": "有几样总会显示。",
+      "look": "样式",
+      "theme": {
+        "title": "深浅色",
+        "about": "管理窗口也一起变",
+        "light": "浅色",
+        "dark": "深色"
+      },
+      "scale": "大小",
+      "opacity": {
+        "title": "不透明度",
+        "about": "调低后能透出下面的内容，文字不会变淡"
+      },
+      "position": {
+        "title": "位置",
+        "about": "点一下示意图里的位置。也可以直接拖动状态条，它会记住。"
+      },
+      "colors": "状态颜色",
+      "colorDefault": "恢复“{{phase}}”的默认颜色",
+      "default": "默认",
+      "pick": "选颜色",
+      "colorOf": "“{{phase}}”的颜色",
+      "resetAbout": "显示内容、样式、位置和颜色都回到最初的样子",
+      "resetDone": "状态条已恢复默认。",
+      "reset": "全部恢复默认"
+    },
+    "privacy": {
+      "screen": "任务进行时，助手会把屏幕截图、窗口里的文字和你说的话发给你设置的主模型（{{to}}），它才知道该怎么操作。屏幕上看得到的内容都可能包含在内，比如聊天记录、邮件或客户资料。这次对话的内容和有关的记忆也会一起发。",
+      "quick": "你另外设置了快速模型。给对话起标题、判断听到的话是不是在叫助手、审查命令时，相关文字会发给{{to, spaced}}（{{url}}），不发截图。",
+      "sent": "会发到云端的",
+      "idle": "没有任务时不会截图。没开“一直听”，后台也没有工作在做的话，这时不会发送任何内容。",
+      "files": "助手在后台读写文件时，会把读到的文件内容发给模型，主要的操作做完后也会继续，直到这项工作做完或你让它停下。",
+      "listening": "开着“一直听”时，没有任务也会听。听到的人声先在这台电脑上转成文字，录音不上传；文字会发到云端，用来判断是不是在叫助手。旁人说的话和视频里的声音也可能这样发出去。别的软件在录音时，例如语音输入或开会，它先不听。不想被听到时，点状态条上的麦克风，就能关掉“一直听”。",
+      "commands": "助手要运行命令时，如果设置的是自动审查，会把你在这次任务里说的话、你定的规则、命令和它要运行的脚本内容发给模型检查。命令的输出会发给助手用的模型。",
+      "provider": "服务商怎么处理收到的内容，以它的隐私政策为准。",
+      "updates": "检查更新要能连上 GitHub，连不上时请先处理好网络问题。这时只查有没有新版本，不发送上面这些内容。自动检查可以在“关于”里关掉。",
+      "kept": "只保存在这台电脑上的",
+      "keptWhat": "对话的文字历史、记忆、设置，以及加密后的密钥。没有另外的云端备份。",
+      "steps": "助手做的每一步，包括在后台做的，也会记下来，方便中断后接着做，里面有它读过的文件内容。它改文件之前还会留一份原来的，30 天内可以撤回。这些都没有加密，删除对话时一起删掉。",
+      "usage": "模型的用量也存在本机，只记数字、时间、用处和模型，不记内容。删除对话后用量仍会保留，可以在“用量”里清空。",
+      "notKept": "不保存的",
+      "screenshots": "截图用完就丢，不会存成文件。",
+      "unseen": "别人看不到 SightPilot 的窗口",
+      "unseenWhat": "状态条、标注和这个窗口不会出现在截图里。你自己截图、录屏或共享屏幕时，也拍不到它们。",
+      "history": "删除历史",
+      "historyHow": "点窗口上方的“对话”，可以删除一条内容、一个对话，或者全部。标题默认是你说的第一句话，删掉那句话时标题不会跟着变，需要的话右键点对话改名。"
+    },
+    "nav": "设置分类",
+    "missing": "未填",
+    "notify": {
+      "windows": "Windows 通知",
+      "done": {
+        "title": "任务完成时",
+        "about": "只在你离开电脑一分钟以上时发"
+      },
+      "needed": {
+        "title": "需要你回答时",
+        "about": "助手停下来等你回答，而你离开了一分钟以上"
+      }
+    },
+    "mic": {
+      "title": "麦克风",
+      "always": {
+        "title": "一直听",
+        "about": "没有任务时也听，不用按键就能说。听到的话会转成文字发到云端，旁人说的也可能包含在内"
+      },
+      "more": "也可以点状态条上的麦克风开关。按住哪个键说话，在“快捷键”里设置。第一次说话要等几秒载入识别模型，之后约占 1.5 GB 内存。",
+      "note": "关着也能按住说话。录音在这台电脑上转成文字，不上传。"
+    },
+    "folders": {
+      "lead": "助手读写这些文件夹里的文件时，不再每次问你。里面的子文件夹也算。",
+      "wholeDrive": "这是整个磁盘，建议只信任需要的文件夹",
+      "untrust": "不再信任 {{dir}}",
+      "untrusted": "不再信任 {{dir}}",
+      "none": {
+        "title": "还没有信任的文件夹",
+        "about": "助手要读写文件时会先问你"
+      },
+      "add": "添加文件夹",
+      "more": "给对话选工作区时，也会把它加到这里。移除只是取消信任，不会删除里面的文件。",
+      "note": "只添加你放心让助手改动的文件夹。"
+    },
+    "commands": {
+      "title": "运行命令",
+      "when": "什么时候问你",
+      "auto": {
+        "about": "只查看信任的文件夹和系统状态的直接运行，删除、安装、向外发送这类一定问你，其余先由模型检查，拿不准的问你",
+        "title": "自动审查"
+      },
+      "ask": {
+        "about": "每一条命令都等你同意",
+        "title": "每条都问"
+      },
+      "label": "运行命令时什么时候问你",
+      "note": "自动审查能挡住大部分误操作，但不能保证全部挡住。命令以你的 Windows 账户运行，能做你能做的事。"
+    },
+    "notSaved": "没有保存，已回到原来的设置。{{message}}"
+  },
+  "bar": {
+    "box": {
+      "answer": "打字回答",
+      "goOn": "接着说",
+      "add": "插话",
+      "holding": "按住说话 松开结束",
+      "inUse": "{{app, named}}在用",
+      "recognizing": "正在识别…",
+      "held": "先选一个，再按“{{held}}”做",
+      "pick": "点选项，或打字回答",
+      "correct": "补充或改正",
+      "listening": "正在听",
+      "say": "说点什么",
+      "sayOrType": "直接说，或写在这里",
+      "last": "接着上次的对话说",
+      "what": "想让我做什么？",
+      "label": "对 SightPilot 说，按住可以说话"
+    },
+    "proposals": "有 {{count}} 条想记住，去看看",
+    "job": {
+      "whose": "后台的工作：{{title}}",
+      "whoseFrom": "后台的工作：{{title}} · 来自对话“{{from}}”",
+      "goOn": "要接着{{then}}吗？",
+      "answer": "回答",
+      "later": "以后再答",
+      "switches": "点“继续”会切回那个对话。",
+      "notNow": "先不用",
+      "yes": "继续",
+      "from": "{{title}}\n来自对话“{{from}}”",
+      "left": "上次没做完：{{title}}",
+      "stopThis": "停止 {{title}}",
+      "stopping": "正在停止",
+      "resumeThis": "接着做 {{title}}",
+      "switchesBack": "会切回那个对话",
+      "drop": "不做了：{{title}}",
+      "queued": "排队中",
+      "asksAssistant": "有个问题，助手在看",
+      "done": "做完了，等会儿问你要不要接着做"
+    },
+    "announced": "{{state}}。{{text}}",
+    "step": "第 {{at}}/{{of}} 步",
+    "tokensHint": "输入 {{input}}，输出 {{output}} token",
+    "tokens": "{{n}} token",
+    "tokensCached": "{{n}} token · 命中 {{share}}",
+    "pause": {
+      "touched": "停手后自动继续",
+      "changed": "你改了内容，等你继续",
+      "unclear": "没听清",
+      "typing": "稍后自动继续",
+      "away": "要用一下 {{app}}",
+      "unclearFor": "没听清，{{seconds}}s 后继续"
+    },
+    "mic": {
+      "off": "点击打开一直听，按住说话",
+      "failed": "麦克风出错，已停止听。点击重试",
+      "automuted": "正在打字，先不听。点击离开输入框，接着听",
+      "listening": "正在听，点击关掉",
+      "hearing": "正在听，点击关掉",
+      "talking": "松开结束",
+      "recognizing": "正在识别",
+      "inUse": "{{app, named}}正在用麦克风，先不听。点一下照样听"
+    },
+    "heardSoFar": "听到“{{words}}…",
+    "heard": "听到“{{words}}”",
+    "unjudged": "没连上，没处理“{{words}}”",
+    "hints": {
+      "confirm": "这类事它都会先问你。想让它以后别碰，或多问一些，直接告诉它就行，比如“以后不许点发送”。",
+      "away": "你在用别的窗口时它不会抢。点“现在用”，或切回去，它就接着做。",
+      "files": "改过的都能撤回，保留 30 天。",
+      "jobs": "它在后台做，你可以接着用电脑。",
+      "talk": "说的话先放进输入框，改好再按回车发出。",
+      "stay": "它会一直留在这里。{{press}} 打开输入框，{{again}}就收起。",
+      "title": "提示",
+      "close": "收起提示"
+    },
+    "toSettings": "去设置",
+    "broken": "程序中途断了，这件事没做完",
+    "listenAlways": "打开后会一直听，不用按键就能说。旁人的话也可能转成文字发到云端。",
+    "foldAnswer": "收起这段回答",
+    "run": {
+      "running": "命令还在运行",
+      "endThis": "结束命令 {{command}}",
+      "ending": "正在结束",
+      "end": "结束命令"
+    },
+    "panel": {
+      "title": "当前对话",
+      "workspace": "工作区：{{workspace}}\n新文件默认放在这里，点击更换",
+      "workspaceNone": "新文件默认放在哪里",
+      "workspacePick": "选择工作区",
+      "workspaceDrop": "不用工作区",
+      "stopFirst": "先停止任务，再开新对话",
+      "chats": "所有对话",
+      "background": "后台",
+      "empty": "还没有内容。说过的话和做过的步骤会列在这里，只存在本机。"
+    },
+    "tpsHint": "每秒生成的 token",
+    "elapsedHint": "已用时间",
+    "send": "发送（回车）",
+    "dropDraft": "放弃草稿，继续",
+    "useNow": "现在用",
+    "resume": "继续",
+    "besideHint": "后台有 {{count}} 项，点击查看",
+    "beside": "后台有 {{count}} 项",
+    "shrink": "缩小",
+    "foldChat": "收起对话",
+    "unfoldChat": "展开对话",
+    "youChanged": "你改了内容",
+    "cut": "开头没录全，请再说一遍",
+    "unclear": "没听清，请再说一遍",
+    "micFailed": "麦克风出错，已停止听"
+  },
+  "numbers": {
+    "unknown": "未提供"
+  },
+  "tour": {
+    "example": "用计算器从 1 加到 30，点按钮一个一个加",
+    "lesson": "教我把计算器换成另一种类型，圈出来让我自己点",
+    "sooner": "加到 {{number}} 就行",
+    "title": "首次引导",
+    "skipped": "已跳过引导，以后可以在“设置 → 关于”里再看。",
+    "goOn": "继续看",
+    "send": "句子填好了，按回车发出。",
+    "write": "写好要做的事，按回车发出。"
+  },
+  "confirm": {
+    "kinds": {
+      "action": "要替你做",
+      "memory": "要写入记忆",
+      "rule": "要改规则",
+      "trust": "不在信任的文件夹里"
+    },
+    "count": "第 {{nth}} 项，共 {{of}} 项",
+    "next": "下一项",
+    "writing": "还在写，写完再选",
+    "answered": "已回答",
+    "how": "点按钮，或说出按钮上的字"
+  },
+  "changes": {
+    "count": "改了 {{count}} 个文件",
+    "new": "新建",
+    "deleted": "删除",
+    "reverted": "已撤回",
+    "lookAt": "看 {{name}} 的改动",
+    "look": "看改动",
+    "revertThis": "撤回对 {{name}} 的改动",
+    "revert": "撤回",
+    "redoThis": "恢复对 {{name}} 的改动",
+    "redo": "恢复改动",
+    "touched": "这个文件后来又改过，撤回会丢掉后来的改动。",
+    "compare": "看区别",
+    "revertAnyway": "仍要撤回",
+    "keep": "不撤回",
+    "notRedone": "撤回后这个文件又改过，没有恢复。",
+    "same": "没有区别"
+  },
+  "history": {
+    "busy": "任务还在进行，先停止再试",
+    "notFound": "没有标题含“{{words}}”的对话",
+    "broken": {
+      "about": "它的文件坏了，或者暂时打不开。文件还在 history 文件夹里，名字是 {{file}}。其他对话不受影响。",
+      "title": "这个对话读不出来"
+    },
+    "allowed": "你同意了：{{what}}",
+    "declined": "你没同意：{{what}}",
+    "steps": "做了 {{count}} 步",
+    "stepsFailed": "，{{count}} 步没成功",
+    "deleteEntry": "删除这一条",
+    "deleteStep": "删除这一步",
+    "deleteSteps": "删除这 {{count}} 步",
+    "voice": "语音",
+    "marked": "标在屏幕上",
+    "question": "提问",
+    "failedStep": "没成功",
+    "sure": "确定删除",
+    "stopsJobs": "后台还在做的工作会先停下。",
+    "losesFiles": "助手改过的文件会保持现在的样子，删除后就不能再撤回那些改动了。",
+    "delete": {
+      "title": "删除这个对话？",
+      "about": "记录只存在本机，删除后不能恢复。"
+    },
+    "unpin": "取消置顶",
+    "pin": "置顶",
+    "rename": "重命名",
+    "fork": "分叉",
+    "stopFirst": "先停止任务",
+    "search": "搜索标题",
+    "kept": "只存在本机，截图不保存。",
+    "clear": {
+      "title": "删除全部 {{count}} 个对话？",
+      "yes": "全部删除",
+      "about": "记录只存在本机，删除后不能恢复。记忆与规则不受影响。"
+    },
+    "workspace": "工作区：{{workspace}}",
+    "told": "现在与助手对话即可继续",
+    "goOn": "继续这个对话",
+    "empty": {
+      "title": "还没有对话",
+      "about": "在状态条里说要做什么，说过的话和做过的步骤会记在这里。"
+    },
+    "noWorkspace": "没选工作区",
+    "pinned": "置顶",
+    "name": "标题"
+  },
+  "state": {
+    "writing": "正在写",
+    "confirm": "等你确认",
+    "stopped": "已停止",
+    "failed": "没做成"
+  },
+  "time": {
+    "yesterday": "昨天 {{time}}"
+  },
+  "rules": {
+    "when": {
+      "names": "点名称里有{{names}}的按钮时",
+      "keys": "按 {{keys}} 时",
+      "both": "点名称里有{{names}}的按钮，或按 {{keys}} 时"
+    },
+    "does": {
+      "ask": "助手要{{when}}，先问你。",
+      "block": "助手要{{when}}，直接拦下。",
+      "askIn": "助手在{{app, spaced}}里要{{when}}，先问你。",
+      "blockIn": "助手在{{app, spaced}}里要{{when}}，直接拦下。"
+    },
+    "wouldDo": {
+      "ask": "打开后，助手要{{when}}，先问你。",
+      "block": "打开后，助手要{{when}}，直接拦下。"
+    },
+    "short": {
+      "ask": "在所有软件里要{{when}}，先问你",
+      "block": "在所有软件里要{{when}}，直接拦下",
+      "askIn": "在“{{app}}”里要{{when}}，先问你",
+      "blockIn": "在“{{app}}”里要{{when}}，直接拦下"
+    },
+    "gone": {
+      "ask": "以后助手要{{when}}，这条规则不会再让它先问你。",
+      "block": "以后助手要{{when}}，这条规则不会再拦下。",
+      "askIn": "以后助手在“{{app}}”里要{{when}}，这条规则不会再让它先问你。",
+      "blockIn": "以后助手在“{{app}}”里要{{when}}，这条规则不会再拦下。"
+    },
+    "less": {
+      "all": "以后{{less}}。",
+      "not": "不再管{{what}}",
+      "only": "只管“{{app}}”，不再管别的软件",
+      "ask": "碰到时改为先问你，不再直接拦下"
+    },
+    "also": "{{text}}。",
+    "bad": "{{why}}。内置规则照常生效。",
+    "empty": "没有只针对{{app, spaced}}的规则。可以加上不许助手做、或做之前要先问你的事。",
+    "others": "另有 {{count}} 条对所有软件生效的规则",
+    "edit": {
+      "one": "只管{{app, spaced}}",
+      "gone": "原来那条规则在别处被改过或删掉了，保存会新加一条。",
+      "what": "规则说明",
+      "whatExample": "例如：发消息前先问我",
+      "then": "碰到时",
+      "ask": "先问我",
+      "block": "直接拦下",
+      "apps": "管哪些软件",
+      "all": "所有软件",
+      "names": "按钮或菜单上的字",
+      "namesExample": "例如：发送",
+      "namesAbout": "名称里有这些字的按钮都算。写完一个按回车，再写下一个。",
+      "keys": "快捷键",
+      "keysExample": "例如：Ctrl+Enter",
+      "keysAbout": "有些事按键也能做到，例如聊天软件里按 Enter 就会发送，要一起写上。",
+      "missing": "写上说明，再至少写一个按钮或快捷键。",
+      "remove": "去掉 {{word}}",
+      "press": "请按下快捷键…",
+      "another": "再加一个",
+      "record": "按键录入"
+    },
+    "title": "规则",
+    "about": "对所有软件都生效",
+    "add": "添加规则",
+    "isOff": "（已关闭）",
+    "toPrefs": "到“通用偏好”里修改",
+    "notDeleted": "规则刚在别处被改过，已重新读取，没有删除。",
+    "offAsk": "已关闭，助手不会先问你",
+    "offBlock": "已关闭，助手不会拦下",
+    "builtIn": "内置规则可以关闭，不能修改或删除。",
+    "delete": "删除这条规则？删除后不能恢复。只是暂时不用的话，关掉就行。",
+    "savedForAll": "已保存，这条规则对所有软件都生效。"
+  },
+  "words": {
+    "unused": "划掉的 {{count}} 个做任务时用不上：最多用 20 个、200 字，排在前面的优先。",
+    "unusedApp": "划掉的 {{count}} 个做任务时用不上：和“通用偏好”里的加起来，最多用 20 个、200 字，排在前面的优先。",
+    "emptyApp": "还没有。说话时常提到、又容易听错的名字可以写在这里，例如{{app, spaced}}里的联系人、群名、文件名。",
+    "moved": "你编辑的时候，这里在别处被改成了：{{now}}。保存会用你写的换掉它。",
+    "none": "（空）",
+    "title": "常用词",
+    "about": "语音会照着写对，只在这台电脑上用",
+    "empty": "还没有。不管用哪个软件都会说到、又容易听错的名字可以写在这里，例如人名、公司名、产品名。",
+    "how": "一行一个，只写正确写法",
+    "example": "王珞珈\n项目周会群",
+    "order": "最常说的写在前面。不到 1 秒的短句用不上。"
+  },
+  "memory": {
+    "changes": {
+      "undoThis": {
+        "add": "撤销新增：“{{title}}”",
+        "edit": "撤销修改：“{{title}}”",
+        "delete": "撤销删除：“{{title}}”"
+      },
+      "unsaved": "{{count}} 处改动还没保存",
+      "loosened": "，其中 {{count}} 处放宽了规则",
+      "answering": "助手还在别的页回答，说完就能保存。{{look}}",
+      "elsewhere": "不在这一页的：{{pages}}",
+      "undoOne": "撤销这处改动",
+      "woken": "重新打开，保存后这条规则恢复生效。",
+      "dropTitle": "放弃这 {{count}} 处改动？",
+      "dropAll": "全部放弃"
+    },
+    "ideas": {
+      "conflicts": "有没有互相矛盾的规则",
+      "merge": "合并重复的内容",
+      "flow": "把刚才的操作整理成流程",
+      "worth": "这几条值得记吗",
+      "askLess": "老是问我，能少问一点吗",
+      "misheard": "有个名字语音老是听错",
+      "outdated": "删掉过时的内容"
+    },
+    "prefs": {
+      "long": "内容超过 {{limit}} 字，助手每次只看前面的部分，后面的可能会漏掉。",
+      "title": "偏好",
+      "about": "不管用哪个软件，助手都会照做",
+      "empty": "还没有。可以写上你的习惯、常找的人，例如“回答用中文，先说结论”。"
+    },
+    "edit": {
+      "titleLong": "超过 {{limit}} 字的部分，助手一开始看不到。",
+      "prefsLong": "现在 {{count}} 字。助手每次只看前 {{limit}} 字，后面的可能会漏掉。",
+      "prefsLength": "{{count}} 字。助手每次都会看到，最多 {{limit}} 字。",
+      "moved": "你编辑的时候，这里在别处被改成了下面这样。保存会用你写的换掉它。",
+      "gone": "原来那一条已经不在了，保存会新加一条。",
+      "title": "一句话概括",
+      "titleExample": "例如：冻结窗格在“视图”选项卡里",
+      "titleAbout": "助手先只看到这一句，写清楚什么时候用得上。",
+      "body": "具体内容（可以不写）",
+      "prefsExample": "例如：回答用中文，先说结论",
+      "ownAbout": "改过以后，软件升级不会再更新这一条。随时可以恢复原样。"
+    },
+    "side": {
+      "fresh": "{{count}} 新",
+      "draft": "草稿",
+      "thinking": "思考中",
+      "unsaved": "未保存",
+      "items": "{{count}} 条",
+      "apps": "软件",
+      "find": "找软件",
+      "freshHint": "{{count}} 条新的",
+      "none": "助手用过的软件会列在这里。",
+      "notFound": "没有找到。"
+    },
+    "pages": {
+      "proposals": "待确认",
+      "prefs": "通用偏好",
+      "flows": "任务流程"
+    },
+    "tips": {
+      "empty": "还没有。助手操作{{app, spaced}}时摸索出的做法会记在这里，你也可以自己写。",
+      "title": "经验",
+      "add": "添加经验"
+    },
+    "names": {
+      "empty": "还没有。可以写上你在{{app, spaced}}里的习惯，或常说的文件、联系人指的是哪个。",
+      "title": "称呼与偏好",
+      "add": "添加"
+    },
+    "proposals": {
+      "place": "记到 {{where}}",
+      "why": "因为：{{why}}",
+      "lead": "助手觉得以后用得上的内容。你同意了才会记住，不处理就一直留着。",
+      "empty": "没有等你确认的内容。",
+      "done": "已记到“{{where}}”。",
+      "skipped": "好，不记。",
+      "partial": "这条写得不完整，没法直接记下",
+      "text": "要记的内容",
+      "yes": "记住",
+      "no": "不记"
+    },
+    "ops": {
+      "add": "新增",
+      "edit": "修改",
+      "delete": "删除"
+    },
+    "review": {
+      "count": "共 {{count}} 处改动，保存后才生效",
+      "gone": "这次改动已经失效，请重新来一次",
+      "none": "预装内容都还是原样，没有要恢复的。",
+      "title": "恢复预装内容",
+      "lead": "自带的内容会回到原样，被删掉的会补回来。你和助手后来加的内容不动。"
+    },
+    "conflict": {
+      "save": "这里刚在别处被改过，已重新读取，还没有保存。看一眼再保存。",
+      "commit": "有的内容刚在别处被改过，对它的改动已经撤掉，其余的还没有保存。看一眼再保存。",
+      "delete": "这一条刚在别处被改过，已重新读取，没有删除。",
+      "decide": "这一条刚在别处被改过或处理过，已重新读取。",
+      "apply": "这期间有内容在别处被改过，所以什么都没有保存。请重新来一次。"
+    },
+    "chat": {
+      "title": "和助手讨论",
+      "newTitle": "开始新对话会放弃这个对话里没保存的 {{count}} 处改动。",
+      "newYes": "放弃并开始",
+      "thinking": "思考中…",
+      "hello": "可以问某个做法是从哪来的，商量该怎么定，或直接让它改。改动会先标在左边，你保存后才生效。",
+      "box": "对助手说",
+      "more": "继续说…",
+      "first": "问一问，或说说想怎么改…",
+      "stop": "停下"
+    },
+    "notYet": "让助手在这个软件里做过一次任务后，就可以在这里添加。",
+    "entry": {
+      "new": "新",
+      "outdated": "有新版",
+      "edited": "已改过",
+      "outdatedAbout": "你改过这一条，软件升级后又有了新的说明，所以没有自动更新。",
+      "seeNew": "看看新版",
+      "keepMine": "保留我的",
+      "fromSelf": "助手在 {{date}} 自己记下的",
+      "fromAppEdited": "软件自带，你改过",
+      "fromApp": "软件自带",
+      "fromUser": "你写的，或你同意记下的",
+      "deleteOwn": "删除这一条？以后可以用“恢复预装内容”找回。",
+      "delete": "删除这一条？删除后不能恢复。",
+      "restore": "恢复原样"
+    },
+    "seenAll": "全部标为看过",
+    "more": "这一页的更多操作",
+    "flows": {
+      "title": "流程",
+      "add": "添加流程",
+      "empty": "还没有。把常做的事按步骤写下来，以后只要说名字，助手就照着做。"
+    }
+  },
+  "skills": {
+    "delete": {
+      "done": "“{{name}}”已删除。",
+      "title": "删除“{{name}}”？",
+      "about": "它会放进回收站。",
+      "forever": "它放不进回收站，会直接删除，找不回来。",
+      "yes": "删除"
+    },
+    "restore": {
+      "done": "“{{name}}”已恢复成预装的样子。",
+      "title": "把“{{name}}”恢复成预装的样子？",
+      "about": "你改过的那份会放进回收站。",
+      "forever": "你改过的那份放不进回收站，会直接删除，找不回来。",
+      "yes": "恢复"
+    },
+    "failed": "没有读到 skill。{{why}}",
+    "lead": "教助手怎么做某一类事的说明。要做的事对得上时，助手会自己去看。",
+    "preinstalled": "预装的",
+    "yours": "你添加的",
+    "none": "还没有",
+    "noneAbout": "把 skill 的文件夹放进来就能用，里面要有 SKILL.md",
+    "folder": "打开文件夹",
+    "shared": "和其他助手共用的",
+    "sharedAbout": "放在你的用户文件夹里的 .agents\\skills，别的助手也在用，所以这里只能开关。",
+    "trustMore": "也可以让助手帮你下载安装，照旧会先问你。助手会照着 skill 里的说明做，不过能读写哪些文件夹、哪些命令要问你，都不会因此放宽。",
+    "trust": "只装你信得过的 skill。",
+    "deleted": "已删除",
+    "restoreThis": "恢复“{{name}}”",
+    "restoreOwn": "恢复预装的样子",
+    "changed": "改过",
+    "noAbout": "没有写说明",
+    "use": "使用“{{name}}”"
+  },
+  "about": {
+    "start": "软件：SightPilot {{version}}\n系统：{{system}}\n\n问题或建议：\n\n怎么出现的：\n",
+    "version": "版本 {{version}}",
+    "checkedNew": "有新版本 · {{when}} 检查过",
+    "checkedLatest": "已是最新版本 · {{when}} 检查过",
+    "today": "今天 {{time}}",
+    "onDay": "{{day}} {{time}}",
+    "filled": "点“写邮件”或“去反馈”时，软件和系统的版本（{{system}}）已经写好，发送前可以改。用网页邮箱的话，复制邮箱和反馈开头，再贴过去。",
+    "subject": "SightPilot {{version}} 反馈",
+    "updates": "更新",
+    "checking": "正在检查…",
+    "neverChecked": "还没有检查过更新",
+    "check": "检查更新",
+    "new": "新版本 {{version}}",
+    "newAbout": "在浏览器里打开下载页，下载后自己安装",
+    "download": "去下载",
+    "auto": "自动检查更新",
+    "autoAbout": "每天一次。有新版本时只在“设置”旁边显示一个点，不弹窗",
+    "tourAbout": "约一分半，带你让它做一件小事",
+    "tourAgain": "再看一遍",
+    "feedback": "反馈",
+    "issueAbout": "需要 GitHub 账号，别人也能看到你写的内容",
+    "issue": "去反馈",
+    "mail": "邮件",
+    "copyMail": "复制邮箱",
+    "write": "写邮件",
+    "copyStart": "复制反馈开头",
+    "shots": "SightPilot 的窗口拍不进截图，界面上的问题请用文字说明，或者用手机拍一张。",
+    "author": "作者",
+    "gitHub": "打开 GitHub",
+    "notCopied": "没有复制成功，请再试一次。",
+    "copied": "已复制"
+  },
+  "calendar": {
+    "last": "从 {{day}}起，再点结束的那天",
+    "label": "选择日期",
+    "before": "上个月",
+    "after": "下个月",
+    "first": "点开始的那天"
+  },
+  "key": {
+    "qwen": "通义千问",
+    "aliyun": "阿里云",
+    "get": "去{{who, spaced}}获取密钥",
+    "test": {
+      "of": "“{{name}}”{{text}}",
+      "failed": "“{{name}}”没有连上。{{why}}",
+      "blind": "它看不了图片，没有控件文字的软件操作不了。",
+      "off": "让它点图片里的方块，它点到了别处，操作电脑时可能点偏。",
+      "noTools": "它没有按要求调用工具，后台处理文件和记忆助手可能用不了。",
+      "but": "能连上，{{seconds}} 秒答完。但是{{problems}}",
+      "fine": "连接正常，{{seconds}} 秒答完。",
+      "fineAll": "连接正常，{{seconds}} 秒答完，看图和调用工具也没问题。"
+    },
+    "deleted": "“{{name}}”已删除。",
+    "deletedQuick": "“{{name}}”已删除。小事改由主模型做。",
+    "deletedNow": "“{{name}}”已删除。现在用“{{next}}”。",
+    "delete": {
+      "quick": "删除后小事由主模型做。",
+      "next": "删除后改用“{{next}}”。",
+      "last": "删除后不能开始新任务，要用时得重新填。",
+      "about": "服务商网站上的密钥不受影响。",
+      "title": "删除“{{name}}”？"
+    },
+    "unreadable": "这把密钥解不开，要重新填",
+    "sameUrl": "和主模型用同一个接口",
+    "noKey": "没有密钥",
+    "sameKey": "用主模型的密钥",
+    "ofMain": "主模型的{{what}}",
+    "ofQuick": "快速模型的{{what}}",
+    "parts": {
+      "service": "服务",
+      "name": "名称",
+      "url": "接口地址",
+      "context": "上下文长度",
+      "key": "密钥",
+      "label": "名字"
+    },
+    "best": "{{name}}（推荐）",
+    "untested": "“{{name}}”没有用助手的任务测过，建议先点“测试连接”，看它能不能看图、点得准不准。",
+    "input": "模型密钥",
+    "inputHint": "按 Ctrl+V 粘贴密钥，通常以 sk- 开头",
+    "testing": "正在测试…",
+    "testIt": "测试连接",
+    "missing": "还没有填密钥",
+    "lead": "助手靠大模型看屏幕和想步骤，用的是你自己的 API 密钥，费用由服务商向你收取。",
+    "main": "主模型",
+    "broken": "正在用的这把密钥解不开，可能是从别的电脑或账户拷来的。点右边的“···”，选“更改”重新填一次。",
+    "switch": "点名字就能换着用，从下一个任务起生效。",
+    "quick": "快速模型（可选）",
+    "quickMore": "操作电脑仍用主模型。快速模型用别家的服务时，相关文字会发到那里，不发截图。",
+    "quickAbout": "快速模型更便宜、更快，专门做起标题这类小事。",
+    "safeMore1": "密钥在 SightPilot 数据文件夹里以 .key 结尾的文件里，每把一个，由 Windows 按你的账户加密。别的 Windows 账户或别的电脑拿到这些文件也解不开，但用你的账户运行的程序仍有办法解开，所以别运行来路不明的软件。",
+    "safeMore2": "密钥只在向模型发请求时使用，保存后不再显示，也不会写进历史、设置文件或日志。你起的名字会写进设置文件。",
+    "safe": "密钥加密后只存在这台电脑上。",
+    "switched": "已换成“{{name}}”。",
+    "change": "更改",
+    "none": "不用",
+    "noneAbout": "小事也由主模型做",
+    "nowMain": "小事改由主模型做。",
+    "unset": "没有设置",
+    "unsetAbout": "起标题这类小事也由主模型做。",
+    "addQuick": "添加快速模型",
+    "addMain": "添加主模型",
+    "no": {
+      "name": "还没有填模型名称",
+      "url": "还没有填接口地址",
+      "context": "上下文长度要填整数，不清楚就留空",
+      "newKey": "换了接口地址，密钥要重新填"
+    },
+    "savedNew": "已保存，现在就用它。点“测试连接”可以看能不能用。",
+    "hint": {
+      "saved": "已保存，不改就留空",
+      "main": "留空就用主模型的密钥",
+      "other": "这个接口的密钥，本机模型不需要的可以随便填"
+    },
+    "service": "服务",
+    "about": {
+      "quick": "便宜，判断是不是在叫助手、审查命令都测过。相关文字会发给阿里云，不发截图",
+      "main": "看图和操作电脑都用它测过",
+      "otherQuick": "要兼容 OpenAI 格式",
+      "other": "要兼容 OpenAI 格式，还要能看图。没有测过的可能点不准"
+    },
+    "other": "其他",
+    "model": "模型名称",
+    "url": "接口地址",
+    "urlMain": "留空就用主模型的接口",
+    "context": "上下文长度（可选）",
+    "contextAbout": "模型一次最多能收多少 token，至少 64000。填了会提前压缩对话，免得超出",
+    "contextHint": "不清楚就留空",
+    "key": "密钥",
+    "label": "名字",
+    "labelAbout": "自己起，方便认",
+    "labelQuick": "留空就用模型名称",
+    "labelMain": "比如“自己的”“公司的”，可以留空"
+  },
+  "usage": {
+    "span": "{{from}}至 {{to}}",
+    "unread": "没能读出用量。{{why}}",
+    "cut": "{{n}} 次被打断",
+    "failed": "{{n}} 次出错",
+    "partly": "只算说明了命中多少的那部分，有 {{n}}输入没有说明",
+    "reasoning": "其中思考 {{n}}",
+    "lost": "其中 {{what}}，用量未知，没有算进去",
+    "hitN": "命中缓存 {{n}}",
+    "missedN": "未命中 {{n}}",
+    "untoldN": "未提供 {{n}}",
+    "outputN": "输出 {{n}}",
+    "column": "{{when}}：{{what}}",
+    "missing": "{{day}}之前的记录不分对话，没有列在这里。",
+    "for": {
+      "computer": "操作电脑",
+      "fast": "快层",
+      "slow": "慢层",
+      "checks": "核对",
+      "aim": "点击前核对",
+      "watch": "等待时查看",
+      "command": "审查命令",
+      "files": "文件工作",
+      "work": "后台做文件工作",
+      "voice": "语音",
+      "wake": "判断是不是在叫助手",
+      "tidy": "整理",
+      "title": "起标题",
+      "compact": "压缩上下文",
+      "review": "任务后写记忆",
+      "memory": "记忆页的助手",
+      "settings": "设置",
+      "test": "测试连接",
+      "other": "其他"
+    },
+    "cleared": "用量已清空。",
+    "notCleared": "没能清空用量。{{why}}",
+    "when": "哪段时间",
+    "today": "今天",
+    "week": "7 天",
+    "month": "30 天",
+    "own": "自选",
+    "local": "只存在本机，不记内容",
+    "clear": "清空用量",
+    "clearTitle": "清空全部用量？",
+    "clearYes": "清空",
+    "clearAbout": "所有日期的用量都会删掉，不能恢复。对话历史不受影响。",
+    "noneThen": "这段时间没有用量",
+    "none": "还没有用量。助手开始工作后，用了多少会记在这里。",
+    "requests": "请求",
+    "input": "输入",
+    "cached": "缓存命中",
+    "output": "输出",
+    "by": "怎么分",
+    "byPurpose": "按用处",
+    "byModel": "按模型",
+    "byChat": "按对话",
+    "empty": "没有用量",
+    "weekly": "每周的输入",
+    "daily": "每天的输入",
+    "hit": "命中缓存",
+    "missed": "未命中",
+    "untoldAbout": "接口没说命中了多少",
+    "untold": "未提供",
+    "hits": "命中",
+    "purpose": "用处",
+    "model": "模型",
+    "quick": "快速",
+    "chats": "用得最多的对话",
+    "idle": "没有任务时",
+    "deleted": "已删除的对话"
+  },
+  "hotkey": {
+    "recorder": "组合键，{{keys}}，按回车后录入",
+    "warn": {
+      "alt": "单按 Alt 会选中一些软件的菜单，双击时菜单可能会闪一下。",
+      "shift": "单按 Shift 常用来切换中英文，连按五次还会打开 Windows 的粘滞键。",
+      "ctrlSpace": "Ctrl + 空格常被中文输入法用来切换中英文，可能没有反应，或者让输入法切换不了。",
+      "altSpace": "Windows 用 Alt + 空格打开窗口菜单，设成快捷键后那个菜单可能打不开。",
+      "common": "Ctrl 加一个字母或数字，在很多软件里已有用途，例如 Ctrl + C 是复制。建议再加上 Alt 或 Shift。"
+    },
+    "no": {
+      "win": "带 Win 键的组合大多被 Windows 占用，请换一个。",
+      "key": "这个键不能用。可以用字母、数字、F1–F24、空格、方向键、Insert、Home、End 和翻页键。",
+      "alone": "要和 Ctrl 或 Alt 一起按，否则平时打字就会触发。",
+      "taken": "这个组合已经用在另一个快捷键上，请换一个。",
+      "close": "Alt + F4 用来关闭窗口，请换一个。"
+    },
+    "unset": "还没有设置",
+    "record": "点这里录入",
+    "press": "请按组合键",
+    "esc": "按 Esc 取消",
+    "hold": {
+      "title": "按住说话",
+      "which": "按住哪个键",
+      "about": "按住时说话，松开后文字放进输入框，改好再发送",
+      "label": "按住说话的键",
+      "off": "不用",
+      "more": "这期间按了别的键就不算，所以右 Ctrl + C 这类组合照常能用。也可以在状态条上按住输入框或麦克风图标说话。",
+      "after": "按住右 Ctrl 约 0.4 秒后开始。",
+      "onBar": "也可以在状态条上按住输入框或麦克风图标说话。"
+    },
+    "combo": "组合键",
+    "mustHave": "要包含 Ctrl 或 Alt",
+    "lead": "在任何软件里按一下就打开输入框，再按一次收起。助手正在工作时会先暂停，等你说完再继续。",
+    "now": "现在的快捷键",
+    "how": "方式",
+    "howLabel": "快捷键的方式",
+    "double": "双击一个键",
+    "comboAbout": "要包含 Ctrl 或 Alt。Ctrl + 空格常被输入法占用，不建议用。",
+    "doubleWhich": "双击哪个键",
+    "doubleAbout": "很快地连按两下",
+    "stop": "停止任务用状态条上的停止键，或双击 Esc。这两个不能改。",
+    "dead": "在以管理员身份运行的软件里，双击和按住单个键可能没有反应，这是 Windows 的限制。可以右键任务栏右下角的 SightPilot 图标，选“打开状态条”。",
+    "deadTitle": "有的软件里按了没反应？"
+  },
+  "welcome": {
+    "away": {
+      "about": "我不会抢。切回{{app}}，或点“接着做”，我就继续。",
+      "title": "你去了别的窗口"
+    },
+    "typing": {
+      "title": "按 {{enter}} 发出",
+      "filled": "我停下来等你了。“{{words}}”已经填好，也可以改成别的。",
+      "about": "我停下来等你了。写下要改的，发出后我就按新的做。"
+    },
+    "goes": {
+      "about": "不用等我做完。",
+      "example": "不用等我做完。比如“{{words}}”。",
+      "say": "想改就直接说",
+      "double": "{{press}} {{keys}} {{change}}",
+      "press": "{{press}} {{keys}} {{change}}",
+      "doubleWord": "双击",
+      "pressWord": "按",
+      "changeWord": "改主意",
+      "try": "不用等我做完，现在就试试。"
+    },
+    "offer": {
+      "late": "刚才没来得及改主意？",
+      "lateAgain": "再做一遍",
+      "failed": "这次没做成",
+      "title": "我也能教你",
+      "failedAbout": "可以再试一次，也可以接着往下看。",
+      "about": "想自己学会，就让我圈出来，你来点。",
+      "teach": "教我一步"
+    },
+    "ideas": {
+      "web": {
+        "at": "看网页",
+        "say": "用三句话说说这页讲了什么"
+      },
+      "sheet": {
+        "at": "做表格",
+        "say": "按金额从大到小排，再加一行合计"
+      },
+      "files": {
+        "at": "找文件",
+        "say": "看看下载文件夹里什么最占地方，先别删"
+      },
+      "settings": {
+        "at": "改设置",
+        "say": "把电脑换成深色模式"
+      },
+      "learn": {
+        "at": "学软件",
+        "say": "教我在 PPT 里给标题加动画，我自己点"
+      },
+      "title": "开始探索吧",
+      "about": "想做什么，说一句就行。比如：",
+      "forgot": "忘了怎么用，直接问我。"
+    },
+    "know": {
+      "stop": "连按两下 {{key}}，我马上停下",
+      "call": "按 {{key}} 打开，再按收起",
+      "callDouble": "双击 {{key}} 打开，再双击收起",
+      "callAbout": "不用时我缩成一小条。收起后，再按就回来。",
+      "callDoubleAbout": "不用时我缩成一小条。收起后，再双击就回来。",
+      "moveTab": "你一动",
+      "moveAbout": "键盘鼠标都算。你停一会儿，我就接着做。",
+      "act": "点击“5”",
+      "stopAbout": "做到哪一步都行。",
+      "me": "我",
+      "you": "你"
+    },
+    "hold": {
+      "title": "按住 {{key}} 说话",
+      "mic": "麦克风",
+      "talking": "在听，说完松开。",
+      "recognizing": "正在转成文字…",
+      "done": "平时说的话先放进状态条，看过再按回车发出。",
+      "short": "按久一点，说完再松开。",
+      "nothing": "没听到声音。检查一下麦克风，再按住试一次。",
+      "any": "随便说一句，说完松开。",
+      "onBar": "按住状态条最左边的麦克风，随便说一句，说完松开。"
+    },
+    "say": {
+      "title": "按 {{enter}} 开始",
+      "about": "句子已经填在状态条里。",
+      "aboutListening": "句子已经填在状态条里。框里有字时，我先不听。"
+    },
+    "call": {
+      "press": "按 {{keys}} 叫我",
+      "double": "双击 {{keys}} 叫我",
+      "late": "没反应？",
+      "about": "在任何软件里都行。先试一次，约一分半。",
+      "open": "直接打开"
+    },
+    "hello": {
+      "title": "我是 SightPilot",
+      "about": "告诉我要做什么，我看着屏幕替你操作。"
+    },
+    "cloud": {
+      "title": "屏幕和你说的话会发到云端",
+      "task": "做任务时会发送",
+      "taskAbout": "屏幕截图、窗口里的文字和你说的话会发给你选的云端模型，用来判断该怎么操作。不想发送的内容，请先关掉或最小化。",
+      "idle": "没有任务时不截图",
+      "idleAbout": "后台没有工作、也没有打开“一直听”时，什么都不发送。",
+      "local": "记录只存在这台电脑上",
+      "localAbout": "截图不保存，对话文字可以随时删除。"
+    },
+    "key": {
+      "testing": "正在测试密钥…",
+      "title": "填写模型密钥",
+      "other": "要兼容 OpenAI 格式，还要能看图。没有测过的可能点不准。",
+      "ours": "推荐用 DeepSeek，看图和操作电脑都用它测过。费用由它向你收取。",
+      "urlHint": "接口地址，https://…/v1",
+      "needed": "没有密钥不能开始任务。以后也可以在设置里填，填好后{{press}} 叫我。",
+      "useOurs": "改用推荐的 DeepSeek",
+      "useOther": "用其他模型",
+      "anyway": "仍然使用"
+    },
+    "start": "开始使用",
+    "listen": {
+      "label": "一直听",
+      "off": "点麦克风，一直听",
+      "offAbout": "打开后不用按键，直接说。现在关着，我听不到。",
+      "failed": "麦克风出错了",
+      "failedAbout": "检查一下麦克风，再点一下重试。也可以先到下一步。",
+      "paused": "先不听",
+      "inUse": "“{{by}}”正在用麦克风。它停下后我接着听，点一下就现在听。",
+      "typing": "状态条里有字时先不听。",
+      "on": "正在听，直接说",
+      "heard": "听到了：“{{text}}”",
+      "nothing": "没听清，再说一遍。",
+      "opening": "正在打开麦克风…",
+      "toOff": "再点一下就关掉。",
+      "privacy": "录音只在这台电脑上转成文字。文字会发到云端，旁人的话也可能包含在内。"
+    },
+    "learnt": {
+      "title": "就是这样",
+      "about": "想学别的软件，也可以这么说。"
+    },
+    "asks": {
+      "title": "我在等你",
+      "about": "看一下状态条。"
+    },
+    "lesson": {
+      "title": "点我圈出来的地方",
+      "about": "你点了，我就圈下一处，不用告诉我。"
+    },
+    "stops": {
+      "title": "你一动，我就停手"
+    },
+    "touched": {
+      "about": "你停一会儿，我自己接着做。"
+    },
+    "changed": {
+      "title": "听到了，按新的做",
+      "about": "不用从头说，也不用等我做完。"
+    },
+    "begins": {
+      "title": "我开始做了",
+      "calculator": "先打开计算器。",
+      "about": "你在旁边看着就行。"
+    },
+    "next": "下一步",
+    "missed": {
+      "title": "刚才没教成",
+      "about": "可以再教一次，也可以接着往下看。",
+      "again": "再教一次"
+    },
+    "busy": {
+      "title": "正在做一件事",
+      "about": "做完后就可以开始。"
+    },
+    "hi": "你好"
+  }
+}

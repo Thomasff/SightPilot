@@ -26,7 +26,7 @@ public class WebHost(string home, string web) {
         } catch (Exception e) when (e is IOException or UnauthorizedAccessException) {
             // The browser would put up a dialog of its own and wait for it.
             Log.Write(e);
-            throw new UserError("不能写入界面的数据目录：" + data);
+            throw new UserError(string.Format(Texts.DataLocked, data));
         }
         return environment = CoreWebView2Environment.CreateAsync(null, data);
     }
@@ -70,7 +70,7 @@ public class WebPage : Panel {
         notice = null;
         try {
             string path = Path.Combine(host.Web, file);
-            if (!File.Exists(path)) throw new UserError("找不到界面文件：" + path);
+            if (!File.Exists(path)) throw new UserError(string.Format(Texts.PageMissing, path));
             var v = view = new WebView2 { Dock = DockStyle.Fill, DefaultBackgroundColor = back };
             Controls.Add(v);
             await v.EnsureCoreWebView2Async(await host.Environment()).WaitAsync(Patience);
@@ -82,9 +82,9 @@ public class WebPage : Panel {
             host.Forget();
             Fail(e switch {
                 UserError => e.Message,
-                WebView2RuntimeNotFoundException => "这台电脑没有安装 WebView2 运行时，界面打不开。请从微软网站下载安装后重试。",
-                TimeoutException => "界面一直没有启动起来。",
-                _ => "界面打不开：" + e.Message,
+                WebView2RuntimeNotFoundException => Texts.NoWebView,
+                TimeoutException => Texts.PageSilent,
+                _ => string.Format(Texts.PageFailed, e.Message),
             });
         }
     }
@@ -130,7 +130,7 @@ public class WebPage : Panel {
         crashes.Enqueue(now);
         if (crashes.Count > CrashesAllowed) {
             crashes.Clear();
-            Fail("界面反复出错，已停止重试。");
+            Fail(Texts.PageGaveUp);
         } else if (all) {
             host.Forget();
             Close();
@@ -161,9 +161,9 @@ public class WebPage : Panel {
         };
         var text = new Label {
             AutoSize = true, MaximumSize = new(LogicalToDeviceUnits(560), 0), ForeColor = SystemColors.WindowText,
-            Font = new("Microsoft YaHei UI", 10), Text = $"{why}\n\n详细记录：{Log.File}", Margin = new(0, 0, 0, pad / 2),
+            Font = new("Microsoft YaHei UI", 10), Text = string.Format(Texts.Report, why, Log.File), Margin = new(0, 0, 0, pad / 2),
         };
-        var again = new Button { AutoSize = true, Text = "重试", Font = text.Font, Padding = new(pad / 3, pad / 8, pad / 3, pad / 8) };
+        var again = new Button { AutoSize = true, Text = Texts.Again, Font = text.Font, Padding = new(pad / 3, pad / 8, pad / 3, pad / 8) };
         again.Click += (_, _) => Start();
         column.Controls.AddRange([text, again]);
         notice = column;

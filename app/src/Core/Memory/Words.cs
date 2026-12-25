@@ -22,7 +22,7 @@ public class Words(MemoryFiles files) {
                 return (all, file);
         } catch (Exception e) when (e is JsonException or ArgumentException) {   // the latter: a name twice
         }
-        throw new UserError("常用词文件的格式坏了，读不出来。修好或删掉 rules\\words.json 后再试");
+        throw new UserError(Texts.WordsFileBroken);
     }
 
     public static List<string> Of(JsonObject all, string app) => [.. (all[app] as JsonArray ?? []).Select(w => (string)w!)];
@@ -40,7 +40,7 @@ public class Words(MemoryFiles files) {
     /// <summary>Each once, without what surrounds them.</summary>
     public static List<string> Clean(IEnumerable<string> words) {
         var list = words.Select(w => string.Join(' ', w.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries))).Where(w => w.Length > 0).Distinct().ToList();
-        if (list.Find(w => w.Length > Long) is { } bad) throw new UserError($"“{bad[..12]}…”太长了，一行只写一个词，最多 {Long} 个字");
+        if (list.Find(w => w.Length > Long) is { } bad) throw new UserError(string.Format(Texts.WordsLong, bad[..12], Long));
         return list;
     }
 

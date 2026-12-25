@@ -53,7 +53,7 @@ public class UsageLog : IService {
             case "usage.clear":
                 Clear();
                 return Task.FromResult<JsonNode?>(null);
-            default: throw new UserError("没有这个功能：" + type);
+            default: throw new UserError(string.Format(Texts.NoFeature, type));
         }
     }
 
@@ -67,7 +67,7 @@ public class UsageLog : IService {
             unsaved = false;
         } catch (Exception e) when (e is IOException or UnauthorizedAccessException) {
             hub.Report(e);
-            if (!unsaved) hub.Emit(new() { ["type"] = "toast", ["title"] = "用量没能保存", ["text"] = "写不了用量文件，任务不受影响。" + e.Message });
+            if (!unsaved) hub.Emit(new() { ["type"] = "toast", ["title"] = Texts.UsageNotSaved, ["text"] = string.Format(Texts.UsageNotSavedWhy, e.Message) });
             unsaved = true;
         } catch (Exception e) when (e is JsonException or ArgumentOutOfRangeException) {
             hub.Report(e);   // a record that makes no sense
@@ -92,7 +92,7 @@ public class UsageLog : IService {
             // The sums last: they say which requests are in them already.
             foreach (string f in Directory.GetFiles(folder, "*.jsonl*").OrderBy(f => f == days)) File.Delete(f);
         } catch (Exception e) when (e is IOException or UnauthorizedAccessException) {
-            throw new UserError("删不掉用量文件。" + e.Message);
+            throw new UserError(string.Format(Texts.UsageNotDeleted, e.Message));
         } finally {
             Load();
         }

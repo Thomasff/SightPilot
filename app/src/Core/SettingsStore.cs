@@ -13,6 +13,7 @@ namespace SightPilot.Core;
 public partial class SettingsStore : IService {
     const string Defaults = """
         {
+          "language": "system",
           "bar": {
             "show": { "step": true, "action": true, "target": false, "tps": true, "elapsed": true, "tokens": true, "say": false },
             "theme": "system", "scale": 1, "opacity": 0.92, "colors": {}, "position": { "at": "top" }
@@ -42,6 +43,7 @@ public partial class SettingsStore : IService {
         Current = JsonNode.Parse(Defaults)!.AsObject();
         if (File.Exists(path)) Load();
         Know(Current);
+        Language.Use((string)Current["language"]!);
     }
 
     /// <summary>Whoever had the microphone always on has read what that means.</summary>
@@ -62,6 +64,9 @@ public partial class SettingsStore : IService {
         if (!whole) File.Copy(path, Path.ChangeExtension(path, $"bad-{DateTime.Now:yyyyMMdd-HHmmss}.json"), overwrite: true);
     }
 
+    /// <summary>The interface is in another language now.</summary>
+    public event Action? Reworded;
+
     public IEnumerable<string> Handles => ["settings."];
 
     public IEnumerable<JsonObject> Snapshot() => [Event()];
@@ -69,15 +74,15 @@ public partial class SettingsStore : IService {
     public Task<JsonNode?> Handle(string type, JsonObject message) {
         switch (type) {
             case "settings.set":
-                if (message["patch"] is not JsonObject patch) throw new UserError("没有收到要改的设置");
+                if (message["patch"] is not JsonObject patch) throw new UserError(Texts.SettingsNone);
                 // Changed through KeyStore, which knows whether there is a key.
-                if (patch.ContainsKey("model")) throw new UserError("这项设置不能直接改：model");
+                if (patch.ContainsKey("model")) throw new UserError(Texts.SettingsNotModel);
                 Change(patch);
                 break;
             case "settings.reset-bar":
                 Change(new() { ["bar"] = JsonNode.Parse(Defaults)!["bar"]!.DeepClone() });
                 break;
-            default: throw new UserError("没有这个功能：" + type);
+            default: throw new UserError(string.Format(Texts.NoFeature, type));
         }
         return Task.FromResult<JsonNode?>(null);
     }
@@ -86,13 +91,16 @@ public partial class SettingsStore : IService {
     /// page or the model, so a <see cref="UserError"/> refuses the whole patch if any is not allowed.</summary>
     public void Change(JsonObject patch) {
         var wrong = Strip(patch.DeepClone().AsObject());
-        if (wrong.Count > 0) throw new UserError("设置的内容不对：" + string.Join("、", wrong));
+        if (wrong.Count > 0) throw new UserError(string.Format(Texts.SettingsWrong, string.Join(Texts.Comma, wrong)));
         var next = Current.DeepClone().AsObject();
         Merge(next, patch);
         Know(next);
         Files.Write(path, next.ToJsonString(new(Hub.Json) { WriteIndented = true }));
         Current = next;
+        string before = Language.Now;
+        Language.Use((string)Current["language"]!);
         hub.Emit(Event());
+        if (Language.Now != before) Reworded?.Invoke();
     }
 
     /// <summary>Lets the assistant use a folder without asking from now on.</summary>
@@ -101,7 +109,7 @@ public partial class SettingsStore : IService {
         if (!dirs.Any(d => (string?)d == dir)) Change(new() { ["trustedDirs"] = new JsonArray([.. dirs.Select(d => d!.DeepClone()), dir]) });
     }
 
-    JsonObject Event() => new() { ["type"] = "settings", ["settings"] = Current.DeepClone() };
+    JsonObject Event() => new() { ["type"] = "settings", ["settings"] = Current.DeepClone(), ["language"] = Language.Now };
 
     static void Merge(JsonObject into, JsonObject patch, string at = "") {
         foreach (var (key, value) in patch) {
@@ -115,6 +123,7 @@ public partial class SettingsStore : IService {
     // Every setting and its test. One that is an object here is replaced whole: it has one of several shapes, or a
     // free set of keys.
     static readonly Dictionary<string, Func<JsonNode?, bool>> Allowed = new() {
+        ["language"] = v => Text(v) is "system" or Language.Chinese or Language.English,
         ["bar.show.step"] = Bool, ["bar.show.action"] = Bool, ["bar.show.target"] = Bool, ["bar.show.tps"] = Bool,
         ["bar.show.elapsed"] = Bool, ["bar.show.tokens"] = Bool, ["bar.show.say"] = Bool,
         ["bar.theme"] = v => Text(v) is "system" or "light" or "dark",

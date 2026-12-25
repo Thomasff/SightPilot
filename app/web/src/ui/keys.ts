@@ -1,19 +1,20 @@
 import type { HoldKey, Settings } from "../protocol";
+import { t } from "../text";
 
 type Hotkey = Settings["hotkey"];
 
 const NAMES: Record<string, string> = {
-  Space: "空格", PageUp: "Page Up", PageDown: "Page Down", Up: "↑", Down: "↓", Left: "←", Right: "→",
+  PageUp: "Page Up", PageDown: "Page Down", Up: "↑", Down: "↓", Left: "←", Right: "→",
 };
 
-const combo = (keys: string) => keys.split("+").map((k) => NAMES[k] ?? k).join(" + ");
+const combo = (keys: string) => keys.split("+").map((k) => (k === "Space" ? t("keys.space") : NAMES[k] ?? k)).join(" + ");
 
 export const keyText = (h: Hotkey) => (h.kind === "double" ? h.key : combo(h.keys));
-export const hotkeyText = (h: Hotkey) => (h.kind === "double" ? `双击 ${h.key}` : keyText(h));
+export const hotkeyText = (h: Hotkey) => (h.kind === "double" ? t("keys.double", { key: h.key }) : keyText(h));
 
-/** To tell someone to press it: 按 Ctrl + 空格, and then 再按一次. */
-export const press = (h: Hotkey) => (h.kind === "double" ? hotkeyText(h) : `按 ${keyText(h)}`);
-export const again = (h: Hotkey) => (h.kind === "double" ? "再双击一次" : "再按一次");
+/** To tell someone to press it: Press Ctrl + Space, and then once more. */
+export const press = (h: Hotkey) => t(h.kind === "double" ? "keys.pressDouble" : "keys.press", { keys: keyText(h) });
+export const again = (h: Hotkey) => t(h.kind === "double" ? "keys.againDouble" : "keys.again");
 
 /** What to hold to talk; null where that is not used. */
-export const holdText = (h: HoldKey) => (h.kind === "key" ? "右 Ctrl" : h.kind === "combo" ? combo(h.keys) : null);
+export const holdText = (h: HoldKey) => (h.kind === "key" ? t("keys.rightCtrl") : h.kind === "combo" ? combo(h.keys) : null);

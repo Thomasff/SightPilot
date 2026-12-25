@@ -1,7 +1,8 @@
-import { batch, computed, effect, signal } from "@preact/signals";
+import { batch, computed, effect, signal, untracked } from "@preact/signals";
 import { confirms, connected, conversation, jobs, mic, onEvent, proposals, request, runs, send, settings, status } from "../link";
 import type { Item, Job, Phase } from "../protocol";
-import { changed, EXAMPLE, go, sooner, tour } from "../tour";
+import { t } from "../text";
+import { changed, example, go, sooner, tour } from "../tour";
 import { hint, sending, skipped, tucked } from "./tour";
 import type { Shape } from "./width";
 
@@ -149,8 +150,8 @@ export function answerTo(j: Job) {
 /** What the row tells while no task is worked on, but something goes on or waits for the user. */
 export const background = computed<{ phase: Phase; text: string } | undefined>(() => {
   if (!over.value) return undefined;
-  if (confirms.value.length > 0) return confirms.value[0].draft ? { phase: "working", text: "正在写" } : { phase: "asking", text: "等你确认" };
-  if (inquiry.value || offer.value) return { phase: "asking", text: "等你回答" };
+  if (confirms.value.length > 0) return confirms.value[0].draft ? { phase: "working", text: t("state.writing") } : { phase: "asking", text: t("state.confirm") };
+  if (inquiry.value || offer.value) return { phase: "asking", text: t("phase.asking") };
   const job = busiest.value;
   return job && { phase: job.state === "asking" && job.question ? "asking" : "working", text: doing(job) };
 });
@@ -158,9 +159,9 @@ export const background = computed<{ phase: Phase; text: string } | undefined>((
 export const busiest = computed(() => live.value.find((j) => j.state === "working") ?? live.value[0]);
 
 export function doing(j: Job) {
-  if (j.state === "queued") return "排队中";
-  if (j.state === "asking") return j.question ? "等你回答" : "有个问题，助手在看";
-  if (j.state === "offer") return "做完了，等会儿问你要不要接着做";
+  if (j.state === "queued") return t("bar.job.queued");
+  if (j.state === "asking") return j.question ? t("phase.asking") : t("bar.job.asksAssistant");
+  if (j.state === "offer") return t("bar.job.done");
   return j.action ?? j.title;
 }
 
@@ -238,10 +239,10 @@ function suggest() {
   if (tour.peek() === "try" && over.peek()) {
     if (ongoing.peek()) send({ type: "conversation.new" });
     go("hold");
-  } else if (sending.peek() && empty) draft.value = EXAMPLE;
+  } else if (sending.peek() && empty) draft.value = example.peek();
   else if (tour.peek() === "do" && !over.peek() && !changed.peek() && empty && !settings.peek()!.mic.enabled) {
     const number = sooner(2);
-    if (number) draft.value = filled = `加到 ${number} 就行`;
+    if (number) draft.value = filled = t("tour.sooner", { number });
   }
 }
 
@@ -249,7 +250,7 @@ function suggest() {
 effect(() => {
   const at = tour.value;
   if (at === "do") return;
-  if (draft.peek() === filled || (at === "off" && draft.peek() === EXAMPLE)) {
+  if (draft.peek() === filled || (at === "off" && draft.peek() === example.peek())) {
     filled = undefined;
     setDraft("");
   }
@@ -261,7 +262,7 @@ effect(() => {
 
 // It was said instead of sent.
 effect(() => {
-  if (tour.value === "do" && draft.peek() === EXAMPLE) draft.value = "";
+  if (tour.value === "do" && draft.peek() === example.peek()) draft.value = "";
 });
 
 /** The focus went elsewhere by itself, so it is not given back. */
@@ -422,13 +423,13 @@ export function talkEnds(cancel = false) {
   holding = false;
   const short = performance.now() - talkedFrom < PRESS_MS;
   send({ type: "mic.talk", on: false, cancel: cancel || short });
-  if (short && !cancel) pass("按住说话 松开结束");
+  if (short && !cancel) pass(t("bar.box.holding"));
 }
 
 /** Puts what was said where the caret is, in place of what is selected, or of what the first steps had put there. */
 function insert(words: string) {
   const el = box.current!;
-  const { start, end } = tour.peek() !== "off" && [EXAMPLE, filled].includes(el.value) ? { start: 0, end: el.value.length }
+  const { start, end } = tour.peek() !== "off" && [example.peek(), filled].includes(el.value) ? { start: 0, end: el.value.length }
     : spot.text === el.value ? spot : { start: el.selectionStart, end: el.selectionEnd };
   const gap = (a: string, b: string) => (/[a-z0-9]{2}/i.test(a + b) ? " " : "");
   const [before, after] = [el.value.charAt(start - 1), el.value.charAt(end)];
@@ -494,7 +495,7 @@ const saidSoFar = computed(() => {
 });
 
 /** Shown for a moment in place of the action. */
-export const passing = computed(() => (saidSoFar.value ? `听到“${saidSoFar.value}…` : passed.value));
+export const passing = computed(() => (saidSoFar.value ? t("bar.heardSoFar", { words: saidSoFar.value }) : passed.value));
 /** It is about what was said to the microphone, and not from the assistant. */
 export const spoken = computed(() => !!saidSoFar.value || aloud.value);
 let passingTimer: number | undefined;
@@ -515,17 +516,19 @@ const notice = computed(() => status.value.notice);
 effect(() => {
   if (notice.value) pass(notice.value, false);
 });
+/** Not again when the language changes. */
+const once = (text: () => string) => untracked(() => pass(text()));
 const heard = computed(() => mic.value.heard);
 effect(() => {
-  if (heard.value) pass(`听到“${heard.value}”`);
+  if (heard.value) once(() => t("bar.heard", { words: heard.value! }));
 });
 const unclear = computed(() => mic.value.unclear);
 effect(() => {
-  if (unclear.value) pass(unclear.value === "cut" ? "开头没录全，请再说一遍" : "没听清，请再说一遍");
+  if (unclear.value) once(() => t(unclear.value === "cut" ? "bar.cut" : "bar.unclear"));
 });
 const failed = computed(() => mic.value.state === "failed");
 effect(() => {
-  if (failed.value) pass("麦克风出错，已停止听");
+  if (failed.value) once(() => t("bar.micFailed"));
 });
 const ignored = computed(() => mic.value.ignored);
 effect(() => {
@@ -533,7 +536,7 @@ effect(() => {
 });
 const unjudged = computed(() => mic.value.unjudged);
 effect(() => {
-  if (unjudged.value) pass(`没连上，没处理“${unjudged.value}”`);
+  if (unjudged.value) once(() => t("bar.unjudged", { words: unjudged.value! }));
 });
 
 const until = computed(() => status.value.pause?.until);

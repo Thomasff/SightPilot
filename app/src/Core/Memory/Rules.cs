@@ -14,12 +14,12 @@ public class Rules(MemoryFiles files) {
     static readonly JsonSerializerOptions Format = new(Hub.Json) { WriteIndented = true, IndentSize = 1, NewLine = "\n" };
 
     // The same as DEFAULT_RULES of the executor.
-    public static readonly DefaultRule[] Defaults = [
-        new("send", "发送、提交、发布前先问我", ["发送", "提交", "发布"], [], null, "在聊天和邮件软件里按回车发出去也算"),
-        new("delete", "删除前先问我", ["删除"], [], null, "在列表里选中文件、邮件、幻灯片等按 Delete 也算；清空单元格或文字不算"),
-        new("close", "关闭、重启、重置或关机前先问我", ["关闭", "重启", "重置", "关机"], ["alt+f4", "ctrl+w", "ctrl+f4"], null, "关掉弹出的小对话框不算"),
-        new("run", "运行或安装程序前先问我", ["运行", "调试", "安装"], ["win+r"], null, "在终端里按回车执行命令也算"),
-        new("excel-delete", "用快捷键删除单元格或整行前先问我", [], ["ctrl+minus"], "excel"),
+    public static DefaultRule[] Defaults => [
+        new("send", Texts.RuleSend, Texts.RuleSendNames.Split('|'), [], null, Texts.RuleSendAlso),
+        new("delete", Texts.RuleDelete, Texts.RuleDeleteNames.Split('|'), [], null, Texts.RuleDeleteAlso),
+        new("close", Texts.RuleClose, Texts.RuleCloseNames.Split('|'), ["alt+f4", "ctrl+w", "ctrl+f4"], null, Texts.RuleCloseAlso),
+        new("run", Texts.RuleRun, Texts.RuleRunNames.Split('|'), ["win+r"], null, Texts.RuleRunAlso),
+        new("excel-delete", Texts.RuleExcel, [], ["ctrl+minus"], "excel"),
     ];
 
     /// <summary>The user's rules and the state of their file.</summary>
@@ -30,14 +30,14 @@ public class Rules(MemoryFiles files) {
             if (JsonNode.Parse(file.Text) is JsonArray all && all.All(Whole)) return (all, file);
         } catch (JsonException) {
         }
-        throw new UserError("规则文件的格式坏了，读不出来。修好或删掉 rules\\rules.json 后再试");
+        throw new UserError(Texts.RuleFileBroken);
     }
 
     static bool Whole(JsonNode? r) =>
-        r is JsonObject o && Text(o["what"]) && (o["app"] is null || Text(o["app"])) && Texts(o["names"]) && Texts(o["keys"]);
+        r is JsonObject o && Text(o["what"]) && (o["app"] is null || Text(o["app"])) && AllText(o["names"]) && AllText(o["keys"]);
 
     static bool Text(JsonNode? n) => n?.GetValueKind() == JsonValueKind.String;
-    static bool Texts(JsonNode? n) => n is null || n is JsonArray a && a.All(Text);
+    static bool AllText(JsonNode? n) => n is null || n is JsonArray a && a.All(Text);
 
     /// <summary>The user's rules after a change to them. <paramref name="mark"/> is the file as the page saw it.</summary>
     public void Change(string mark, Action<JsonArray> change) {
@@ -57,8 +57,8 @@ public class Rules(MemoryFiles files) {
         string what = ((string?)form["what"] ?? "").Trim();
         var names = Words(form["names"]);
         var keys = Words(form["keys"]).Select(Canon).Distinct().ToList();
-        if (what.Length == 0) throw new UserError("先写一句规则说明");
-        if (names.Count + keys.Count == 0) throw new UserError("至少写一个按钮名称或快捷键，否则助手不知道什么时候算碰到");
+        if (what.Length == 0) throw new UserError(Texts.RuleNoWhat);
+        if (names.Count + keys.Count == 0) throw new UserError(Texts.RuleNothing);
         rule["what"] = what;
         Set("names", names);
         Set("keys", keys);
@@ -87,7 +87,7 @@ public class Rules(MemoryFiles files) {
     }
 
     public void SwitchDefault(string id, bool on) {
-        if (Defaults.All(d => d.Id != id)) throw new UserError("没有这条规则");
+        if (Defaults.All(d => d.Id != id)) throw new UserError(Texts.RuleNone);
         files.Commit([Switched([(id, on)])]);
     }
 
@@ -122,7 +122,7 @@ public class Rules(MemoryFiles files) {
         var mods = Modifiers.Where(parts.Contains).ToList();
         var rest = parts.Except(Modifiers).ToList();
         if (rest.Count != 1 || !(Named.Contains(rest[0]) || rest[0].Length == 1 && rest[0][0] is > ' ' and < '\x7f'))
-            throw new UserError($"看不懂快捷键“{combo}”，写成 Enter、Ctrl+S 这样");
+            throw new UserError(string.Format(Texts.RuleBadKey, combo));
         return string.Join('+', mods.Append(rest[0]));
     }
 }

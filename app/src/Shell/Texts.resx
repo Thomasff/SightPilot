@@ -1,0 +1,69 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <data name="Again" xml:space="preserve"><value>重试</value></data>
+  <data name="AsideNo" xml:space="preserve"><value>现在不能收起</value></data>
+  <data name="AsideWhy" xml:space="preserve"><value>状态条上有事情等你处理。</value></data>
+  <data name="BarTitle" xml:space="preserve"><value>SightPilot 状态条</value></data>
+  <data name="BrowserNotOpened" xml:space="preserve"><value>没能打开浏览器。</value></data>
+  <data name="Crashed" xml:space="preserve"><value>SightPilot 出错退出了，可以重新打开它。</value></data>
+  <data name="DataLocked" xml:space="preserve"><value>不能写入界面的数据目录：{0}</value></data>
+  <data name="FileFailed" xml:space="preserve"><value>没能打开：{0}</value></data>
+  <data name="FileGone" xml:space="preserve"><value>找不到这个文件，可能已经移走或删除了。</value></data>
+  <data name="FileNotHere" xml:space="preserve"><value>只能打开本机上的文件。</value></data>
+  <data name="FileNotOpened" xml:space="preserve"><value>没能打开。</value></data>
+  <data name="KeysTaken" xml:space="preserve"><value>“{0}”已被别的软件占用，请换一个。</value></data>
+  <data name="KeysTitle" xml:space="preserve"><value>快捷键没有生效</value></data>
+  <data name="KeysUnread" xml:space="preserve"><value>看不懂“{0}”，请换一个。</value></data>
+  <data name="LinkRefused" xml:space="preserve"><value>不能打开这个地址</value></data>
+  <data name="MailNotOpened" xml:space="preserve"><value>没能打开邮件软件。可以复制邮箱和版本信息，用网页邮箱发。</value></data>
+  <data name="MarksTitle" xml:space="preserve"><value>SightPilot 标注</value></data>
+  <data name="MenuCopy" xml:space="preserve"><value>复制</value></data>
+  <data name="MenuDefault" xml:space="preserve"><value>默认应用</value></data>
+  <data name="MenuFileName" xml:space="preserve"><value>文件名</value></data>
+  <data name="MenuFullPath" xml:space="preserve"><value>绝对路径</value></data>
+  <data name="MenuNoWorkspace" xml:space="preserve"><value>没选工作区</value></data>
+  <data name="MenuOpenWith" xml:space="preserve"><value>打开方式</value></data>
+  <data name="MenuOutside" xml:space="preserve"><value>不在工作区里</value></data>
+  <data name="MenuRelativePath" xml:space="preserve"><value>相对路径</value></data>
+  <data name="MenuReveal" xml:space="preserve"><value>在资源管理器中显示</value></data>
+  <data name="MenuRuns" xml:space="preserve"><value>会运行，不直接打开</value></data>
+  <data name="NoWebView" xml:space="preserve"><value>这台电脑没有安装 WebView2 运行时，界面打不开。请从微软网站下载安装后重试。</value></data>
+  <data name="NotCopied" xml:space="preserve"><value>没能复制，剪贴板正被别的软件占用。</value></data>
+  <data name="NotStarted" xml:space="preserve"><value>SightPilot 没能启动。
+
+{0}
+
+数据目录：{1}</value></data>
+  <data name="PageBroken" xml:space="preserve"><value>界面打不开</value></data>
+  <data name="PageFailed" xml:space="preserve"><value>界面打不开：{0}</value></data>
+  <data name="PageGaveUp" xml:space="preserve"><value>界面反复出错，已停止重试。</value></data>
+  <data name="PageMissing" xml:space="preserve"><value>找不到界面文件：{0}</value></data>
+  <data name="PageSilent" xml:space="preserve"><value>界面一直没有启动起来。</value></data>
+  <data name="PickFolder" xml:space="preserve"><value>选择文件夹</value></data>
+  <data name="QuitRunning" xml:space="preserve"><value>还有命令在后台运行，退出时会结束它，可能留下半成品。
+
+结束命令并退出吗？</value></data>
+  <data name="QuitUnsaved" xml:space="preserve"><value>记忆与规则里有 {0} 处改动还没保存，退出后就没有了。
+
+仍要退出吗？</value></data>
+  <data name="Report" xml:space="preserve"><value>{0}
+
+详细记录：{1}</value></data>
+  <data name="TrayAside" xml:space="preserve"><value>状态条收起再复位</value></data>
+  <data name="TrayAsking" xml:space="preserve"><value>等你回答</value></data>
+  <data name="TrayBar" xml:space="preserve"><value>打开状态条</value></data>
+  <data name="TrayDemos" xml:space="preserve"><value>演示</value></data>
+  <data name="TrayDone" xml:space="preserve"><value>完成</value></data>
+  <data name="TrayError" xml:space="preserve"><value>出错了</value></data>
+  <data name="TrayHistory" xml:space="preserve"><value>对话</value></data>
+  <data name="TrayMemory" xml:space="preserve"><value>记忆与规则</value></data>
+  <data name="TrayPaused" xml:space="preserve"><value>已暂停</value></data>
+  <data name="TrayQuit" xml:space="preserve"><value>退出</value></data>
+  <data name="TraySettings" xml:space="preserve"><value>设置</value></data>
+  <data name="TrayTour" xml:space="preserve"><value>首次引导</value></data>
+  <data name="TrayWorking" xml:space="preserve"><value>工作中</value></data>
+</root>

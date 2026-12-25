@@ -59,9 +59,6 @@ export function Empty({ children }: { children: ComponentChildren }) {
   return <p class="m-empty">{children}</p>;
 }
 
-/** A name inside a Chinese sentence: spaces go around Latin letters only. */
-export const spaced = (name: string) => (/^[\x20-\x7e]+$/.test(name) ? ` ${name} ` : name);
-
 /** Puts the focus on a row, or on the page's title, after what had it is gone. */
 export function refocus(id?: string) {
   requestAnimationFrame(() => {

@@ -3,6 +3,7 @@ import MarkdownIt from "markdown-it";
 import type { ComponentChildren, JSX } from "preact";
 import { useLayoutEffect, useRef, useState } from "preact/hooks";
 import { settings } from "../link";
+import { t } from "../text";
 import { fileLinks } from "./files";
 import "./hint";
 import type { DiffLine, Phase } from "../protocol";
@@ -112,9 +113,7 @@ export function Diff({ lines }: { lines: DiffLine[] }) {
   );
 }
 
-export const phaseNames: Record<Phase, string> = {
-  idle: "就绪", working: "工作中", paused: "已暂停", asking: "等你回答", done: "完成", error: "出错",
-};
+export const phaseName = (phase: Phase) => t(`phase.${phase}`);
 
 // ---------- theme ----------
 

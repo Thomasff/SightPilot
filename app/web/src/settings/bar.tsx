@@ -1,36 +1,22 @@
 import { ChevronDown, Mic, RotateCcw, Square } from "lucide-preact";
 import { useLayoutEffect, useRef, useState } from "preact/hooks";
-import { WIDTH } from "../bar/width";
+import { WIDTH, widthOf } from "../bar/width";
 import { request, settings } from "../link";
 import type { BarField, BarPosition, Settings } from "../protocol";
-import { Button, Dot, phaseNames, Segments } from "../ui";
+import { t } from "../text";
+import { Button, Dot, phaseName, Segments } from "../ui";
 import { Aside, Group, Row, Toggle } from "./parts";
 import { change, save } from "./save";
 
 type Bar = Settings["bar"];
 type Colored = keyof Bar["colors"];
 
-type Field = { field: BarField; title: string; about: string; sample: string };
-
-const ON_BAR: Field[] = [
-  { field: "action", title: "当前动作", about: "正在点哪里、输入什么。关掉后显示这一步或这次任务的名字", sample: "点击“C4”" },
-  { field: "say", title: "模型的说明", about: "模型边做边写的话，可能比较啰嗦。打开后工作时状态条会变宽", sample: "先找到备注那一列，再逐行填写。" },
-];
-
-const IN_PANEL: Field[] = [
-  { field: "step", title: "计划步骤", about: "做到第几步，一共几步", sample: "第 2/4 步" },
-  { field: "target", title: "目标窗口", about: "正在操作哪个窗口", sample: "预算.xlsx" },
-  { field: "tps", title: "生成速度", about: "模型每秒写出多少 token。只反映写得快慢，不含等它开口的时间", sample: "85 tok/s" },
-  { field: "elapsed", title: "已用时间", about: "这次任务花了多久", sample: "1:24" },
-  { field: "tokens", title: "token 用量", about: "这次任务一共用了多少，输入有多少命中了缓存", sample: "1.8 万 token · 命中 82%" },
-];
+const ON_BAR: BarField[] = ["action", "say"];
+const IN_PANEL: BarField[] = ["step", "target", "tps", "elapsed", "tokens"];
 
 const COLORED: Colored[] = ["working", "asking", "paused", "done", "error"];
 
-const SPOTS = [
-  ["top-left", "左上角"], ["top", "上方居中"], ["top-right", "右上角"],
-  ["bottom-left", "左下角"], ["bottom", "下方居中"], ["bottom-right", "右下角"],
-] as const;
+const SPOTS = ["top-left", "top", "top-right", "bottom-left", "bottom", "bottom-right"] as const;
 
 // --bar-rgb of each theme. The page can only read the one in use, but a colour has to work in both.
 const GROUNDS = { light: "#ffffff", dark: "#202125" };
@@ -51,11 +37,8 @@ function contrast(a: string, b: string) {
 function hardToSee(color: string, theme: Bar["theme"]) {
   const bad = (["light", "dark"] as const).filter((t) => (theme === "system" || theme === t) && contrast(color, GROUNDS[t]) < 3);
   if (bad.length === 0) return null;
-  return `在${bad.map((t) => (t === "light" ? "浅色" : "深色")).join("和")}状态条上不容易看清，建议换${bad.length === 2 ? "一个" : bad[0] === "light" ? "深一点的" : "浅一点的"}颜色`;
+  return t(`settings.bar.hard.${bad.length === 2 ? "both" : bad[0]}`);
 }
-
-/** What stands beside the box in each state. */
-const NOTES: Record<Colored, string> = { working: "整理报销表", asking: "等你回答", paused: "停手后自动继续", done: "完成", error: "出错了" };
 
 /** A drawing of the bar, not the bar itself: it only has to show what the settings on this page do. */
 function Preview({ bar, phase }: { bar: Bar; phase: Colored }) {
@@ -72,27 +55,27 @@ function Preview({ bar, phase }: { bar: Bar; phase: Colored }) {
     : bar.position.at.split("-");
   const say = phase === "working" && bar.show.say;
   const brief = phase === "working" || phase === "paused" || phase === "done";
-  const width = WIDTH[say ? "wide" : phase === "working" ? "work" : phase === "paused" ? "open" : phase === "done" ? "small" : "wide"];
+  const width = widthOf(say ? "wide" : phase === "working" ? "work" : phase === "paused" ? "open" : phase === "done" ? "small" : "wide");
   // Drawn as small as it takes to fit the widest bar, whatever is shown now, so that nothing changes its size but the bar.
   const fit = Math.min(1, room / WIDTH.wide);
   const look = { background: `rgb(var(--bar-rgb) / ${bar.opacity})`, zoom: bar.scale * fit };
-  const figures = IN_PANEL.filter((f) => bar.show[f.field]);
+  const figures = IN_PANEL.filter((f) => bar.show[f]);
   return (
-    <div ref={box} class={`preview ${v} ${h ?? "middle"}`} role="img" aria-label={`状态条的样子：${phaseNames[phase]}`}
+    <div ref={box} class={`preview ${v} ${h ?? "middle"}`} role="img" aria-label={t("settings.bar.looks", { phase: phaseName(phase) })}
       style={Object.fromEntries(Object.entries(bar.colors).map(([k, c]) => [`--${k}`, c]))}>
       <div class="page">{[70, 92, 84, 40, 88, 76].map((w, i) => <i key={i} style={{ width: `${w}%` }} />)}</div>
       <div class="sample" style={{ ...look, width: `${width}px` }}>
         <div class={`line${brief ? " brief" : ""}`}>
           <Mic size={16} />
-          <span class="ask">{phase === "asking" ? "打字回答" : phase === "done" ? "接着说" : "插话"}</span>
-          <span class="note"><Dot phase={phase} /><span>{phase === "working" && bar.show.action ? ON_BAR[0].sample : NOTES[phase]}</span></span>
+          <span class="ask">{t(phase === "asking" ? "bar.box.answer" : phase === "done" ? "bar.box.goOn" : "bar.box.add")}</span>
+          <span class="note"><Dot phase={phase} /><span>{phase === "working" && bar.show.action ? t("settings.bar.show.action.sample") : t(`settings.bar.notes.${phase}`)}</span></span>
           {phase !== "done" && <Square size={13} fill="currentColor" />}
           {phase !== "done" && <ChevronDown size={17} />}
         </div>
-        {say && <div class="say">{ON_BAR[1].sample}</div>}
+        {say && <div class="say">{t("settings.bar.show.say.sample")}</div>}
       </div>
       {figures.length > 0 && (
-        <div class="sample figures" style={{ ...look, width: `${WIDTH.wide}px` }}>{figures.map((f) => <span key={f.field}>{f.sample}</span>)}</div>
+        <div class="sample figures" style={{ ...look, width: `${WIDTH.wide}px` }}>{figures.map((f) => <span key={f}>{t(`settings.bar.show.${f}.sample`)}</span>)}</div>
       )}
     </div>
   );
@@ -102,10 +85,10 @@ function PositionPicker({ position }: { position: BarPosition }) {
   const custom = position.at === "custom" ? position : null;
   return (
     <div class="place">
-      <div class="screen" role="radiogroup" aria-label="状态条的位置">
-        {SPOTS.map(([at, name]) => (
-          <label key={at} class={at} data-hint={name}>
-            <input type="radio" name="bar-position" aria-label={name} checked={position.at === at}
+      <div class="screen" role="radiogroup" aria-label={t("settings.bar.where")}>
+        {SPOTS.map((at) => (
+          <label key={at} class={at} data-hint={t(`settings.bar.spots.${at}`)}>
+            <input type="radio" name="bar-position" aria-label={t(`settings.bar.spots.${at}`)} checked={position.at === at}
               onChange={() => void save({ bar: { position: { at } } })} />
             <i />
           </label>
@@ -117,8 +100,8 @@ function PositionPicker({ position }: { position: BarPosition }) {
           }} />
         )}
       </div>
-      <span class="faint">{custom ? "你拖到的位置" : SPOTS.find(([at]) => at === position.at)![1]}</span>
-      {custom && <Button icon={<RotateCcw size={14} />} onClick={() => void save({ bar: { position: { at: "top" } } })}>回到上方居中</Button>}
+      <span class="faint">{t(`settings.bar.spots.${position.at}`)}</span>
+      {custom && <Button icon={<RotateCcw size={14} />} onClick={() => void save({ bar: { position: { at: "top" } } })}>{t("settings.bar.backToTop")}</Button>}
     </div>
   );
 }
@@ -145,47 +128,54 @@ export function BarSection() {
 
   return (
     <>
+      <Group>
+        <Row title={t("settings.language.title")}>
+          <Segments label={t("settings.language.title")} value={settings.value!.language} onChange={(language) => void save({ language })}
+            options={[{ value: "system", text: t("common.system") }, { value: "zh-CN", text: t("settings.language.chinese") }, { value: "en", text: t("settings.language.english") }]} />
+        </Row>
+      </Group>
+
       <div class="showing">
         <Preview bar={bar} phase={phase} />
         <div class="showing-foot">
-          <span class="faint">预览</span>
-          <Segments label="预览哪种状态" value={phase} onChange={setPhase} options={COLORED.map((p) => ({ value: p, text: phaseNames[p] }))} />
+          <span class="faint">{t("settings.bar.preview")}</span>
+          <Segments label={t("settings.bar.previewOf")} value={phase} onChange={setPhase} options={COLORED.map((p) => ({ value: p, text: phaseName(p) }))} />
         </div>
       </div>
 
-      {([["状态条上显示", ON_BAR], ["展开对话后，在最下面一行显示", IN_PANEL]] as const).map(([title, fields]) => (
-        <Group key={title} title={title}>
+      {([["onBar", ON_BAR], ["inPanel", IN_PANEL]] as const).map(([where, fields]) => (
+        <Group key={where} title={t(`settings.bar.${where}`)}>
           {fields.map((f) => (
-            <Toggle key={f.field} title={f.title} about={f.about} on={saved.show[f.field]}
-              onChange={(on) => void save({ bar: { show: { [f.field]: on } } })} />
+            <Toggle key={f} title={t(`settings.bar.show.${f}.title`)} about={t(`settings.bar.show.${f}.about`)} on={saved.show[f]}
+              onChange={(on) => void save({ bar: { show: { [f]: on } } })} />
           ))}
         </Group>
       ))}
-      <Aside more={<p>运行状态、停止、继续、麦克风和出错提示不能关掉，否则你看不出它在不在操作，也不好叫停。</p>}>有几样总会显示。</Aside>
+      <Aside more={<p>{t("settings.bar.alwaysMore")}</p>}>{t("settings.bar.always")}</Aside>
 
-      <Group title="样式">
-        <Row title="深浅色" about="管理窗口也一起变">
-          <Segments label="深浅色" value={saved.theme} onChange={(theme) => void save({ bar: { theme } })}
-            options={[{ value: "system", text: "跟随系统" }, { value: "light", text: "浅色" }, { value: "dark", text: "深色" }]} />
+      <Group title={t("settings.bar.look")}>
+        <Row title={t("settings.bar.theme.title")} about={t("settings.bar.theme.about")}>
+          <Segments label={t("settings.bar.theme.title")} value={saved.theme} onChange={(theme) => void save({ bar: { theme } })}
+            options={[{ value: "system", text: t("common.system") }, { value: "light", text: t("settings.bar.theme.light") }, { value: "dark", text: t("settings.bar.theme.dark") }]} />
         </Row>
-        {slider("scale", "大小", "", 85, 130)}
-        {slider("opacity", "不透明度", "调低后能透出下面的内容，文字不会变淡", 80, 100)}
-        <Row title="位置" about="点一下示意图里的位置。也可以直接拖动状态条，它会记住。">
+        {slider("scale", t("settings.bar.scale"), "", 85, 130)}
+        {slider("opacity", t("settings.bar.opacity.title"), t("settings.bar.opacity.about"), 80, 100)}
+        <Row title={t("settings.bar.position.title")} about={t("settings.bar.position.about")}>
           <PositionPicker position={saved.position} />
         </Row>
       </Group>
 
-      <Group title="状态颜色">
+      <Group title={t("settings.bar.colors")}>
         {COLORED.map((p) => {
           const own = bar.colors[p];
           const { [p]: _, ...others } = saved.colors;
           return (
-            <Row key={p} title={<span class="state"><Dot phase={p} />{phaseNames[p]}</span>}
+            <Row key={p} title={<span class="state"><Dot phase={p} />{phaseName(p)}</span>}
               about={own && <span class="bad" role="status">{hardToSee(own, saved.theme)}</span>}>
-              {saved.colors[p] && <Button look="quiet" label={`恢复“${phaseNames[p]}”的默认颜色`} icon={<RotateCcw size={14} />} onClick={() => commit({ colors: others })}>默认</Button>}
-              <label class="swatch" data-hint="选颜色">
+              {saved.colors[p] && <Button look="quiet" label={t("settings.bar.colorDefault", { phase: phaseName(p) })} icon={<RotateCcw size={14} />} onClick={() => commit({ colors: others })}>{t("settings.bar.default")}</Button>}
+              <label class="swatch" data-hint={t("settings.bar.pick")}>
                 <span style={{ background: own ?? `var(--${p})` }} />
-                <input type="color" aria-label={`“${phaseNames[p]}”的颜色`}
+                <input type="color" aria-label={t("settings.bar.colorOf", { phase: phaseName(p) })}
                   value={own ?? getComputedStyle(document.documentElement).getPropertyValue(`--${p}`).trim()}
                   onClick={() => setPhase(p)}
                   onInput={(e) => setDraft({ colors: { ...saved.colors, [p]: e.currentTarget.value } })}
@@ -197,9 +187,9 @@ export function BarSection() {
       </Group>
 
       <div class="reset">
-        <span class="faint">显示内容、样式、位置和颜色都回到最初的样子</span>
+        <span class="faint">{t("settings.bar.resetAbout")}</span>
         <Button icon={<RotateCcw size={14} />}
-          onClick={() => void change(() => request("settings.reset-bar"), { text: "状态条已恢复默认。", undo: { bar: saved } })}>全部恢复默认</Button>
+          onClick={() => void change(() => request("settings.reset-bar"), { text: t("settings.bar.resetDone"), undo: { bar: saved } })}>{t("settings.bar.reset")}</Button>
       </div>
     </>
   );

@@ -1,0 +1,1151 @@
+{
+  "phase": {
+    "idle": "Ready",
+    "working": "Working",
+    "paused": "Paused",
+    "asking": "Waiting for you",
+    "done": "Done",
+    "error": "Error"
+  },
+  "keys": {
+    "space": "Space",
+    "double": "Double-tap {{key}}",
+    "pressDouble": "double-tap {{keys}}",
+    "press": "press {{keys}}",
+    "againDouble": "double-tap again",
+    "again": "press again",
+    "rightCtrl": "Right Ctrl",
+    "enter": "Enter"
+  },
+  "tabs": {
+    "history": "Chats",
+    "memory": "Memory & rules",
+    "skills": "Skills",
+    "settings": "Settings",
+    "toReview": "{{count}} to review"
+  },
+  "common": {
+    "system": "System",
+    "newVersion": "New version",
+    "undo": "Undo",
+    "dismiss": "Dismiss",
+    "remove": "Remove",
+    "less": "Show less",
+    "learnMore": "Learn more",
+    "named": "{{title}}. {{about}}",
+    "disconnected": "Lost the connection to the core",
+    "retry": "Try again",
+    "resume": "Resume",
+    "turnOn": "Turn on",
+    "cancel": "Cancel",
+    "stop": "Stop",
+    "newChat": "New chat",
+    "close": "Close",
+    "skip": "Skip",
+    "delete": "Delete",
+    "more": "More",
+    "moreOf": "More actions for “{{name}}”",
+    "comma": ", ",
+    "semicolon": "; ",
+    "sentence": "{{text}}.",
+    "look": "Take a look",
+    "saved": "Saved.",
+    "discard": "Discard",
+    "save": "Save",
+    "again": "Try again",
+    "send": "Send",
+    "keep": "Keep",
+    "edit": "Edit",
+    "dropEdits": "Discard unsaved edits?",
+    "keepEditing": "Keep editing",
+    "gap": " ",
+    "clause": ", ",
+    "continue": "Continue"
+  },
+  "settings": {
+    "language": {
+      "title": "Language",
+      "chinese": "简体中文",
+      "english": "English"
+    },
+    "pages": {
+      "bar": "Interface",
+      "hotkey": "Shortcuts",
+      "notify": "Notifications & mic",
+      "key": "Model API",
+      "usage": "Usage",
+      "folders": "Trusted folders",
+      "privacy": "Privacy",
+      "about": "About"
+    },
+    "bar": {
+      "onBar": "Shown on the bar",
+      "inPanel": "Shown at the bottom when the chat is open",
+      "show": {
+        "action": {
+          "title": "Current action",
+          "about": "What it is clicking or typing. When off, the bar shows the name of the step or task instead",
+          "sample": "Click “C4”"
+        },
+        "say": {
+          "title": "Model's comments",
+          "about": "What the model writes as it works, which can be wordy. When on, the bar is wider during tasks",
+          "sample": "I'll find the Notes column first, then fill it in row by row."
+        },
+        "step": {
+          "title": "Plan step",
+          "about": "Which step it is on, out of how many",
+          "sample": "Step 2/4"
+        },
+        "target": {
+          "title": "Target window",
+          "about": "Which window it is working in",
+          "sample": "Budget.xlsx"
+        },
+        "tps": {
+          "title": "Writing speed",
+          "about": "Tokens the model writes per second, not counting the wait before it starts",
+          "sample": "85 tok/s"
+        },
+        "elapsed": {
+          "title": "Time taken",
+          "about": "How long this task has taken",
+          "sample": "1:24"
+        },
+        "tokens": {
+          "title": "Tokens used",
+          "about": "How many this task has used, and how much of the input came from the cache",
+          "sample": "18K tokens · 82% cached"
+        }
+      },
+      "spots": {
+        "top-left": "Top left",
+        "top": "Top center",
+        "top-right": "Top right",
+        "bottom-left": "Bottom left",
+        "bottom": "Bottom center",
+        "bottom-right": "Bottom right",
+        "custom": "Where you dragged it"
+      },
+      "hard": {
+        "both": "Hard to see on both the light and the dark bar. Try another color",
+        "light": "Hard to see on the light bar. Try a darker color",
+        "dark": "Hard to see on the dark bar. Try a lighter color"
+      },
+      "notes": {
+        "working": "Tidying the expense sheet",
+        "asking": "Waiting for you",
+        "paused": "Resumes when idle",
+        "done": "Done",
+        "error": "Error"
+      },
+      "looks": "What the bar looks like: {{phase}}",
+      "where": "Where the bar is",
+      "backToTop": "Back to top center",
+      "preview": "Preview",
+      "previewOf": "State to preview",
+      "alwaysMore": "Its state, Stop, Resume, the microphone and error messages can't be turned off. Without them you couldn't tell whether it's working, or easily stop it.",
+      "always": "Some things are always shown.",
+      "look": "Look",
+      "theme": {
+        "title": "Theme",
+        "about": "Applies to this window too",
+        "light": "Light",
+        "dark": "Dark"
+      },
+      "scale": "Size",
+      "opacity": {
+        "title": "Opacity",
+        "about": "Lower it to see what's underneath. The text doesn't fade"
+      },
+      "position": {
+        "title": "Position",
+        "about": "Click a spot in the drawing. You can also drag the bar itself, and it stays where you leave it."
+      },
+      "colors": "State colors",
+      "colorDefault": "Use the default color for “{{phase}}”",
+      "default": "Default",
+      "pick": "Choose a color",
+      "colorOf": "Color of “{{phase}}”",
+      "resetAbout": "Puts back what is shown, the look, the position and the colors",
+      "resetDone": "The bar is back to its defaults.",
+      "reset": "Reset all"
+    },
+    "privacy": {
+      "screen": "During a task, the assistant sends screenshots, the text in windows and what you say to the main model you set up ({{to}}), so it knows what to do. Anything visible on screen may be included, such as messages, emails or customer data. The current chat and any related memories are sent too.",
+      "quick": "You also set up a quick model. To name chats, tell whether something it heard was meant for the assistant, and review commands, the text involved is sent to {{to}} ({{url}}). Screenshots are not.",
+      "sent": "What is sent to the cloud",
+      "idle": "No screenshots are taken when there's no task. If “Always listening” is off and nothing is running in the background, nothing is sent.",
+      "files": "When the assistant works with files in the background, it sends what it reads to the model. This goes on after the main work is done, until the background job ends or you stop it.",
+      "listening": "With “Always listening” on, it listens even when there's no task. Speech is first turned into text on this computer, and recordings are not uploaded. The text is sent to the cloud to tell whether it was meant for the assistant. What other people or videos say may be sent this way too. While another app is recording, such as voice typing or a meeting, it doesn't listen. If you don't want to be heard, click the microphone on the bar to turn “Always listening” off.",
+      "commands": "With “Auto review” on, before the assistant runs a command, what you said in this task, your rules, the command and any script it runs are sent to the model for checking. The command's output is sent to the assistant's model.",
+      "provider": "What providers do with what they receive is up to their privacy policies.",
+      "updates": "Checking for updates needs a connection to GitHub, so make sure your network can reach it. This only looks for a new version and sends none of the above. You can turn off automatic checks in “About”.",
+      "kept": "What is saved only on this computer",
+      "keptWhat": "Chat history as text, memories, settings and your encrypted keys. There is no cloud backup.",
+      "steps": "Every step the assistant takes, including in the background, is also recorded so it can resume after an interruption. That includes the contents of files it has read. Before changing a file, it keeps the original for 30 days so you can revert. None of this is encrypted, and all of it is deleted together with the chat.",
+      "usage": "Model usage is kept on this computer too: only numbers, times, purposes and models, no content. It stays after you delete a chat. You can clear it in “Usage”.",
+      "notKept": "What is not kept",
+      "screenshots": "Screenshots are discarded after use and never saved as files.",
+      "unseen": "Others can't see SightPilot's windows",
+      "unseenWhat": "The bar, the marks and this window don't show up in screenshots. They don't appear when you take a screenshot, record or share your screen either.",
+      "history": "Deleting history",
+      "historyHow": "By default, a chat's name comes from the first thing you said. Deleting that entry doesn't change the name. To change it, right-click the chat and rename it."
+    },
+    "nav": "Settings pages",
+    "missing": "Missing",
+    "notify": {
+      "windows": "Windows notifications",
+      "done": {
+        "title": "When a task is done",
+        "about": "Only if you've been away from the computer for more than a minute"
+      },
+      "needed": {
+        "title": "When it needs an answer",
+        "about": "The assistant has stopped to wait for you, and you've been away for more than a minute"
+      }
+    },
+    "mic": {
+      "title": "Microphone",
+      "always": {
+        "title": "Always listening",
+        "about": "Listens even when there's no task, so you can just speak. What it hears is turned into text and sent to the cloud, which may include what others say"
+      },
+      "more": "You can also use the microphone button on the bar. Choose which key to hold in “Shortcuts”. The first time you speak, loading the speech model takes a few seconds. After that it uses about 1.5 GB of memory.",
+      "note": "You can still hold to talk when this is off. Recordings are turned into text on this computer and never uploaded."
+    },
+    "folders": {
+      "lead": "The assistant won't ask each time before reading or changing files in these folders, including their subfolders.",
+      "wholeDrive": "This is a whole drive. It's better to trust only the folders you need",
+      "untrust": "Stop trusting {{dir}}",
+      "untrusted": "No longer trusted: {{dir}}",
+      "none": {
+        "title": "No trusted folders yet",
+        "about": "The assistant will ask before reading or changing files"
+      },
+      "add": "Add folder",
+      "more": "A folder you choose as a chat's workspace is added here too. Removing a folder only ends the trust. Its files are not deleted.",
+      "note": "Only add folders you're comfortable letting the assistant change."
+    },
+    "commands": {
+      "title": "Running commands",
+      "when": "When to ask you",
+      "auto": {
+        "about": "Commands that only look at trusted folders or the system run right away. Deleting, installing or sending anything out always needs your OK. The model checks the rest first, and you're asked if it isn't sure",
+        "title": "Auto review"
+      },
+      "ask": {
+        "about": "Every command waits for your OK",
+        "title": "Always ask"
+      },
+      "label": "When to ask before running commands",
+      "note": "Auto review stops most mistakes, but can't promise to stop them all. Commands run under your Windows account and can do anything you can."
+    },
+    "notSaved": "Not saved. Your previous settings are back. {{message}}"
+  },
+  "bar": {
+    "box": {
+      "answer": "Type an answer",
+      "goOn": "Say more",
+      "add": "Add…",
+      "holding": "Hold to talk, let go to end",
+      "inUse": "Mic in use by {{app}}",
+      "recognizing": "Transcribing…",
+      "held": "Choose first. Next: “{{held}}”",
+      "pick": "Choose, or type an answer",
+      "correct": "Add or correct",
+      "listening": "Listening",
+      "say": "Say something",
+      "sayOrType": "Speak, or type here",
+      "last": "Continue the last chat",
+      "what": "What should I do?",
+      "label": "Tell SightPilot something. Hold to talk"
+    },
+    "proposals_one": "Wants to remember 1 thing. Take a look",
+    "proposals_other": "Wants to remember {{count}} things. Take a look",
+    "job": {
+      "whose": "Background job: {{title}}",
+      "whoseFrom": "Background job: {{title}} · from the chat “{{from}}”",
+      "goOn": "Go on with this? {{then}}",
+      "answer": "Answer",
+      "later": "Answer later",
+      "switches": "“Go on” switches back to that chat.",
+      "notNow": "Not now",
+      "yes": "Go on",
+      "from": "{{title}}\nFrom the chat “{{from}}”",
+      "left": "Unfinished: {{title}}",
+      "stopThis": "Stop {{title}}",
+      "stopping": "Stopping",
+      "resumeThis": "Resume {{title}}",
+      "switchesBack": "Switches back to that chat",
+      "drop": "Drop this: {{title}}",
+      "queued": "Queued",
+      "asksAssistant": "Has a question. The assistant is looking at it",
+      "done": "Done. You'll be asked whether to go on"
+    },
+    "announced": "{{state}}. {{text}}",
+    "step": "Step {{at}}/{{of}}",
+    "tokensHint": "{{input}} tokens in, {{output}} out",
+    "tokens": "{{n}} tokens",
+    "tokensCached": "{{n}} tokens · {{share}} cached",
+    "pause": {
+      "touched": "Resumes when idle",
+      "changed": "You made changes",
+      "unclear": "Didn't catch that",
+      "typing": "Resumes shortly",
+      "away": "Needs {{app}}",
+      "unclearFor": "Didn't catch that, {{seconds}}s"
+    },
+    "mic": {
+      "off": "Click for always listening, hold to talk",
+      "failed": "Microphone error, so it stopped listening. Click to try again",
+      "automuted": "Not listening while you type. Click to leave the box and listen again",
+      "listening": "Listening. Click to turn off",
+      "hearing": "Listening. Click to turn off",
+      "talking": "Let go to end",
+      "recognizing": "Transcribing",
+      "inUse": "{{app}} is using the microphone, so the assistant isn't listening. Click to listen anyway"
+    },
+    "heardSoFar": "Heard “{{words}}…",
+    "heard": "Heard “{{words}}”",
+    "unjudged": "No connection. Skipped “{{words}}”",
+    "hints": {
+      "confirm": "It always asks before things like this. To make it stay away from something or ask more often, just tell it, for example “never click Send”.",
+      "away": "It won't take over while you use another window. Click “Use it now” or switch back, and it goes on.",
+      "files": "You can revert any of these changes for 30 days.",
+      "jobs": "It works in the background, so you can keep using the computer.",
+      "talk": "What you say goes into the box first. Correct it if needed, then press Enter to send.",
+      "stay": "It stays here. To open the box, {{press}}. To close it, {{again}}.",
+      "title": "Tip",
+      "close": "Hide tip"
+    },
+    "toSettings": "Open settings",
+    "broken": "SightPilot was interrupted, and this wasn't finished",
+    "listenAlways": "When on, it always listens, so you can speak without pressing a key. What others say may also be turned into text and sent to the cloud.",
+    "foldAnswer": "Hide this answer",
+    "run": {
+      "running": "Command still running",
+      "endThis": "End the command {{command}}",
+      "ending": "Ending",
+      "end": "End command"
+    },
+    "panel": {
+      "title": "This chat",
+      "workspace": "Workspace: {{workspace}}\nNew files go here. Click to change",
+      "workspaceNone": "Where new files go",
+      "workspacePick": "Choose workspace",
+      "workspaceDrop": "Don't use a workspace",
+      "stopFirst": "Stop the task first, then start a new chat",
+      "chats": "All chats",
+      "background": "In the background",
+      "empty": "Nothing here yet. What you say and the steps taken will be listed here. This record is saved only on this computer."
+    },
+    "tpsHint": "Tokens written per second",
+    "elapsedHint": "Time taken",
+    "send": "Send (Enter)",
+    "dropDraft": "Discard draft & resume",
+    "useNow": "Use it now",
+    "resume": "Resume",
+    "besideHint": "{{count}} in the background. Click to see them",
+    "beside": "{{count}} in the background",
+    "shrink": "Minimize",
+    "foldChat": "Hide chat",
+    "unfoldChat": "Show chat",
+    "youChanged": "You made changes",
+    "cut": "Missed the beginning. Please say it again",
+    "unclear": "Didn't catch that. Please say it again",
+    "micFailed": "Mic error, stopped listening"
+  },
+  "numbers": {
+    "unknown": "Not reported"
+  },
+  "tour": {
+    "example": "Use Calculator to add 1 through 30, clicking the buttons one number at a time",
+    "lesson": "Show me how to switch Calculator to another mode. Circle what to click and let me do it",
+    "sooner": "Just go up to {{number}}",
+    "title": "Quick tour",
+    "skipped": "Tour skipped. You can see it again in “Settings → About”.",
+    "goOn": "Go back to it",
+    "send": "It's filled in. Press Enter to send.",
+    "write": "Type what you want done, then press Enter to send."
+  },
+  "confirm": {
+    "kinds": {
+      "action": "Wants to do this",
+      "memory": "Wants to remember this",
+      "rule": "Wants to change a rule",
+      "trust": "Not in a trusted folder"
+    },
+    "count": "{{nth}} of {{of}}",
+    "next": "Next one",
+    "writing": "Still writing. Choose when it's done",
+    "answered": "Answered",
+    "how": "Click a button, or say what's on it"
+  },
+  "changes": {
+    "count_one": "Changed 1 file",
+    "count_other": "Changed {{count}} files",
+    "new": "New",
+    "deleted": "Deleted",
+    "reverted": "Reverted",
+    "lookAt": "View changes to {{name}}",
+    "look": "View changes",
+    "revertThis": "Revert changes to {{name}}",
+    "revert": "Revert",
+    "redoThis": "Reapply changes to {{name}}",
+    "redo": "Reapply",
+    "touched": "This file was changed again later. Reverting will lose those later changes.",
+    "compare": "Compare",
+    "revertAnyway": "Revert anyway",
+    "keep": "Don't revert",
+    "notRedone": "This file was changed after it was reverted, so the changes were not reapplied.",
+    "same": "No differences"
+  },
+  "history": {
+    "busy": "A task is still running. Stop it first",
+    "notFound": "No chats with “{{words}}” in the name",
+    "broken": {
+      "about": "Its file is damaged or can't be opened right now. The file is still in the history folder, named {{file}}. Other chats are not affected.",
+      "title": "This chat can't be read"
+    },
+    "allowed": "You allowed: {{what}}",
+    "declined": "You declined: {{what}}",
+    "steps_one": "1 step",
+    "steps_other": "{{count}} steps",
+    "stepsFailed": ", {{count}} failed",
+    "deleteEntry": "Delete this entry",
+    "deleteStep": "Delete this step",
+    "deleteSteps": "Delete these {{count}} steps",
+    "voice": "Spoken",
+    "marked": "Marked on screen",
+    "question": "Question",
+    "failedStep": "Failed",
+    "sure": "Confirm delete",
+    "stopsJobs": "Work still going on in the background will be stopped first.",
+    "losesFiles": "Files the assistant changed stay as they are now. After deletion, those changes can't be reverted.",
+    "delete": {
+      "title": "Delete this chat?",
+      "about": "Chats are kept only on this computer. A deleted chat can't be recovered."
+    },
+    "unpin": "Unpin",
+    "pin": "Pin",
+    "rename": "Rename",
+    "fork": "Fork",
+    "stopFirst": "Stop the task first",
+    "search": "Search by name",
+    "kept": "Kept only on this computer. Screenshots are not saved.",
+    "clear": {
+      "title_one": "Delete the only chat?",
+      "title_other": "Delete all {{count}} chats?",
+      "yes": "Delete all",
+      "about": "Chats are kept only on this computer. Deleted chats can't be recovered. Memory and rules are not affected."
+    },
+    "workspace": "Workspace: {{workspace}}",
+    "told": "Talk to the assistant now to continue",
+    "goOn": "Continue this chat",
+    "empty": {
+      "title": "No chats yet",
+      "about": "Tell the bar what to do. What is said and done will be recorded here."
+    },
+    "noWorkspace": "No workspace",
+    "pinned": "Pinned",
+    "name": "Name"
+  },
+  "state": {
+    "writing": "Writing",
+    "confirm": "Needs your OK",
+    "stopped": "Stopped",
+    "failed": "Couldn't finish"
+  },
+  "time": {
+    "yesterday": "Yesterday {{time}}"
+  },
+  "rules": {
+    "when": {
+      "names": "click a button with {{names}} in its name",
+      "keys": "press {{keys}}",
+      "both": "click a button with {{names}} in its name, or press {{keys}}"
+    },
+    "does": {
+      "ask": "When the assistant is about to {{when}}, it asks you first.",
+      "block": "When the assistant is about to {{when}}, it is blocked.",
+      "askIn": "When the assistant is about to {{when}} in {{app}}, it asks you first.",
+      "blockIn": "When the assistant is about to {{when}} in {{app}}, it is blocked."
+    },
+    "wouldDo": {
+      "ask": "With this on, when the assistant is about to {{when}}, it asks you first.",
+      "block": "With this on, when the assistant is about to {{when}}, it is blocked."
+    },
+    "short": {
+      "ask": "In any app, it must ask you before it can {{when}}",
+      "block": "In any app, never let it {{when}}",
+      "askIn": "In “{{app}}”, it must ask you before it can {{when}}",
+      "blockIn": "In “{{app}}”, never let it {{when}}"
+    },
+    "gone": {
+      "ask": "From now on, this rule no longer makes the assistant ask you before it can {{when}}.",
+      "block": "From now on, this rule no longer stops the assistant when it is about to {{when}}.",
+      "askIn": "From now on, this rule no longer makes the assistant ask you before it can {{when}} in “{{app}}”.",
+      "blockIn": "From now on, this rule no longer stops the assistant when it is about to {{when}} in “{{app}}”."
+    },
+    "less": {
+      "all": "From now on, this rule {{less}}.",
+      "not": "no longer covers {{what}}",
+      "only": "covers only “{{app}}” and no other apps",
+      "ask": "asks you first instead of blocking"
+    },
+    "also": " {{text}}.",
+    "bad": "{{why}}. The built-in rules still apply.",
+    "empty": "No rules just for {{app}}. Add things the assistant must not do, or must ask you about first.",
+    "others_one": "1 more rule that applies to all apps",
+    "others_other": "{{count}} more rules that apply to all apps",
+    "edit": {
+      "one": "Only {{app}}",
+      "gone": "The original rule was changed or deleted elsewhere. Saving will add a new one.",
+      "what": "Description",
+      "whatExample": "For example: Ask me before sending messages",
+      "then": "What to do",
+      "ask": "Ask me first",
+      "block": "Block",
+      "apps": "Which apps",
+      "all": "All apps",
+      "names": "Text on the button or menu",
+      "namesExample": "For example: Send",
+      "namesAbout": "Covers any button with these words in its name. Press Enter after each one.",
+      "keys": "Shortcuts",
+      "keysExample": "For example: Ctrl+Enter",
+      "keysAbout": "Some things can also be done with keys. In chat apps, for example, Enter sends the message, so add that too.",
+      "missing": "Add a description and at least one button or shortcut.",
+      "remove": "Remove {{word}}",
+      "press": "Press the shortcut…",
+      "another": "Add another",
+      "record": "Record keys"
+    },
+    "title": "Rules",
+    "about": "Apply to all apps",
+    "add": "Add rule",
+    "isOff": " (off)",
+    "toPrefs": "Change them in “General preferences”",
+    "notDeleted": "The rules were just changed elsewhere and have been reloaded. Nothing was deleted.",
+    "offAsk": "Off. The assistant won't ask you first",
+    "offBlock": "Off. The assistant won't be blocked",
+    "builtIn": "Built-in rules can be turned off, but not edited or deleted.",
+    "delete": "Delete this rule? It can't be recovered. If you just don't need it for now, turn it off instead.",
+    "savedForAll": "Saved. This rule applies to all apps."
+  },
+  "words": {
+    "unused_one": "The crossed-out word won't be used in tasks. The limit is 20 words and 200 characters, and words nearer the top come first.",
+    "unused_other": "The {{count}} crossed-out words won't be used in tasks. The limit is 20 words and 200 characters, and words nearer the top come first.",
+    "unusedApp_one": "The crossed-out word won't be used in tasks. The limit is 20 words and 200 characters, including those in “General preferences”. Words nearer the top come first.",
+    "unusedApp_other": "The {{count}} crossed-out words won't be used in tasks. The limit is 20 words and 200 characters, including those in “General preferences”. Words nearer the top come first.",
+    "emptyApp": "Nothing yet. Add names you often say that are easy to mishear, such as contacts, groups and files in {{app}}.",
+    "moved": "While you were editing, this was changed elsewhere to: {{now}}. Saving will replace it with yours.",
+    "none": "(empty)",
+    "title": "Vocabulary",
+    "about": "Helps speech input spell these right. Used only on this computer",
+    "empty": "Nothing yet. Add names you say in any app that are easy to mishear, such as people, companies and products.",
+    "how": "One per line, spelled correctly",
+    "example": "Siobhan Walsh\nWeekly sync group",
+    "order": "Put the ones you say most at the top. Not used for phrases under 1 second."
+  },
+  "memory": {
+    "changes": {
+      "undoThis": {
+        "add": "Undo adding “{{title}}”",
+        "edit": "Undo changing “{{title}}”",
+        "delete": "Undo deleting “{{title}}”"
+      },
+      "unsaved_one": "1 unsaved change",
+      "unsaved_other": "{{count}} unsaved changes",
+      "loosened_one": " (1 loosens a rule)",
+      "loosened_other": " ({{count}} loosen a rule)",
+      "answering": "The assistant is still answering on another page. You can save when it's done. {{look}}",
+      "elsewhere": "On other pages: {{pages}}",
+      "undoOne": "Undo this change",
+      "woken": "Turned back on. The rule applies again once saved.",
+      "dropTitle_one": "Discard this change?",
+      "dropTitle_other": "Discard these {{count}} changes?",
+      "dropAll": "Discard all"
+    },
+    "ideas": {
+      "conflicts": "Do any rules contradict each other?",
+      "merge": "Merge duplicates",
+      "flow": "Turn what was just done into a workflow",
+      "worth": "Are these worth remembering?",
+      "askLess": "You keep asking me. Can you ask less?",
+      "misheard": "You keep mishearing a name I say",
+      "outdated": "Delete what's outdated"
+    },
+    "prefs": {
+      "long": "This is over {{limit}} characters. The assistant only looks at the first part each time, so the rest may be missed.",
+      "title": "Preferences",
+      "about": "The assistant follows these in every app",
+      "empty": "Nothing yet. Add your habits and the people you often contact, for example “Answer in English, conclusion first”."
+    },
+    "edit": {
+      "titleLong": "To begin with, the assistant sees only the first {{limit}} characters.",
+      "prefsLong": "Now {{count}} characters. The assistant only looks at the first {{limit}} each time, so the rest may be missed.",
+      "prefsLength_one": "1 character. The assistant sees this every time, up to {{limit}} characters.",
+      "prefsLength_other": "{{count}} characters. The assistant sees this every time, up to {{limit}} characters.",
+      "moved": "While you were editing, this was changed elsewhere to what's below. Saving will replace it with yours.",
+      "gone": "The original is no longer there. Saving will add a new one.",
+      "title": "In one sentence",
+      "titleExample": "For example: Freeze Panes is on the View tab",
+      "titleAbout": "The assistant sees only this sentence at first, so say when it helps.",
+      "body": "Details (optional)",
+      "prefsExample": "For example: Answer in English, conclusion first",
+      "ownAbout": "Once you edit this, SightPilot updates no longer change it. You can restore the original at any time."
+    },
+    "side": {
+      "fresh": "{{count}} new",
+      "draft": "Draft",
+      "thinking": "Thinking",
+      "unsaved": "Unsaved",
+      "items_one": "1 item",
+      "items_other": "{{count}} items",
+      "apps": "Apps",
+      "find": "Find an app",
+      "freshHint": "{{count}} new",
+      "none": "Apps the assistant has used are listed here.",
+      "notFound": "Nothing found."
+    },
+    "pages": {
+      "proposals": "To review",
+      "prefs": "General preferences",
+      "flows": "Workflows"
+    },
+    "tips": {
+      "empty": "Nothing yet. What the assistant works out while using {{app}} is kept here. You can also write your own.",
+      "title": "Tips",
+      "add": "Add tip"
+    },
+    "names": {
+      "empty": "Nothing yet. Add how you like to use {{app}}, or which file or contact you mean when you say a name.",
+      "title": "Names & preferences",
+      "add": "Add"
+    },
+    "proposals": {
+      "place": "Save to {{where}}",
+      "why": "Why: {{why}}",
+      "lead": "What the assistant thinks will help later. It's remembered only if you agree, and stays here until you decide.",
+      "empty": "Nothing to review.",
+      "done": "Saved to “{{where}}”.",
+      "skipped": "OK, skipped.",
+      "partial": "This one is incomplete, so it can't be saved as it is",
+      "text": "What to remember",
+      "yes": "Remember",
+      "no": "Skip"
+    },
+    "ops": {
+      "add": "Added",
+      "edit": "Changed",
+      "delete": "Deleted"
+    },
+    "review": {
+      "count_one": "1 change. It takes effect once saved",
+      "count_other": "{{count}} changes. They take effect once saved",
+      "gone": "These changes are no longer valid. Please start again",
+      "none": "All preinstalled content is still the original. Nothing to restore.",
+      "title": "Restore preinstalled content",
+      "lead": "What came with SightPilot goes back to the original, and what was deleted comes back. What you and the assistant added later stays."
+    },
+    "conflict": {
+      "save": "This was just changed elsewhere and has been reloaded. Nothing is saved yet. Take a look, then save.",
+      "commit": "Some of this was just changed elsewhere, so the changes to it were dropped. The rest is not saved yet. Take a look, then save.",
+      "delete": "This was just changed elsewhere and has been reloaded. Nothing was deleted.",
+      "decide": "This was just changed or handled elsewhere and has been reloaded.",
+      "apply": "Something was changed elsewhere in the meantime, so nothing was saved. Please start again."
+    },
+    "chat": {
+      "title": "Ask the assistant",
+      "newTitle_one": "Starting a new chat discards the unsaved change made in this one.",
+      "newTitle_other": "Starting a new chat discards the {{count}} unsaved changes made in this one.",
+      "newYes": "Discard and start",
+      "thinking": "Thinking…",
+      "hello": "Ask where something came from, talk over what to do, or just have it changed. Changes are marked on the left first, and take effect once you save.",
+      "box": "Tell the assistant",
+      "more": "Say more…",
+      "first": "Ask, or say what to change…",
+      "stop": "Stop"
+    },
+    "notYet": "You can add things here once the assistant has done a task in this app.",
+    "entry": {
+      "new": "New",
+      "outdated": "Update available",
+      "edited": "Edited",
+      "outdatedAbout": "You edited this, and a SightPilot update has a new version of it, so it wasn't updated automatically.",
+      "seeNew": "See the new version",
+      "keepMine": "Keep mine",
+      "fromSelf": "Noted by the assistant on {{date}}",
+      "fromAppEdited": "Came with SightPilot, edited by you",
+      "fromApp": "Came with SightPilot",
+      "fromUser": "Written by you, or saved with your OK",
+      "deleteOwn": "Delete this? You can get it back later with “Restore preinstalled content”.",
+      "delete": "Delete this? It can't be recovered.",
+      "restore": "Restore original"
+    },
+    "seenAll": "Mark all as seen",
+    "more": "More actions for this page",
+    "flows": {
+      "title": "Workflows",
+      "add": "Add workflow",
+      "empty": "Nothing yet. Write down something you often do, step by step. Then just say its name and the assistant follows it."
+    }
+  },
+  "skills": {
+    "delete": {
+      "done": "“{{name}}” deleted.",
+      "title": "Delete “{{name}}”?",
+      "about": "It will be moved to the Recycle Bin.",
+      "forever": "It can't be moved to the Recycle Bin. It will be deleted for good.",
+      "yes": "Delete"
+    },
+    "restore": {
+      "done": "“{{name}}” is back to the original.",
+      "title": "Restore the original “{{name}}”?",
+      "about": "Your edited copy will be moved to the Recycle Bin.",
+      "forever": "Your edited copy can't be moved to the Recycle Bin. It will be deleted for good.",
+      "yes": "Restore"
+    },
+    "failed": "Couldn't read the skills. {{why}}",
+    "lead": "Instructions for doing a kind of task. The assistant looks them up when a task matches.",
+    "preinstalled": "Preinstalled",
+    "yours": "Added by you",
+    "none": "None yet",
+    "noneAbout": "Put a skill's folder here to use it. It must contain SKILL.md",
+    "folder": "Open folder",
+    "shared": "Shared with other assistants",
+    "sharedAbout": "These are in .agents\\skills in your user folder. Other assistants use them too, so here you can only turn them on or off.",
+    "trustMore": "The assistant can also download and install them for you, and still asks you first. It follows a skill's instructions, but that never loosens which folders it can read and write or which commands it must ask about.",
+    "trust": "Only install skills you trust.",
+    "deleted": "Deleted",
+    "restoreThis": "Restore “{{name}}”",
+    "restoreOwn": "Restore original",
+    "changed": "Edited",
+    "noAbout": "No description",
+    "use": "Use “{{name}}”"
+  },
+  "about": {
+    "start": "App: SightPilot {{version}}\nSystem: {{system}}\n\nProblem or suggestion:\n\nHow it happened:\n",
+    "version": "Version {{version}}",
+    "checkedNew": "New version available · Checked {{when}}",
+    "checkedLatest": "Up to date · Checked {{when}}",
+    "today": "today at {{time}}",
+    "onDay": "{{day}} at {{time}}",
+    "filled": "When you click “Write email” or “Open issue”, the app and system versions ({{system}}) are filled in, and you can change them before sending. If you use webmail, copy the address and the opening text, then paste them there.",
+    "subject": "SightPilot {{version}} feedback",
+    "updates": "Updates",
+    "checking": "Checking…",
+    "neverChecked": "Not checked yet",
+    "check": "Check for updates",
+    "new": "New version {{version}}",
+    "newAbout": "Opens the download page in your browser. Install it yourself after downloading",
+    "download": "Download",
+    "auto": "Check for updates automatically",
+    "autoAbout": "Once a day. A new version only shows a dot next to “Settings”, with no pop-up",
+    "tourAbout": "About 90 seconds. Walks you through having it do one small thing",
+    "tourAgain": "Watch again",
+    "feedback": "Feedback",
+    "issueAbout": "Needs a GitHub account. Others can see what you write",
+    "issue": "Open issue",
+    "mail": "Email",
+    "copyMail": "Copy address",
+    "write": "Write email",
+    "copyStart": "Copy opening text",
+    "shots": "SightPilot's own windows don't appear in screenshots. Describe problems in words, or take a photo with your phone.",
+    "author": "Author",
+    "gitHub": "Open GitHub",
+    "notCopied": "Couldn't copy. Please try again.",
+    "copied": "Copied"
+  },
+  "calendar": {
+    "last": "From {{day}}. Now click the last day",
+    "label": "Choose dates",
+    "before": "Previous month",
+    "after": "Next month",
+    "first": "Click the first day"
+  },
+  "key": {
+    "qwen": "Qwen",
+    "aliyun": "Alibaba Cloud",
+    "get": "Get a key from {{who}}",
+    "test": {
+      "of": "“{{name}}”: {{text}}",
+      "failed": "“{{name}}” didn't connect. {{why}}",
+      "blind": "It can't see images, so it can't work in apps whose controls have no text.",
+      "off": "Asked to click a square in an image, it clicked somewhere else, so it may miss when using the computer.",
+      "noTools": "It didn't call the tool it was asked to, so file work in the background and the memory assistant may not work.",
+      "but": "Connected, answered in {{seconds}} s, but there are problems. {{problems}}",
+      "fine": "Connected, answered in {{seconds}} s.",
+      "fineAll": "Connected, answered in {{seconds}} s. Images and tools work too."
+    },
+    "deleted": "“{{name}}” deleted.",
+    "deletedQuick": "“{{name}}” deleted. The main model now does the small jobs.",
+    "deletedNow": "“{{name}}” deleted. Now using “{{next}}”.",
+    "delete": {
+      "quick": "The main model will then do the small jobs.",
+      "next": "“{{next}}” will be used instead.",
+      "last": "You can't start new tasks without a key, and will have to enter it again.",
+      "about": "The key on the provider's website is not affected.",
+      "title": "Delete “{{name}}”?"
+    },
+    "unreadable": "This key can't be decrypted. Enter it again",
+    "sameUrl": "same address as the main model",
+    "noKey": "no key",
+    "sameKey": "the main model's key",
+    "ofMain": "Main model: {{what}}",
+    "ofQuick": "Quick model: {{what}}",
+    "parts": {
+      "service": "provider",
+      "name": "model name",
+      "url": "base URL",
+      "context": "context length",
+      "key": "API key",
+      "label": "name"
+    },
+    "best": "{{name}} (recommended)",
+    "untested": "“{{name}}” hasn't been tested with the assistant's tasks. Click “Test connection” first to see if it can read images and click accurately.",
+    "input": "Model API key",
+    "inputHint": "Press Ctrl+V to paste the key, which usually starts with sk-",
+    "testing": "Testing…",
+    "testIt": "Test connection",
+    "missing": "Enter a key first",
+    "lead": "The assistant uses an AI model to read the screen and plan its steps. It runs on your own API key, and the provider bills you.",
+    "main": "Main model",
+    "broken": "The key in use can't be decrypted. It may have been copied from another computer or account. Click “···” on the right, choose “Change” and enter it again.",
+    "switch": "Click a name to switch to it. This applies from the next task.",
+    "quick": "Quick model (optional)",
+    "quickMore": "The main model still does the work on the computer. If the quick model is from another provider, the text it needs is sent there, but no screenshots.",
+    "quickAbout": "Cheaper and faster, for small jobs such as naming chats.",
+    "safeMore1": "Keys are in files ending in .key in SightPilot's data folder, one file each, encrypted by Windows for your account. Other Windows accounts or computers can't decrypt these files, but programs running under your account still can, so don't run software you don't trust.",
+    "safeMore2": "A key is used only when calling the model. It's never shown again once saved, and never written to history, settings files or logs. The name you give it is written to the settings file.",
+    "safe": "Keys are encrypted and kept only on this computer.",
+    "switched": "Switched to “{{name}}”.",
+    "change": "Change",
+    "none": "None",
+    "noneAbout": "The main model does the small jobs too",
+    "nowMain": "The main model now does the small jobs.",
+    "unset": "Not set",
+    "unsetAbout": "The main model also does small jobs such as naming chats.",
+    "addQuick": "Add quick model",
+    "addMain": "Add main model",
+    "no": {
+      "name": "Enter the model name first",
+      "url": "Enter the base URL first",
+      "context": "The context length must be a whole number. Leave it empty if you're not sure",
+      "newKey": "The base URL changed, so enter the key again"
+    },
+    "savedNew": "Saved and in use now. Click “Test connection” to see if it works.",
+    "hint": {
+      "saved": "Saved. Leave empty to keep it",
+      "main": "Leave empty to use the main model's key",
+      "other": "Key for this address. Any text if it needs none"
+    },
+    "service": "Provider",
+    "about": {
+      "quick": "Cheap. Tested for telling whether you're talking to the assistant and for reviewing commands. The text needed goes to Alibaba Cloud, but no screenshots",
+      "main": "Tested for reading the screen and using the computer",
+      "otherQuick": "Must be compatible with the OpenAI format",
+      "other": "Must be compatible with the OpenAI format and able to see images. Untested models may miss when clicking"
+    },
+    "other": "Other",
+    "model": "Model name",
+    "url": "Base URL",
+    "urlMain": "Leave empty to use the main model's",
+    "context": "Context length (optional)",
+    "contextAbout": "The most tokens the model can take at once, at least 64000. If set, long chats are compacted before they reach it",
+    "contextHint": "Leave empty if not sure",
+    "key": "API key",
+    "label": "Name",
+    "labelAbout": "Anything you'll recognize",
+    "labelQuick": "Leave empty to use the model name",
+    "labelMain": "Such as “Personal” or “Work”. Can be empty"
+  },
+  "usage": {
+    "span": "{{from}} – {{to}}",
+    "unread": "Couldn't read the usage. {{why}}",
+    "cut": "{{n}} cut off",
+    "failed": "{{n}} failed",
+    "partly": "Counts only input reported as cached or not. {{n}} of the input was not reported",
+    "reasoning": "{{n}} of it thinking",
+    "lost": "Includes {{what}}. Their usage is unknown and not counted",
+    "hitN": "Cached {{n}}",
+    "missedN": "Not cached {{n}}",
+    "untoldN": "Not reported {{n}}",
+    "outputN": "Output {{n}}",
+    "column": "{{when}}: {{what}}",
+    "missing": "Records from before {{day}} aren't split by chat, so they aren't listed here.",
+    "for": {
+      "computer": "Using the computer",
+      "fast": "Fast layer",
+      "slow": "Slow layer",
+      "checks": "Checks",
+      "aim": "Checks before a click",
+      "watch": "Looking while waiting",
+      "command": "Reviewing commands",
+      "files": "File work",
+      "work": "File work in the background",
+      "voice": "Voice",
+      "wake": "Telling if you're talking to it",
+      "tidy": "Housekeeping",
+      "title": "Naming chats",
+      "compact": "Compacting context",
+      "review": "Saving memories after a task",
+      "memory": "Assistant on the memory page",
+      "settings": "Settings",
+      "test": "Testing the connection",
+      "other": "Other"
+    },
+    "cleared": "Usage cleared.",
+    "notCleared": "Couldn't clear the usage. {{why}}",
+    "when": "Time range",
+    "today": "Today",
+    "week": "7 days",
+    "month": "30 days",
+    "own": "Custom",
+    "local": "Kept only on this computer, without any content",
+    "clear": "Clear usage",
+    "clearTitle": "Clear all usage?",
+    "clearYes": "Clear",
+    "clearAbout": "Usage for all dates will be deleted and can't be recovered. Chat history is not affected.",
+    "noneThen": "No usage in this period",
+    "none": "No usage yet. Once the assistant starts working, what it uses is recorded here.",
+    "requests": "Requests",
+    "input": "Input",
+    "cached": "Cache hits",
+    "output": "Output",
+    "by": "Group by",
+    "byPurpose": "By purpose",
+    "byModel": "By model",
+    "byChat": "By chat",
+    "empty": "No usage",
+    "weekly": "Input per week",
+    "daily": "Input per day",
+    "hit": "Cached",
+    "missed": "Not cached",
+    "untoldAbout": "The service didn't say how much was cached",
+    "untold": "Not reported",
+    "hits": "Cached",
+    "purpose": "Purpose",
+    "model": "Model",
+    "quick": "Quick",
+    "chats": "Chats that used the most",
+    "idle": "Outside tasks",
+    "deleted": "Deleted chats"
+  },
+  "hotkey": {
+    "recorder": "Key combination, {{keys}}. Press Enter to record",
+    "warn": {
+      "alt": "Pressing Alt selects the menu in some apps, so a menu may flash when you double-tap it.",
+      "shift": "Shift is often used to switch input languages, and pressing it five times turns on Sticky Keys in Windows.",
+      "ctrlSpace": "Chinese input methods often use Ctrl + Space to switch languages. The shortcut may not respond, or may stop the input method from switching.",
+      "altSpace": "Windows uses Alt + Space to open the window menu. That menu may stop opening if you use this shortcut.",
+      "common": "Many apps already use Ctrl with a letter or number. Ctrl + C, for example, is Copy. Try adding Alt or Shift."
+    },
+    "no": {
+      "win": "Windows uses most combinations with the Win key. Choose another.",
+      "key": "This key can't be used. Use letters, numbers, F1–F24, Space, arrow keys, Insert, Home, End, Page Up or Page Down.",
+      "alone": "Hold Ctrl or Alt with it, or it would trigger while you type.",
+      "taken": "Another shortcut already uses this combination. Choose another.",
+      "close": "Alt + F4 closes windows. Choose another."
+    },
+    "unset": "not set",
+    "record": "Click to record",
+    "press": "Press the keys",
+    "esc": "Press Esc to cancel",
+    "hold": {
+      "title": "Hold to talk",
+      "which": "Key to hold",
+      "about": "Speak while you hold it. When you let go, the text goes into the box, so you can correct it before sending",
+      "label": "Key for hold to talk",
+      "off": "Off",
+      "more": "Pressing another key meanwhile cancels it, so combinations like Right Ctrl + C still work. You can also hold the text box or the microphone icon on the bar to talk.",
+      "after": "Starts after you hold Right Ctrl for about 0.4 seconds.",
+      "onBar": "You can also hold the text box or the microphone icon on the bar to talk."
+    },
+    "combo": "Combination",
+    "mustHave": "Must include Ctrl or Alt",
+    "lead": "Press it in any app to open the text box, and again to close it. If the assistant is working, it pauses until you've finished.",
+    "now": "Current shortcut",
+    "how": "Type",
+    "howLabel": "Shortcut type",
+    "double": "Double-tap a key",
+    "comboAbout": "Must include Ctrl or Alt. Avoid Ctrl + Space, as input methods often use it.",
+    "doubleWhich": "Key to double-tap",
+    "doubleAbout": "Press it twice quickly",
+    "stop": "To stop a task, use the stop button on the bar or double-tap Esc. These two can't be changed.",
+    "dead": "In apps run as administrator, double-tapping or holding a single key may not work. This is a Windows restriction. You can right-click the SightPilot icon at the right end of the taskbar and choose “Open the bar”.",
+    "deadTitle": "Nothing happens in some apps?"
+  },
+  "welcome": {
+    "away": {
+      "about": "I won't take over. Switch back to {{app}} or click “Resume”, and I'll go on.",
+      "title": "You went to another window"
+    },
+    "typing": {
+      "title": "Press {{enter}} to send",
+      "filled": "I've stopped to wait for you. “{{words}}” is filled in. You can change it to something else.",
+      "about": "I've stopped to wait for you. Write what to change and send it, and I'll do it the new way."
+    },
+    "goes": {
+      "about": "No need to wait until I'm done.",
+      "example": "No need to wait until I'm done. Try “{{words}}”.",
+      "say": "Just say what to change",
+      "double": "{{press}} {{keys}} {{change}}",
+      "press": "{{press}} {{keys}} {{change}}",
+      "doubleWord": "Double-tap",
+      "pressWord": "Press",
+      "changeWord": "to change it",
+      "try": "No need to wait until I'm done. Try it now."
+    },
+    "offer": {
+      "late": "Didn't get to change it?",
+      "lateAgain": "Do it again",
+      "failed": "That didn't work out",
+      "title": "I can teach you too",
+      "failedAbout": "You can try again, or go on to the rest.",
+      "about": "To learn it yourself, have me circle things while you click.",
+      "teach": "Teach me a step"
+    },
+    "ideas": {
+      "web": {
+        "at": "Read a page",
+        "say": "Sum up this page in three sentences"
+      },
+      "sheet": {
+        "at": "Fix a table",
+        "say": "Sort by amount, largest first, and add a total row"
+      },
+      "files": {
+        "at": "Find files",
+        "say": "See what takes the most space in Downloads, but don't delete anything yet"
+      },
+      "settings": {
+        "at": "Change settings",
+        "say": "Switch the computer to dark mode"
+      },
+      "learn": {
+        "at": "Learn an app",
+        "say": "Show me how to animate a title in PowerPoint, and let me click"
+      },
+      "title": "Start exploring",
+      "about": "Just say what you want done. For example:",
+      "forgot": "If you forget how something works, just ask me."
+    },
+    "know": {
+      "stop": "Press {{key}} twice and I stop right away",
+      "call": "Press {{key}} to open me, again to close",
+      "callDouble": "Double-tap {{key}} to open me, again to close",
+      "callAbout": "I shrink to a thin bar when you don't need me. After closing, press again to bring me back.",
+      "callDoubleAbout": "I shrink to a thin bar when you don't need me. After closing, double-tap again to bring me back.",
+      "moveTab": "You move",
+      "moveAbout": "Keyboard or mouse. Stay still for a moment and I'll go on.",
+      "act": "Click “5”",
+      "stopAbout": "At any step.",
+      "me": "Me",
+      "you": "You"
+    },
+    "hold": {
+      "title": "Hold {{key}} and talk",
+      "mic": "the microphone",
+      "talking": "Listening. Let go when you're done.",
+      "recognizing": "Turning it into text…",
+      "done": "What you say goes into the bar first. Check it, then press Enter to send.",
+      "short": "Hold it longer, and let go after you've spoken.",
+      "nothing": "No sound heard. Check the microphone, then hold and try again.",
+      "any": "Say anything, then let go.",
+      "onBar": "Hold the microphone at the left end of the bar, say anything, then let go."
+    },
+    "say": {
+      "title": "Press {{enter}} to start",
+      "about": "The sentence is already filled in on the bar.",
+      "aboutListening": "The sentence is already filled in on the bar. I don't listen while there's text in the box."
+    },
+    "call": {
+      "press": "Press {{keys}} to call me",
+      "double": "Double-tap {{keys}} to call me",
+      "late": "Nothing happens? ",
+      "about": "Works in any app. Try it once. It takes about 90 seconds.",
+      "open": "Open it"
+    },
+    "hello": {
+      "title": "I'm SightPilot",
+      "about": "Tell me what to do. I'll look at the screen and do it for you."
+    },
+    "cloud": {
+      "title": "Your screen and what you say are sent to the cloud",
+      "task": "Sent during a task",
+      "taskAbout": "Screenshots, text in windows and what you say are sent to the cloud model you choose, to work out what to do. Close or minimize anything you don't want sent.",
+      "idle": "No screenshots without a task",
+      "idleAbout": "Nothing is sent when nothing is running in the background and “Always listening” is off.",
+      "local": "Chats are saved only on this computer",
+      "localAbout": "Screenshots are not saved. You can delete the text of your chats at any time."
+    },
+    "key": {
+      "testing": "Testing the key…",
+      "title": "Enter your model API key",
+      "other": "The model must be compatible with the OpenAI format and able to see images. Untested models may miss when clicking.",
+      "ours": "I recommend DeepSeek, tested for reading the screen and using the computer. DeepSeek bills you for its use.",
+      "urlHint": "Base URL, https://…/v1",
+      "needed": "I can't start a task without a key. You can also enter it later in Settings, then {{press}} to call me.",
+      "useOurs": "Use DeepSeek instead",
+      "useOther": "Use another model",
+      "anyway": "Use it anyway"
+    },
+    "start": "Get started",
+    "listen": {
+      "label": "Always listening",
+      "off": "Click the microphone and I'll always listen",
+      "offAbout": "Then just speak, no key needed. It's off now, so I can't hear you.",
+      "failed": "Microphone error",
+      "failedAbout": "Check the microphone, then click it to try again. You can also go on to the next step.",
+      "paused": "Not listening for now",
+      "inUse": "“{{by}}” is using the microphone. I'll listen again when it stops. Click to have me listen now.",
+      "typing": "I don't listen while there's text in the bar.",
+      "on": "Listening. Just speak",
+      "heard": "I heard: “{{text}}”",
+      "nothing": "Didn't catch that. Please say it again.",
+      "opening": "Turning on the microphone…",
+      "toOff": "Click again to turn it off.",
+      "privacy": "Recordings are turned into text only on this computer. The text is sent to the cloud, and may include what others say."
+    },
+    "learnt": {
+      "title": "That's how it works",
+      "about": "You can ask this way in other apps too."
+    },
+    "asks": {
+      "title": "I'm waiting for you",
+      "about": "Look at the bar."
+    },
+    "lesson": {
+      "title": "Click where I circle",
+      "about": "Once you click, I circle the next place. No need to tell me."
+    },
+    "stops": {
+      "title": "When you move, I pause"
+    },
+    "touched": {
+      "about": "Stay still for a moment and I'll go on by myself."
+    },
+    "changed": {
+      "title": "Got it, doing it the new way",
+      "about": "No need to start over or wait until I'm done."
+    },
+    "begins": {
+      "title": "I've started",
+      "calculator": "First I'll open Calculator.",
+      "about": "Just watch."
+    },
+    "next": "Next",
+    "missed": {
+      "title": "That lesson didn't work out",
+      "about": "I can try teaching you again, or you can go on to the rest.",
+      "again": "Teach me again"
+    },
+    "busy": {
+      "title": "Something is running",
+      "about": "You can start when it's done."
+    },
+    "hi": "Hello"
+  }
+}

@@ -39,7 +39,7 @@ public partial class ModelTest(Models models, Action<JsonObject> note) : IServic
     public async Task<JsonNode?> Handle(string type, JsonObject message) {
         bool quick = message["quick"]?.GetValueKind() == JsonValueKind.True;
         var model = (quick ? models.Quick() : models.Main())
-            ?? throw new UserError(quick ? "快速模型没有可用的密钥，现在由主模型代做" : "还没有可用的密钥");
+            ?? throw new UserError(quick ? Texts.TestNoQuick : Texts.TestNoKey);
         long ms = 0;
         var messages = new JsonArray(new JsonObject { ["role"] = "user", ["content"] = "测试连接，只回复一个字：好" });
         // An answer cut short is an answer too: some think first.

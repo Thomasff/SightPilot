@@ -23,14 +23,14 @@ public static class FileMenu {
         string name = Path.GetFileName(path) is { Length: > 0 } n ? n : path;   // a drive has no name
         var open = new List<ToolStripMenuItem>();
         if (LocalFiles.Code() is { } code) open.Add(Item("VS Code", () => LocalFiles.OpenIn(code, path)));
-        open.Add(Item("默认应用", () => LocalFiles.Open(path), LocalFiles.Runs(path) ? "会运行，不直接打开" : null));
+        open.Add(Item(Texts.MenuDefault, () => LocalFiles.Open(path), LocalFiles.Runs(path) ? Texts.MenuRuns : null));
         var look = new MenuLook(dark, Native.Monitor.At(at).Scale);
         popup.Show(new(look,
-            look.Group("复制",
-                Item("绝对路径", () => LocalFiles.Copy(path)),
-                Item("相对路径", () => LocalFiles.Copy(within!), within is not null ? null : workspace is null ? "没选工作区" : "不在工作区里"),
-                Item("文件名", () => LocalFiles.Copy(name))),
-            look.Group("打开方式", [.. open]),
-            Item("在资源管理器中显示", () => LocalFiles.Reveal(path))), at, over: () => done(problem));
+            look.Group(Texts.MenuCopy,
+                Item(Texts.MenuFullPath, () => LocalFiles.Copy(path)),
+                Item(Texts.MenuRelativePath, () => LocalFiles.Copy(within!), within is not null ? null : workspace is null ? Texts.MenuNoWorkspace : Texts.MenuOutside),
+                Item(Texts.MenuFileName, () => LocalFiles.Copy(name))),
+            look.Group(Texts.MenuOpenWith, [.. open]),
+            Item(Texts.MenuReveal, () => LocalFiles.Reveal(path))), at, over: () => done(problem));
     }
 }

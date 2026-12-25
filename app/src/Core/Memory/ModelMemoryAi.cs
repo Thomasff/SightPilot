@@ -57,7 +57,7 @@ public class ModelMemoryAi(Func<ModelAt?> model, Action<JsonObject> note) : IMem
         }
         TakeSummary(talk, turn.Now);
         Hear(talk, turn.Messages);
-        var at = model() ?? throw new UserError("还没有填模型的密钥，请先到“设置”的“模型 API”里填写");
+        var at = model() ?? throw new UserError(Texts.TalkNoKey);
 
         string before = "";   // what the page still shows in the same place
         for (int round = 0; round < MaxRounds; round++) {
@@ -70,12 +70,12 @@ public class ModelMemoryAi(Func<ModelAt?> model, Action<JsonObject> note) : IMem
                 continue;
             }
             if (answer.Text != "") talk.Messages.Add(message);
-            if (!answer.Full) throw new UserError("回答太长，没有说完");
-            if (answer.Text == "") throw new UserError("模型没有给出回答");
+            if (!answer.Full) throw new UserError(Texts.TalkTooLong);
+            if (answer.Text == "") throw new UserError(Texts.TalkNoAnswer);
             if (answer.Input >= Math.Min(talk.SumFrom, at.Context / 2 ?? long.MaxValue)) SumUp(at, talk, answer.Input.Value);
             return;
         }
-        throw new UserError("这次的步骤太多，先停在这里");
+        throw new UserError(Texts.TalkManySteps);
     }
 
     void SumUp(ModelAt at, Talk talk, long size) {
@@ -152,7 +152,7 @@ public class ModelMemoryAi(Func<ModelAt?> model, Action<JsonObject> note) : IMem
             Show();
             if (text != "") talk.Messages.Add(Message("assistant", text));
             if (e is ModelError { Code: "400" or "413" } && talk.Messages.Any(m => (string?)m!["role"] == "assistant"))
-                throw new UserError(e.Message + "。可能是对话太长了，可以开始新对话");
+                throw new UserError(string.Format(Texts.TalkMaybeLong, e.Message));
             throw;
         }
     }

@@ -1,0 +1,69 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <data name="Again" xml:space="preserve"><value>Try again</value></data>
+  <data name="AsideNo" xml:space="preserve"><value>Can't step aside now</value></data>
+  <data name="AsideWhy" xml:space="preserve"><value>Something on the bar is waiting for you.</value></data>
+  <data name="BarTitle" xml:space="preserve"><value>SightPilot bar</value></data>
+  <data name="BrowserNotOpened" xml:space="preserve"><value>Couldn't open the browser.</value></data>
+  <data name="Crashed" xml:space="preserve"><value>SightPilot ran into a problem and closed. You can open it again.</value></data>
+  <data name="DataLocked" xml:space="preserve"><value>Can't write to the interface's data folder: {0}</value></data>
+  <data name="FileFailed" xml:space="preserve"><value>Couldn't open it: {0}</value></data>
+  <data name="FileGone" xml:space="preserve"><value>Can't find this file. It may have been moved or deleted.</value></data>
+  <data name="FileNotHere" xml:space="preserve"><value>Only files on this computer can be opened.</value></data>
+  <data name="FileNotOpened" xml:space="preserve"><value>Couldn't open it.</value></data>
+  <data name="KeysTaken" xml:space="preserve"><value>Another app already uses “{0}”. Choose another.</value></data>
+  <data name="KeysTitle" xml:space="preserve"><value>The shortcut isn't working</value></data>
+  <data name="KeysUnread" xml:space="preserve"><value>“{0}” isn't a valid shortcut. Choose another.</value></data>
+  <data name="LinkRefused" xml:space="preserve"><value>This address can't be opened</value></data>
+  <data name="MailNotOpened" xml:space="preserve"><value>Couldn't open your mail app. You can copy the address and version details and send them from webmail.</value></data>
+  <data name="MarksTitle" xml:space="preserve"><value>SightPilot marks</value></data>
+  <data name="MenuCopy" xml:space="preserve"><value>Copy</value></data>
+  <data name="MenuDefault" xml:space="preserve"><value>Default app</value></data>
+  <data name="MenuFileName" xml:space="preserve"><value>File name</value></data>
+  <data name="MenuFullPath" xml:space="preserve"><value>Full path</value></data>
+  <data name="MenuNoWorkspace" xml:space="preserve"><value>No workspace</value></data>
+  <data name="MenuOpenWith" xml:space="preserve"><value>Open with</value></data>
+  <data name="MenuOutside" xml:space="preserve"><value>Not in the workspace</value></data>
+  <data name="MenuRelativePath" xml:space="preserve"><value>Relative path</value></data>
+  <data name="MenuReveal" xml:space="preserve"><value>Show in File Explorer</value></data>
+  <data name="MenuRuns" xml:space="preserve"><value>Runs code, not opened directly</value></data>
+  <data name="NoWebView" xml:space="preserve"><value>The WebView2 Runtime isn't installed on this computer, so the window can't be shown. Download and install it from Microsoft's website, then try again.</value></data>
+  <data name="NotCopied" xml:space="preserve"><value>Couldn't copy. Another app is using the clipboard.</value></data>
+  <data name="NotStarted" xml:space="preserve"><value>SightPilot couldn't start.
+
+{0}
+
+Data folder: {1}</value></data>
+  <data name="PageBroken" xml:space="preserve"><value>Can't show the window</value></data>
+  <data name="PageFailed" xml:space="preserve"><value>Can't show the window: {0}</value></data>
+  <data name="PageGaveUp" xml:space="preserve"><value>The window kept failing, so it stopped trying.</value></data>
+  <data name="PageMissing" xml:space="preserve"><value>Can't find the interface file: {0}</value></data>
+  <data name="PageSilent" xml:space="preserve"><value>The window didn't start up.</value></data>
+  <data name="PickFolder" xml:space="preserve"><value>Choose a folder</value></data>
+  <data name="QuitRunning" xml:space="preserve"><value>A command is still running in the background. Quitting ends it, and its work may be left half done.
+
+End it and quit?</value></data>
+  <data name="QuitUnsaved" xml:space="preserve"><value>Unsaved changes in Memory &amp; rules: {0}. They will be lost if you quit.
+
+Quit anyway?</value></data>
+  <data name="Report" xml:space="preserve"><value>{0}
+
+Details: {1}</value></data>
+  <data name="TrayAside" xml:space="preserve"><value>Have the bar step aside</value></data>
+  <data name="TrayAsking" xml:space="preserve"><value>Waiting for you</value></data>
+  <data name="TrayBar" xml:space="preserve"><value>Open the bar</value></data>
+  <data name="TrayDemos" xml:space="preserve"><value>Demos</value></data>
+  <data name="TrayDone" xml:space="preserve"><value>Done</value></data>
+  <data name="TrayError" xml:space="preserve"><value>Error</value></data>
+  <data name="TrayHistory" xml:space="preserve"><value>Chats</value></data>
+  <data name="TrayMemory" xml:space="preserve"><value>Memory &amp; rules</value></data>
+  <data name="TrayPaused" xml:space="preserve"><value>Paused</value></data>
+  <data name="TrayQuit" xml:space="preserve"><value>Quit</value></data>
+  <data name="TraySettings" xml:space="preserve"><value>Settings</value></data>
+  <data name="TrayTour" xml:space="preserve"><value>Quick tour</value></data>
+  <data name="TrayWorking" xml:space="preserve"><value>Working</value></data>
+</root>

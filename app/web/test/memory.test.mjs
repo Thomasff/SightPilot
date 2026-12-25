@@ -184,6 +184,7 @@ describe("what came with the app", { concurrency: 4 }, () => {
       assert.equal(c.read(BLANK), start + mine + "我加的一句", "nothing is written before saving");
       if (!left) continue;
       assert.deepEqual(await c.ask("apply", { id: offer.id }), { ok: true });
+      assert.equal((await c.ask("apply", { id: offer.id })).gone, true, "only once");
       assert.equal(c.read(BLANK), (crlf ? original.replaceAll("\n", "\r\n") : original) + mine + "我加的一句", what);
     }
   });
@@ -440,6 +441,35 @@ describe("the assistant", { concurrency: 4 }, () => {
     const saved = JSON.parse(c.read("rules/rules.json"));
     assert.equal(saved[0].then, "block");
     assert.equal(saved.at(-1).what, "新的");
+  });
+
+  test("another language changes names, not what they stand for", async (t) => {
+    const c = await talk(t, {
+      "apps/wechat/a.md": "发消息前先看一眼群名\n",
+      "rules/rules.json": '[{"what": "先问一声", "names": null, "keys": ["enter"], "app": "微信", "then": "ask"}]',
+    });
+    const speak = async (language) => {
+      const before = c.events.length;
+      c.socket.send(JSON.stringify({ type: "settings.set", patch: { language } }));
+      await until("the changes in it", () => c.events.slice(before).some((e) => e.type === "memory.draft"));
+    };
+    const first = (await c.tool("read", { page: "prefs" })).match(/^\[(r\d+)\].*内置/m)[1];
+    await c.tool("rule", { id: first, on: false });
+    const [asked] = c.changes();
+    await speak("en");
+    const [now] = c.changes();
+    assert.deepEqual([now.ref, now.key, now.by, now.was.on, now.now.on], [asked.ref, asked.key, asked.by, true, false]);
+    assert.notEqual(now.title, asked.title);
+    // The process of that name is not the app shown by it.
+    assert.deepEqual((await c.ask("list")).apps.filter((a) => /^we/.test(a.id)).map((a) => [a.id, a.name]).sort(), [["wechat", "wechat"], ["weixin", "WeChat"]]);
+    const old = await c.open("app:wechat");
+    assert.deepEqual([old.page, old.entries.length], ["app:wechat", 1]);
+    // In words it is that app.
+    await c.tool("rule", { what: "another", names: ["x"], app: "WeChat" });
+    const added = c.changes().at(-1);
+    assert.deepEqual([added.page, added.now.app, added.now.appName], ["app:weixin", "微信", "WeChat"]);
+    await c.ask("commit");
+    assert.deepEqual(JSON.parse(c.read("rules/defaults.json")).off, [asked.key]);
   });
 
   test("an edited original is still told apart, and its notes stay", async (t) => {

@@ -46,6 +46,7 @@ public sealed class App : IDisposable {
         void Memory(string? sample, IMemoryAi ai) {
             var memory = new MemoryService(Hub, home, shipped, sample, ai, history);
             Hub.Add(memory);
+            Settings.Reworded += memory.Reword;
             parts.Add(memory);
         }
     }

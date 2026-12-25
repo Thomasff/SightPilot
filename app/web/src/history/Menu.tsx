@@ -1,6 +1,7 @@
 import { Ellipsis } from "lucide-preact";
 import type { ComponentChildren } from "preact";
 import { useLayoutEffect, useRef, useState } from "preact/hooks";
+import { t } from "../text";
 import { Button } from "../ui";
 
 export interface Choice {
@@ -62,7 +63,7 @@ export function More({ label, choices }: { label: string; choices: Choice[] }) {
   return (
     <>
       {/* A press here while the menu is open has already closed it. */}
-      <Button look="quiet" icon={<Ellipsis size={16} />} label="更多" aria-label={label} aria-haspopup="menu" aria-expanded={!!at}
+      <Button look="quiet" icon={<Ellipsis size={16} />} label={t("common.more")} aria-label={label} aria-haspopup="menu" aria-expanded={!!at}
         onPointerDown={() => (wasOpen.current = !!at)}
         onClick={(e: MouseEvent) => {
           const r = (e.currentTarget as Element).getBoundingClientRect();
@@ -84,7 +85,7 @@ export function Sure({ title, about, yes, onYes, onClose }: { title: string; abo
       <h2 id="sure-title">{title}</h2>
       {about}
       <div class="choices">
-        <Button autofocus onClick={close}>取消</Button>
+        <Button autofocus onClick={close}>{t("common.cancel")}</Button>
         <Button look="danger" onClick={() => { close(); onYes(); }}>{yes}</Button>
       </div>
     </dialog>

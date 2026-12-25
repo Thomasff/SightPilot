@@ -1,10 +1,11 @@
 import { useSignal } from "@preact/signals";
 import { Pencil } from "lucide-preact";
 import { useEffect, useRef } from "preact/hooks";
+import { t } from "../text";
 import { Button } from "../ui";
 import { ChangeRow } from "./changes";
 import { change, changes, type Draft, draftsOn, notice, type PageData, setDraft } from "./data";
-import { Empty, onSave, refocus, Section, spaced, Sure } from "./parts";
+import { Empty, onSave, refocus, Section, Sure } from "./parts";
 
 type WordsDraft = Extract<Draft, { kind: "words" }>;
 
@@ -20,23 +21,23 @@ export function Words({ data: d }: { data: PageData }) {
   const unused = new Set(d.wordsUnused);
   const can = !app || d.canAdd || !!now;
   return (
-    <Section title="常用词" about="语音会照着写对，只在这台电脑上用"
+    <Section title={t("words.title")} about={t("words.about")}
       action={can && !d.wordsBad && !draft && !wanted && (
-        <Button look="quiet" icon={<Pencil size={14} />} onClick={() => setDraft(key, { page: d.page, kind: "words", text: now, was: now })}>编辑</Button>
+        <Button look="quiet" icon={<Pencil size={14} />} onClick={() => setDraft(key, { page: d.page, kind: "words", text: now, was: now })}>{t("common.edit")}</Button>
       )}>
-      {d.wordsBad ? <div class="m-hint bad"><span>{d.wordsBad}。</span></div> : (
+      {d.wordsBad ? <div class="m-hint bad"><span>{t("common.sentence", { text: d.wordsBad })}</span></div> : (
         <>
           {draft && <div class="m-list"><Editor name={key} draft={draft} data={d} now={now} /></div>}
-          {wanted ? <ul class="m-list"><ChangeRow change={wanted} title="常用词" /></ul>
+          {wanted ? <ul class="m-list"><ChangeRow change={wanted} title={t("words.title")} /></ul>
             : draft ? null : now ? (
               <div class="m-list m-doc">
                 <ul class="m-vocab">{d.words!.map((w) => <li key={w} class={unused.has(w) ? "tag off" : "tag"}>{w}</li>)}</ul>
-                {unused.size > 0 && <p class="m-hint warn">划掉的 {unused.size} 个做任务时用不上：{app ? "和“通用偏好”里的加起来，" : ""}最多用 20 个、200 字，排在前面的优先。</p>}
+                {unused.size > 0 && <p class="m-hint warn">{t(app ? "words.unusedApp" : "words.unused", { count: unused.size })}</p>}
               </div>
             ) : (
-              <Empty>{!can ? "让助手在这个软件里做过一次任务后，就可以在这里添加。"
-                : app ? `还没有。说话时常提到、又容易听错的名字可以写在这里，例如${spaced(d.name)}里的联系人、群名、文件名。`
-                  : "还没有。不管用哪个软件都会说到、又容易听错的名字可以写在这里，例如人名、公司名、产品名。"}</Empty>
+              <Empty>{!can ? t("memory.notYet")
+                : app ? t("words.emptyApp", { app: d.name })
+                  : t("words.empty")}</Empty>
             )}
         </>
       )}
@@ -62,7 +63,7 @@ function Editor({ name, draft: d, data, now }: { name: string; draft: WordsDraft
     busy.value = false;
     if (!done) return;
     setDraft(name, null);
-    notice.value = { text: "已保存。" };
+    notice.value = { text: t("common.saved") };
     refocus();
   };
   const leave = () => {
@@ -71,18 +72,18 @@ function Editor({ name, draft: d, data, now }: { name: string; draft: WordsDraft
   };
   return (
     <div class="m-editor" ref={box} onKeyDown={onSave(() => void save())}>
-      {now !== d.was && <div class="m-hint warn"><span>你编辑的时候，这里在别处被改成了：{now ? now.replaceAll("\n", "、") : "（空）"}。保存会用你写的换掉它。</span></div>}
+      {now !== d.was && <div class="m-hint warn"><span>{t("words.moved", { now: now ? now.replaceAll("\n", t("common.comma")) : t("words.none") })}</span></div>}
       <label>
-        <span>一行一个，只写正确写法</span>
-        <textarea class="field" value={d.text} placeholder={"王珞珈\n项目周会群"} onInput={(e) => setDraft(name, { ...d, touched: true, text: e.currentTarget.value })} />
-        <small>最常说的写在前面。不到 1 秒的短句用不上。</small>
+        <span>{t("words.how")}</span>
+        <textarea class="field" value={d.text} placeholder={t("words.example")} onInput={(e) => setDraft(name, { ...d, touched: true, text: e.currentTarget.value })} />
+        <small>{t("words.order")}</small>
       </label>
       {sure.value
-        ? <Sure text="放弃没保存的修改？" yes="放弃" no="继续编辑" onYes={leave} onNo={() => (sure.value = false)} />
+        ? <Sure text={t("common.dropEdits")} yes={t("common.discard")} no={t("common.keepEditing")} onYes={leave} onNo={() => (sure.value = false)} />
         : (
           <div class="m-actions">
-            <Button look="primary" onClick={() => void save()}>保存</Button>
-            <Button onClick={() => (same ? leave() : (sure.value = true))}>取消</Button>
+            <Button look="primary" onClick={() => void save()}>{t("common.save")}</Button>
+            <Button onClick={() => (same ? leave() : (sure.value = true))}>{t("common.cancel")}</Button>
           </div>
         )}
     </div>

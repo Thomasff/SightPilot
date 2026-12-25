@@ -105,11 +105,11 @@ public static class ModelClient {
             result = "cut";
             throw new OperationCanceledException(stop);
         } catch (OperationCanceledException) {
-            throw Failed("timeout", "模型服务一直没有回应，请检查网络后再试");
+            throw Failed("timeout", Texts.ModelSilent);
         } catch (HttpRequestException e) {
-            throw Failed(e.HttpRequestError.ToString(), "连不上模型服务，请检查网络后再试", passing: true);
+            throw Failed(e.HttpRequestError.ToString(), Texts.ModelUnreached, passing: true);
         } catch (IOException e) {
-            throw Failed(e.GetType().Name, "和模型服务的连接断了，没有回答完");
+            throw Failed(e.GetType().Name, Texts.ModelCut);
         } catch (Exception e) {
             error = e is ModelError known ? known.Code : e.GetType().Name;
             throw;
@@ -135,14 +135,14 @@ public static class ModelClient {
         messages.Sum(m => m!["content"] is JsonArray parts ? parts.LongCount(p => (string?)p!["type"] == "image_url") : 0);
 
     static ModelError Refused(int status) => new(status.ToString(), status switch {
-        >= 300 and < 400 => "模型的接口地址转到了别处，请在设置里改成最终的地址",
-        400 or 413 or 422 => $"模型服务不接受这次请求（{status}）",
-        401 => "模型不接受这个密钥，请在设置里检查",
-        402 => "模型账户余额不足",
-        403 => "这个密钥没有使用该模型的权限",
-        404 => "没有找到这个模型，请在设置里检查接口地址和模型名称",
-        429 => "请求太频繁，或额度用完了，请稍后再试",
-        _ => $"模型服务出错了（{status}），请稍后再试",
+        >= 300 and < 400 => Texts.ModelMoved,
+        400 or 413 or 422 => string.Format(Texts.ModelRefused, status),
+        401 => Texts.ModelBadKey,
+        402 => Texts.ModelNoMoney,
+        403 => Texts.ModelNotAllowed,
+        404 => Texts.ModelNotFound,
+        429 => Texts.ModelTooMany,
+        _ => string.Format(Texts.ModelError, status),
     }, passing: status is 429 or 500 or 502 or 503 or 504);
 
     static JsonObject Body(ModelAt model, ModelRequest request) {
@@ -188,7 +188,7 @@ public static class ModelClient {
             bool any = false;
             try {
                 var chunk = JsonNode.Parse(data)!.AsObject();
-                if (chunk["error"] is not null) throw new ModelError("stream", "模型服务中途出错了，请稍后再试");
+                if (chunk["error"] is not null) throw new ModelError("stream", Texts.ModelBroke);
                 usage = chunk["usage"] as JsonObject ?? usage;
                 foreach (var choice in chunk["choices"] as JsonArray ?? []) {
                     finish = (string?)choice!["finish_reason"] ?? finish;
@@ -211,7 +211,7 @@ public static class ModelClient {
             return any;
         }
 
-        const string NotAnAnswer = "收到的不是模型的回答，请检查接口地址和网络";
+        static string NotAnAnswer => Texts.ModelNoAnswer;
 
         static bool Add(StringBuilder to, JsonNode? piece) {
             int before = to.Length;
@@ -220,9 +220,9 @@ public static class ModelClient {
 
         public ModelAnswer Answer() => finish switch {
             // Such as the sign-in page of a network, or a line that was cut.
-            null => throw (Text.Length + reasoning.Length + calls.Count == 0 ? new ModelError("format", NotAnAnswer) : new("incomplete", "和模型服务的连接断了，没有回答完")),
-            "content_filter" => throw new ModelError(finish, "模型服务拦下了这次回答"),
-            "insufficient_system_resource" => throw new ModelError(finish, "模型服务太忙，没有回答完，请稍后再试"),
+            null => throw (Text.Length + reasoning.Length + calls.Count == 0 ? new ModelError("format", NotAnAnswer) : new("incomplete", Texts.ModelCut)),
+            "content_filter" => throw new ModelError(finish, Texts.ModelBlocked),
+            "insufficient_system_resource" => throw new ModelError(finish, Texts.ModelOverloaded),
             _ => new(Text.ToString(), reasoning.ToString(),
                 [.. calls.Select(c => new ToolCall(c.Value.Id != "" ? c.Value.Id : $"call_{c.Key}", c.Value.Name, c.Value.Arguments.ToString()))], finish != "length") { Input = Count("prompt_tokens") },
         };

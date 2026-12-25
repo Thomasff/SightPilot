@@ -43,7 +43,7 @@ public partial class MemoryService {
     // ---------- what is there ----------
 
     static string PageName(string page) => page switch {
-        "prefs" => "通用偏好", "flows" => "任务流程", "proposals" => "待确认", _ => KnownApps.NameOf(page["app:".Length..]),
+        "prefs" => Texts.PagePrefs, "flows" => Texts.PageFlows, "proposals" => Texts.PageProposals, _ => KnownApps.NameOf(page["app:".Length..]),
     };
 
     static string Usual(string page) => page == "proposals" ? page : Place(page).App is { } app ? "app:" + app : page;
@@ -172,14 +172,14 @@ public partial class MemoryService {
                 ?? Things(page).Where(x => x.Kind == Thing.Entry).Select(Known).FirstOrDefault();
             if (doc is not null) {
                 doc.Now = doc.Now is null ? text : doc.Now + "\n" + text;
-                return Told(doc, "补充");
+                return Told(doc, Texts.StepExtended);
             }
         } else if (Place(page) is { App: not null } at) {
             files.Allowed(at.Folder + "/x");
         }
         var t = new Thing($"m{++lastRef}", Thing.Entry, page, group == "experience" && page != "flows" ? "experience" : "preference", null, null) { Now = text };
         things.Add(t);
-        return Told(t, "新增");
+        return Told(t, Texts.StepAdded);
     }
 
     internal Done EditEntry(string name, string old, string to) {
@@ -191,7 +191,7 @@ public partial class MemoryService {
         if (at < 0) throw new UserError("找不到这段原文，要和 read 看到的一字不差（不含每行开头的缩进）");
         if (t.Now.IndexOf(old, at + 1, StringComparison.Ordinal) >= 0) throw new UserError("这段原文不止一处，多带上几个字");
         t.Now = Clean(t.Now[..at] + to.ReplaceLineEndings("\n") + t.Now[(at + old.Length)..]);
-        return Told(t, "修改");
+        return Told(t, Texts.StepChanged);
     }
 
     internal Done DeleteEntry(string name) {
@@ -202,7 +202,7 @@ public partial class MemoryService {
 
     static Done Delete(Thing t) {
         t.Now = null;
-        return Told(t, "删除");
+        return Told(t, Texts.StepDeleted);
     }
 
     /// <param name="form">The fields to set, spelled as in the file; those left out stay as they are. An app is meant by
@@ -219,7 +219,7 @@ public partial class MemoryService {
             var all = new JsonObject { ["then"] = "block" };
             foreach (string key in (string[])["what", "names", "keys", "app", "then"])
                 if ((form[key] ?? rule[key])?.DeepClone() is { } value) all[key] = value;
-            if ((string?)all["app"] is { Length: > 0 } app) all["app"] = KnownApps.TitleOf(KnownApps.IdOf(app));
+            if ((string?)all["app"] is { Length: > 0 } app) all["app"] = KnownApps.TitleOf(KnownApps.Meant(app));
             Rules.Fill(rule, all);
         }
         if (on == true) rule.Remove("off");
@@ -227,7 +227,7 @@ public partial class MemoryService {
         bool added = t is null;
         if (t is null) things.Add(t = new($"r{++lastRef}", Thing.Rule, RulePage((string?)rule["app"]), "", null, null));
         t.Now = rule.ToJsonString(Hub.Json);
-        return Told(t, added ? "新增" : form.Count > 0 ? "修改" : on == true ? "打开" : "关闭");
+        return Told(t, added ? Texts.StepAdded : form.Count > 0 ? Texts.StepChanged : on == true ? Texts.StepOn : Texts.StepOff);
     }
 
     internal Done SetWords(string page, List<string> add, List<string> remove) {
@@ -240,18 +240,18 @@ public partial class MemoryService {
         foreach (string w in Words.Clean(remove))
             if (!list.Remove(w)) throw new UserError($"常用词里没有“{w}”");
         t.Now = string.Join('\n', Words.Clean(list.Concat(add)));
-        return Told(t, "修改");
+        return Told(t, Texts.StepChanged);
     }
 
     internal Done Undo(string name) {
         var t = things.FirstOrDefault(t => t.Ref == name.Trim('[', ']', ' ') && t.Changed) ?? throw new UserError($"{name} 没有未保存的改动");
         string title = TitleOf(t);
         t.Now = t.Was;
-        return new("已撤回", $"撤回：{title}");
+        return new("已撤回", string.Format(Texts.Step, Texts.StepUndone, title));
     }
 
     static Done Told(Thing t, string what) =>
-        new(t.Changed ? $"[{t.Ref}] 已改到草稿，等用户保存" : $"[{t.Ref}] 和原来一样，没有改动", $"{what}{(t.IsRule ? "规则" : "")}：{TitleOf(t)}");
+        new(t.Changed ? $"[{t.Ref}] 已改到草稿，等用户保存" : $"[{t.Ref}] 和原来一样，没有改动", string.Format(t.IsRule ? Texts.StepRule : Texts.Step, what, TitleOf(t)));
 
     static string Clean(string text) =>
         text.ReplaceLineEndings("\n").Trim() is { Length: > 0 } s ? s : throw new UserError("内容是空的。要删除整条用 delete");
@@ -259,7 +259,7 @@ public partial class MemoryService {
     // ---------- for the page ----------
 
     static string TitleOf(Thing t) =>
-        t.Kind == Thing.Words ? "常用词" : t.Kind == Thing.Entry ? Entry.TitleOf(t.Now ?? t.Was ?? "") : (string?)Thing.Parse(t.Now ?? t.Was)?["what"] ?? "";
+        t.Kind == Thing.Words ? Texts.TitleWords : t.Kind == Thing.Entry ? Entry.TitleOf(t.Now ?? t.Was ?? "") : (string?)Thing.Parse(t.Now ?? t.Was)?["what"] ?? "";
 
     /// <summary>DraftChange[] of data.ts.</summary>
     JsonObject DraftEvent() => new() {
@@ -277,11 +277,22 @@ public partial class MemoryService {
                 if (Thing.Parse(json) is not JsonObject r) continue;
                 r["on"] = IsOn(r);
                 r.Remove("off");
+                if ((string?)r["app"] is { Length: > 0 } app) r["appName"] = KnownApps.NameOf(KnownApps.IdOf(app));
                 o[key] = r;
             }
             return o;
         })]),
     };
+
+    /// <summary>After the language changed: the default rules are told in it, and so are the changes to them.</summary>
+    public void Reword() {
+        for (int i = 0; i < things.Count; i++) {
+            if (things[i] is not { Kind: Thing.Default } t) continue;
+            string Told(string rule) => DefaultJson(Rules.Defaults.First(d => d.Id == t.Key), IsOn(JsonNode.Parse(rule)!));
+            things[i] = t with { Was = Told(t.Was!), Now = Told(t.Now!) };
+        }
+        hub.Emit(DraftEvent());
+    }
 
     /// <summary>Drops the changes whose memory or rule is no longer what they were made from, and returns them.</summary>
     List<Thing> DropLost() {

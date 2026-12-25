@@ -1,6 +1,8 @@
 import { Check, ChevronRight, CircleHelp, FileCheck, ListChecks, MapPin, Mic, ShieldCheck, ShieldX, Trash2, X } from "lucide-preact";
 import { useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import type { Item } from "../protocol";
+import { t } from "../text";
+import { date } from "../text/format";
 import { Button, Dot, Fold, Markdown } from "../ui";
 import { Changes } from "./Changes";
 import "./entries.css";
@@ -28,7 +30,7 @@ export function Entries({ items, conversation, onDelete, doing }: { items: Item[
         : (
           <li key={g.id} class={`entry ${g.kind}`} data-hint={when(g.at)}>
             <One item={g} conversation={conversation} />
-            {onDelete && <Delete what="这一条" onDelete={() => onDelete(g.id)} />}
+            {onDelete && <Delete label={t("history.deleteEntry")} onDelete={() => onDelete(g.id)} />}
           </li>
         ))}
       {doing && <li class="entry doing"><Dot phase="working" /><span>{doing}</span></li>}
@@ -36,23 +38,23 @@ export function Entries({ items, conversation, onDelete, doing }: { items: Item[
   );
 }
 
-const when = (at: number) => new Date(at).toLocaleString("zh-CN", { dateStyle: "medium", timeStyle: "short" });
+const when = (at: number) => date(new Date(at), { dateStyle: "medium", timeStyle: "short" });
 
 function One({ item, conversation }: { item: Single; conversation?: string }) {
   switch (item.kind) {
     case "user":
-      return <p class="said">{item.voice && <Mic size={13} aria-label="语音" />}{item.text}</p>;
+      return <p class="said">{item.voice && <Mic size={13} aria-label={t("history.voice")} />}{item.text}</p>;
     case "reply":
       return (
         <div class="body">
           <Markdown text={item.text} />
-          {item.marked && <span class="aside"><MapPin size={12} aria-hidden="true" />标在屏幕上</span>}
+          {item.marked && <span class="aside"><MapPin size={12} aria-hidden="true" />{t("history.marked")}</span>}
         </div>
       );
     case "question":
       return (
         <>
-          <CircleHelp class="sign asking" size={15} aria-label="提问" />
+          <CircleHelp class="sign asking" size={15} aria-label={t("history.question")} />
           <div class="body">
             <Markdown text={item.text} />
             {item.options && <p class="tags">{item.options.map((o) => <span key={o} class="tag">{o}</span>)}</p>}
@@ -63,7 +65,7 @@ function One({ item, conversation }: { item: Single; conversation?: string }) {
       return (
         <>
           {item.yes ? <ShieldCheck class="sign yes" size={15} aria-hidden="true" /> : <ShieldX class="sign" size={15} aria-hidden="true" />}
-          <p class="body">{item.yes ? "你同意了：" : "你没同意："}{item.text}</p>
+          <p class="body">{t(item.yes ? "history.allowed" : "history.declined", { what: item.text })}</p>
         </>
       );
     case "notice":
@@ -89,42 +91,42 @@ function Steps({ steps, onDelete }: { steps: Step[]; onDelete?: (id: string) => 
       <div class="body">
         <button type="button" class="fold" aria-expanded={open} data-hint={when(steps[0].at)} onClick={() => setOpen(!open)}>
           <ListChecks size={15} aria-hidden="true" />
-          做了 {steps.length} 步{failed > 0 && <span class="failed">，{failed} 步没成功</span>}
+          {t("history.steps", { count: steps.length })}{failed > 0 && <span class="failed">{t("history.stepsFailed", { count: failed })}</span>}
           <ChevronRight size={14} class="turn" aria-hidden="true" />
         </button>
         <Fold open={open}>
           <ol>
             {steps.map((s, i) => (
               <li key={s.id} class={s.ok ? undefined : "failed"} data-hint={when(s.at)}>
-                {s.ok ? <Check size={13} aria-hidden="true" /> : <X size={13} aria-label="没成功" />}
+                {s.ok ? <Check size={13} aria-hidden="true" /> : <X size={13} aria-label={t("history.failedStep")} />}
                 <span class="what">{s.text}</span>
                 {/* Named once, until it changes. */}
                 {s.app && s.app !== steps[i - 1]?.app && <span class="app">{s.app}</span>}
-                {onDelete && <Delete what="这一步" onDelete={() => onDelete(s.id)} />}
+                {onDelete && <Delete label={t("history.deleteStep")} onDelete={() => onDelete(s.id)} />}
               </li>
             ))}
           </ol>
         </Fold>
       </div>
       {onDelete && !open && (
-        <Delete what={steps.length > 1 ? `这 ${steps.length} 步` : "这一步"} onDelete={() => steps.forEach((s) => onDelete(s.id))} />
+        <Delete label={steps.length > 1 ? t("history.deleteSteps", { count: steps.length }) : t("history.deleteStep")} onDelete={() => steps.forEach((s) => onDelete(s.id))} />
       )}
     </li>
   );
 }
 
 /** Asks once more in place; looking away calls it off. */
-function Delete({ what, onDelete }: { what: string; onDelete: () => void }) {
+function Delete({ label, onDelete }: { label: string; onDelete: () => void }) {
   const [sure, setSure] = useState(false);
   const off = () => setSure(false);
   if (sure) {
     return (
       <Button look="danger" class="delete sure" ref={(b: HTMLButtonElement | null) => b?.focus()} onClick={() => { off(); onDelete(); }}
-        onBlur={off} onMouseLeave={off} onKeyDown={(e: KeyboardEvent) => e.key === "Escape" && off()}>确定删除</Button>
+        onBlur={off} onMouseLeave={off} onKeyDown={(e: KeyboardEvent) => e.key === "Escape" && off()}>{t("history.sure")}</Button>
     );
   }
   return (
-    <Button look="quiet" class="delete hidden" icon={<Trash2 size={14} />} label={`删除${what}`} onClick={() => setSure(true)} />
+    <Button look="quiet" class="delete hidden" icon={<Trash2 size={14} />} label={label} onClick={() => setSure(true)} />
   );
 }
 

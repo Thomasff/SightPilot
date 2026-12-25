@@ -1,6 +1,8 @@
 import { signal } from "@preact/signals";
 import { useState } from "preact/hooks";
 import { request, settings, updates } from "../link";
+import { t } from "../text";
+import { clock, date } from "../text/format";
 import { Button, Markdown, Marble } from "../ui";
 import { Aside, Group, Row, Toggle } from "./parts";
 import { notice, save } from "./save";
@@ -34,59 +36,59 @@ async function open(url: string) {
 export function AboutSection() {
   const { version, system, repo, checkedAt, latest } = updates.value!;
   const { busy, problem } = check.value;
-  const subject = `SightPilot ${version} 反馈`;
+  const subject = t("about.subject", { version });
   // Mail programs want both characters at the end of a line.
-  const start = `软件：SightPilot ${version}\r\n系统：${system}\r\n\r\n问题或建议：\r\n\r\n怎么出现的：\r\n`;
+  const start = t("about.start", { version, system }).replaceAll("\n", "\r\n");
   const filled = (names: [string, string]) => `?${names[0]}=${encodeURIComponent(subject)}&${names[1]}=${encodeURIComponent(start)}`;
   return (
     <>
       <header class="me">
         <Marble size={84} />
         <h2>SightPilot</h2>
-        <p class="faint">版本 {version}</p>
+        <p class="faint">{t("about.version", { version })}</p>
       </header>
       <Group>
-        <Row title="更新" about={
+        <Row title={t("about.updates")} about={
           <span role="status">
-            {busy ? "正在检查…" : problem ? <span class="bad">{problem}</span>
-              : checkedAt === null ? "还没有检查过更新" : `${latest ? "有新版本" : "已是最新版本"} · ${day(checkedAt)}检查过`}
+            {busy ? t("about.checking") : problem ? <span class="bad">{problem}</span>
+              : checkedAt === null ? t("about.neverChecked") : t(latest ? "about.checkedNew" : "about.checkedLatest", { when: day(checkedAt) })}
           </span>}>
-          <Button disabled={busy} onClick={() => void look()}>检查更新</Button>
+          <Button disabled={busy} onClick={() => void look()}>{t("about.check")}</Button>
         </Row>
         {latest && (
-          <Row title={`新版本 ${latest.version}`} about="在浏览器里打开下载页，下载后自己安装">
-            <Button look="primary" onClick={() => void open(`https://github.com/${repo}/releases/latest`)}>去下载</Button>
+          <Row title={t("about.new", { version: latest.version })} about={t("about.newAbout")}>
+            <Button look="primary" onClick={() => void open(`https://github.com/${repo}/releases/latest`)}>{t("about.download")}</Button>
             {latest.notes && <div class="notes"><Markdown text={latest.notes} /></div>}
           </Row>
         )}
-        <Toggle title="自动检查更新" about="每天一次。有新版本时只在“设置”旁边显示一个点，不弹窗" on={settings.value!.updates.auto}
+        <Toggle title={t("about.auto")} about={t("about.autoAbout")} on={settings.value!.updates.auto}
           onChange={(auto) => void save({ updates: { auto } })} />
-        <Row title="首次引导" about="约一分半，带你让它做一件小事">
-          <Button onClick={() => void save({ tour: "try", hints: [] })}>再看一遍</Button>
+        <Row title={t("tour.title")} about={t("about.tourAbout")}>
+          <Button onClick={() => void save({ tour: "try", hints: [] })}>{t("about.tourAgain")}</Button>
         </Row>
       </Group>
 
-      <Group title="反馈">
-        <Row title="GitHub" about="需要 GitHub 账号，别人也能看到你写的内容">
-          <Button onClick={() => void open(`https://github.com/${repo}/issues/new${filled(["title", "body"])}`)}>去反馈</Button>
+      <Group title={t("about.feedback")}>
+        <Row title="GitHub" about={t("about.issueAbout")}>
+          <Button onClick={() => void open(`https://github.com/${repo}/issues/new${filled(["title", "body"])}`)}>{t("about.issue")}</Button>
         </Row>
-        <Row title="邮件" about={<span class="path">{MAIL}</span>}>
-          <Copy text={MAIL} label="复制邮箱" />
-          <Button onClick={() => void open(`mailto:${MAIL}${filled(["subject", "body"])}`)}>写邮件</Button>
+        <Row title={t("about.mail")} about={<span class="path">{MAIL}</span>}>
+          <Copy text={MAIL} label={t("about.copyMail")} />
+          <Button onClick={() => void open(`mailto:${MAIL}${filled(["subject", "body"])}`)}>{t("about.write")}</Button>
         </Row>
       </Group>
       <Aside more={
         <>
-          <p>点“写邮件”或“去反馈”时，软件和系统的版本（{system}）已经写好，发送前可以改。用网页邮箱的话，复制邮箱和反馈开头，再贴过去。</p>
-          <Copy text={start} label="复制反馈开头" />
+          <p>{t("about.filled", { system })}</p>
+          <Copy text={start} label={t("about.copyStart")} />
         </>
-      }>SightPilot 的窗口拍不进截图，界面上的问题请用文字说明，或者用手机拍一张。</Aside>
+      }>{t("about.shots")}</Aside>
 
-      <Group title="作者">
+      <Group title={t("about.author")}>
         <div class="row">
           <GitHubMark />
           <div class="what">Thomasff<small class="path">{AUTHOR.replace("https://", "")}</small></div>
-          <Button onClick={() => void open(AUTHOR)}>打开 GitHub</Button>
+          <Button onClick={() => void open(AUTHOR)}>{t("about.gitHub")}</Button>
         </div>
       </Group>
     </>
@@ -110,14 +112,14 @@ function Copy({ text, label }: { text: string; label: string }) {
       setDone(true);
       setTimeout(() => setDone(false), 1500);
     } catch {
-      notice.value = { text: "没有复制成功，请再试一次。", bad: true };
+      notice.value = { text: t("about.notCopied"), bad: true };
     }
   };
-  return <Button onClick={() => void copy()}>{done ? "已复制" : label}</Button>;
+  return <Button onClick={() => void copy()}>{done ? t("about.copied") : label}</Button>;
 }
 
 function day(at: number) {
   const d = new Date(at);
-  const time = d.toLocaleTimeString("zh-CN", { hour: "2-digit", minute: "2-digit" });
-  return d.toDateString() === new Date().toDateString() ? `今天 ${time} ` : `${d.toLocaleDateString("zh-CN", { month: "long", day: "numeric" })} ${time} `;
+  return d.toDateString() === new Date().toDateString() ? t("about.today", { time: clock(d) })
+    : t("about.onDay", { day: date(d, { month: "short", day: "numeric" }), time: clock(d) });
 }

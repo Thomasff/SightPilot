@@ -20,7 +20,7 @@ public class Layer : NativeWindow, IDisposable {
     /// <param name="clicks">Takes the mouse where it is painted. Otherwise clicks go to whatever is below.</param>
     public Layer(bool clicks) {
         CreateHandle(new CreateParams {
-            Caption = "SightPilot 标注", Style = unchecked((int)0x80000000),   // WS_POPUP
+            Caption = Texts.MarksTitle, Style = unchecked((int)0x80000000),   // WS_POPUP
             ExStyle = WS_EX_LAYERED | WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE | (clicks ? 0 : WS_EX_TRANSPARENT),
         });
         KeepOutOfCapture(Handle);

@@ -36,6 +36,7 @@
   .me h2 { margin: var(--gap-4) 0 0; }
 
   .group + .button { margin-top: var(--gap-3); }
+  .group + .showing { margin-top: var(--gap-5); }
   .group h3, .chart h3 { color: var(--ink-2); font-size: var(--text-s); font-weight: 400; }
   .rows { border-radius: var(--round-m); background: var(--surface); box-shadow: var(--card); }
   .row { display: flex; align-items: center; flex-wrap: wrap; gap: var(--gap-2) var(--gap-3); min-height: 56px; padding: var(--gap-2) var(--gap-4); }

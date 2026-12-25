@@ -72,7 +72,7 @@ public class Hub {
             answer["error"] = e.Message;
         } catch (Exception e) when (e is not OperationCanceledException) {
             Failed?.Invoke(e.ToString());
-            answer["error"] = "内部错误：" + e.Message;
+            answer["error"] = string.Format(Texts.Internal, e.Message);
         }
         if (message.ContainsKey("req")) reply(answer);
     });
@@ -83,6 +83,6 @@ public class Hub {
             h == type || h.EndsWith('.') && type.StartsWith(h, StringComparison.Ordinal)));
         // Without a shell nobody handles window requests; a page may still send them.
         if (service is null && type.StartsWith("host.")) return Task.FromResult<JsonNode?>(null);
-        return service is null ? throw new UserError("没有这个功能：" + type) : service.Handle(type, message);
+        return service is null ? throw new UserError(string.Format(Texts.NoFeature, type)) : service.Handle(type, message);
     }
 }

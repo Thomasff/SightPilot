@@ -2,6 +2,7 @@ import { signal, useSignal } from "@preact/signals";
 import { Pencil, Plus, Trash2 } from "lucide-preact";
 import { useEffect, useRef } from "preact/hooks";
 import { request } from "../link";
+import { t } from "../text";
 import { Button, Markdown } from "../ui";
 import { ChangeRow } from "./changes";
 import { change, changes, data, type Draft, drafts, draftsOn, type Entry, entryOf, notice, type PageData, setDraft, setReview, type Offer } from "./data";
@@ -32,7 +33,7 @@ export async function restore(page: string, path?: string) {
   try {
     const offer = await request<Offer>("memory.restore", { page, path });
     if (offer.files.length) setReview(page, offer);
-    else notice.value = { text: "预装内容都还是原样，没有要恢复的。" };
+    else notice.value = { text: t("memory.review.none") };
   } catch (e) {
     notice.value = { text: (e as Error).message, bad: true };
   }
@@ -53,7 +54,7 @@ export function Entries(p: { data: PageData; group: Entry["kind"]; title: string
       <Button look="quiet" icon={<Plus size={14} />} disabled={!!adding} onClick={() => edit(page, p.group)}>{p.add}</Button>
     )}>
       {shown.length + loose.length + added.length === 0
-        ? <Empty>{canAdd ? p.empty : "让助手在这个软件里做过一次任务后，就可以在这里添加。"}</Empty>
+        ? <Empty>{canAdd ? p.empty : t("memory.notYet")}</Empty>
         : (
           <ul class="m-list">
             {loose.map((x) => <li key={x.key} class="m-row open"><Editor name={x.key} draft={x.d} /></li>)}
@@ -83,37 +84,37 @@ function EntryRow({ page, entry: e, group }: { page: string; entry: Entry; group
     if (!open && e.fresh) void change("memory.seen", { page, id: e.id });
   };
   const remove = async () => {
-    if (await change("memory.delete", { id: e.id, path: e.path, mark: e.mark }, "这一条刚在别处被改过，已重新读取，没有删除。")) refocus();
+    if (await change("memory.delete", { id: e.id, path: e.path, mark: e.mark }, t("memory.conflict.delete"))) refocus();
     else sure.value = false;
   };
   const { body } = split(e.text);
   return (
     <Row open={open} onToggle={toggle} title={e.title} id={e.id} tags={
       <>
-        {e.fresh && <span class="tag new">新</span>}
-        {e.changed === "outdated" && <span class="tag warn">有新版</span>}
-        {e.changed === "edited" && <span class="tag">已改过</span>}
+        {e.fresh && <span class="tag new">{t("memory.entry.new")}</span>}
+        {e.changed === "outdated" && <span class="tag warn">{t("memory.entry.outdated")}</span>}
+        {e.changed === "edited" && <span class="tag">{t("memory.entry.edited")}</span>}
       </>
     }>
       {body.trim() && <Markdown text={body} />}
       {e.changed === "outdated" && (
         <div class="m-hint warn">
-          <span>你改过这一条，软件升级后又有了新的说明，所以没有自动更新。</span>
-          <Button onClick={() => void restore(page, e.path)}>看看新版</Button>
-          <Button onClick={() => void change("memory.keep", { path: e.path })}>保留我的</Button>
+          <span>{t("memory.entry.outdatedAbout")}</span>
+          <Button onClick={() => void restore(page, e.path)}>{t("memory.entry.seeNew")}</Button>
+          <Button onClick={() => void change("memory.keep", { path: e.path })}>{t("memory.entry.keepMine")}</Button>
         </div>
       )}
       <p class="m-meta">
-        {e.from === "self" ? `助手在 ${e.date} 自己记下的` : e.from === "preinstalled" ? (e.changed ? "软件自带，你改过" : "软件自带") : "你写的，或你同意记下的"}
+        {e.from === "self" ? t("memory.entry.fromSelf", { date: e.date ?? "" }) : e.from === "preinstalled" ? (e.changed ? t("memory.entry.fromAppEdited") : t("memory.entry.fromApp")) : t("memory.entry.fromUser")}
         <span class="m-path">{e.path.split("/").at(-1)}</span>
       </p>
       {sure.value
-        ? <Sure text={e.from === "preinstalled" ? "删除这一条？以后可以用“恢复预装内容”找回。" : "删除这一条？删除后不能恢复。"} yes="删除" no="不删" onYes={() => void remove()} onNo={() => (sure.value = false)} />
+        ? <Sure text={e.from === "preinstalled" ? t("memory.entry.deleteOwn") : t("memory.entry.delete")} yes={t("common.delete")} no={t("common.keep")} onYes={() => void remove()} onNo={() => (sure.value = false)} />
         : (
           <div class="m-actions">
-            <Button icon={<Pencil size={14} />} onClick={() => edit(page, group, e)}>编辑</Button>
-            {e.changed && <Button onClick={() => void restore(page, e.path)}>恢复原样</Button>}
-            <Button look="danger" icon={<Trash2 size={14} />} onClick={() => (sure.value = true)}>删除</Button>
+            <Button icon={<Pencil size={14} />} onClick={() => edit(page, group, e)}>{t("common.edit")}</Button>
+            {e.changed && <Button onClick={() => void restore(page, e.path)}>{t("memory.entry.restore")}</Button>}
+            <Button look="danger" icon={<Trash2 size={14} />} onClick={() => (sure.value = true)}>{t("common.delete")}</Button>
           </div>
         )}
     </Row>
@@ -142,7 +143,7 @@ function Editor({ name, draft: d, entry }: { name: string; draft: EntryDraft; en
     busy.value = false;
     if (!done) return;
     setDraft(name, null);
-    notice.value = { text: "已保存。" };
+    notice.value = { text: t("common.saved") };
     refocus(data.value?.entries.find((e) => e.text === text.trim())?.id);
   };
   const leave = () => {
@@ -155,34 +156,34 @@ function Editor({ name, draft: d, entry }: { name: string; draft: EntryDraft; en
     <div class="m-editor" ref={box} onKeyDown={onSave(() => void save())}>
       {moved && (
         <div class="m-hint warn stack">
-          <span>你编辑的时候，这里在别处被改成了下面这样。保存会用你写的换掉它。</span>
+          <span>{t("memory.edit.moved")}</span>
           <Markdown text={entry.text} />
         </div>
       )}
-      {d.was && !entry && <div class="m-hint warn"><span>原来那一条已经不在了，保存会新加一条。</span></div>}
+      {d.was && !entry && <div class="m-hint warn"><span>{t("memory.edit.gone")}</span></div>}
       {!whole && (
         <label>
-          <span>一句话概括</span>
-          <textarea class="field one" rows={1} value={d.title} placeholder="例如：冻结窗格在“视图”选项卡里"
+          <span>{t("memory.edit.title")}</span>
+          <textarea class="field one" rows={1} value={d.title} placeholder={t("memory.edit.titleExample")}
             onInput={(e) => put({ title: e.currentTarget.value.replace(/\s*\n\s*/g, " ") })}
             onKeyDown={(e) => e.key === "Enter" && !e.ctrlKey && !e.isComposing && e.preventDefault()} />
           <small class={[...d.title].length > LINE_CHARS ? "over" : ""}>
-            {[...d.title].length > LINE_CHARS ? `超过 ${LINE_CHARS} 字的部分，助手一开始看不到。` : "助手先只看到这一句，写清楚什么时候用得上。"}
+            {[...d.title].length > LINE_CHARS ? t("memory.edit.titleLong", { limit: LINE_CHARS }) : t("memory.edit.titleAbout")}
           </small>
         </label>
       )}
       <label>
-        <span>{whole ? "偏好" : "具体内容（可以不写）"}</span>
-        <textarea class="field" value={d.body} placeholder={whole ? "例如：回答用中文，先说结论" : undefined} onInput={(e) => put({ body: e.currentTarget.value })} />
-        {whole && <small class={length > PREFS_CHARS ? "over" : ""}>{length > PREFS_CHARS ? `现在 ${length} 字。助手每次只看前 ${PREFS_CHARS} 字，后面的可能会漏掉。` : `${length} 字。助手每次都会看到，最多 ${PREFS_CHARS} 字。`}</small>}
-        {entry?.from === "preinstalled" && !entry.changed && <small>改过以后，软件升级不会再更新这一条。随时可以恢复原样。</small>}
+        <span>{whole ? t("memory.prefs.title") : t("memory.edit.body")}</span>
+        <textarea class="field" value={d.body} placeholder={whole ? t("memory.edit.prefsExample") : undefined} onInput={(e) => put({ body: e.currentTarget.value })} />
+        {whole && <small class={length > PREFS_CHARS ? "over" : ""}>{length > PREFS_CHARS ? t("memory.edit.prefsLong", { count: length, limit: PREFS_CHARS }) : t("memory.edit.prefsLength", { count: length, limit: PREFS_CHARS })}</small>}
+        {entry?.from === "preinstalled" && !entry.changed && <small>{t("memory.edit.ownAbout")}</small>}
       </label>
       {sure.value
-        ? <Sure text="放弃没保存的修改？" yes="放弃" no="继续编辑" onYes={leave} onNo={() => (sure.value = false)} />
+        ? <Sure text={t("common.dropEdits")} yes={t("common.discard")} no={t("common.keepEditing")} onYes={leave} onNo={() => (sure.value = false)} />
         : (
           <div class="m-actions">
-            <Button look="primary" disabled={!text.trim()} onClick={() => void save()}>保存</Button>
-            <Button onClick={() => (text.trim() === before.trim() ? leave() : (sure.value = true))}>取消</Button>
+            <Button look="primary" disabled={!text.trim()} onClick={() => void save()}>{t("common.save")}</Button>
+            <Button onClick={() => (text.trim() === before.trim() ? leave() : (sure.value = true))}>{t("common.cancel")}</Button>
           </div>
         )}
     </div>
@@ -199,16 +200,16 @@ export function Prefs({ data: d }: { data: PageData }) {
     ...(entry && { was: { id: entry.id, path: entry.path, text: entry.text } }),
   });
   return (
-    <Section title="偏好" about="不管用哪个软件，助手都会照做"
-      action={!draft && !wanted && <Button look="quiet" icon={<Pencil size={14} />} onClick={start}>编辑</Button>}>
+    <Section title={t("memory.prefs.title")} about={t("memory.prefs.about")}
+      action={!draft && !wanted && <Button look="quiet" icon={<Pencil size={14} />} onClick={start}>{t("common.edit")}</Button>}>
       {draft && <div class="m-list"><Editor name={name!} draft={draft} entry={entry} /></div>}
-      {wanted ? <ul class="m-list"><ChangeRow change={wanted} title="偏好" /></ul>
+      {wanted ? <ul class="m-list"><ChangeRow change={wanted} title={t("memory.prefs.title")} /></ul>
         : draft ? null : entry ? (
           <div class="m-list m-doc">
             <Markdown text={entry.text} />
-            {[...entry.text].length > PREFS_CHARS && <p class="m-hint warn">内容超过 {PREFS_CHARS} 字，助手每次只看前面的部分，后面的可能会漏掉。</p>}
+            {[...entry.text].length > PREFS_CHARS && <p class="m-hint warn">{t("memory.prefs.long", { limit: PREFS_CHARS })}</p>}
           </div>
-        ) : <Empty>还没有。可以写上你的习惯、常找的人，例如“回答用中文，先说结论”。</Empty>}
+        ) : <Empty>{t("memory.prefs.empty")}</Empty>}
     </Section>
   );
 }

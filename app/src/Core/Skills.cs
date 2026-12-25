@@ -53,7 +53,7 @@ public partial class Skills : IService {
         "skills.delete" => Delete(Named(message), (bool?)message["forever"] ?? false),
         "skills.restore" => Restore((string?)message["name"], (bool?)message["forever"] ?? false),
         "skills.open" => Open(),
-        _ => throw new UserError("没有这个功能：" + type),
+        _ => throw new UserError(string.Format(Texts.NoFeature, type)),
     });
 
     // ---------- what there is ----------
@@ -192,10 +192,10 @@ public partial class Skills : IService {
 
     // ---------- what the user does ----------
 
-    static string Named(JsonObject message) => (string?)message["name"] ?? throw new UserError("没有写是哪个 skill");
+    static string Named(JsonObject message) => (string?)message["name"] ?? throw new UserError(Texts.SkillWhich);
 
     // Only names that were listed: they come from a page and lead to a folder.
-    Skill Find(string name) => All().FirstOrDefault(s => Same(s.Name, name)) ?? throw new UserError($"没有找到“{name}”，可能已经删掉了");
+    Skill Find(string name) => All().FirstOrDefault(s => Same(s.Name, name)) ?? throw new UserError(string.Format(Texts.SkillNone, name));
 
     JsonNode? Set(string name, bool on) {
         name = Find(name).Name;
@@ -214,7 +214,7 @@ public partial class Skills : IService {
     /// <summary>{done: false} and nothing changed if it would be gone for good: then the user is asked, and it comes again with "forever".</summary>
     JsonNode Delete(string name, bool forever) {
         var s = Find(name);
-        if (s.Shared) throw new UserError("这个 skill 是和其他助手共用的，不能在这里删除，可以关掉");
+        if (s.Shared) throw new UserError(Texts.SkillShared);
         if (!Remove(s.Folder, forever)) return new JsonObject { ["done"] = false };
         // Another one of this name, or this one put back, starts out switched on.
         if (off.Remove(s.Name)) Save();
@@ -224,7 +224,7 @@ public partial class Skills : IService {
 
     /// <summary>One of them as it came, or without a name all that were deleted. Answers like <see cref="Delete"/>.</summary>
     JsonNode Restore(string? name, bool forever) {
-        if (name is not null && !shipped.ContainsKey(name)) throw new UserError($"“{name}”不是预装的");
+        if (name is not null && !shipped.ContainsKey(name)) throw new UserError(string.Format(Texts.SkillNotOurs, name));
         bool done = true, any = false;
         try {
             foreach (string n in name is null ? Missing().ToList() : [name]) {
@@ -238,7 +238,7 @@ public partial class Skills : IService {
                 any = true;
             }
         } catch (Exception e) when (e is IOException or UnauthorizedAccessException) {
-            throw new UserError("没有恢复成功，文件写不进去：" + e.Message);
+            throw new UserError(string.Format(Texts.SkillNotRestored, e.Message));
         }
         if (any) {
             Save();
@@ -252,7 +252,7 @@ public partial class Skills : IService {
             Directory.CreateDirectory(folder);
             Process.Start(new ProcessStartInfo("explorer.exe") { ArgumentList = { folder } })?.Dispose();
         } catch (Exception e) when (e is IOException or UnauthorizedAccessException or System.ComponentModel.Win32Exception) {
-            throw new UserError("文件夹打不开：" + e.Message);
+            throw new UserError(string.Format(Texts.SkillNoFolder, e.Message));
         }
         return null;
     }
@@ -270,7 +270,7 @@ public partial class Skills : IService {
         try {
             Files.Write(state, all.ToJsonString(new(Hub.Json) { WriteIndented = true }));
         } catch (Exception e) when (e is IOException or UnauthorizedAccessException) {
-            throw new UserError("没有保存：" + e.Message);
+            throw new UserError(string.Format(Texts.SkillNotSaved, e.Message));
         }
     }
 
@@ -292,7 +292,7 @@ public partial class Skills : IService {
             if (forever) Directory.Delete(path, true);
             return forever;
         } catch (Exception e) when (e is IOException or UnauthorizedAccessException) {
-            throw new UserError("没有删掉，里面的文件可能正被别的程序占用");
+            throw new UserError(Texts.SkillNotDeleted);
         }
     }
 

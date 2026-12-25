@@ -2,8 +2,9 @@ import { ArrowUp, ChevronDown, ChevronUp, Layers, Mic as MicIcon, MicOff, Minus,
 import { signal } from "@preact/signals";
 import { useEffect, useLayoutEffect, useRef } from "preact/hooks";
 import { confirms, mic, onEvent, send, settings, status } from "../link";
-import type { Mic, Status } from "../protocol";
-import { Button, Dot, phaseNames } from "../ui";
+import type { Status } from "../protocol";
+import { t } from "../text";
+import { Button, Dot, phaseName } from "../ui";
 import { Flow } from "../ui/Flow";
 import {
   answering, background, beside, box, boxEntered, boxLeft, busiest, clickMic, doing, draft, end, explaining, fold, fresh, gripped, hasDraft, live, ongoing, openBox, opened, over, panelOpen, passing, reach, recognizing,
@@ -13,16 +14,15 @@ import { tour } from "../tour";
 
 /** The state in a word or two. */
 export function stateName(s: Status) {
-  if (confirms.value.length > 0) return confirms.value[0].draft ? "正在写" : "等你确认";
-  if (s.phase === "done") return s.outcome === "stopped" ? "已停止" : s.outcome === "failed" ? "没做成" : "完成";
-  return phaseNames[s.phase];
+  if (confirms.value.length > 0) return confirms.value[0].draft ? t("state.writing") : t("state.confirm");
+  if (s.phase === "done") return s.outcome === "stopped" ? t("state.stopped") : s.outcome === "failed" ? t("state.failed") : t("phase.done");
+  return phaseName(s.phase);
 }
 
-const pauseTexts = { touched: "停手后自动继续", changed: "你改了内容，等你继续", unclear: "没听清", typing: "稍后自动继续" };
 export function pauseText(pause: Status["pause"]) {
   const why = pause?.why ?? "touched";
-  if (why === "away") return `要用一下 ${pause!.app}`;
-  return why === "unclear" && secondsLeft.value !== null ? `没听清，${secondsLeft.value}s 后继续` : pauseTexts[why];
+  if (why === "away") return t("bar.pause.away", { app: pause!.app ?? "" });
+  return why === "unclear" && secondsLeft.value !== null ? t("bar.pause.unclearFor", { seconds: secondsLeft.value }) : t(`bar.pause.${why}`);
 }
 
 /** The row that is always there. */
@@ -62,21 +62,21 @@ export function Capsule() {
       {!note && <span class="spare" onClick={() => pressed && openBox()} />}
       {!small && (
         <span class="buttons">
-          {hasDraft.value && <Button look="primary" icon={<ArrowUp size={16} />} label="发送（回车）" onClick={submit} />}
+          {hasDraft.value && <Button look="primary" icon={<ArrowUp size={16} />} label={t("bar.send")} onClick={submit} />}
           {s.phase === "paused" && !typing.value && (
-            <Button class="resume" onClick={resume}>{hasDraft.value ? "放弃草稿，继续" : s.pause?.why === "away" ? "现在用" : "继续"}</Button>
+            <Button class="resume" onClick={resume}>{hasDraft.value ? t("bar.dropDraft") : s.pause?.why === "away" ? t("bar.useNow") : t("bar.resume")}</Button>
           )}
           {beside.value > 0 && !typing.value && (
-            <Button look="quiet" class="beside" data-hint={`后台有 ${beside.value} 项，点击查看`} aria-label={`后台有 ${beside.value} 项`} onClick={unfold}>
+            <Button look="quiet" class="beside" data-hint={t("bar.besideHint", { count: beside.value })} aria-label={t("bar.beside", { count: beside.value })} onClick={unfold}>
               <Layers size={14} />{beside.value}
             </Button>
           )}
           {over.value && !behind && ongoing.value && !hasDraft.value && (
-            <Button look="quiet" icon={<SquarePen size={15} />} label="新对话" onClick={() => send({ type: "conversation.new" })} />
+            <Button look="quiet" icon={<SquarePen size={15} />} label={t("common.newChat")} onClick={() => send({ type: "conversation.new" })} />
           )}
-          {(!over.value || live.value.length > 0) && <Button look="quiet" class="stop" icon={<Square size={12} fill="currentColor" />} label="停止" onClick={() => send({ type: "stop" })} />}
+          {(!over.value || live.value.length > 0) && <Button look="quiet" class="stop" icon={<Square size={12} fill="currentColor" />} label={t("common.stop")} onClick={() => send({ type: "stop" })} />}
           <Unfold />
-          {over.value && !behind && <Button look="quiet" icon={<Minus size={16} />} label="缩小" onClick={shrink} />}
+          {over.value && !behind && <Button look="quiet" icon={<Minus size={16} />} label={t("bar.shrink")} onClick={shrink} />}
         </span>
       )}
     </div>
@@ -92,7 +92,7 @@ function Unfold() {
   const open = panelOpen.value;
   return (
     <Button look="quiet" icon={open ? <ChevronUp size={17} /> : <ChevronDown size={17} />} class="unfold"
-      label={open ? "收起对话" : "展开对话"} data-hint={undefined} aria-expanded={open}
+      label={open ? t("bar.foldChat") : t("bar.unfoldChat")} data-hint={undefined} aria-expanded={open}
       onPointerEnter={(e) => {
         // Not on the way to somewhere else, and not while something is dragged or the microphone is held.
         if (open || e.buttons) return;
@@ -116,41 +116,39 @@ function Unfold() {
 
 // ---------- the middle ----------
 
-const HOLDING = "按住说话 松开结束", LET_GO = "松开结束";
-
 /** What stands beside the box: the action, or why it does not go on, or else the state in a word or two. */
 function remark(roomy: boolean) {
   const s = status.value;
   // Where the box is empty it says these itself.
-  if (hasDraft.value && talking.value) return LET_GO;
-  if (hasDraft.value && recognizing.value) return "正在识别…";
+  if (hasDraft.value && talking.value) return t("bar.mic.talking");
+  if (hasDraft.value && recognizing.value) return t("bar.box.recognizing");
   if (hasDraft.value && passing.value && spoken.value) return passing.value;
-  if (confirms.value.length > 0 && s.held) return `先选一个，再按“${s.held}”做`;
+  if (confirms.value.length > 0 && s.held) return t("bar.box.held", { held: s.held });
   if (!roomy) return undefined;
   if (background.value) return passing.value ?? background.value.text;
   if (fresh.value) return undefined;
   // What was heard before that is over; what is being said now is not.
   if (s.phase === "paused" && s.pause?.why === "unclear" && !mic.value.draft) return pauseText(s.pause);
-  if (s.phase === "paused") return passing.value ?? (s.pause?.why === "changed" ? "你改了内容" : pauseText(s.pause));
+  if (s.phase === "paused") return passing.value ?? (s.pause?.why === "changed" ? t("bar.youChanged") : pauseText(s.pause));
   if (s.phase === "working") return passing.value ?? (s.waiting && busiest.value ? doing(busiest.value) : undefined) ?? ((settings.value!.bar.show.action && s.action) || s.step?.title || s.task || stateName(s));
   return stateName(s);
 }
 
 function placeholder(s: Status, brief: boolean) {
-  if (talking.value) return shape.value === "small" || shape.value === "work" ? LET_GO : HOLDING;
-  if (recognizing.value) return "正在识别…";
+  if (talking.value) return shape.value === "small" || shape.value === "work" ? t("bar.mic.talking") : t("bar.box.holding");
+  if (recognizing.value) return t("bar.box.recognizing");
   // What the assistant remarks on belongs beside the box; what the microphone says belongs in it.
   if (passing.value && spoken.value && !brief) return passing.value;
-  if (answering.value) return "打字回答";
-  if (s.phase === "asking" && confirms.value.length === 0) return s.question?.options ? "点选项，或打字回答" : "打字回答";
-  if (!over.value) return typing.value ? "补充或改正" : "插话";
+  if (answering.value) return t("bar.box.answer");
+  if (s.phase === "asking" && confirms.value.length === 0) return s.question?.options ? t("bar.box.pick") : t("bar.box.answer");
+  if (!over.value) return typing.value ? t("bar.box.correct") : t("bar.box.add");
   const { state, by } = mic.value;
-  if (by && !typing.value) return `${named(by)}在用`;
-  if (!fresh.value) return "接着说";
+  if (by && !typing.value) return t("bar.box.inUse", { app: by });
+  if (!fresh.value) return t("bar.box.goOn");
   const listens = state === "listening" || state === "hearing";
-  if (!typing.value) return listens ? "正在听" : "说点什么";
-  if (listens) return "直接说，或写在这里";
-  return ongoing.value ? "接着上次的对话说" : "想让我做什么？";
+  if (!typing.value) return listens ? t("bar.box.listening") : t("bar.box.say");
+  if (listens) return t("bar.box.sayOrType");
+  return ongoing.value ? t("bar.box.last") : t("bar.box.what");
 }
 
 const HOLD_MS = 350, STILL = 6;   // CSS pixels: further is selecting text
@@ -168,7 +166,7 @@ function Box({ brief }: { brief: boolean }) {
   };
   return (
     <span class="spot">
-      <textarea ref={box} class="box" rows={1} aria-label="对 SightPilot 说，按住可以说话" placeholder={placeholder(status.value, brief)} value={draft.value}
+      <textarea ref={box} class="box" rows={1} aria-label={t("bar.box.label")} placeholder={placeholder(status.value, brief)} value={draft.value}
         onInput={(e) => setDraft(e.currentTarget.value)}
         onPointerDown={(e) => {
           if (e.button !== 0) return;
@@ -222,17 +220,10 @@ function Beginning() {
 
 // ---------- microphone ----------
 
-const micNames: Record<Mic["state"], string> = {
-  off: "点击打开一直听，按住说话", failed: "麦克风出错，已停止听。点击重试", automuted: "正在打字，先不听。点击离开输入框，接着听",
-  listening: "正在听，点击关掉", hearing: "正在听，点击关掉", talking: "松开结束", recognizing: "正在识别",
-};
-/** A name in Latin letters stands apart from the words after it. */
-const named = (app: string) => (/[a-z0-9]$/i.test(app) ? app + " " : app);
-
 /** Held, it takes what is said into the box. A click has it always listen, or no more. */
 function MicButton() {
   const { state, by } = mic.value;
-  const name = by ? `${named(by)}正在用麦克风，先不听。点一下照样听` : micNames[state];
+  const name = by ? t("bar.mic.inUse", { app: by }) : t(`bar.mic.${state}`);
   const timer = useRef<number | undefined>(undefined);
   const talked = useRef(false);
   return (

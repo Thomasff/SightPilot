@@ -15,12 +15,12 @@ static class Links {
             ? u.Host == "github.com" : url.Split('?')[0] == "mailto:thomasstt@163.com");
 
     public static void Open(string url) {
-        if (!Allowed(url)) throw new UserError("不能打开这个地址");
+        if (!Allowed(url)) throw new UserError(Texts.LinkRefused);
         try {
             using var _ = Process.Start(new ProcessStartInfo(url) { UseShellExecute = true });
         } catch (Win32Exception e) {
             Log.Write(e);
-            throw new UserError(url.StartsWith("mailto:") ? "没能打开邮件软件。可以复制邮箱和版本信息，用网页邮箱发。" : "没能打开浏览器。");
+            throw new UserError(url.StartsWith("mailto:") ? Texts.MailNotOpened : Texts.BrowserNotOpened);
         }
     }
 }

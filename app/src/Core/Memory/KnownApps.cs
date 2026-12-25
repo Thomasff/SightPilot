@@ -14,16 +14,27 @@ public static class KnownApps {
         ("calculatorapp", "计算器", "计算器"), ("systemsettings", "设置", "设置"),
     ];
 
-    public static string NameOf(string id) => All.FirstOrDefault(a => a.Id == id).Name ?? id;
+    /// <summary>What the user calls it, in the language in use.</summary>
+    public static string NameOf(string id) => id switch {
+        "explorer" => Texts.AppExplorer, "notepad" => Texts.AppNotepad, "mspaint" => Texts.AppPaint, "windowsterminal" => Texts.AppTerminal,
+        "weixin" => Texts.AppWeixin, "wxwork" => Texts.AppWxwork, "dingtalk" => Texts.AppDingtalk, "feishu" => Texts.AppFeishu,
+        "calculatorapp" => Texts.AppCalculator, "systemsettings" => Texts.AppSettings,
+        _ => All.FirstOrDefault(a => a.Id == id).Name ?? id,
+    };
 
     /// <summary>What a rule for the app is to look for in window titles.</summary>
     public static string TitleOf(string id) => All.FirstOrDefault(a => a.Id == id).Title ?? id;
 
     public static bool Knows(string id) => All.Any(a => a.Id == id);
 
-    /// <summary>The app meant by any of its three names.</summary>
+    /// <summary>The app meant by any of its three names. Those of other languages are not among them: "wechat" is a
+    /// process too, and not the one of 微信 here.</summary>
     public static string IdOf(string name) {
         name = name.Trim().ToLowerInvariant();
         return All.FirstOrDefault(a => a.Id == name || a.Name.ToLowerInvariant() == name || a.Title.ToLowerInvariant() == name).Id ?? name;
     }
+
+    /// <summary>The same for a name given in words, which may be the one shown to the user.</summary>
+    public static string Meant(string name) =>
+        IdOf(name) is var id && Knows(id) ? id : All.FirstOrDefault(a => NameOf(a.Id).Equals(name.Trim(), StringComparison.OrdinalIgnoreCase)).Id ?? id;
 }

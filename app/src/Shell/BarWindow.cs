@@ -49,7 +49,7 @@ public class BarWindow : Form {
 
     public BarWindow(WebHost host, ForegroundWatch foreground) {
         this.foreground = foreground;
-        Text = "SightPilot 状态条";
+        Text = Texts.BarTitle;
         AutoScaleMode = AutoScaleMode.None;
         FormBorderStyle = FormBorderStyle.None;
         StartPosition = FormStartPosition.Manual;

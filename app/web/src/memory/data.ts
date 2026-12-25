@@ -1,6 +1,7 @@
 import { effect, signal } from "@preact/signals";
 import { onEvent, proposals, request } from "../link";
 import type { DiffLine, Item } from "../protocol";
+import { t } from "../text";
 
 // What the memory page asks of the core ("memory." messages, answered by MemoryService.cs), and what it holds while the
 // user works on it. The files are the only record: after every change, here or elsewhere, everything is read again.
@@ -22,7 +23,7 @@ import type { DiffLine, Item } from "../protocol";
 // These change files and answer { ok } or, if a file is no longer what the page saw, { conflict } with nothing written:
 //   memory.save       { id, path, mark, text } or, for a new one, { page, kind, text }
 //   memory.delete     { id, path, mark }
-//   memory.apply      { id }                      writes an Offer
+//   memory.apply      { id }                      writes an Offer; { gone } if it is no longer known
 //   memory.commit     {}                          writes the assistant's changes
 //   memory.keep       { path }                    stay with an edited original though there is a newer one
 //   memory.seen       { page, id? }
@@ -94,7 +95,7 @@ export interface Offer {
 
 export interface Chat { page: PageId; items: Item[]; busy: boolean; /** Why the last words got no full answer. */ error: string | null }
 
-export type DraftRule = RuleForm & { on: boolean };
+export type DraftRule = RuleForm & { on: boolean; /** What the user calls the app. */ appName?: string };
 /** One memory or rule as the assistant wants it. */
 export interface DraftChange {
   ref: string;
@@ -210,17 +211,17 @@ export async function reload() {
   }
 }
 
-/** Changes files, then reads again. False if nothing was written; the user is told why. */
-export async function change(type: string, args: object, conflict = "这里刚在别处被改过，已重新读取，还没有保存。看一眼再保存。"): Promise<{ path?: string } | false> {
+/** Changes files, then reads again. If nothing was written the user is told why, and it is false, or null if it could not be done. */
+export async function change(type: string, args: object, conflict = t("memory.conflict.save")): Promise<{ path?: string; gone?: true } | false | null> {
   try {
-    const done = await request<{ conflict?: true; path?: string }>(type, args);
+    const done = await request<{ conflict?: true; path?: string; gone?: true }>(type, args);
     if (done.conflict) notice.value = { text: conflict, bad: true };
     else notice.value = null;
     await reload();
     return !done.conflict && done;
   } catch (e) {
     notice.value = { text: (e as Error).message, bad: true };
-    return false;
+    return null;
   }
 }
 

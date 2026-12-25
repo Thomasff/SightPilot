@@ -43,7 +43,7 @@ public partial class MemoryFiles(string root) {
         return at;
     }
 
-    static UserError Outside() => new("这个位置不在记忆目录里");
+    static UserError Outside() => new(Texts.MemoryOutside);
 
     static bool IsLink(string full) =>
         (Directory.Exists(full) ? (FileSystemInfo)new DirectoryInfo(full) : new FileInfo(full)).LinkTarget is not null;
@@ -93,12 +93,12 @@ public partial class MemoryFiles(string root) {
         try {
             if (Bytes(full) is not { } bytes) return new(path, "", "");
             string text = Strict.GetString(bytes);
-            if (text.Contains('\0')) throw new UserError("不是文本文件");
+            if (text.Contains('\0')) throw new UserError(Texts.MemoryNotText);
             return new(path, text.TrimStart('\uFEFF'), Mark(bytes));
         } catch (DecoderFallbackException) {
-            throw new UserError("不是 UTF-8 编码的文本，读不出来");
+            throw new UserError(Texts.MemoryNotUtf8);
         } catch (Exception e) when (e is IOException or UnauthorizedAccessException) {
-            throw new UserError("文件打不开，可能正被别的程序占用");
+            throw new UserError(Texts.MemoryLocked);
         }
     }
 
@@ -127,7 +127,7 @@ public partial class MemoryFiles(string root) {
                 before.Add((full, old));
             }
         } catch (Exception e) when (e is IOException or UnauthorizedAccessException) {
-            throw new UserError("没有保存：文件打不开，可能正被别的程序占用");
+            throw new UserError(Texts.MemoryNotSavedLocked);
         }
         int at = 0;
         try {
@@ -143,7 +143,7 @@ public partial class MemoryFiles(string root) {
                 if (old is null) File.Delete(full);
                 else File.WriteAllBytes(full, old);
             }
-            throw new UserError("没有保存：文件写不进去，可能是只读的，或正被别的程序占用");
+            throw new UserError(Texts.MemoryNotSavedWrite);
         }
     }
 

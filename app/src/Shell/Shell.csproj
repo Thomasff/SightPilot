@@ -8,7 +8,14 @@
     <RootNamespace>SightPilot.Shell</RootNamespace>
     <AssemblyName>SightPilot</AssemblyName>
     <AssemblyTitle>SightPilot</AssemblyTitle>
+    <NeutralLanguage>zh-CN</NeutralLanguage>
+    <!-- Texts.cs is made from Texts.resx, so before compiling. -->
+    <CoreCompileDependsOn>PrepareResources;$(CoreCompileDependsOn)</CoreCompileDependsOn>
   </PropertyGroup>
+  <ItemGroup>
+    <EmbeddedResource Update="Texts.resx" StronglyTypedLanguage="CSharp" StronglyTypedNamespace="SightPilot.Shell" StronglyTypedClassName="Texts"
+      StronglyTypedFileName="$(IntermediateOutputPath)Texts.cs" />
+  </ItemGroup>
   <ItemGroup>
     <EmbeddedResource Include="app.ico" LogicalName="app.ico" />
     <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.4402.50" />

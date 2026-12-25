@@ -1,8 +1,9 @@
 import { request, send, settings, status } from "../link";
+import { rich, t } from "../text";
 import { Button } from "../ui";
 import { keyText } from "../ui/keys";
 import { Do } from "./Do";
-import { Hello, Keys, Skip } from "./parts";
+import { Enter, Hello, Keys, Skip } from "./parts";
 import { Hold, Listen } from "./Speak";
 
 /** Has the user call the assistant for the first time, talk to it, and give it a first task. */
@@ -18,8 +19,8 @@ export function TryIt({ greet }: { greet: boolean }) {
     return (
       <>
         <div class="words called" key="called">
-          <h1>按 <kbd>回车</kbd> 开始</h1>
-          <p class="sub">句子已经填在状态条里。{mic.enabled && "框里有字时，我先不听。"}</p>
+          <h1>{rich("welcome.say.title", { enter: <Enter /> })}</h1>
+          <p class="sub">{t(mic.enabled ? "welcome.say.aboutListening" : "welcome.say.about")}</p>
         </div>
         {skip}
       </>
@@ -28,7 +29,7 @@ export function TryIt({ greet }: { greet: boolean }) {
   if (busy) {
     return (
       <>
-        <div class="words" key="busy"><h1>正在做一件事</h1><p class="sub">做完后就可以开始。</p></div>
+        <div class="words" key="busy"><h1>{t("welcome.busy.title")}</h1><p class="sub">{t("welcome.busy.about")}</p></div>
         {skip}
       </>
     );
@@ -37,9 +38,9 @@ export function TryIt({ greet }: { greet: boolean }) {
     <>
       {greet && <Hello />}
       <div class={`words press ${twice ? "twice" : "once"} ${greet ? "greeted" : ""}`} key="press">
-        <h1>{twice ? "双击" : "按"} <Keys text={keyText(hotkey)} /> 叫我</h1>
-        <p class="sub">在任何软件里都行。先试一次，约一分半。</p>
-        <p class="late">没反应？<Button onClick={() => send({ type: "host.bar" })}>直接打开</Button></p>
+        <h1>{rich(twice ? "welcome.call.double" : "welcome.call.press", { keys: <Keys text={keyText(hotkey)} /> })}</h1>
+        <p class="sub">{t("welcome.call.about")}</p>
+        <p class="late">{t("welcome.call.late")}<Button onClick={() => send({ type: "host.bar" })}>{t("welcome.call.open")}</Button></p>
       </div>
       {skip}
     </>

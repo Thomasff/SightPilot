@@ -3,6 +3,8 @@ import type { ComponentProps } from "preact";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { conversation, jobs, onEvent, request, send, status } from "../link";
 import type { Conversation } from "../protocol";
+import { t } from "../text";
+import { clock, date } from "../text/format";
 import { Button, Dot, Marble } from "../ui";
 import { Log } from "./Entries";
 import { type Choice, Menu, Sure } from "./Menu";
@@ -20,8 +22,6 @@ import "./history.css";
 // `undoable`: files as they were before a change are kept with it, and go with it.
 // `broken`: its file cannot be made out, so it can only be deleted.
 type Listed = Omit<Conversation, "items"> & { count: number; undoable: boolean; broken?: boolean };
-
-const BUSY = "任务还在进行，先停止再试";
 
 /** The manager window's page of past conversations. `first` is the one to show to begin with. */
 export function HistoryPage({ first }: { first?: string }) {
@@ -119,21 +119,21 @@ export function HistoryPage({ first }: { first?: string }) {
   /** What else goes when these are deleted. */
   const losses = (gone: Listed[]) => (
     <>
-      {jobs.value.some((j) => j.state !== "left" && j.state !== "offer" && gone.some((c) => c.id === j.conversation)) && <p>后台还在做的工作会先停下。</p>}
-      {gone.some((c) => c.undoable) && <p>助手改过的文件会保持现在的样子，删除后就不能再撤回那些改动了。</p>}
+      {jobs.value.some((j) => j.state !== "left" && j.state !== "offer" && gone.some((c) => c.id === j.conversation)) && <p>{t("history.stopsJobs")}</p>}
+      {gone.some((c) => c.undoable) && <p>{t("history.losesFiles")}</p>}
     </>
   );
   const askDelete = (c: { id: string; title: string }) => setAsking({
-    title: "删除这个对话？", yes: "删除", onYes: () => void change("history.delete", { id: c.id }),
-    about: <><p class="which">{c.title}</p><p>记录只存在本机，删除后不能恢复。</p>{losses(all.filter((a) => a.id === c.id))}</>,
+    title: t("history.delete.title"), yes: t("common.delete"), onYes: () => void change("history.delete", { id: c.id }),
+    about: <><p class="which">{c.title}</p><p>{t("history.delete.about")}</p>{losses(all.filter((a) => a.id === c.id))}</>,
   });
   const choices = (c: Listed): Choice[] => [
     ...(c.broken ? [] : [
-      { name: c.pinned ? "取消置顶" : "置顶", icon: c.pinned ? <PinOff size={15} /> : <Pin size={15} />, key: "p", go: () => void pin(c) },
-      { name: "重命名", icon: <Pencil size={15} />, key: "r", go: () => setNaming(c.id) },
-      { name: "分叉", icon: <GitFork size={15} />, key: "f", go: () => void fork(c) },
+      { name: c.pinned ? t("history.unpin") : t("history.pin"), icon: c.pinned ? <PinOff size={15} /> : <Pin size={15} />, key: "p", go: () => void pin(c) },
+      { name: t("history.rename"), icon: <Pencil size={15} />, key: "r", go: () => setNaming(c.id) },
+      { name: t("history.fork"), icon: <GitFork size={15} />, key: "f", go: () => void fork(c) },
     ]),
-    { name: "删除", icon: <Trash2 size={15} />, key: "Backspace", danger: true, not: busy && c.id === now?.id ? "先停止任务" : undefined, go: () => askDelete(c) },
+    { name: t("common.delete"), icon: <Trash2 size={15} />, key: "Backspace", danger: true, not: busy && c.id === now?.id ? t("history.stopFirst") : undefined, go: () => askDelete(c) },
   ];
   const goOn = async () => {
     // The one that is open is only shown again: opening is refused while it is being worked on.
@@ -162,9 +162,9 @@ export function HistoryPage({ first }: { first?: string }) {
       <aside>
         <label class="search">
           <Search size={14} aria-hidden="true" />
-          <input class="field" type="search" placeholder="搜索标题" aria-label="搜索标题" value={search} onInput={(e) => setSearch(e.currentTarget.value)} />
+          <input class="field" type="search" placeholder={t("history.search")} aria-label={t("history.search")} value={search} onInput={(e) => setSearch(e.currentTarget.value)} />
         </label>
-        <div class="list" ref={list} role="listbox" aria-label="对话" onKeyDown={move}>
+        <div class="list" ref={list} role="listbox" aria-label={t("tabs.history")} onKeyDown={move}>
           {groups.map((g) => (
             <div key={g.key} role="group" aria-label={g.path ?? g.name}>
               <p class="folder" aria-hidden="true" data-hint={g.path}>
@@ -183,7 +183,7 @@ export function HistoryPage({ first }: { first?: string }) {
                         {c.id === now?.id && working && <Dot phase={status.value.phase} />}{c.title}
                       </button>
                       {/* A press here while its menu is open has already closed it. */}
-                      <Button look="quiet" class="more" icon={<Ellipsis size={16} />} label="更多" aria-label={`“${c.title}”的更多操作`} tabIndex={-1}
+                      <Button look="quiet" class="more" icon={<Ellipsis size={16} />} label={t("common.more")} aria-label={t("common.moreOf", { name: c.title })} tabIndex={-1}
                         onPointerDown={() => (wasOpen.current = menu?.of.id === c.id)}
                         onClick={(e: MouseEvent) => {
                           const r = (e.currentTarget as Element).getBoundingClientRect();
@@ -196,15 +196,15 @@ export function HistoryPage({ first }: { first?: string }) {
               ))}
             </div>
           ))}
-          {found.length === 0 && all.length > 0 && <p class="none">没有标题含“{search.trim()}”的对话</p>}
+          {found.length === 0 && all.length > 0 && <p class="none">{t("history.notFound", { words: search.trim() })}</p>}
         </div>
         <footer>
-          <p>只存在本机，截图不保存。</p>
+          <p>{t("history.kept")}</p>
           {all.length > 0 && (
-            <Button look="quiet" icon={<Trash2 size={14} />} disabled={busy} data-hint={busy ? BUSY : undefined} onClick={() => setAsking({
-              title: `删除全部 ${all.length} 个对话？`, yes: "全部删除", onYes: () => void change("history.clear", {}),
-              about: <><p>记录只存在本机，删除后不能恢复。记忆与规则不受影响。</p>{losses(all)}</>,
-            })}>全部删除</Button>
+            <Button look="quiet" icon={<Trash2 size={14} />} disabled={busy} data-hint={busy ? t("history.busy") : undefined} onClick={() => setAsking({
+              title: t("history.clear.title", { count: all.length }), yes: t("history.clear.yes"), onYes: () => void change("history.clear", {}),
+              about: <><p>{t("history.clear.about")}</p>{losses(all)}</>,
+            })}>{t("history.clear.yes")}</Button>
           )}
         </footer>
       </aside>
@@ -215,15 +215,15 @@ export function HistoryPage({ first }: { first?: string }) {
             <header>
               <div class="name">
                 <h1 data-hint={shown.title}>{shown.title}</h1>
-                {shown.workspace && <p data-hint={`工作区：${shown.workspace}`}><Folder size={13} aria-hidden="true" /><span>{shown.workspace}</span></p>}
+                {shown.workspace && <p data-hint={t("history.workspace", { workspace: shown.workspace })}><Folder size={13} aria-hidden="true" /><span>{shown.workspace}</span></p>}
               </div>
             </header>
             <Log key={shown.id} items={shown.items} conversation={shown.id} follow={current && working} onDelete={current && busy ? undefined : remove}
               doing={current && status.value.phase === "working" ? status.value.action : undefined} />
             {!(current && busy) && (
               <div class="go-on">
-                {current && told === id ? <p role="status">现在与助手对话即可继续</p>
-                  : <Button look="primary" icon={<ArrowRight size={16} />} disabled={busy} data-hint={busy ? BUSY : undefined} onClick={goOn}>继续这个对话</Button>}
+                {current && told === id ? <p role="status">{t("history.told")}</p>
+                  : <Button look="primary" icon={<ArrowRight size={16} />} disabled={busy} data-hint={busy ? t("history.busy") : undefined} onClick={goOn}>{t("history.goOn")}</Button>}
               </div>
             )}
           </>
@@ -231,16 +231,16 @@ export function HistoryPage({ first }: { first?: string }) {
         {broken && (
           <div class="nothing">
             <FileX size={28} strokeWidth={1.5} aria-hidden="true" />
-            <p>这个对话读不出来</p>
-            <p>它的文件坏了，或者暂时打不开。文件还在 history 文件夹里，名字是 {broken.id}.json。其他对话不受影响。</p>
-            <Button look="quiet" icon={<Trash2 size={14} />} onClick={() => askDelete(broken)}>删除</Button>
+            <p>{t("history.broken.title")}</p>
+            <p>{t("history.broken.about", { file: broken.id + ".json" })}</p>
+            <Button look="quiet" icon={<Trash2 size={14} />} onClick={() => askDelete(broken)}>{t("common.delete")}</Button>
           </div>
         )}
         {all.length === 0 && (
           <div class="nothing">
             <Marble size={72} />
-            <p>还没有对话</p>
-            <p>在状态条里说要做什么，说过的话和做过的步骤会记在这里。</p>
+            <p>{t("history.empty.title")}</p>
+            <p>{t("history.empty.about")}</p>
           </div>
         )}
       </section>
@@ -261,7 +261,7 @@ function byFolder(all: Listed[]): Group[] {
     if (c.pinned) continue;
     const way = parts(c.workspace ?? "");
     const key = way.join("\\").toLowerCase();
-    if (!groups.has(key)) groups.set(key, { key, path: c.workspace || undefined, name: way.at(-1) ?? "没选工作区", list: [] });
+    if (!groups.has(key)) groups.set(key, { key, path: c.workspace || undefined, name: way.at(-1) ?? t("history.noWorkspace"), list: [] });
     groups.get(key)!.list.push(c);
   }
   const found = [...groups.values()];
@@ -270,17 +270,17 @@ function byFolder(all: Listed[]): Group[] {
     if (g.path && found.some((o) => o !== g && o.path && o.name.toLowerCase() === g.name.toLowerCase()))
       g.within = parts(g.path).slice(0, -1).join("\\");
   const pinned = all.filter((c) => c.pinned);
-  return pinned.length > 0 ? [{ key: "pinned:", pinned: true, name: "置顶", list: pinned }, ...found] : found;
+  return pinned.length > 0 ? [{ key: "pinned:", pinned: true, name: t("history.pinned"), list: pinned }, ...found] : found;
 }
 
 function day(at: number) {
   const d = new Date(at);
   const midnight = new Date().setHours(0, 0, 0, 0);
-  const time = d.toLocaleTimeString("zh-CN", { hour: "2-digit", minute: "2-digit" });
+  const time = clock(d);
   if (at >= midnight) return time;
-  if (at >= midnight - 86400000) return `昨天 ${time}`;
+  if (at >= midnight - 86400000) return t("time.yesterday", { time });
   const year = d.getFullYear() === new Date().getFullYear() ? undefined : "numeric";
-  return d.toLocaleDateString("zh-CN", { year, month: "long", day: "numeric" });
+  return date(d, { year, month: "short", day: "numeric" });
 }
 
 /** The title turned into a box, until it is saved with Enter or by going elsewhere, or left with Esc. */
@@ -298,7 +298,7 @@ function Title({ now, onDone }: { now: string; /** `here`: by a key, so the focu
     onDone(save && title && title !== now ? title : undefined, here);
   };
   return (
-    <input ref={box} class="field" aria-label="标题" defaultValue={now} onBlur={() => end(true, false)} onKeyDown={(e) => {
+    <input ref={box} class="field" aria-label={t("history.name")} defaultValue={now} onBlur={() => end(true, false)} onKeyDown={(e) => {
       e.stopPropagation();   // the arrows are the list's
       if (e.key === "Enter" && !e.isComposing) end(true, true);
       if (e.key === "Escape" && !e.isComposing) end(false, true);

@@ -1,5 +1,6 @@
 import { signal } from "@preact/signals";
 import type { Command, Confirm, Conversation, Event, Job, Mic, Reply, Requests, Run, Settings, Status, Updates } from "./protocol";
+import { language, t } from "./text";
 
 // The page's end of the connection to the core, and the latest of everything the core said.
 
@@ -78,7 +79,10 @@ function receive(message: Event | Reply) {
       conversation.value = { ...c, items };
       break;
     }
-    case "settings": settings.value = message.settings; break;
+    case "settings":
+      language.value = message.language;
+      settings.value = message.settings;
+      break;
     case "updates": updates.value = message.updates; break;
     case "host.hotkey":
       hotkeyProblem.value = message.problem;
@@ -116,7 +120,7 @@ if (webview) {
     socket.onmessage = (e) => receive(JSON.parse(e.data as string));
     socket.onclose = () => {
       connected.value = false;
-      waiting.forEach((w) => w.fail(new Error("与核心的连接断开了")));
+      waiting.forEach((w) => w.fail(new Error(t("common.disconnected"))));
       waiting.clear();
       setTimeout(connect, 1000);
     };

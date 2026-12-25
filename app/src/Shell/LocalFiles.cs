@@ -28,7 +28,7 @@ static partial class LocalFiles {
     public static string Find(string path) {
         if (Existing(path) is { } found) return found;
         if (path.Contains('%') && Existing(Uri.UnescapeDataString(path)) is { } meant) return meant;
-        throw new UserError(OnDrive().IsMatch(path) ? "找不到这个文件，可能已经移走或删除了。" : "只能打开本机上的文件。");
+        throw new UserError(OnDrive().IsMatch(path) ? Texts.FileGone : Texts.FileNotHere);
     }
 
     static string? Existing(string path) {
@@ -85,7 +85,7 @@ static partial class LocalFiles {
 
     static UserError Failed(Win32Exception e) {
         Log.Write(e);
-        return new("没能打开：" + new Win32Exception(e.NativeErrorCode).Message);   // its own goes on in English
+        return new(string.Format(Texts.FileFailed, new Win32Exception(e.NativeErrorCode).Message));   // its own goes on in English
     }
 
     /// <summary>Where Visual Studio Code is, null if it is not installed.</summary>
@@ -105,7 +105,7 @@ static partial class LocalFiles {
             Clipboard.SetText(text);
         } catch (ExternalException e) {
             Log.Write(e);
-            throw new UserError("没能复制，剪贴板正被别的软件占用。");
+            throw new UserError(Texts.NotCopied);
         }
     }
 }

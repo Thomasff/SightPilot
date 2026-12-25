@@ -1,11 +1,12 @@
 import { signal, useSignal } from "@preact/signals";
 import { ChevronRight, Keyboard, Pencil, Plus, Trash2, X } from "lucide-preact";
 import { useEffect, useRef } from "preact/hooks";
+import { t } from "../text";
 import { Button, Fold, Segments, Switch } from "../ui";
 import { ChangeRow } from "./changes";
 import { change, changes, data, type Draft, drafts, draftsOn, notice, type PageData, type Rule, type RuleForm, select, setDraft } from "./data";
-import { Empty, onSave, refocus, Row, Section, spaced, Sure } from "./parts";
-import { sayKey, sayThen, sayWhen } from "./say";
+import { Empty, onSave, refocus, Row, Section, Sure } from "./parts";
+import { sayKey, sayWhen } from "./say";
 
 type RuleDraft = Extract<Draft, { kind: "rule" }>;
 
@@ -32,10 +33,10 @@ export function Rules({ data: d }: { data: PageData }) {
   const add = () => setDraft(fresh, { page: d.page, kind: "rule", form: { what: "", names: [], keys: [], app: d.title, then: "ask" } });
   const loose = mine.filter((x) => !x.rule);
   return (
-    <Section title="规则" about={app ? undefined : "对所有软件都生效"} action={!d.rulesBad && (
-      <Button look="quiet" icon={<Plus size={14} />} disabled={!!drafts.value[fresh]} onClick={add}>添加规则</Button>
+    <Section title={t("rules.title")} about={app ? undefined : t("rules.about")} action={!d.rulesBad && (
+      <Button look="quiet" icon={<Plus size={14} />} disabled={!!drafts.value[fresh]} onClick={add}>{t("rules.add")}</Button>
     )}>
-      {d.rulesBad ? <div class="m-hint bad"><span>{d.rulesBad}。内置规则照常生效。</span></div> : (
+      {d.rulesBad ? <div class="m-hint bad"><span>{t("rules.bad", { why: d.rulesBad })}</span></div> : (
         <>
           {shown.length + loose.length + added.length > 0 ? (
             <ul class="m-list">
@@ -50,16 +51,16 @@ export function Rules({ data: d }: { data: PageData }) {
                 ];
               })}
             </ul>
-          ) : <Empty>没有只针对{spaced(d.name)}的规则。可以加上不许助手做、或做之前要先问你的事。</Empty>}
+          ) : <Empty>{t("rules.empty", { app: d.name })}</Empty>}
           {others.length > 0 && (
             <div class="m-others">
               <button type="button" class="m-fold" aria-expanded={more.value} onClick={() => (more.value = !more.value)}>
                 <ChevronRight size={14} class="m-chevron" aria-hidden="true" />
-                另有 {others.filter((r) => r.on).length} 条对所有软件生效的规则
+                {t("rules.others", { count: others.filter((r) => r.on).length })}
               </button>
               <Fold open={more.value}>
-                <ul>{others.map((r) => <li key={r.id ?? r.index} class={r.on ? "" : "dim"}>{r.what}{!r.on && "（已关闭）"}</li>)}</ul>
-                <Button onClick={() => select("prefs")}>到“通用偏好”里修改</Button>
+                <ul>{others.map((r) => <li key={r.id ?? r.index} class={r.on ? "" : "dim"}>{r.what}{!r.on && t("rules.isOff")}</li>)}</ul>
+                <Button onClick={() => select("prefs")}>{t("rules.toPrefs")}</Button>
               </Fold>
             </div>
           )}
@@ -81,20 +82,20 @@ function RuleRow({ rule: r, data: d }: { rule: Rule; data: PageData }) {
   };
   const turn = (on: boolean) => void (r.id ? change("memory.rule.default", { id: r.id, on }) : change("memory.rule.switch", { mark: d.rulesMark, index: r.index, on }));
   const remove = async () => {
-    if (await change("memory.rule.delete", { mark: d.rulesMark, index: r.index }, "规则刚在别处被改过，已重新读取，没有删除。")) refocus();
+    if (await change("memory.rule.delete", { mark: d.rulesMark, index: r.index }, t("rules.notDeleted"))) refocus();
     else sure.value = false;
   };
   return (
     <Row open={open} onToggle={toggle} title={r.what} id={key} dim={!r.on}
-      sub={r.on ? undefined : r.then === "ask" ? "已关闭，助手不会先问你" : "已关闭，助手不会拦下"}
+      sub={r.on ? undefined : r.then === "ask" ? t("rules.offAsk") : t("rules.offBlock")}
       side={<Switch on={r.on} label={r.what} onChange={turn} />}>
-      <p>{!r.on && "打开后，"}助手要{sayWhen(r)}，{sayThen[r.then]}。{r.also && `${r.also}。`}</p>
-      {r.id ? <p class="m-meta">内置规则可以关闭，不能修改或删除。</p>
-        : sure.value ? <Sure text="删除这条规则？删除后不能恢复。只是暂时不用的话，关掉就行。" yes="删除" no="不删" onYes={() => void remove()} onNo={() => (sure.value = false)} />
+      <p>{t(r.on ? `rules.does.${r.then}` : `rules.wouldDo.${r.then}`, { when: sayWhen(r) })}{r.also && t("rules.also", { text: r.also })}</p>
+      {r.id ? <p class="m-meta">{t("rules.builtIn")}</p>
+        : sure.value ? <Sure text={t("rules.delete")} yes={t("common.delete")} no={t("common.keep")} onYes={() => void remove()} onNo={() => (sure.value = false)} />
         : (
           <div class="m-actions">
-            <Button icon={<Pencil size={14} />} onClick={() => setDraft(`rule:${d.page}:${same(r)}`, { page: d.page, kind: "rule", form: formOf(r), was: same(r) })}>编辑</Button>
-            <Button look="danger" icon={<Trash2 size={14} />} onClick={() => (sure.value = true)}>删除</Button>
+            <Button icon={<Pencil size={14} />} onClick={() => setDraft(`rule:${d.page}:${same(r)}`, { page: d.page, kind: "rule", form: formOf(r), was: same(r) })}>{t("common.edit")}</Button>
+            <Button look="danger" icon={<Trash2 size={14} />} onClick={() => (sure.value = true)}>{t("common.delete")}</Button>
           </div>
         )}
     </Row>
@@ -121,7 +122,7 @@ function RuleEditor({ name, draft, data: d, rule }: { name: string; draft: RuleD
     busy.value = false;
     if (!done) return;
     setDraft(name, null);
-    notice.value = d.title && !f.app ? { text: "已保存，这条规则对所有软件都生效。", to: "prefs" } : { text: "已保存。" };
+    notice.value = d.title && !f.app ? { text: t("rules.savedForAll"), to: "prefs" } : { text: t("common.saved") };
     refocus(data.value?.rules?.filter((r) => !r.id && r.what === f.what.trim()).map((r) => `${d.page}:${same(r)}`)[0]);
   };
   const leave = () => {
@@ -131,36 +132,36 @@ function RuleEditor({ name, draft, data: d, rule }: { name: string; draft: RuleD
   const untouched = JSON.stringify(f) === (draft.was ?? JSON.stringify({ what: "", names: [], keys: [], app: d.title, then: "ask" }));
   return (
     <div class="m-editor" ref={box} onKeyDown={onSave(() => void save())}>
-      {draft.was !== undefined && !rule && <div class="m-hint warn"><span>原来那条规则在别处被改过或删掉了，保存会新加一条。</span></div>}
+      {draft.was !== undefined && !rule && <div class="m-hint warn"><span>{t("rules.edit.gone")}</span></div>}
       <label>
-        <span>规则说明</span>
-        <input class="field" value={f.what} placeholder="例如：发消息前先问我" onInput={(e) => put({ what: e.currentTarget.value })} />
+        <span>{t("rules.edit.what")}</span>
+        <input class="field" value={f.what} placeholder={t("rules.edit.whatExample")} onInput={(e) => put({ what: e.currentTarget.value })} />
       </label>
       <div class="m-pair">
         <div class="m-part">
-          <span>碰到时</span>
-          <Segments label="碰到时" value={f.then} options={[{ value: "ask", text: "先问我" }, { value: "block", text: "直接拦下" }]} onChange={(then) => put({ then })} />
+          <span>{t("rules.edit.then")}</span>
+          <Segments label={t("rules.edit.then")} value={f.then} options={[{ value: "ask", text: t("rules.edit.ask") }, { value: "block", text: t("rules.edit.block") }]} onChange={(then) => put({ then })} />
         </div>
         {d.title && (
           <div class="m-part">
-            <span>管哪些软件</span>
-            <Segments label="管哪些软件" value={f.app ? "one" : "all"} options={[{ value: "one", text: `只管${spaced(d.name).trimEnd()}` }, { value: "all", text: "所有软件" }]}
+            <span>{t("rules.edit.apps")}</span>
+            <Segments label={t("rules.edit.apps")} value={f.app ? "one" : "all"} options={[{ value: "one", text: t("rules.edit.one", { app: d.name }).trimEnd() }, { value: "all", text: t("rules.edit.all") }]}
               onChange={(v) => put({ app: v === "one" ? d.title : undefined })} />
           </div>
         )}
       </div>
-      <Words label="按钮或菜单上的字" words={f.names} placeholder="例如：发送" hint="名称里有这些字的按钮都算。写完一个按回车，再写下一个。"
+      <Words label={t("rules.edit.names")} words={f.names} placeholder={t("rules.edit.namesExample")} hint={t("rules.edit.namesAbout")}
         onChange={(names) => put({ names })} />
-      <Words label="快捷键" words={f.keys} say={sayKey} placeholder="例如：Ctrl+Enter" record
-        hint="有些事按键也能做到，例如聊天软件里按 Enter 就会发送，要一起写上。" onChange={(keys) => put({ keys })} />
-      {ready && <p class="m-gist">助手{f.app ? `在${spaced(d.name)}里` : ""}要{sayWhen(f)}，{sayThen[f.then]}。</p>}
+      <Words label={t("rules.edit.keys")} words={f.keys} say={sayKey} placeholder={t("rules.edit.keysExample")} record
+        hint={t("rules.edit.keysAbout")} onChange={(keys) => put({ keys })} />
+      {ready && <p class="m-gist">{t(f.app ? `rules.does.${f.then}In` : `rules.does.${f.then}`, { app: d.name, when: sayWhen(f) })}</p>}
       {sure.value
-        ? <Sure text="放弃没保存的修改？" yes="放弃" no="继续编辑" onYes={leave} onNo={() => (sure.value = false)} />
+        ? <Sure text={t("common.dropEdits")} yes={t("common.discard")} no={t("common.keepEditing")} onYes={leave} onNo={() => (sure.value = false)} />
         : (
           <div class="m-actions">
-            <Button look="primary" disabled={!ready} onClick={() => void save()}>保存</Button>
-            <Button onClick={() => (untouched ? leave() : (sure.value = true))}>取消</Button>
-            {!ready && <small>写上说明，再至少写一个按钮或快捷键。</small>}
+            <Button look="primary" disabled={!ready} onClick={() => void save()}>{t("common.save")}</Button>
+            <Button onClick={() => (untouched ? leave() : (sure.value = true))}>{t("common.cancel")}</Button>
+            {!ready && <small>{t("rules.edit.missing")}</small>}
           </div>
         )}
     </div>
@@ -216,17 +217,17 @@ function Words(p: {
         {p.words.map((w) => (
           <span class="m-word" key={w}>
             {p.say?.(w) ?? w}
-            <button type="button" aria-label={`去掉 ${p.say?.(w) ?? w}`} onClick={() => (p.onChange(p.words.filter((x) => x !== w)), input.current?.focus())}><X size={12} /></button>
+            <button type="button" aria-label={t("rules.edit.remove", { word: p.say?.(w) ?? w })} onClick={() => (p.onChange(p.words.filter((x) => x !== w)), input.current?.focus())}><X size={12} /></button>
           </span>
         ))}
         <input ref={input} aria-label={p.label} readOnly={recording.value} value={recording.value ? "" : typed.value}
-          placeholder={recording.value ? "请按下快捷键…" : p.words.length ? "再加一个" : p.placeholder}
+          placeholder={recording.value ? t("rules.edit.press") : p.words.length ? t("rules.edit.another") : p.placeholder}
           onInput={(e) => (typed.value = e.currentTarget.value)} onKeyDown={onKey}
           onBlur={() => ((recording.value = false), add(typed.value))} />
         {p.record && (
           <Button look="quiet" icon={<Keyboard size={14} />} aria-pressed={recording.value}
             onMouseDown={(e) => e.preventDefault()}
-            onClick={() => ((recording.value = !recording.value), input.current?.focus())}>按键录入</Button>
+            onClick={() => ((recording.value = !recording.value), input.current?.focus())}>{t("rules.edit.record")}</Button>
         )}
       </div>
       <small>{p.hint}</small>

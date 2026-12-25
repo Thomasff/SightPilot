@@ -25,6 +25,7 @@ public class Desk : ApplicationContext {
     string? hotkey, hold;                  // as the settings had them last
     string? hotkeyProblem, holdProblem;
     string theme;
+    string language = Language.Now;
     string? modifier;     // of the double tap that calls up the bar
     bool holding;         // the right Ctrl key is for talking
     (string? modifier, bool holding, bool busy)? watched;
@@ -59,7 +60,7 @@ public class Desk : ApplicationContext {
         bar.Page.Received += m => FromPage(bar.Page, m);
         manager.Page.Received += m => FromPage(manager.Page, m);
         bar.Page.Broken += why => {
-            tray.Toast("界面打不开", why);
+            tray.Toast(Texts.PageBroken, why);
             manager.Open(null, quiet: true);   // it says the same, with room for it and a way to try again
         };
         bar.Moved += to => Send(new() { ["type"] = "settings.set", ["patch"] = new JsonObject { ["bar"] = new JsonObject { ["position"] = to } } });
@@ -244,6 +245,11 @@ public class Desk : ApplicationContext {
         touring = tour is not (null or "off");
         doing = tour == "do";
         manager.SetLook(Dark);
+        if (Language.Now != language) {
+            language = Language.Now;
+            bar.Text = Texts.BarTitle;
+            tray.Show();
+        }
         // Also as the task begins: the user's window has just come before it, with the keyboard back from the bar.
         if (touring && !toured || doing && !did) manager.Open(null, quiet: true);
         manager.Pin(doing);
@@ -275,7 +281,7 @@ public class Desk : ApplicationContext {
         if (talkChanged) holdProblem = Register(talk, hotkeys.RegisterHold);
         if ((hotkeyProblem, holdProblem) != was) {
             TellHotkey();
-            if ((hotkeyProblem ?? holdProblem) is { } problem && !manager.Covers) tray.Toast("快捷键没有生效", problem);
+            if ((hotkeyProblem ?? holdProblem) is { } problem && !manager.Covers) tray.Toast(Texts.KeysTitle, problem);
         }
         modifier = (string?)call["kind"] == "double" ? (string?)call["key"] ?? "Ctrl" : null;
         holding = (string?)talk["kind"] == "key";
@@ -287,8 +293,8 @@ public class Desk : ApplicationContext {
         string? combo = (string?)wanted["kind"] == "combo" ? (string?)wanted["keys"] ?? "" : null;
         var parsed = combo is null ? null : Combo.Parse(combo);
         bool registered = register(parsed);
-        return combo is not null && parsed is null ? $"看不懂“{combo}”，请换一个。"
-            : !registered ? $"“{combo}”已被别的软件占用，请换一个。" : null;
+        return combo is not null && parsed is null ? string.Format(Texts.KeysUnread, combo)
+            : !registered ? string.Format(Texts.KeysTaken, combo) : null;
     }
 
     void TellHotkey() => manager.Page.Send(new() { ["type"] = "host.hotkey", ["problem"] = hotkeyProblem, ["hold"] = holdProblem });
@@ -358,7 +364,7 @@ public class Desk : ApplicationContext {
     }
 
     void PickFolder(WebPage page, JsonObject m) {
-        using var dialog = new FolderBrowserDialog { Description = "选择文件夹", UseDescriptionForTitle = true };
+        using var dialog = new FolderBrowserDialog { Description = Texts.PickFolder, UseDescriptionForTitle = true };
         string? path = dialog.ShowDialog(page.FindForm()) == DialogResult.OK ? dialog.SelectedPath : null;
         page.Send(new() { ["type"] = "reply", ["req"] = m["req"]?.DeepClone(), ["data"] = path });
     }
@@ -395,7 +401,7 @@ public class Desk : ApplicationContext {
             Answer(e.Message);
         } catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidOperationException or FormatException or NullReferenceException or ArgumentException) {
             Log.Write(e);
-            Answer("没能打开。");
+            Answer(Texts.FileNotOpened);
         }
     }
 
@@ -451,7 +457,7 @@ public class Desk : ApplicationContext {
         foreach (int pause in (int[])[1500, 300, 300, 300]) {
             using (var way = await Aside.Clear(new Point(bar.Area.Left + bar.Area.Width / 2, bar.Area.Top + bar.Area.Height / 2))) {
                 if (way is null) {
-                    tray.Toast("现在不能收起", "状态条上有事情等你处理。");
+                    tray.Toast(Texts.AsideNo, Texts.AsideWhy);
                     return;
                 }
                 await Task.Delay(300);   // where the click would be
@@ -461,14 +467,14 @@ public class Desk : ApplicationContext {
     }
 
     async void Quit() {
-        if (unsaved > 0 && MessageBox.Show($"记忆与规则里有 {unsaved} 处改动还没保存，退出后就没有了。\n\n仍要退出吗？", "SightPilot",
+        if (unsaved > 0 && MessageBox.Show(string.Format(Texts.QuitUnsaved, unsaved), "SightPilot",
             MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) != DialogResult.Yes) return;
         if (Busy) {
             // What goes on in the background can be gone on with next time, unlike after a stop of the user's.
             _ = app.Hub.Receive(new() { ["type"] = "stop", ["quitting"] = true }, _ => { });
             for (int i = 0; Busy && i < 20; i++) await Task.Delay(100);   // what it leaves running is told before that it stopped
         }
-        if (running > 0 && MessageBox.Show("还有命令在后台运行，退出时会结束它，可能留下半成品。\n\n结束命令并退出吗？", "SightPilot",
+        if (running > 0 && MessageBox.Show(Texts.QuitRunning, "SightPilot",
             MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) != DialogResult.Yes) return;
         ExitThread();
     }

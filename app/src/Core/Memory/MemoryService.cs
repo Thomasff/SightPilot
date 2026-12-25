@@ -103,7 +103,7 @@ public partial class MemoryService : IService, IDisposable {
             switch (type) {
                 case "memory.save": Save(m); break;
                 case "memory.delete": Edit(m, null); break;
-                case "memory.apply": Apply(Str(m, "id")); break;
+                case "memory.apply": if (!Apply(Str(m, "id"))) done["gone"] = true; break;
                 case "memory.commit": Commit(); break;
                 case "memory.keep": preinstalled.Keep(files.Allowed(Str(m, "path"))); break;
                 case "memory.seen": See(Str(m, "page"), (string?)m["id"]); break;
@@ -124,7 +124,7 @@ public partial class MemoryService : IService, IDisposable {
                     break;
                 }
                 case "memory.dev-propose": Propose(m["items"]!.AsArray()); break;
-                default: throw new UserError("没有这个功能：" + type);
+                default: throw new UserError(string.Format(Texts.NoFeature, type));
             }
         } catch (ChangedError) {
             return new JsonObject { ["conflict"] = true };
@@ -134,7 +134,7 @@ public partial class MemoryService : IService, IDisposable {
         return done;
     }
 
-    static string Str(JsonObject m, string key) => (string?)m[key] ?? throw new UserError("请求不完整：" + key);
+    static string Str(JsonObject m, string key) => (string?)m[key] ?? throw new UserError(string.Format(Texts.MemoryIncomplete, key));
 
     // ---------- pages ----------
 
@@ -143,7 +143,7 @@ public partial class MemoryService : IService, IDisposable {
         "prefs" => (MemoryFiles.Prefs, null),
         "flows" => (MemoryFiles.Flows, null),
         _ when page.StartsWith("app:") && KnownApps.IdOf(page[4..]) is { Length: > 0 } app => ($"{MemoryFiles.Apps}/{app}", app),
-        _ => throw new UserError("没有这一页"),
+        _ => throw new UserError(Texts.MemoryNoPage),
     };
 
     /// <summary>Everything readable on a page, and what is not.</summary>
@@ -233,7 +233,7 @@ public partial class MemoryService : IService, IDisposable {
     /// <summary>The place in the user's words.</summary>
     static string Where(string path) {
         string[] parts = path.Split('/');
-        return parts[0] == MemoryFiles.Prefs ? "通用偏好" : parts[0] == MemoryFiles.Flows ? "任务流程" : KnownApps.NameOf(parts[1].ToLowerInvariant());
+        return parts[0] == MemoryFiles.Prefs ? Texts.PagePrefs : parts[0] == MemoryFiles.Flows ? Texts.PageFlows : KnownApps.NameOf(parts[1].ToLowerInvariant());
     }
 
     // ---------- rules ----------
@@ -265,7 +265,7 @@ public partial class MemoryService : IService, IDisposable {
     });
 
     static int Index(JsonArray all, JsonObject m) =>
-        (int)m["index"]! is var i && i >= 0 && i < all.Count ? i : throw new UserError("没有这条规则");
+        (int)m["index"]! is var i && i >= 0 && i < all.Count ? i : throw new UserError(Texts.RuleNone);
 
     // ---------- words ----------
 
@@ -273,14 +273,14 @@ public partial class MemoryService : IService, IDisposable {
     static string WordsOf(string page) => page switch {
         "prefs" => Words.Common,
         _ when Place(page).App is { } app => app,
-        _ => throw new UserError("这一页没有常用词，写到 prefs 或某个软件的页"),
+        _ => throw new UserError(Texts.WordsNotHere),
     };
 
     // ---------- entries ----------
 
     void Save(JsonObject m) {
         string text = Str(m, "text").Trim();
-        if (text.Length == 0) throw new UserError("还没有写内容");
+        if (text.Length == 0) throw new UserError(Texts.MemoryEmpty);
         if (m["id"] is not null) {
             Edit(m, text);
             return;
@@ -340,9 +340,10 @@ public partial class MemoryService : IService, IDisposable {
         };
     }
 
-    void Apply(string id) {
+    /// <returns>Whether it is still known.</returns>
+    bool Apply(string id) {
         int at = offers.FindIndex(o => o.Id == id);
-        if (at < 0) throw new UserError("这次改动已经失效，请重新来一次");
+        if (at < 0) return false;
         try {
             files.Commit(offers[at].Changes);
         } catch (ChangedError) {
@@ -350,6 +351,7 @@ public partial class MemoryService : IService, IDisposable {
             throw;
         }
         offers.RemoveAt(at);
+        return true;
     }
 
     JsonObject Restore(string page, string? only) {
@@ -413,9 +415,9 @@ public partial class MemoryService : IService, IDisposable {
             files.Commit([gone]);
             return null;
         }
-        if (p.Path is null) throw new UserError("这条写得不完整，不知道该记到哪里");
+        if (p.Path is null) throw new UserError(Texts.ProposalPartial);
         string text = ((string?)m["text"] ?? p.Text).Trim();
-        if (text.Length == 0) throw new UserError("还没有写内容");
+        if (text.Length == 0) throw new UserError(Texts.MemoryEmpty);
         // Originals stay as they came, so that they can be restored.
         string to = preinstalled.Ships(p.Path) ? files.NewName(p.Path[..p.Path.LastIndexOf('/')], Entry.TitleOf(text)) : p.Path;
         var file = files.Read(to);

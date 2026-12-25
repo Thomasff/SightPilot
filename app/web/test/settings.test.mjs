@@ -14,8 +14,8 @@ function newHome(t) {
 }
 
 /** `heard` is everything that left the core: messages and console output. */
-async function core(t, home) {
-  const { child, port, log } = await serve(["--home", home]);
+async function core(t, home, ...args) {
+  const { child, port, log } = await serve([...args, "--home", home]);
   const c = { settings: undefined, heard: log() };
   child.stdout.on("data", (d) => (c.heard += d));
   child.stderr.on("data", (d) => (c.heard += d));
@@ -28,7 +28,7 @@ async function core(t, home) {
     c.heard += e.data;
     const m = JSON.parse(e.data);
     if (m.type === "reply") replies.get(m.req)(m);
-    if (m.type === "settings") ((c.settings = m.settings), first());
+    if (m.type === "settings") ((c.settings = m.settings), (c.language = m.language), first());
   };
   let req = 0;
   c.ask = (m) => new Promise((done) => (replies.set(++req, done), socket.send(JSON.stringify({ ...m, req }))));
@@ -87,7 +87,7 @@ describe("settings", { concurrency: true }, () => {
       { hotkey: { kind: "double", key: "Enter" } }, { hotkey: { kind: "combo", keys: "A" } }, { hotkey: { kind: "combo", keys: "Shift+A" } },
       { hotkey: { kind: "combo", keys: "Alt+Ctrl+A" } }, { hotkey: { kind: "combo", keys: "Ctrl+" } }, { hotkey: { kind: "combo", keys: "Alt+F4" } },
       { hotkey: { kind: "combo", keys: "Ctrl+A\n" } }, { hotkey: { kind: "combo", keys: "Ctrl+A", key: "Ctrl" } }, { hotkey: { kind: "double", keys: "Ctrl" } },
-      { notify: { done: 1 } }, { core: "java" }, { mic: { enabled: "yes" } }, { mic: true }, { mic: { hold: { kind: "key", keys: "Ctrl+K" } } }, { mic: { hold: { kind: "combo", keys: "Shift+A" } } }, { mic: { hold: "off" } }, { welcomed: 1 },
+      { notify: { done: 1 } }, { core: "java" }, { language: "de" }, { language: null }, { language: "EN" }, { mic: { enabled: "yes" } }, { mic: true }, { mic: { hold: { kind: "key", keys: "Ctrl+K" } } }, { mic: { hold: { kind: "combo", keys: "Shift+A" } } }, { mic: { hold: "off" } }, { welcomed: 1 },
       { tour: true }, { tour: "on" }, { hints: "stay" }, { hints: [1] }, { hints: [""] }, { hints: null },
       { trustedDirs: "E:\\" }, { trustedDirs: [1] }, { trustedDirs: ["演示"] }, { trustedDirs: ["E:演示"] }, { trustedDirs: ["E:\\a\\..\\b"] },
       { trustedDirs: ["\\\\?\\E:\\a"] }, { trustedDirs: ["E:\\ok", ""] },
@@ -95,6 +95,29 @@ describe("settings", { concurrency: true }, () => {
     ]) assert.ok((await c.set(patch)).error, "took " + JSON.stringify(patch));
     assert.deepEqual((await core(t, home)).settings, before);
     assert.deepEqual(c.settings, before);
+  });
+
+  test("it speaks the language chosen, or that of Windows", async (t) => {
+    const home = newHome(t);
+    let c = await core(t, home);
+    const said = async () => (await c.ask({ type: "settings.key", key: "a b" })).error;
+    const speaks = async (language, setting) => {
+      assert.deepEqual([c.language, c.settings.language], [language, setting]);
+      assert.equal(/[a-z]{4}/.test(await said()), language === "en", await said());
+    };
+    await speaks("zh-CN", "system");
+    await c.set({ language: "en" });
+    await speaks("en", "en");
+    await c.quit();
+    c = await core(t, home);
+    await speaks("en", "en");
+    await c.set({ language: "system" });
+    await speaks("zh-CN", "system");
+    await c.quit();
+    c = await core(t, home, "--language", "en");
+    await speaks("en", "system");
+    await c.set({ language: "zh-CN" });
+    await speaks("zh-CN", "zh-CN");
   });
 
   test("a page cannot claim there is a key", async (t) => {

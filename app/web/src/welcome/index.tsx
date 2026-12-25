@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "preact/hooks";
 import { request, settings } from "../link";
 import { GetKey, KeyInput, sendKey } from "../settings/key";
 import { deepSeek, isOf, mainInUse, type Tested, verdict } from "../settings/services";
+import { t } from "../text";
 import { Button } from "../ui";
 import { press } from "../ui/keys";
 import { Ball } from "./Ball";
@@ -68,9 +69,9 @@ function Welcome() {
       <>
         <Hello />
         <div class="words greeted" key="hello">
-          <h1>我是 SightPilot</h1>
-          <p class="sub">告诉我要做什么，我看着屏幕替你操作。</p>
-          <Button look="primary" class="next" onClick={() => setAt("cloud")}>继续</Button>
+          <h1>{t("welcome.hello.title")}</h1>
+          <p class="sub">{t("welcome.hello.about")}</p>
+          <Button look="primary" class="next" onClick={() => setAt("cloud")}>{t("common.continue")}</Button>
         </div>
       </>
     );
@@ -78,16 +79,16 @@ function Welcome() {
   if (at === "cloud") {
     return (
       <div class="words many" key="cloud">
-        <h1>屏幕和你说的话会发到云端</h1>
+        <h1>{t("welcome.cloud.title")}</h1>
         <ul>
-          <Point icon={<MonitorUp size={26} />} title="做任务时会发送">
-            屏幕截图、窗口里的文字和你说的话会发给你选的云端模型，用来判断该怎么操作。不想发送的内容，请先关掉或最小化。
+          <Point icon={<MonitorUp size={26} />} title={t("welcome.cloud.task")}>
+            {t("welcome.cloud.taskAbout")}
           </Point>
-          <Point icon={<MonitorOff size={26} />} title="没有任务时不截图">后台没有工作、也没有打开“一直听”时，什么都不发送。</Point>
-          <Point icon={<HardDrive size={26} />} title="记录只存在这台电脑上">截图不保存，对话文字可以随时删除。</Point>
+          <Point icon={<MonitorOff size={26} />} title={t("welcome.cloud.idle")}>{t("welcome.cloud.idleAbout")}</Point>
+          <Point icon={<HardDrive size={26} />} title={t("welcome.cloud.local")}>{t("welcome.cloud.localAbout")}</Point>
         </ul>
         <Button look="primary" class="next" disabled={busy} onClick={() => (model.hasKey ? void finish(true) : setAt("key"))}>
-          {busy ? "正在测试密钥…" : "继续"}
+          {busy ? t("welcome.key.testing") : t("common.continue")}
         </Button>
       </div>
     );
@@ -96,29 +97,29 @@ function Welcome() {
   return (
     <>
       <div class="words" key="key">
-        <h1>填写模型密钥</h1>
-        <p class="sub">{service ? "要兼容 OpenAI 格式，还要能看图。没有测过的可能点不准。" : "推荐用 DeepSeek，看图和操作电脑都用它测过。费用由它向你收取。"}<br />密钥加密后只存在这台电脑上。</p>
+        <h1>{t("welcome.key.title")}</h1>
+        <p class="sub">{service ? t("welcome.key.other") : t("welcome.key.ours")}<br />{t("key.safe")}</p>
         <div class="key" onInput={() => (setTyped(!!box.current!.value.trim()), setWarned(false), setProblem(""))}>
           {service && (
             <>
-              <input class="field" aria-label="接口地址" placeholder="接口地址，https://…/v1" value={service.url} spellcheck={false}
+              <input class="field" aria-label={t("key.url")} placeholder={t("welcome.key.urlHint")} value={service.url} spellcheck={false}
                 onInput={(e) => setService({ ...service, url: e.currentTarget.value })} />
-              <input class="field" aria-label="模型名称" placeholder="模型名称" value={service.name} spellcheck={false}
+              <input class="field" aria-label={t("key.model")} placeholder={t("key.model")} value={service.name} spellcheck={false}
                 onInput={(e) => setService({ ...service, name: e.currentTarget.value })} />
             </>
           )}
           <KeyInput box={box} onEnter={() => ready && void finish(true)} />
           <p role="status" class={problem ? "bad" : ""}>
-            {problem || (busy ? "正在测试密钥…" : ready ? "" : `没有密钥不能开始任务。以后也可以在设置里填，填好后${press(hotkey)} 叫我。`)}
+            {problem || (busy ? t("welcome.key.testing") : ready ? "" : t("welcome.key.needed", { press: press(hotkey) }))}
           </p>
           <div class="ways">
             {!service && <GetKey of={deepSeek} say={(text) => setProblem(text ?? "")} />}
             <Button look="quiet" disabled={busy} onClick={() => (setService(service ? null : { name: "", url: "" }), setProblem(""), setWarned(false))}>
-              {service ? "改用推荐的 DeepSeek" : "用其他模型"}
+              {service ? t("welcome.key.useOurs") : t("welcome.key.useOther")}
             </Button>
           </div>
         </div>
-        <Button look="primary" class="next" disabled={busy || !ready} onClick={() => void finish(true)}>{warned ? "仍然使用" : problem ? "重试" : "开始使用"}</Button>
+        <Button look="primary" class="next" disabled={busy || !ready} onClick={() => void finish(true)}>{warned ? t("welcome.key.anyway") : problem ? t("common.retry") : t("welcome.start")}</Button>
       </div>
       <Skip key="skip" disabled={busy} onClick={() => void finish(false)} />
     </>

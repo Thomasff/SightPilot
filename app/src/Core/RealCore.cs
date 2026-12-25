@@ -121,12 +121,12 @@ public sealed class RealCore : IService, IDisposable {
         return null;
     }
 
-    sealed class Gone() : UserError("助手的核心意外退出了");
+    sealed class Gone() : UserError(Texts.CoreGone);
 
     /// <summary>Has the process do something and gives what it answers. Its errors are for the user to read.</summary>
     async Task<JsonNode?> Ask(JsonObject m) {
         Start();   // it may have broken down
-        if (process is null) throw new UserError("助手的核心没能启动，原因写在日志里");
+        if (process is null) throw new UserError(Texts.CoreNotStarted);
         var answer = new TaskCompletionSource<JsonNode?>(TaskCreationOptions.RunContinuationsAsynchronously);
         int n = ++lastAsked;
         asked[n] = answer;
@@ -136,7 +136,7 @@ public sealed class RealCore : IService, IDisposable {
         try {
             return await answer.Task.WaitAsync(TimeSpan.FromMilliseconds(AnswerMs));
         } catch (TimeoutException) {
-            throw new UserError("助手的核心一直没有回应");
+            throw new UserError(Texts.CoreSilent);
         } finally {
             asked.Remove(n);
         }
@@ -148,7 +148,7 @@ public sealed class RealCore : IService, IDisposable {
             await Ask(new() { ["type"] = "job.close", ["conversation"] = conversation });
         } catch (Gone) {
         } catch (UserError e) {
-            throw new UserError("后台的工作没能停下，对话没有删除。" + e.Message);
+            throw new UserError(string.Format(Texts.JobsNotStopped, e.Message));
         }
     }
 
@@ -157,12 +157,12 @@ public sealed class RealCore : IService, IDisposable {
         if (!Busy) {
             unsent = null;
             if (models.Main() is null) {
-                Fail(text, "key", "还没有填模型密钥");
+                Fail(text, "key", Texts.NoModelKey);
                 return;
             }
             Start();
             if (process is null) {
-                Fail(text, "other", "助手的核心没能启动，原因写在日志里");
+                Fail(text, "other", Texts.CoreNotStarted);
                 return;
             }
             if (late) TellConversation();
@@ -291,9 +291,9 @@ public sealed class RealCore : IService, IDisposable {
         foreach (var a in asked.Values) a.TrySetException(new Gone());
         if (sent is { } text) {
             sent = null;
-            Fail(text, "other", "助手的核心没能启动，原因写在日志里");
+            Fail(text, "other", Texts.CoreNotStarted);
         } else if (Busy) {
-            talks.Add(new() { ["kind"] = "notice", ["text"] = "助手的核心意外退出，任务没做完" });
+            talks.Add(new() { ["kind"] = "notice", ["text"] = Texts.CoreGoneTask });
             SetStatus(new() {
                 ["phase"] = "done", ["outcome"] = "failed", ["task"] = status["task"]?.DeepClone(), ["tokens"] = status["tokens"]?.DeepClone(),
                 ["startedAt"] = status["startedAt"]?.DeepClone(), ["endedAt"] = Conversations.Now,

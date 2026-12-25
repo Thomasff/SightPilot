@@ -7,7 +7,7 @@ import "./bar.css";
 import { Below } from "./Below";
 import { Capsule } from "./Capsule";
 import { called, end, enter, escape, held, leave, openBox, panelOpen, shape } from "./state";
-import { MOVE_MS, moving, ROOM, WIDTH } from "./width";
+import { MOVE_MS, moving, ROOM, WIDTH, widthOf } from "./width";
 
 const side = signal<{ opens: "down" | "up"; maxHeight: number; from: number; to: number }>({ opens: "down", maxHeight: Math.max(screen.availHeight * 0.7, 400), from: 0, to: Infinity });
 
@@ -31,7 +31,7 @@ function Bar() {
 
   const scale = bar?.scale ?? 1;
   const [first, last] = [from / scale, Math.min(ROOM, to / scale)];   // of the page, on the screen
-  const width = Math.min(WIDTH[shape.value], last - first);
+  const width = Math.min(widthOf(shape.value), last - first);
   // The page has room for all the bar may take and does not move when the bar changes, so the bar finds its own place in
   // it. It opens to the right: what is under the mouse stays there, and it closes to where it was.
   const pixel = 1 / (scale * devicePixelRatio);
@@ -39,7 +39,7 @@ function Bar() {
   const home = inside((ROOM - WIDTH.small) / 2, WIDTH.small);
   const left = inside(held.value === null ? home : held.value - width, width);
   end.at = left + width;
-  end.steady = home + WIDTH.open <= last + pixel;
+  end.steady = home + widthOf("open") <= last + pixel;
   const middle = (held.value === null ? left : home) + WIDTH.small / 2;
 
   const tall = () => Math.max(Math.ceil(root.current!.getBoundingClientRect().height), moving.peek());

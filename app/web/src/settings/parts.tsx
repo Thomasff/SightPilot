@@ -1,5 +1,6 @@
 import type { ComponentChildren } from "preact";
 import { useState } from "preact/hooks";
+import { t } from "../text";
 import { Fold, Switch } from "../ui";
 
 export function Group({ title, children }: { title?: string; children: ComponentChildren }) {
@@ -25,7 +26,7 @@ export function Aside({ children, more }: { children: ComponentChildren; more: C
   const [open, setOpen] = useState(false);
   return (
     <div class="aside">
-      <p>{children}<button type="button" class="tell" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? "收起" : "了解更多"}</button></p>
+      <p>{children}<button type="button" class="tell" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? t("common.less") : t("common.learnMore")}</button></p>
       <Fold open={open}>{more}</Fold>
     </div>
   );
@@ -42,7 +43,7 @@ export function Toggle(p: { title: string; about?: string; on: boolean; onChange
   return (
     <label class="row">
       <div class="what">{p.title}{p.about && <small>{p.about}</small>}</div>
-      <Switch on={p.on} label={p.about ? `${p.title}。${p.about}` : p.title} onChange={p.onChange} />
+      <Switch on={p.on} label={p.about ? t("common.named", { title: p.title, about: p.about }) : p.title} onChange={p.onChange} />
     </label>
   );
 }

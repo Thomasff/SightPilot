@@ -35,19 +35,19 @@ public partial class History {
     const string Suffix = ".json";
 
     /// <summary>The id, if it can be one.</summary>
-    public static string Checked(string id) => Id().IsMatch(id) ? id : throw new UserError("没有这个对话");
+    public static string Checked(string id) => Id().IsMatch(id) ? id : throw new UserError(Texts.NoChat);
 
     public void Save(JsonObject conversation) =>
         Files.Write(PathOf((string)conversation["id"]!), conversation.ToJsonString(Hub.Json));
 
     public JsonObject Load(string id) {
         string path = PathOf(id);
-        if (!File.Exists(path)) throw new UserError("没有这个对话");
+        if (!File.Exists(path)) throw new UserError(Texts.NoChat);
         try {
             return Read(path).Whole;
         } catch (Exception e) when (IsBroken(e)) {
             Tell(path, e);
-            throw new UserError("这个对话的文件坏了，读不出来");
+            throw new UserError(Texts.ChatBroken);
         }
     }
 
@@ -66,7 +66,7 @@ public partial class History {
             return null;
         } catch (Exception e) when (IsBroken(e) || e is IOException or UnauthorizedAccessException) {
             Tell(path, e);
-            var o = Outline(path, "读不出来的对话", null, new DateTimeOffset(File.GetLastWriteTimeUtc(path)).ToUnixTimeMilliseconds(), 0, false);
+            var o = Outline(path, Texts.ChatUnreadable, null, new DateTimeOffset(File.GetLastWriteTimeUtc(path)).ToUnixTimeMilliseconds(), 0, false);
             o["broken"] = true;
             return o;
         }
@@ -126,7 +126,7 @@ public partial class History {
             if (File.Exists(trace)) File.Delete(trace);
             if (File.Exists(path)) File.Delete(path);
         } catch (Exception e) when (e is IOException or UnauthorizedAccessException) {
-            throw new UserError("没能全部删掉，请再试一次。" + e.Message);
+            throw new UserError(string.Format(Texts.ChatNotDeleted, e.Message));
         }
     }
 }

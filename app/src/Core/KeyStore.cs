@@ -32,11 +32,11 @@ public partial class KeyStore : IService {
         Directory.CreateDirectory(home);
         foreach (var id in Directory.GetFiles(home, "model*.key").Select(f => Path.GetFileNameWithoutExtension(f)).Where(f => IsId(f, Main)).Order())
             if (Find(Keys(false), id) is null && Load(id) is not null)
-                Keys(false).Add(new JsonObject { ["id"] = id, ["label"] = Free(Keys(false), "默认") });
+                Keys(false).Add(new JsonObject { ["id"] = id, ["label"] = Free(Keys(false), Texts.KeyDefault) });
         foreach (var k in Keys(false).Where(k => k!["name"] is null))
             (k!["name"], k["url"], k["context"]) = (Models.MainName, Models.Url, null);
         if (model["quick"] is JsonObject old && old["id"] is null)
-            Keys(true).Add(new JsonObject { ["id"] = Quick, ["label"] = "默认", ["name"] = (string?)old["name"], ["url"] = (string?)old["url"] });
+            Keys(true).Add(new JsonObject { ["id"] = Quick, ["label"] = Texts.KeyDefault, ["name"] = (string?)old["name"], ["url"] = (string?)old["url"] });
         // Its key was for the only address there was then.
         foreach (var k in Keys(true).Where(k => (string?)k!["url"] == "" && Load((string)k["id"]!) is not null)) k!["url"] = Models.Url;
         string? main = (string?)model["key"], quick = model["quick"] is { } q ? (string?)q["id"] ?? Quick : null;
@@ -48,17 +48,17 @@ public partial class KeyStore : IService {
     public Task<JsonNode?> Handle(string type, JsonObject message) {
         bool quick = type == "settings.quick" || message["quick"]?.GetValueKind() == System.Text.Json.JsonValueKind.True;
         string id = Text(message, "id");
-        if (id.Length > 0 && Find(Keys(quick), id) is null) throw new UserError("这把密钥已经不在了");
+        if (id.Length > 0 && Find(Keys(quick), id) is null) throw new UserError(Texts.KeyGone);
         switch (type) {
             case "settings.key" or "settings.quick":
                 Put(quick, id, message);
                 break;
             case "settings.use":
-                if (id.Length == 0 && !quick) throw new UserError("没有收到要用哪把密钥");
+                if (id.Length == 0 && !quick) throw new UserError(Texts.KeyWhichUse);
                 Save(quick, Keys(quick), id.Length == 0 ? null : id);
                 break;
             case "settings.forget":
-                if (id.Length == 0) throw new UserError("没有收到要删哪把密钥");
+                if (id.Length == 0) throw new UserError(Texts.KeyWhichDelete);
                 File.Delete(PathOf(id));
                 var left = new JsonArray([.. Keys(quick).Where(k => (string?)k!["id"] != id).Select(k => k!.DeepClone())]);
                 Save(quick, left, InUse(quick) != id ? InUse(quick) : quick ? null : (string?)left.FirstOrDefault()?["id"]);
@@ -69,27 +69,27 @@ public partial class KeyStore : IService {
 
     void Put(bool quick, string id, JsonObject message) {
         string label = Text(message, "label").Trim(), key = Checked(Text(message, "key"));
-        if (label.Length > 40) throw new UserError("名字太长了，最多 40 个字");
+        if (label.Length > 40) throw new UserError(Texts.KeyNameLong);
         var all = Keys(quick).DeepClone().AsArray();
         string Field(string field, string usual) =>
             quick || message.ContainsKey(field) ? Text(message, field).Trim() : (string?)Find(all, id)?[field] ?? usual;
         string name = Field("name", Models.MainName), url = Field("url", Models.Url).TrimEnd('/');
-        if (name.Length == 0) throw new UserError("还没有填模型名称");
-        if (!quick && url.Length == 0) throw new UserError("还没有填接口地址");
-        if (!SettingsStore.IsAddress(url)) throw new UserError("接口地址不对。要以 https:// 开头，只有本机的地址可以用 http://");
-        if (!SettingsStore.IsContext(message["context"])) throw new UserError("上下文长度不对。要填整数，至少 64000，不清楚就留空");
+        if (name.Length == 0) throw new UserError(Texts.KeyNoModel);
+        if (!quick && url.Length == 0) throw new UserError(Texts.KeyNoUrl);
+        if (!SettingsStore.IsAddress(url)) throw new UserError(Texts.KeyBadUrl);
+        if (!SettingsStore.IsContext(message["context"])) throw new UserError(Texts.KeyBadContext);
         if (!quick && key.Length == 0) {
-            if (id.Length == 0) throw new UserError("还没有填密钥");
-            if ((string?)Find(all, id)!["url"] != url) throw new UserError("换了接口地址，密钥要重新填");
+            if (id.Length == 0) throw new UserError(Texts.KeyMissing);
+            if ((string?)Find(all, id)!["url"] != url) throw new UserError(Texts.KeyAgain);
         }
         // A key goes to one address only, also after the main model moved to another.
         if (quick && url.Length == 0 && key.Length > 0) url = MainUrl;
 
         var others = new JsonArray([.. all.Where(k => (string?)k!["id"] != id).Select(k => k!.DeepClone())]);
-        if (label.Length > 0 && Has(others, label)) throw new UserError($"已经有一个叫“{label}”的了，换个名字");
+        if (label.Length > 0 && Has(others, label)) throw new UserError(string.Format(Texts.KeyNameTaken, label));
         var entry = Find(all, id);
         bool moved = entry is null || quick && (string?)entry["url"] != url;
-        if (label.Length == 0) label = (string?)entry?["label"] ?? Free(others, quick || url != Models.Url ? name[..Math.Min(name.Length, 40)] : "默认");
+        if (label.Length == 0) label = (string?)entry?["label"] ?? Free(others, quick || url != Models.Url ? name[..Math.Min(name.Length, 40)] : Texts.KeyDefault);
         if (entry is null) {
             string kind = quick ? Quick : Main;
             id = Enumerable.Range(1, int.MaxValue).Select(n => n == 1 ? kind : $"{kind}-{n}").First(i => Find(all, i) is null);
@@ -142,14 +142,14 @@ public partial class KeyStore : IService {
     string PathOf(string id) => Path.Combine(home, id + ".key");
 
     static string Text(JsonObject message, string name) =>
-        message[name] is null ? "" : message[name] is JsonValue v && v.TryGetValue(out string? text) ? text : throw new UserError("内容不对：" + name);
+        message[name] is null ? "" : message[name] is JsonValue v && v.TryGetValue(out string? text) ? text : throw new UserError(string.Format(Texts.KeyBadField, name));
 
     static string Checked(string key) {
         if (key.Length == 0) return key;
         key = key.Trim();
-        if (key.Length == 0) throw new UserError("密钥是空的");
+        if (key.Length == 0) throw new UserError(Texts.KeyEmpty);
         // It goes into an HTTP header.
-        if (key.Any(c => c is <= ' ' or > '~')) throw new UserError("密钥里不会有空格、换行或中文，请重新复制一次");
+        if (key.Any(c => c is <= ' ' or > '~')) throw new UserError(Texts.KeyBadLetters);
         return key;
     }
 

@@ -1,6 +1,7 @@
 import { signal } from "@preact/signals";
 import { request, settings } from "../link";
 import type { Settings } from "../protocol";
+import { t } from "../text";
 
 type Deep<T> = T extends unknown[] ? T : T extends object ? { [K in keyof T]?: Deep<T[K]> } : T;
 /** Merged in by the core. Colours, the position and the hotkey are replaced whole. */
@@ -21,7 +22,7 @@ export async function change(send: () => Promise<unknown>, done?: { text: string
     await send();
     notice.value = done ?? null;
   } catch (e) {
-    notice.value = { text: `没有保存，已回到原来的设置。${(e as Error).message}`, bad: true };
+    notice.value = { text: t("settings.notSaved", { message: (e as Error).message }), bad: true };
     settings.value = settings.value && { ...settings.value };
   }
 }

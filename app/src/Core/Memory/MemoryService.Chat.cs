@@ -61,8 +61,8 @@ public partial class MemoryService {
 
     void Say(string page, string text) {
         var talk = TalkOn(page);
-        if (talk.Turn is not null) throw new UserError("助手还在回答上一句");
-        if (text.Length == 0) throw new UserError("还没有写内容");
+        if (talk.Turn is not null) throw new UserError(Texts.TalkBusy);
+        if (text.Length == 0) throw new UserError(Texts.MemoryEmpty);
         talk.Failure = null;
         Put(talk, "user", text, Given(talk));
         _ = Answer(talk);
@@ -115,10 +115,10 @@ public partial class MemoryService {
             // The model knows what it changed itself.
             if (talk.Turn == mine && !talk.Stale) talk.Shown = Describe(talk.Page);
         } catch (OperationCanceledException) when (mine.IsCancellationRequested) {
-            if (talk.Turn == mine) Put(talk, "notice", "已停下");
+            if (talk.Turn == mine) Put(talk, "notice", Texts.TalkStopped);
         } catch (Exception e) {
             if (e is not UserError) hub.Report(e);
-            if (talk.Turn == mine) talk.Failure = e is UserError ? e.Message : "出错了，没有回答完";
+            if (talk.Turn == mine) talk.Failure = e is UserError ? e.Message : Texts.TalkFailed;
         } finally {
             if (talk.Turn == mine) {
                 talk.Turn = null;
@@ -144,12 +144,12 @@ public partial class MemoryService {
             foreach (var made in Staged.GroupBy(t => t.By!).ToList()) {
                 int count = made.Count();
                 foreach (var t in made.ToList()) t.Now = t.Was;
-                Note(made.Key, $"你放弃了 {count} 处改动");
+                Note(made.Key, string.Format(Texts.TalkDropped, count));
             }
         } else if (things.FirstOrDefault(t => t.Ref == name && t.Changed) is { } t) {
             var (title, by) = (TitleOf(t), t.By!);
             t.Now = t.Was;
-            Note(by, $"你撤销了对“{title}”的改动");
+            Note(by, string.Format(Texts.TalkUndone, title));
         }
         hub.Emit(DraftEvent());
     }
@@ -159,19 +159,19 @@ public partial class MemoryService {
         foreach (var talk in talks.Values) talk.Stale = true;
         if (!Staged.Any()) return false;
         var lost = DropLost();
-        foreach (var t in lost) Note(t.By!, $"“{TitleOf(t)}”刚在别处被改过或删掉了，对它的改动已经撤掉。其他改动还在，保存前再看一眼");
+        foreach (var t in lost) Note(t.By!, string.Format(Texts.TalkLost, TitleOf(t)));
         hub.Emit(DraftEvent());
         return lost.Count > 0;
     }
 
     void Commit() {
-        if (talks.Values.Any(t => t.Turn is not null)) throw new UserError("助手还在改，等它说完再保存");
+        if (talks.Values.Any(t => t.Turn is not null)) throw new UserError(Texts.TalkNotYet);
         // What is left is not what the user decided on: let them look again.
         if (Refit()) throw new ChangedError();
         var made = Staged.GroupBy(t => t.By!).Select(g => (Page: g.Key, Count: g.Count())).ToList();
         if (made.Count == 0) return;
         SaveDraft();
-        foreach (var (page, count) in made) Note(page, $"你保存了 {count} 处改动");
+        foreach (var (page, count) in made) Note(page, string.Format(Texts.TalkSaved, count));
         hub.Emit(DraftEvent());
     }
 

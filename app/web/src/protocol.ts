@@ -8,6 +8,7 @@
 // Sections with their own prefix ("memory.", "history.", "settings.") are described beside the code that uses them.
 
 import type { MemoryEvent } from "./memory/data";
+import type { Language } from "./text/language";
 
 /** What the assistant is doing, sent whole on every change. */
 export interface Status {
@@ -163,6 +164,8 @@ export interface Conversation {
 }
 
 export interface Settings {
+  /** Of the interface. "system" goes by Windows. */
+  language: "system" | Language;
   bar: {
     show: Record<BarField, boolean>;
     theme: "system" | "light" | "dark";
@@ -297,7 +300,8 @@ export type Event =
   | { type: "conversation"; conversation: Conversation }
   /** Added to, or changed in, the open conversation. */
   | { type: "item"; item: Item }
-  | { type: "settings"; settings: Settings }
+  /** With the language in use, which the setting may leave to Windows. */
+  | { type: "settings"; settings: Settings; language: Language }
   | { type: "updates"; updates: Updates }
   /** Memories waiting for the user's decision. */
   | { type: "proposals"; count: number }

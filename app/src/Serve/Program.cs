@@ -1,7 +1,8 @@
 // Lets the pages run in an ordinary browser during development: connects them to the stand-in core, or the real one, over a WebSocket.
 // Vite serves the pages themselves and passes /ws on to here. Not part of the product.
-// Usage: SightPilot.Serve [--home <folder>] [--port 5178] [--releases <address to ask for a newer version>] [--core <program> <script>]
-//   --core   the real core run by this, instead of the stand-in; for tests
+// Usage: SightPilot.Serve [--home <folder>] [--port 5178] [--releases <address to ask for a newer version>] [--core <program> <script>] [--language <zh-CN or en>]
+//   --core       the real core run by this, instead of the stand-in; for tests
+//   --language   to be taken for that of Windows; for tests
 using System.Net;
 using System.Net.WebSockets;
 using System.Text;
@@ -16,6 +17,7 @@ string home = Path.GetFullPath(Option("--home") ?? Path.Combine(root, ".lab", "f
 string port = Option("--port") ?? "5178";
 // Tests and trying things out leave GitHub alone unless asked: nothing listens there, so a check just fails.
 string[]? core = Array.IndexOf(args, "--core") is >= 0 and var c && c + 2 < args.Length ? args[(c + 1)..(c + 3)] : null;
+Language.Usual = Option("--language") ?? Language.Usual;
 var app = new App(home, Path.Combine(root, "app"), core, Option("--releases") ?? "http://localhost:1/", guard: true);
 app.Hub.Failed += Console.Error.WriteLine;
 

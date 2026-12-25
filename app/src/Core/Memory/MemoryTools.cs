@@ -39,22 +39,22 @@ public class MemoryTools(MemoryService memory, History history, CancellationToke
         string? Text(string key) => args[key] is null ? null : args[key] is JsonValue v && v.TryGetValue(out string? s) ? s : throw new UserError($"{key} 应该是文字");
         bool? Flag(string key) => args[key] is null ? null : args[key] is JsonValue v && v.TryGetValue(out bool b) ? b : throw new UserError($"{key} 应该是 true 或 false");
         var (answer, step) = name switch {
-            "read" => new MemoryService.Done(memory.Describe(Need("page")), "看了" + memory.NameOf(Need("page"))),
+            "read" => new MemoryService.Done(memory.Describe(Need("page")), string.Format(Texts.StepRead, memory.NameOf(Need("page")))),
             "write" => memory.AddEntry(Need("page"), Text("group"), Need("content")),
             "edit" => memory.EditEntry(Need("id"), Need("old"), Need("new")),
             "delete" => memory.DeleteEntry(Need("id")),
             "rule" => memory.SetRule(Text("id"), Form(), Flag("on"), Flag("drop") == true),
             "words" => memory.SetWords(Need("page"), List("add"), List("remove")),
             "undo" => memory.Undo(Need("id")),
-            "history" => new MemoryService.Done(History(Text("id")), "查了最近的对话"),
+            "history" => new MemoryService.Done(History(Text("id")), Texts.StepHistory),
             _ => throw new UserError("没有这个工具：" + name),
         };
         done(step);
         return answer;
 
-        List<string> List(string key) => args[key] is null ? [] : [.. Texts(key).Select(w => (string)w!)];
+        List<string> List(string key) => args[key] is null ? [] : [.. AllText(key).Select(w => (string)w!)];
 
-        JsonArray Texts(string key) =>
+        JsonArray AllText(string key) =>
             args[key] is JsonArray words && words.All(w => w is JsonValue x && x.TryGetValue(out string? _)) ? words : throw new UserError($"{key} 应该是一组文字");
 
         JsonObject Form() {
@@ -62,7 +62,7 @@ public class MemoryTools(MemoryService memory, History history, CancellationToke
             foreach (string key in (string[])["what", "app", "then"])
                 if (Text(key) is { } s) form[key] = s;
             foreach (string key in (string[])["names", "keys"]) {
-                if (args[key] is not null) form[key] = Texts(key).DeepClone();
+                if (args[key] is not null) form[key] = AllText(key).DeepClone();
             }
             return form;
         }

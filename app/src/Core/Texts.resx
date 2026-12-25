@@ -1,0 +1,151 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <data name="AnotherChat" xml:space="preserve"><value>另一个对话</value></data>
+  <data name="AppCalculator" xml:space="preserve"><value>计算器</value></data>
+  <data name="AppDingtalk" xml:space="preserve"><value>钉钉</value></data>
+  <data name="AppExplorer" xml:space="preserve"><value>文件资源管理器</value></data>
+  <data name="AppFeishu" xml:space="preserve"><value>飞书</value></data>
+  <data name="AppNotepad" xml:space="preserve"><value>记事本</value></data>
+  <data name="AppPaint" xml:space="preserve"><value>画图</value></data>
+  <data name="AppSettings" xml:space="preserve"><value>设置</value></data>
+  <data name="AppTerminal" xml:space="preserve"><value>终端</value></data>
+  <data name="AppWeixin" xml:space="preserve"><value>微信</value></data>
+  <data name="AppWxwork" xml:space="preserve"><value>企业微信</value></data>
+  <data name="ChatBroken" xml:space="preserve"><value>这个对话的文件坏了，读不出来</value></data>
+  <data name="ChatBusy" xml:space="preserve"><value>任务还在进行，先停止再试</value></data>
+  <data name="ChatGoing" xml:space="preserve"><value>这个对话正在删除</value></data>
+  <data name="ChatNoName" xml:space="preserve"><value>标题不能是空的</value></data>
+  <data name="ChatNotDeleted" xml:space="preserve"><value>没能全部删掉，请再试一次。{0}</value></data>
+  <data name="ChatNotSaved" xml:space="preserve"><value>对话没能保存</value></data>
+  <data name="ChatNotSavedWhy" xml:space="preserve"><value>写不了历史文件，任务不受影响。{0}</value></data>
+  <data name="ChatUnreadable" xml:space="preserve"><value>读不出来的对话</value></data>
+  <data name="Comma" xml:space="preserve"><value>、</value></data>
+  <data name="CoreGone" xml:space="preserve"><value>助手的核心意外退出了</value></data>
+  <data name="CoreGoneTask" xml:space="preserve"><value>助手的核心意外退出，任务没做完</value></data>
+  <data name="CoreNotStarted" xml:space="preserve"><value>助手的核心没能启动，原因写在日志里</value></data>
+  <data name="CoreSilent" xml:space="preserve"><value>助手的核心一直没有回应</value></data>
+  <data name="FilesChanged" xml:space="preserve"><value>改了 {0} 个文件</value></data>
+  <data name="Internal" xml:space="preserve"><value>内部错误：{0}</value></data>
+  <data name="JobsNotStopped" xml:space="preserve"><value>后台的工作没能停下，对话没有删除。{0}</value></data>
+  <data name="KeyAgain" xml:space="preserve"><value>换了接口地址，密钥要重新填</value></data>
+  <data name="KeyBadContext" xml:space="preserve"><value>上下文长度不对。要填整数，至少 64000，不清楚就留空</value></data>
+  <data name="KeyBadField" xml:space="preserve"><value>内容不对：{0}</value></data>
+  <data name="KeyBadLetters" xml:space="preserve"><value>密钥里不会有空格、换行或中文，请重新复制一次</value></data>
+  <data name="KeyBadUrl" xml:space="preserve"><value>接口地址不对。要以 https:// 开头，只有本机的地址可以用 http://</value></data>
+  <data name="KeyDefault" xml:space="preserve"><value>默认</value></data>
+  <data name="KeyEmpty" xml:space="preserve"><value>密钥是空的</value></data>
+  <data name="KeyGone" xml:space="preserve"><value>这把密钥已经不在了</value></data>
+  <data name="KeyMissing" xml:space="preserve"><value>还没有填密钥</value></data>
+  <data name="KeyNameLong" xml:space="preserve"><value>名字太长了，最多 40 个字</value></data>
+  <data name="KeyNameTaken" xml:space="preserve"><value>已经有一个叫“{0}”的了，换个名字</value></data>
+  <data name="KeyNoModel" xml:space="preserve"><value>还没有填模型名称</value></data>
+  <data name="KeyNoUrl" xml:space="preserve"><value>还没有填接口地址</value></data>
+  <data name="KeyWhichDelete" xml:space="preserve"><value>没有收到要删哪把密钥</value></data>
+  <data name="KeyWhichUse" xml:space="preserve"><value>没有收到要用哪把密钥</value></data>
+  <data name="MemoryEmpty" xml:space="preserve"><value>还没有写内容</value></data>
+  <data name="MemoryIncomplete" xml:space="preserve"><value>请求不完整：{0}</value></data>
+  <data name="MemoryLocked" xml:space="preserve"><value>文件打不开，可能正被别的程序占用</value></data>
+  <data name="MemoryNoPage" xml:space="preserve"><value>没有这一页</value></data>
+  <data name="MemoryNotSavedLocked" xml:space="preserve"><value>没有保存：文件打不开，可能正被别的程序占用</value></data>
+  <data name="MemoryNotSavedWrite" xml:space="preserve"><value>没有保存：文件写不进去，可能是只读的，或正被别的程序占用</value></data>
+  <data name="MemoryNotText" xml:space="preserve"><value>不是文本文件</value></data>
+  <data name="MemoryNotUtf8" xml:space="preserve"><value>不是 UTF-8 编码的文本，读不出来</value></data>
+  <data name="MemoryOutside" xml:space="preserve"><value>这个位置不在记忆目录里</value></data>
+  <data name="ModelBadKey" xml:space="preserve"><value>模型不接受这个密钥，请在设置里检查</value></data>
+  <data name="ModelBlocked" xml:space="preserve"><value>模型服务拦下了这次回答</value></data>
+  <data name="ModelBroke" xml:space="preserve"><value>模型服务中途出错了，请稍后再试</value></data>
+  <data name="ModelCut" xml:space="preserve"><value>和模型服务的连接断了，没有回答完</value></data>
+  <data name="ModelError" xml:space="preserve"><value>模型服务出错了（{0}），请稍后再试</value></data>
+  <data name="ModelMoved" xml:space="preserve"><value>模型的接口地址转到了别处，请在设置里改成最终的地址</value></data>
+  <data name="ModelNoAnswer" xml:space="preserve"><value>收到的不是模型的回答，请检查接口地址和网络</value></data>
+  <data name="ModelNoMoney" xml:space="preserve"><value>模型账户余额不足</value></data>
+  <data name="ModelNotAllowed" xml:space="preserve"><value>这个密钥没有使用该模型的权限</value></data>
+  <data name="ModelNotFound" xml:space="preserve"><value>没有找到这个模型，请在设置里检查接口地址和模型名称</value></data>
+  <data name="ModelOverloaded" xml:space="preserve"><value>模型服务太忙，没有回答完，请稍后再试</value></data>
+  <data name="ModelRefused" xml:space="preserve"><value>模型服务不接受这次请求（{0}）</value></data>
+  <data name="ModelSilent" xml:space="preserve"><value>模型服务一直没有回应，请检查网络后再试</value></data>
+  <data name="ModelTooMany" xml:space="preserve"><value>请求太频繁，或额度用完了，请稍后再试</value></data>
+  <data name="ModelUnreached" xml:space="preserve"><value>连不上模型服务，请检查网络后再试</value></data>
+  <data name="NewChat" xml:space="preserve"><value>新对话</value></data>
+  <data name="NoChat" xml:space="preserve"><value>没有这个对话</value></data>
+  <data name="NoFeature" xml:space="preserve"><value>没有这个功能：{0}</value></data>
+  <data name="NoModelKey" xml:space="preserve"><value>还没有填模型密钥</value></data>
+  <data name="PageFlows" xml:space="preserve"><value>任务流程</value></data>
+  <data name="PagePrefs" xml:space="preserve"><value>通用偏好</value></data>
+  <data name="PageProposals" xml:space="preserve"><value>待确认</value></data>
+  <data name="ProposalPartial" xml:space="preserve"><value>这条写得不完整，不知道该记到哪里</value></data>
+  <data name="RuleBadKey" xml:space="preserve"><value>看不懂快捷键“{0}”，写成 Enter、Ctrl+S 这样</value></data>
+  <data name="RuleClose" xml:space="preserve"><value>关闭、重启、重置或关机前先问我</value></data>
+  <data name="RuleCloseAlso" xml:space="preserve"><value>关掉弹出的小对话框不算</value></data>
+  <data name="RuleCloseNames" xml:space="preserve"><value>关闭|重启|重置|关机</value></data>
+  <data name="RuleDelete" xml:space="preserve"><value>删除前先问我</value></data>
+  <data name="RuleDeleteAlso" xml:space="preserve"><value>在列表里选中文件、邮件、幻灯片等按 Delete 也算；清空单元格或文字不算</value></data>
+  <data name="RuleDeleteNames" xml:space="preserve"><value>删除</value></data>
+  <data name="RuleExcel" xml:space="preserve"><value>用快捷键删除单元格或整行前先问我</value></data>
+  <data name="RuleFileBroken" xml:space="preserve"><value>规则文件的格式坏了，读不出来。修好或删掉 rules\rules.json 后再试</value></data>
+  <data name="RuleNoWhat" xml:space="preserve"><value>先写一句规则说明</value></data>
+  <data name="RuleNone" xml:space="preserve"><value>没有这条规则</value></data>
+  <data name="RuleNothing" xml:space="preserve"><value>至少写一个按钮名称或快捷键，否则助手不知道什么时候算碰到</value></data>
+  <data name="RuleRun" xml:space="preserve"><value>运行或安装程序前先问我</value></data>
+  <data name="RuleRunAlso" xml:space="preserve"><value>在终端里按回车执行命令也算</value></data>
+  <data name="RuleRunNames" xml:space="preserve"><value>运行|调试|安装</value></data>
+  <data name="RuleSend" xml:space="preserve"><value>发送、提交、发布前先问我</value></data>
+  <data name="RuleSendAlso" xml:space="preserve"><value>在聊天和邮件软件里按回车发出去也算</value></data>
+  <data name="RuleSendNames" xml:space="preserve"><value>发送|提交|发布</value></data>
+  <data name="SettingsNone" xml:space="preserve"><value>没有收到要改的设置</value></data>
+  <data name="SettingsNotModel" xml:space="preserve"><value>这项设置不能直接改：model</value></data>
+  <data name="SettingsWrong" xml:space="preserve"><value>设置的内容不对：{0}</value></data>
+  <data name="SkillNoFolder" xml:space="preserve"><value>文件夹打不开：{0}</value></data>
+  <data name="SkillNone" xml:space="preserve"><value>没有找到“{0}”，可能已经删掉了</value></data>
+  <data name="SkillNotDeleted" xml:space="preserve"><value>没有删掉，里面的文件可能正被别的程序占用</value></data>
+  <data name="SkillNotOurs" xml:space="preserve"><value>“{0}”不是预装的</value></data>
+  <data name="SkillNotRestored" xml:space="preserve"><value>没有恢复成功，文件写不进去：{0}</value></data>
+  <data name="SkillNotSaved" xml:space="preserve"><value>没有保存：{0}</value></data>
+  <data name="SkillShared" xml:space="preserve"><value>这个 skill 是和其他助手共用的，不能在这里删除，可以关掉</value></data>
+  <data name="SkillWhich" xml:space="preserve"><value>没有写是哪个 skill</value></data>
+  <data name="Step" xml:space="preserve"><value>{0}：{1}</value></data>
+  <data name="StepAdded" xml:space="preserve"><value>新增</value></data>
+  <data name="StepChanged" xml:space="preserve"><value>修改</value></data>
+  <data name="StepDeleted" xml:space="preserve"><value>删除</value></data>
+  <data name="StepExtended" xml:space="preserve"><value>补充</value></data>
+  <data name="StepHistory" xml:space="preserve"><value>查了最近的对话</value></data>
+  <data name="StepOff" xml:space="preserve"><value>关闭</value></data>
+  <data name="StepOn" xml:space="preserve"><value>打开</value></data>
+  <data name="StepRead" xml:space="preserve"><value>看了{0}</value></data>
+  <data name="StepRule" xml:space="preserve"><value>{0}规则：{1}</value></data>
+  <data name="StepUndone" xml:space="preserve"><value>撤回</value></data>
+  <data name="TalkBusy" xml:space="preserve"><value>助手还在回答上一句</value></data>
+  <data name="TalkDropped" xml:space="preserve"><value>你放弃了 {0} 处改动</value></data>
+  <data name="TalkFailed" xml:space="preserve"><value>出错了，没有回答完</value></data>
+  <data name="TalkLost" xml:space="preserve"><value>“{0}”刚在别处被改过或删掉了，对它的改动已经撤掉。其他改动还在，保存前再看一眼</value></data>
+  <data name="TalkManySteps" xml:space="preserve"><value>这次的步骤太多，先停在这里</value></data>
+  <data name="TalkMaybeLong" xml:space="preserve"><value>{0}。可能是对话太长了，可以开始新对话</value></data>
+  <data name="TalkNoAnswer" xml:space="preserve"><value>模型没有给出回答</value></data>
+  <data name="TalkNoKey" xml:space="preserve"><value>还没有填模型的密钥，请先到“设置”的“模型 API”里填写</value></data>
+  <data name="TalkNotYet" xml:space="preserve"><value>助手还在改，等它说完再保存</value></data>
+  <data name="TalkSaved" xml:space="preserve"><value>你保存了 {0} 处改动</value></data>
+  <data name="TalkStopped" xml:space="preserve"><value>已停下</value></data>
+  <data name="TalkTooLong" xml:space="preserve"><value>回答太长，没有说完</value></data>
+  <data name="TalkUndone" xml:space="preserve"><value>你撤销了对“{0}”的改动</value></data>
+  <data name="TestNoKey" xml:space="preserve"><value>还没有可用的密钥</value></data>
+  <data name="TestNoQuick" xml:space="preserve"><value>快速模型没有可用的密钥，现在由主模型代做</value></data>
+  <data name="TitleWords" xml:space="preserve"><value>常用词</value></data>
+  <data name="UpdateError" xml:space="preserve"><value>GitHub 出错了（{0}），请稍后再试。</value></data>
+  <data name="UpdateLater" xml:space="preserve"><value>GitHub 暂时不让这个网络查询，请过一小时再试。</value></data>
+  <data name="UpdateNone" xml:space="preserve"><value>GitHub 上没有找到已发布的版本。</value></data>
+  <data name="UpdateNotGitHub" xml:space="preserve"><value>收到的不是版本信息。网络可能要先登录，请检查后再试。</value></data>
+  <data name="UpdateSilent" xml:space="preserve"><value>GitHub 一直没有回应，请检查网络或代理后再试。</value></data>
+  <data name="UpdateUnreached" xml:space="preserve"><value>连不上 GitHub，请检查网络或代理后再试。</value></data>
+  <data name="UsageBackwards" xml:space="preserve"><value>开始日期晚于结束日期</value></data>
+  <data name="UsageBadDate" xml:space="preserve"><value>日期不对</value></data>
+  <data name="UsageNotDeleted" xml:space="preserve"><value>删不掉用量文件。{0}</value></data>
+  <data name="UsageNotSaved" xml:space="preserve"><value>用量没能保存</value></data>
+  <data name="UsageNotSavedWhy" xml:space="preserve"><value>写不了用量文件，任务不受影响。{0}</value></data>
+  <data name="WordsFileBroken" xml:space="preserve"><value>常用词文件的格式坏了，读不出来。修好或删掉 rules\words.json 后再试</value></data>
+  <data name="WordsLong" xml:space="preserve"><value>“{0}…”太长了，一行只写一个词，最多 {1} 个字</value></data>
+  <data name="WordsNotHere" xml:space="preserve"><value>这一页没有常用词，写到 prefs 或某个软件的页</value></data>
+</root>

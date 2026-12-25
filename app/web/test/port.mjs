@@ -18,11 +18,11 @@ export const freePort = async () => {
   return refused ? freePort() : port;
 };
 
-/** Starts the server, again on another port if somebody was faster to take the first. `log` tells all it wrote so far. */
+/** Starts the server, in Chinese unless told otherwise, again on another port if somebody was faster to take the first. `log` tells all it wrote so far. */
 export async function serve(args, options) {
   for (let left = 5; ; left--) {
     const port = await freePort();
-    const child = spawn(join(artifacts, "bin/Serve/debug/SightPilot.Serve.exe"), [...args, "--port", port], options);
+    const child = spawn(join(artifacts, "bin/Serve/debug/SightPilot.Serve.exe"), [...args, "--language", "zh-CN", "--port", port], options);
     let said = "";
     for (const out of [child.stdout, child.stderr]) out.on("data", (d) => (said += d));
     const up = await new Promise((done) => (child.stdout.once("data", () => done(true)), child.once("close", () => done(false))));

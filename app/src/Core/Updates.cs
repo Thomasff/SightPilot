@@ -41,7 +41,7 @@ public class Updates : IService {
     public IEnumerable<JsonObject> Snapshot() => [Event()];
 
     public async Task<JsonNode?> Handle(string type, JsonObject message) {
-        if (type != "updates.check") throw new UserError("没有这个功能：" + type);
+        if (type != "updates.check") throw new UserError(string.Format(Texts.NoFeature, type));
         await Check();
         return null;
     }
@@ -81,15 +81,15 @@ public class Updates : IService {
             using var answer = await http.GetAsync(from);
             return answer.StatusCode switch {
                 HttpStatusCode.OK => await answer.Content.ReadAsStringAsync(),
-                HttpStatusCode.NotFound => throw new UserError("GitHub 上没有找到已发布的版本。"),
+                HttpStatusCode.NotFound => throw new UserError(Texts.UpdateNone),
                 // Without signing in, everyone behind one address shares a small allowance.
-                HttpStatusCode.Forbidden or HttpStatusCode.TooManyRequests => throw new UserError("GitHub 暂时不让这个网络查询，请过一小时再试。"),
-                var code => throw new UserError($"GitHub 出错了（{(int)code}），请稍后再试。"),
+                HttpStatusCode.Forbidden or HttpStatusCode.TooManyRequests => throw new UserError(Texts.UpdateLater),
+                var code => throw new UserError(string.Format(Texts.UpdateError, (int)code)),
             };
         } catch (OperationCanceledException) {   // the timeout
-            throw new UserError("GitHub 一直没有回应，请检查网络或代理后再试。");
+            throw new UserError(Texts.UpdateSilent);
         } catch (HttpRequestException) {
-            throw new UserError("连不上 GitHub，请检查网络或代理后再试。");
+            throw new UserError(Texts.UpdateUnreached);
         }
     }
 
@@ -100,7 +100,7 @@ public class Updates : IService {
             return (Plain(Version.Parse(tag.TrimStart('v', 'V'))), ((string?)release["body"] ?? "").Trim());
         } catch (Exception e) when (e is JsonException or InvalidOperationException or FormatException or ArgumentException or OverflowException or NullReferenceException) {
             // A sign-in page of the network answers for every address too.
-            throw new UserError("收到的不是版本信息。网络可能要先登录，请检查后再试。");
+            throw new UserError(Texts.UpdateNotGitHub);
         }
     }
 

@@ -1,5 +1,7 @@
 import { ChevronLeft, ChevronRight } from "lucide-preact";
 import { useLayoutEffect, useRef, useState } from "preact/hooks";
+import { t } from "../text";
+import { apart, date } from "../text/format";
 import { Button } from "../ui";
 
 // Drawn here because the browser's own is a separate window, which would show up in screenshots.
@@ -26,7 +28,8 @@ export const weekday = (day: Day) => {
 /** 12 月 22 日, with the year where it is another one. */
 export const say = (day: Day) => {
   const [y, m, d] = parts(day);
-  return `${y === new Date().getFullYear() ? "" : `${y} 年 `}${m} 月 ${d} 日`;
+  const year = y === new Date().getFullYear() ? undefined : "numeric";
+  return apart(date(new Date(y, m - 1, d), { year, month: "short", day: "numeric" }));
 };
 
 const clamp = (day: Day, min: Day, max: Day) => (day < min ? min : day > max ? max : day);
@@ -67,14 +70,14 @@ export function Calendar(p: { from: Day; to: Day; min: Day; max: Day; onPick: (f
     else turn(e.key === "PageUp" ? -1 : 1);
   };
   return (
-    <div class="calendar" role="group" aria-label="选择日期" onKeyDown={(e) => e.key === "Escape" && (e.stopPropagation(), p.onClose())}>
+    <div class="calendar" role="group" aria-label={t("calendar.label")} onKeyDown={(e) => e.key === "Escape" && (e.stopPropagation(), p.onClose())}>
       <header>
-        <Button look="quiet" icon={<ChevronLeft size={16} />} label="上个月" disabled={first <= p.min} onClick={() => turn(-1)} />
-        <span aria-live="polite">{y} 年 {m} 月</span>
-        <Button look="quiet" icon={<ChevronRight size={16} />} label="下个月" disabled={next > p.max} onClick={() => turn(1)} />
+        <Button look="quiet" icon={<ChevronLeft size={16} />} label={t("calendar.before")} disabled={first <= p.min} onClick={() => turn(-1)} />
+        <span aria-live="polite">{apart(date(new Date(y, m - 1), { year: "numeric", month: "long" }))}</span>
+        <Button look="quiet" icon={<ChevronRight size={16} />} label={t("calendar.after")} disabled={next > p.max} onClick={() => turn(1)} />
       </header>
       <div class="days" ref={grid} onKeyDown={key}>
-        {[..."一二三四五六日"].map((w) => <span key={w} aria-hidden="true">{w}</span>)}
+        {Array.from({ length: 7 }, (_, i) => <span key={i} aria-hidden="true">{date(new Date(2024, 0, 1 + i), { weekday: "narrow" })}</span>)}
         {days.map((day, i) => (
           <button key={day} type="button" style={i === 0 ? { gridColumn: weekday(day) + 1 } : undefined} disabled={day < p.min || day > p.max}
             class={day === from || day === to ? "end" : day > from && day < to ? "in" : undefined} aria-pressed={day >= from && day <= to}
@@ -84,7 +87,7 @@ export function Calendar(p: { from: Day; to: Day; min: Day; max: Day; onPick: (f
           </button>
         ))}
       </div>
-      <p class="faint" role="status">{start === undefined ? "点开始的那天" : `从 ${say(start)}起，再点结束的那天`}</p>
+      <p class="faint" role="status">{start === undefined ? t("calendar.first") : t("calendar.last", { day: say(start) })}</p>
     </div>
   );
 }

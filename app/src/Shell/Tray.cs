@@ -42,24 +42,24 @@ public sealed class Tray : IDisposable {
     public PopupMenu Menu(MenuLook look) {
         ToolStripMenuItem Item(string text, Action does) => new(text, null, (_, _) => does());
         List<ToolStripItem> items = [
-            Item("打开状态条", () => Called?.Invoke()),
+            Item(Texts.TrayBar, () => Called?.Invoke()),
             new ToolStripSeparator(),
-            Item("对话", () => Opened?.Invoke("history")),
-            Item("记忆与规则", () => Opened?.Invoke("memory")),
-            Item("设置", () => Opened?.Invoke("settings")),
+            Item(Texts.TrayHistory, () => Opened?.Invoke("history")),
+            Item(Texts.TrayMemory, () => Opened?.Invoke("memory")),
+            Item(Texts.TraySettings, () => Opened?.Invoke("settings")),
             new ToolStripSeparator(),
         ];
-        if (demos.Count > 0) items.Add(look.Group("演示", [
+        if (demos.Count > 0) items.Add(look.Group(Texts.TrayDemos, [
             .. demos.Select(s => Item((string)s!["title"]!, () => Played?.Invoke((string)s["name"]!))),
             new ToolStripSeparator(),
-            Item("状态条收起再复位", () => SteppingAside?.Invoke()),
+            Item(Texts.TrayAside, () => SteppingAside?.Invoke()),
         ]));
-        items.Add(Item("首次引导", () => Toured?.Invoke()));
-        items.Add(Item("退出", () => Quit?.Invoke()));
+        items.Add(Item(Texts.TrayTour, () => Toured?.Invoke()));
+        items.Add(Item(Texts.TrayQuit, () => Quit?.Invoke()));
         return new(look, [.. items]);
     }
 
-    /// <summary>Shows what the assistant is doing (Phase in web/src/protocol.ts). Also after the theme changed.</summary>
+    /// <summary>Shows what the assistant is doing (Phase in web/src/protocol.ts). Also after the theme or the language changed.</summary>
     public void Show(string? now = null) {
         phase = now ?? phase;
         var look = phase switch {
@@ -70,9 +70,9 @@ public sealed class Tray : IDisposable {
         var old = icon.Icon;
         icon.Icon = AppIcon.Make(SystemInformation.SmallIconSize.Width, look, Theme.TaskbarDark);
         old?.Dispose();
-        icon.Text = "SightPilot" + phase switch {
-            "working" => " · 工作中", "paused" => " · 已暂停", "asking" => " · 等你回答", "error" => " · 出错了", "done" => " · 完成", _ => "",
-        };
+        icon.Text = "SightPilot" + (phase switch {
+            "working" => Texts.TrayWorking, "paused" => Texts.TrayPaused, "asking" => Texts.TrayAsking, "error" => Texts.TrayError, "done" => Texts.TrayDone, _ => null,
+        } is { } doing ? " · " + doing : "");
     }
 
     public void Toast(string title, string text) => icon.ShowBalloonTip(5000, title, text.Length > 0 ? text : " ", ToolTipIcon.None);

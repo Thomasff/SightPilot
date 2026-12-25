@@ -138,6 +138,7 @@ public sealed class MenuLook(bool dark, double scale) : ToolStripRenderer {
         menu.Padding = new(Px(Edge));
         int width = Px(Narrowest);
         foreach (var i in menu.Items.OfType<ToolStripMenuItem>()) {
+            i.Text = i.Text?.Replace("&", "&&");   // one alone would mark a letter to press
             int more = i.HasDropDownItems ? Px(14) : Wide(i.ShortcutKeyDisplayString, small);
             width = Math.Max(width, Wide(i.Text, font) + (more > 0 ? more + Px(2 * Gap) : 0) + Px(2 * Gap));
         }
@@ -174,7 +175,7 @@ public sealed class MenuLook(bool dark, double scale) : ToolStripRenderer {
             g.FillPath(brush, shape);
         }
         var room = new Rectangle(Px(Gap), 0, item.Width - Px(2 * Gap), item.Height);
-        const TextFormatFlags Line = TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine | TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix;
+        const TextFormatFlags Line = TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine | TextFormatFlags.NoPadding;
         TextRenderer.DrawText(g, item.Text, font, room, item.Enabled ? ink : faint, Line);
         if (item.HasDropDownItems) Chevron(g, room);
         else TextRenderer.DrawText(g, item.ShortcutKeyDisplayString, small, room, faint, Line | TextFormatFlags.Right);

@@ -34,7 +34,7 @@ public class Conversations(Hub hub, SettingsStore settings, History history) : I
     public static long Now => DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
 
     static JsonObject New(string id, string? workspace = null) => new() {
-        ["id"] = id, ["title"] = "新对话", ["workspace"] = workspace, ["updatedAt"] = Now, ["items"] = new JsonArray(),
+        ["id"] = id, ["title"] = Texts.NewChat, ["workspace"] = workspace, ["updatedAt"] = Now, ["items"] = new JsonArray(),
     };
 
     static string NewId(Random random) => $"{DateTime.Now:yyyyMMdd-HHmmss}-{random.Next(0x1000, 0x10000):x}";
@@ -63,7 +63,7 @@ public class Conversations(Hub hub, SettingsStore settings, History history) : I
             case "history.delete": await Delete((string)m["id"]!, (string?)m["item"]); break;
             case "history.rename":
                 string title = string.Join(' ', ((string)m["title"]!).Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
-                if (title.Length == 0) throw new UserError("标题不能是空的");
+                if (title.Length == 0) throw new UserError(Texts.ChatNoName);
                 Change((string)m["id"]!, c => (c["title"], c["named"]) = (title, true));
                 break;
             case "history.pin": Change((string)m["id"]!, c => c["pinned"] = (bool)m["on"]!); break;
@@ -72,17 +72,17 @@ public class Conversations(Hub hub, SettingsStore settings, History history) : I
                 Open(New(NewId(random)));
                 foreach (string id in history.Ids()) await Remove(id);
                 break;
-            default: throw new UserError("没有这个功能：" + type);
+            default: throw new UserError(string.Format(Texts.NoFeature, type));
         }
         return result;
     }
 
     void IdleOnly() {
-        if (Busy()) throw new UserError("任务还在进行，先停止再试");
+        if (Busy()) throw new UserError(Texts.ChatBusy);
     }
 
     public void Open(string id) =>
-        Open(closing.Contains(id) ? throw new UserError("这个对话正在删除") : history.Load(id));
+        Open(closing.Contains(id) ? throw new UserError(Texts.ChatGoing) : history.Load(id));
 
     void Open(JsonObject c) {
         IdleOnly();
@@ -164,7 +164,7 @@ public class Conversations(Hub hub, SettingsStore settings, History history) : I
 
     /// <summary>What an entry says. A result may have only files.</summary>
     public static string TextOf(JsonNode item) =>
-        (string?)item["text"] ?? (item["files"] is JsonArray files ? $"改了 {files.Count} 个文件" : "");
+        (string?)item["text"] ?? (item["files"] is JsonArray files ? string.Format(Texts.FilesChanged, files.Count) : "");
 
     /// <summary>The jobs as the pages get them: one of another conversation comes with the title of that.</summary>
     public JsonArray Titled(JsonArray jobs) {
@@ -175,7 +175,7 @@ public class Conversations(Hub hub, SettingsStore settings, History history) : I
             try {
                 j["from"] = (string?)history.Load(id)["title"];
             } catch (Exception e) when (e is UserError or IOException or UnauthorizedAccessException) {
-                j["from"] = "另一个对话";
+                j["from"] = Texts.AnotherChat;
             }
         }
         return jobs;
@@ -251,7 +251,7 @@ public class Conversations(Hub hub, SettingsStore settings, History history) : I
             unsaved = false;
         } catch (Exception e) when (e is IOException or UnauthorizedAccessException) {
             hub.Report(e);
-            if (!unsaved) hub.Emit(new() { ["type"] = "toast", ["title"] = "对话没能保存", ["text"] = "写不了历史文件，任务不受影响。" + e.Message });
+            if (!unsaved) hub.Emit(new() { ["type"] = "toast", ["title"] = Texts.ChatNotSaved, ["text"] = string.Format(Texts.ChatNotSavedWhy, e.Message) });
             unsaved = true;
         }
     }

@@ -1,6 +1,7 @@
 import { Mic, MicOff } from "lucide-preact";
 import { useEffect, useRef } from "preact/hooks";
 import { mic, onEvent, request, send, settings } from "../link";
+import { t } from "../text";
 import { Flow } from "../ui/Flow";
 
 /** The ball of light everything takes place below. The light around it answers to the user's voice; where they choose
@@ -20,7 +21,7 @@ export function Ball() {
       <i class="glow" /><i class="halo" />
       <div class="orb"><i /><i /><i /><b />{choosing && <Flow on={!deaf && (state === "hearing" || state === "talking")} />}</div>
       {choosing && (
-        <button type="button" class="face" aria-label="一直听" aria-pressed={enabled} onClick={click}>
+        <button type="button" class="face" aria-label={t("welcome.listen.label")} aria-pressed={enabled} onClick={click}>
           <MicOff size={76} strokeWidth={1.4} /><Mic size={76} strokeWidth={1.4} />
         </button>
       )}

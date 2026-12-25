@@ -4,8 +4,10 @@ import type { ComponentChildren } from "preact";
 import { useEffect, useState } from "preact/hooks";
 import { Sure } from "../history/Menu";
 import { request, send, status } from "../link";
+import { type Key, t } from "../text";
+import { amount, count } from "../text/format";
 import { Button, Segments } from "../ui";
-import { amount, share } from "../ui/numbers";
+import { share } from "../ui/numbers";
 import { Calendar, type Day, parts, plus, say, today, weekday } from "./calendar";
 import { notice } from "./save";
 
@@ -43,14 +45,15 @@ interface Report {
   conversationsFrom: Day;
 }
 
-const GROUPS: { name: string; of: Record<string, string> }[] = [
-  { name: "操作电脑", of: { fast: "快层", slow: "慢层" } },
-  { name: "核对", of: { aim: "点击前核对", watch: "等待时查看", command: "审查命令" } },
-  { name: "文件工作", of: { work: "后台做文件工作" } },
-  { name: "语音", of: { wake: "判断是不是在叫助手" } },
-  { name: "整理", of: { title: "起标题", compact: "压缩上下文", review: "任务后写记忆", memory: "记忆页的助手" } },
-  { name: "设置", of: { test: "测试连接" } },
+const GROUPS: { name: Key; of: Record<string, Key> }[] = [
+  { name: "usage.for.computer", of: { fast: "usage.for.fast", slow: "usage.for.slow" } },
+  { name: "usage.for.checks", of: { aim: "usage.for.aim", watch: "usage.for.watch", command: "usage.for.command" } },
+  { name: "usage.for.files", of: { work: "usage.for.work" } },
+  { name: "usage.for.voice", of: { wake: "usage.for.wake" } },
+  { name: "usage.for.tidy", of: { title: "usage.for.title", compact: "usage.for.compact", review: "usage.for.review", memory: "usage.for.memory" } },
+  { name: "usage.for.settings", of: { test: "usage.for.test" } },
 ];
+const OTHER: Key = "usage.for.other";
 
 const WEEKS_FROM = 91;   // days; more columns than that are too thin to tell apart
 const LABELS = 8;
@@ -65,6 +68,7 @@ const unfolded = signal<ReadonlySet<string>>(new Set());
 const shown = signal<{ from: Day; to: Day; report: Report } | null>(null);
 let asked = 0;
 
+const span = (from: Day, to: Day) => (from === to ? say(from) : t("usage.span", { from: say(from), to: say(to) }));
 const bounds = (r: Range) => (typeof r === "object" ? r : { from: plus(today(), 1 - Number(r)), to: today() });
 
 export function UsageSection() {
@@ -90,9 +94,9 @@ export function UsageSection() {
   const clear = async () => {
     try {
       await request("usage.clear");
-      notice.value = { text: "用量已清空。" };
+      notice.value = { text: t("usage.cleared") };
     } catch (e) {
-      notice.value = { text: `没能清空用量。${(e as Error).message}`, bad: true };
+      notice.value = { text: t("usage.notCleared", { why: (e as Error).message }), bad: true };
     }
     await load();
   };
@@ -103,14 +107,14 @@ export function UsageSection() {
   return (
     <div class="usage">
       <div class="when">
-        <Segments label="哪段时间" value={custom || picking ? "own" : (range.value as string)}
-          options={[{ value: "1", text: "今天" }, { value: "7", text: "7 天" }, { value: "30", text: "30 天" }, { value: "own", text: "自选" }]}
+        <Segments label={t("usage.when")} value={custom || picking ? "own" : (range.value as string)}
+          options={[{ value: "1", text: t("usage.today") }, { value: "7", text: t("usage.week") }, { value: "30", text: t("usage.month") }, { value: "own", text: t("usage.own") }]}
           onChange={(v) => {
             // Pressed again, it puts the calendar away.
             setPicking(v === "own" && !picking);
             if (v !== "own") range.value = v as Range;
           }} />
-        <span class="faint">{now.from === now.to ? say(now.from) : `${say(now.from)}至 ${say(now.to)}`}</span>
+        <span class="faint">{span(now.from, now.to)}</span>
       </div>
       {picking && (
         <Calendar {...now} min={first ?? today()} max={today()} onClose={() => setPicking(false)}
@@ -119,17 +123,17 @@ export function UsageSection() {
             setPicking(false);
           }} />
       )}
-      {problem && <p class="bad" role="alert">没能读出用量。{problem} <Button onClick={() => void load()}>重试</Button></p>}
+      {problem && <p class="bad" role="alert">{t("usage.unread", { why: problem })} <Button onClick={() => void load()}>{t("common.retry")}</Button></p>}
       {shown.value && !problem && <Figures {...shown.value} />}
       {first && (
         <div class="reset">
-          <span class="faint">只存在本机，不记内容</span>
-          <Button look="danger" icon={<Trash2 size={14} />} onClick={() => setAsking(true)}>清空用量</Button>
+          <span class="faint">{t("usage.local")}</span>
+          <Button look="danger" icon={<Trash2 size={14} />} onClick={() => setAsking(true)}>{t("usage.clear")}</Button>
         </div>
       )}
       {asking && (
-        <Sure title="清空全部用量？" yes="清空" onYes={() => void clear()} onClose={() => setAsking(false)}
-          about={<p>所有日期的用量都会删掉，不能恢复。对话历史不受影响。</p>} />
+        <Sure title={t("usage.clearTitle")} yes={t("usage.clearYes")} onYes={() => void clear()} onClose={() => setAsking(false)}
+          about={<p>{t("usage.clearAbout")}</p>} />
       )}
     </div>
   );
@@ -137,25 +141,25 @@ export function UsageSection() {
 
 function Figures({ from, to, report }: { from: Day; to: Day; report: Report }) {
   const { total } = report;
-  if (total.requests === 0) return <p class="none">{report.first ? "这段时间没有用量" : "还没有用量。助手开始工作后，用了多少会记在这里。"}</p>;
-  const lost = [total.cut > 0 && `${total.cut.toLocaleString()} 次被打断`, total.failed > 0 && `${total.failed.toLocaleString()} 次出错`].filter(Boolean);
+  if (total.requests === 0) return <p class="none">{report.first ? t("usage.noneThen") : t("usage.none")}</p>;
+  const lost = [total.cut > 0 && t("usage.cut", { n: count(total.cut) }), total.failed > 0 && t("usage.failed", { n: count(total.failed) })].filter(Boolean);
   return (
     <>
       <dl class="totals">
-        <div><dt>请求</dt><dd>{total.requests.toLocaleString()}</dd></div>
-        <div data-hint={full(total.input)}><dt>输入</dt><dd>{amount(total.input)}</dd></div>
-        <div data-hint={total.cachedOf > 0 && total.cachedOf < total.input ? `只算说明了命中多少的那部分，有 ${amount(total.input - total.cachedOf)}输入没有说明` : undefined}>
-          <dt>缓存命中</dt><dd>{share(total.cached, total.cachedOf)}</dd>
+        <div><dt>{t("usage.requests")}</dt><dd>{count(total.requests)}</dd></div>
+        <div data-hint={full(total.input)}><dt>{t("usage.input")}</dt><dd>{amount(total.input)}</dd></div>
+        <div data-hint={total.cachedOf > 0 && total.cachedOf < total.input ? t("usage.partly", { n: amount(total.input - total.cachedOf) }) : undefined}>
+          <dt>{t("usage.cached")}</dt><dd>{share(total.cached, total.cachedOf)}</dd>
         </div>
-        <div data-hint={[full(total.output), total.reasoning > 0 && `其中思考 ${total.reasoning.toLocaleString()}`].filter(Boolean).join("\n") || undefined}>
-          <dt>输出</dt><dd>{amount(total.output)}</dd>
+        <div data-hint={[full(total.output), total.reasoning > 0 && t("usage.reasoning", { n: count(total.reasoning) })].filter(Boolean).join("\n") || undefined}>
+          <dt>{t("usage.output")}</dt><dd>{amount(total.output)}</dd>
         </div>
       </dl>
-      {lost.length > 0 && <p class="faint">其中 {lost.join("、")}，用量未知，没有算进去</p>}
+      {lost.length > 0 && <p class="faint">{t("usage.lost", { what: lost.join(t("common.comma")) })}</p>}
       {from !== to && <Chart key={`${from} ${to}`} from={from} to={to} days={report.days} />}
       <div class="by">
-        <Segments label="怎么分" value={by.value} onChange={(v) => (by.value = v)}
-          options={[{ value: "purpose", text: "按用处" }, { value: "model", text: "按模型" }, { value: "conversation", text: "按对话" }]} />
+        <Segments label={t("usage.by")} value={by.value} onChange={(v) => (by.value = v)}
+          options={[{ value: "purpose", text: t("usage.byPurpose") }, { value: "model", text: t("usage.byModel") }, { value: "conversation", text: t("usage.byChat") }]} />
       </div>
       {by.value === "purpose" ? <Purposes list={report.purposes} />
         : by.value === "model" ? <Models list={report.models} />
@@ -165,7 +169,7 @@ function Figures({ from, to, report }: { from: Day; to: Day; report: Report }) {
 }
 
 /** What a shortened number stands for; nothing where it is not shortened. */
-const full = (n: number) => (n < 10000 ? undefined : n.toLocaleString());
+const full = (n: number) => (n < 10000 ? undefined : count(n));
 
 // ---------- the chart ----------
 
@@ -208,29 +212,28 @@ function Chart({ from, to, days }: { from: Day; to: Day; days: Report["days"] })
   const untold = list.some((c) => c.untold > 0);
   const every = Math.ceil(list.length / LABELS);
   const at = over === undefined ? undefined : list[over];
-  const name = (c: Column) => (c.from === c.to ? say(c.from) : `${say(c.from)}至 ${say(c.to)}`);
-  const words = (c: Column) => (c.requests === 0 ? ["没有用量"]
-    : [`命中缓存 ${amount(c.hit)}`, `未命中 ${amount(c.missed)}`, ...(untold ? [`未提供 ${amount(c.untold)}`] : []), `输出 ${amount(c.output)}`]);
+  const words = (c: Column) => (c.requests === 0 ? [t("usage.empty")]
+    : [t("usage.hitN", { n: amount(c.hit) }), t("usage.missedN", { n: amount(c.missed) }), ...(untold ? [t("usage.untoldN", { n: amount(c.untold) })] : []), t("usage.outputN", { n: amount(c.output) })]);
   return (
     <section class="chart">
       <header>
-        <h3>{weekly ? "每周的输入" : "每天的输入"}</h3>
-        <span class="key hit">命中缓存</span>
-        <span class="key missed">未命中</span>
-        {untold && <span class="key untold" data-hint="接口没说命中了多少">未提供</span>}
+        <h3>{weekly ? t("usage.weekly") : t("usage.daily")}</h3>
+        <span class="key hit">{t("usage.hit")}</span>
+        <span class="key missed">{t("usage.missed")}</span>
+        {untold && <span class="key untold" data-hint={t("usage.untoldAbout")}>{t("usage.untold")}</span>}
       </header>
       <div class="plot">
         {[top, top / 2].map((n) => <span key={n} class="line" style={{ bottom: `${(n / top) * 100}%` }}>{scale(n)}</span>)}
         <div class="columns" role="list" onPointerLeave={() => setOver(undefined)}>
           {list.map((c, i) => (
-            <div key={c.from} role="listitem" aria-label={`${name(c)}：${words(c).join("，")}`} onPointerEnter={() => setOver(i)}>
+            <div key={c.from} role="listitem" aria-label={t("usage.column", { when: span(c.from, c.to), what: words(c).join(t("common.clause")) })} onPointerEnter={() => setOver(i)}>
               {(["untold", "missed", "hit"] as const).map((part) => c[part] > 0 && <i key={part} class={part} style={{ height: `${(c[part] / top) * 100}%` }} />)}
             </div>
           ))}
         </div>
         {at && (
           <div class={over! < list.length / 2 ? "tip" : "tip left"} aria-hidden="true" style={{ "--at": (over! + 0.5) / list.length }}>
-            <b>{name(at)}</b>
+            <b>{span(at.from, at.to)}</b>
             {words(at).map((w) => <span key={w}>{w}</span>)}
           </div>
         )}
@@ -247,7 +250,7 @@ function Chart({ from, to, days }: { from: Day; to: Day; days: Report["days"] })
 function Table({ of, children }: { of: string; children: ComponentChildren }) {
   return (
     <table>
-      <thead><tr><th scope="col">{of}</th><th scope="col">请求</th><th scope="col">输入</th><th scope="col">命中</th><th scope="col">输出</th></tr></thead>
+      <thead><tr><th scope="col">{of}</th><th scope="col">{t("usage.requests")}</th><th scope="col">{t("usage.input")}</th><th scope="col">{t("usage.hits")}</th><th scope="col">{t("usage.output")}</th></tr></thead>
       <tbody>{children}</tbody>
     </table>
   );
@@ -258,7 +261,7 @@ function Line({ of, most, children }: { of: Usage; most?: number; children: Comp
   return (
     <tr class={most === undefined ? "part" : undefined}>
       <th scope="row">{children}</th>
-      <td>{of.requests.toLocaleString()}</td>
+      <td>{count(of.requests)}</td>
       <td>
         <span data-hint={full(of.input)}>{amount(of.input)}</span>
         {most !== undefined && <i class="much" style={{ width: `${(of.input / Math.max(1, most)) * 90}%` }} />}
@@ -282,25 +285,25 @@ function Purposes({ list }: { list: Report["purposes"] }) {
   const groups = [
     ...GROUPS.map((g) => ({ ...g, list: list.filter((p) => p.purpose in g.of) })),
     // A newer core may tell of some that have no name here.
-    { name: "其他", of: {} as Record<string, string>, list: list.filter((p) => !known.has(p.purpose)) },
+    { name: OTHER, of: {} as Record<string, Key>, list: list.filter((p) => !known.has(p.purpose)) },
   ].filter((g) => g.list.length > 0).map((g) => ({ ...g, sum: add(g.list) })).sort((a, b) => b.sum.input - a.sum.input);
   const most = largest(groups.map((g) => g.sum));
-  const toggle = (name: string) => {
+  const toggle = (name: Key) => {
     const now = new Set(unfolded.value);
     if (!now.delete(name)) now.add(name);
     unfolded.value = now;
   };
   return (
-    <Table of="用处">
+    <Table of={t("usage.purpose")}>
       {groups.flatMap((g) => {
         const open = unfolded.value.has(g.name);
         const Chevron = open ? ChevronDown : ChevronRight;
         return [
           <Line key={g.name} of={g.sum} most={most}>
-            {g.name === "其他" ? <span class="name">{g.name}</span>
-              : <button type="button" class="name" aria-expanded={open} onClick={() => toggle(g.name)}><Chevron size={14} />{g.name}</button>}
+            {g.name === OTHER ? <span class="name">{t(g.name)}</span>
+              : <button type="button" class="name" aria-expanded={open} onClick={() => toggle(g.name)}><Chevron size={14} />{t(g.name)}</button>}
           </Line>,
-          ...(open ? g.list.map((p) => <Line key={p.purpose} of={p}><span class="name">{g.of[p.purpose]}</span></Line>) : []),
+          ...(open ? g.list.map((p) => <Line key={p.purpose} of={p}><span class="name">{g.of[p.purpose] && t(g.of[p.purpose])}</span></Line>) : []),
         ];
       })}
     </Table>
@@ -310,10 +313,10 @@ function Purposes({ list }: { list: Report["purposes"] }) {
 function Models({ list }: { list: Report["models"] }) {
   const most = largest(list);
   return (
-    <Table of="模型">
+    <Table of={t("usage.model")}>
       {list.map((m) => (
         <Line key={`${m.host} ${m.model} ${m.quick}`} of={m} most={most}>
-          <span class="name"><span class="cut" data-hint={m.model}>{m.model}</span>{m.quick && <span class="tag">快速</span>}</span>
+          <span class="name"><span class="cut" data-hint={m.model}>{m.model}</span>{m.quick && <span class="tag">{t("usage.quick")}</span>}</span>
           <small class="cut" data-hint={m.host}>{m.host}</small>
         </Line>
       ))}
@@ -326,17 +329,17 @@ function Conversations({ list, missing }: { list: Report["conversations"]; missi
   return (
     <>
       {list.length > 0 && (
-        <Table of="用得最多的对话">
+        <Table of={t("usage.chats")}>
           {list.map((c) => (
             <Line key={c.id ?? c.kind} of={c} most={most}>
               {c.kind === "open"
                 ? <button type="button" class="name link" data-hint={c.title} onClick={() => send({ type: "host.manager", page: { tab: "history", conversation: c.id } })}><span class="cut">{c.title}</span></button>
-                : <span class="name">{c.kind === "idle" ? "没有任务时" : "已删除的对话"}</span>}
+                : <span class="name">{c.kind === "idle" ? t("usage.idle") : t("usage.deleted")}</span>}
             </Line>
           ))}
         </Table>
       )}
-      {missing && <p class="aside">{say(missing)}之前的记录不分对话，没有列在这里。</p>}
+      {missing && <p class="aside">{t("usage.missing", { day: say(missing) })}</p>}
     </>
   );
 }

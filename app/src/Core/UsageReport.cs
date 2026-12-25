@@ -28,7 +28,7 @@ public static class UsageReport {
 
     public static JsonObject Make(IReadOnlyCollection<UsageEntry> all, JsonObject query, History history) {
         DateOnly from = Date(query["from"]), to = Date(query["to"]), kept = DateOnly.FromDateTime(Kept);
-        if (from > to) throw new UserError("开始日期晚于结束日期");
+        if (from > to) throw new UserError(Texts.UsageBackwards);
         var those = all.Where(a => a.Date >= from && a.Date <= to).ToList();
         var titles = history.List().ToDictionary(c => (string)c!["id"]!, c => (string)c!["title"]!);
         return new() {
@@ -47,7 +47,7 @@ public static class UsageReport {
     }
 
     static DateOnly Date(JsonNode? n) =>
-        DateOnly.TryParseExact((string?)n, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var d) ? d : throw new UserError("日期不对");
+        DateOnly.TryParseExact((string?)n, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var d) ? d : throw new UserError(Texts.UsageBadDate);
 
     static string Text(DateOnly d) => d.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
 

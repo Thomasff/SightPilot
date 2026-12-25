@@ -3,15 +3,15 @@ import { Undo2 } from "lucide-preact";
 import { useEffect, useRef } from "preact/hooks";
 import { request } from "../link";
 import type { DiffLine } from "../protocol";
+import { rich, t } from "../text";
 import { Button, Diff } from "../ui";
 import { answering, change, changes, chatOn, type DraftChange, type DraftRule, notice, page as shown, select } from "./data";
 import { refocus, Sure } from "./parts";
-import { OPS } from "./review";
-import { loosened, sayThen, sayWhen } from "./say";
+import { called, loosened, sayWhen } from "./say";
 
 const undo = (ref?: string) => void request("memory.undo", { ref });
 
-const describe = (r: DraftRule) => `${r.app ? `在“${r.app}”里` : "在所有软件里"}要${sayWhen(r)}，${sayThen[r.then]}`;
+const describe = (r: DraftRule) => t(r.app ? `rules.short.${r.then}In` : `rules.short.${r.then}`, { app: called(r), when: sayWhen(r) });
 
 /** What a change makes of a rule, besides switching it. */
 function ruleLines({ was, now }: DraftChange): DiffLine[] {
@@ -42,14 +42,14 @@ export function ChangeRow({ change: c, title, away }: { change: DraftChange; tit
       <div class="m-head">
         <span class="m-words"><span class="m-title">{title ?? c.title}</span></span>
         {away && <span class="m-tags"><span class="tag">{c.where}</span></span>}
-        <Button look="quiet" icon={<Undo2 size={14} />} label="撤销这处改动" aria-label={`撤销${OPS[c.op]}：“${c.title}”`}
+        <Button look="quiet" icon={<Undo2 size={14} />} label={t("memory.changes.undoOne")} aria-label={t(`memory.changes.undoThis.${c.op}`, { title: c.title })}
           disabled={!!answering()} onClick={() => (undo(c.ref), refocus())} />
       </div>
       {(less || woken || (lines.length > 0 && c.op !== "delete")) && (
         <div class="m-more">
           {c.op !== "delete" && lines.length > 0 && <Diff lines={lines} />}
           {less && <p>{less}</p>}
-          {woken && <p>重新打开，保存后这条规则恢复生效。</p>}
+          {woken && <p>{t("memory.changes.woken")}</p>}
         </div>
       )}
     </li>
@@ -68,27 +68,27 @@ export function ChangeBar({ at }: { at: string }) {
   const elsewhere = [...new Map(all.filter((c) => c.page !== at && !(at.startsWith("app:") && c.kind === "rule" && c.page === "prefs")).map((c) => [c.page, c.where]))];
   const save = async () => {
     saving.value = true;
-    const done = await change("memory.commit", {}, "有的内容刚在别处被改过，对它的改动已经撤掉，其余的还没有保存。看一眼再保存。");
+    const done = await change("memory.commit", {}, t("memory.conflict.commit"));
     saving.value = false;
     if (!done) return;
-    notice.value = { text: "已保存。" };
+    notice.value = { text: t("common.saved") };
     refocus();
   };
   if (sure.value && !busy)
     return (
       <div class="m-bar">
-        <Sure text={`放弃这 ${all.length} 处改动？`} yes="全部放弃" no="取消" onYes={() => (undo(), (sure.value = false), refocus())} onNo={() => (sure.value = false)} />
+        <Sure text={t("memory.changes.dropTitle", { count: all.length })} yes={t("memory.changes.dropAll")} no={t("common.cancel")} onYes={() => (undo(), (sure.value = false), refocus())} onNo={() => (sure.value = false)} />
       </div>
     );
   return (
     <div class="m-bar m-changes">
       <span class="m-grow">
-        {all.length} 处改动还没保存{less > 0 && <span class="m-less">，其中 {less} 处放宽了规则</span>}
-        {waiting && waiting !== at && <span class="m-elsewhere">助手还在别的页回答，说完就能保存。<button type="button" onClick={() => select(waiting)}>去看看</button></span>}
-        {elsewhere.length > 0 && <span class="m-elsewhere">不在这一页的：{elsewhere.map(([page, name]) => <button key={page} type="button" onClick={() => select(page)}>{name}</button>)}</span>}
+        {t("memory.changes.unsaved", { count: all.length })}{less > 0 && <span class="m-less">{t("memory.changes.loosened", { count: less })}</span>}
+        {waiting && waiting !== at && <span class="m-elsewhere">{rich("memory.changes.answering", { look: <button type="button" onClick={() => select(waiting)}>{t("common.look")}</button> })}</span>}
+        {elsewhere.length > 0 && <span class="m-elsewhere">{rich("memory.changes.elsewhere", { pages: elsewhere.map(([page, name]) => <button key={page} type="button" onClick={() => select(page)}>{name}</button>) })}</span>}
       </span>
-      <Button disabled={busy} onClick={() => (all.length > 1 ? (sure.value = true) : (undo(), refocus()))}>放弃</Button>
-      <Button look="primary" disabled={busy} onClick={() => void save()}>保存</Button>
+      <Button disabled={busy} onClick={() => (all.length > 1 ? (sure.value = true) : (undo(), refocus()))}>{t("common.discard")}</Button>
+      <Button look="primary" disabled={busy} onClick={() => void save()}>{t("common.save")}</Button>
     </div>
   );
 }

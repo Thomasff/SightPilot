@@ -3,16 +3,12 @@ import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { MOVE_MS, moving } from "../bar/width";
 import { confirms, decided, send } from "../link";
 import type { Confirm } from "../protocol";
+import { t } from "../text";
 import { Button, Diff, Markdown } from "../ui";
 import { useArmed } from "../ui/armed";
 import "./confirm.css";
 
-const KINDS = {
-  action: { name: "要替你做", Icon: MousePointerClick },
-  memory: { name: "要写入记忆", Icon: BookOpen },
-  rule: { name: "要改规则", Icon: ScrollText },
-  trust: { name: "不在信任的文件夹里", Icon: FolderCheck },
-};
+const ICONS = { action: MousePointerClick, memory: BookOpen, rule: ScrollText, trust: FolderCheck };
 
 let lastGone = -Infinity;
 
@@ -78,11 +74,11 @@ function Card({ confirm: c, nth, of, turned }: { confirm: Confirm; nth: number; 
     "aria-describedby": "confirm-how",
   });
 
-  const { name, Icon } = KINDS[c.kind];
+  const Icon = ICONS[c.kind];
   return (
     <div class={`ask ${c.kind} ${armed && !sent ? "armed" : ""} ${turned ? "turned" : ""}`} role="group" aria-labelledby="confirm-title" aria-describedby="confirm-object">
       <header>
-        <div class="kind"><Icon size={14} aria-hidden="true" />{name}{of > 1 ? <span class="count" role="img" aria-label={`第 ${nth} 项，共 ${of} 项`}>{nth}/{of}</span> : next && <span class="tag accent">下一项</span>}</div>
+        <div class="kind"><Icon size={14} aria-hidden="true" />{t(`confirm.kinds.${c.kind}`)}{of > 1 ? <span class="count" role="img" aria-label={t("confirm.count", { nth, of })}>{nth}/{of}</span> : next && <span class="tag accent">{t("confirm.next")}</span>}</div>
         <h2 id="confirm-title">{c.title}</h2>
         <p id="confirm-object">{c.object}</p>
       </header>
@@ -96,7 +92,7 @@ function Card({ confirm: c, nth, of, turned }: { confirm: Confirm; nth: number; 
         </div>
       )}
       <footer class={c.also && "three"}>
-        <span id="confirm-how" role="status">{c.draft ? "还在写，写完再选" : armed && (sent ? "已回答" : "点按钮，或说出按钮上的字")}</span>
+        <span id="confirm-how" role="status">{c.draft ? t("confirm.writing") : armed && (sent ? t("confirm.answered") : t("confirm.how"))}</span>
         <Button {...answer(true)}>{c.yes}</Button>
         {c.also && <Button {...answer(true, true)}>{c.also}</Button>}
         <Button {...answer(false)}>{c.no}</Button>
