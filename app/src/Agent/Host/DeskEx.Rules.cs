@@ -128,6 +128,9 @@ public partial class DeskEx {
                                     (string Text, bool Gap)? command = null) =>
         Weigh(doing, names, keys, node, on) is not { } found ? null : found.Refusal ?? Put(found.What, found.Step, found.Sure, command: command);
 
+    /// <summary>Whether the step weighed last pays.</summary>
+    protected bool Pays { get; private set; }
+
     /// <summary>gate(dry=True): null to go ahead, else a refusal or what Put() is to be given.</summary>
     protected internal Weighed? Weigh(string doing, IReadOnlyList<string>? names = null, IReadOnlyList<string>? keys = null, Node? node = null, (string Name, bool Dialog)? on = null) {
         Fresh();
@@ -136,7 +139,7 @@ public partial class DeskEx {
         bool named = said.Any(x => Hits(Send.Names!, x)), sends = named || pressed.Overlaps(SendKeys) && InChat();
         Weighed AskFirst(string what, bool sure, bool may) => new(null, what, may ? doing : "", sure);
         var rules = DefaultRules.Where(r => !Off.Contains(r.Id) && Concerns(r.App)).ToList();
-        bool pays = rules.Contains(Pay) && said.Any(x => Hits(Pay.Names!, x));   // asked about each time, even if it sends to someone agreed to
+        bool pays = Pays = rules.Contains(Pay) && said.Any(x => Hits(Pay.Names!, x));   // asked about each time, even if it sends to someone agreed to
         foreach (var r in Rules) {
             if (r["off"]?.GetValueKind() == JsonValueKind.True || !Concerns(Str(r["app"]))) continue;
             if (!(r["names"] as JsonArray ?? []).Any(w => PyText.Lower(Plain(Str(w)!)) is { Length: > 0 } word && said.Any(x => PyText.Lower(x).Contains(word)))

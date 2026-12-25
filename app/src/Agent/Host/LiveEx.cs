@@ -61,15 +61,17 @@ public partial class LiveEx : DeskEx, IOverlay {
     /// <summary>What is to be told of a window that took the place of one that closed.</summary>
     string late = "";
     /// <summary>A menu that was followed: its process, the window to go back to once it closes, and the click it came from if the same one
-    /// would bring it up again.</summary>
-    sealed record Unfold(nint Menu, int Pid, Desk From, JsonObject? By);
+    /// would bring it up again. Lead: the step before that, in the taskbar, where the icons fold away along with the menu.</summary>
+    sealed record Unfold(nint Menu, int Pid, Desk From, JsonObject? By, JsonObject? Lead);
     Unfold? unfolded;
     /// <summary>What the user agreed to in a menu, which may close as they answer: it is not asked about again when the same menu is opened
-    /// once more for it. At: Clock.Now.</summary>
+    /// once more for it, with nothing done in between that may change what it is about. At: Clock.Now.</summary>
     sealed record Consent(string What, Unfold Menu, double At);
     Consent? agreed;
     const double AgreedS = 60;
-    JsonObject? latest;   // the action done last
+    JsonObject? latest, earlier;   // the action done last, and the one before
+    /// <summary>What changes nothing in any window.</summary>
+    static readonly HashSet<string> Harmless = ["look", "wait", "windows", "use", "unmark", "read", "list", "search"];
 
     /// <summary>See Follow().</summary>
     internal Input? Since { get; set; }
@@ -149,7 +151,7 @@ public partial class LiveEx : DeskEx, IOverlay {
                 if (yes.What == what && yes.Menu.Pid == menu.Pid && yes.Menu.From == menu.From && menu.By is not null && Same(yes.Menu.By, menu.By) && Clock.Now - yes.At < AgreedS) return null;
             }
             answer = ui.Allow(what.StartsWith("删除规则", StringComparison.Ordinal) ? "rule" : "action", what + "？", Name(D.Hwnd));
-            if (menu is not null && answer != Answer.No) agreed = new(what, menu, Clock.Now);
+            if (menu is not null && answer != Answer.No) agreed = new(what, Pays ? menu with { By = null } : menu, Clock.Now);   // a payment is asked about each time
         }
         Asks.Add(new() { ["what"] = what, ["ok"] = AsOk(answer) });
         return answer != Answer.No ? null : $"已拦截：用户没有同意{what}";
@@ -346,7 +348,8 @@ public partial class LiveEx : DeskEx, IOverlay {
             return false;
         }
         var from = unfolded is { } u && u.Menu == D.Hwnd ? u.From : D;
-        (unfolded, open[h]) = (new(h, Windows.PidOf(h), from, latest is { } by && Text(by["do"]) == "click" && Text(by["target"]) is not null ? by : null), menu);
+        var by = latest is { } a && Text(a["do"]) == "click" && Text(a["target"]) is not null ? a : null;
+        (unfolded, open[h]) = (new(h, Windows.PidOf(h), from, by, IsDesktop(from.Hwnd) ? earlier : null), menu);
         string shot = Vision ? $"附图 {Pics.Count + 1}（菜单，mid）。" : "";
         late = $"弹出了菜单，现在操作的是它，直接点要选的那一项，不选就按 esc。菜单关掉后会自动回到原来的窗口。{shot}" + Switch(menu, front: false);
         if (Vision) WantShot = "mid";
@@ -498,9 +501,12 @@ public partial class LiveEx : DeskEx, IOverlay {
             } else if (verb is "use" or "open") {
                 Since = null;
             }
+            bool harmless = verb is not null && Harmless.Contains(verb), chosen = unfolded?.Menu == D.Hwnd;   // in the menu itself Ask() is to see it first
+            if (!harmless && !chosen && agreed is { Menu: var m } && !(m.By is not null && Same(a, m.By) || m.Lead is not null && Same(a, m.Lead))) agreed = null;
             var before = agreed;
-            if (ours) latest = a;
+            if (ours) (earlier, latest) = (latest, a);
             done = await Do(verb, a, words);
+            if (!harmless && chosen && agreed == before) agreed = null;
             if (agreed is { } yes && yes != before) {   // asked about in this step
                 if (done.Ok) agreed = null;
                 else if (yes.Menu.By is not null) done = done with { Note = done.Note + "。用户已经同意这一步，菜单可能在问的时候关了：用刚才同样的点击重新打开它，再点同一项，不会再问" };

@@ -557,6 +557,65 @@ class LiveApps(Windows windows) : Apps(windows) {
         Assert.AreEqual(6, ui.Asked.Count);
     }
 
+    /// <summary>Agreed to for what was selected then. Only the menu is opened again for it, and nothing else done in between.</summary>
+    [TestMethod] public void WhatWasAgreedToInAMenuEndsWithTheNextStep() {
+        w.Behind = 9;
+        w.PidAt = h => h == 7 ? 70 : 1;
+        var menu = new LiveDesk(halt, 7) { Shows = () => [Node("删除"), Node("立即支付"), Node("更多")] };
+        w.Make = h => h == 7 ? menu : new LiveDesk(halt, h) { Shows = () => [Node("箭头"), Node("图标"), Node("别的")] };
+        LiveEx e = Ex();
+        JsonObject icon() => Do("click", ("target", "图标"), ("right", true));
+        // Whether the user is asked again after these steps between their yes and the menu opened again.
+        bool Again(nint from, string item, JsonObject[] first, params JsonObject[] between) {
+            e = Ex(from);
+            w.InFront = from;
+            ui.Asked.Clear();
+            void Unfold() {
+                w.Popup = 0;
+                Act(e, icon());
+                w.Popup = 7;
+                e.ViewNow();
+                Assert.AreEqual(7, e.D.Hwnd);
+            }
+            w.Popup = 0;
+            foreach (var step in first) Act(e, step);
+            Unfold();
+            menu.Closed = true;
+            Assert.IsFalse(Act(e, Click(item)).Ok);
+            menu.Closed = false;
+            Assert.AreEqual(1, ui.Asked.Count);
+            w.Popup = 0;
+            e.ViewNow();
+            foreach (var step in between) Act(e, step);
+            Unfold();
+            Assert.IsTrue(Act(e, Click(item)).Ok);
+            return ui.Asked.Count == 2;
+        }
+        Assert.IsFalse(Again(1, "删除", []));
+        Assert.IsFalse(Again(1, "删除", [], Do("windows"), Do("unmark"), Do("use", ("window", "预算"))));
+        foreach (var step in (JsonObject[])[Click("别的"), Do("click", ("target", "别的"), ("mods", new JsonArray("ctrl"))), Key("shift+down"), Do("type", ("text", "a")), Do("open", ("app", "没有"))])
+            Assert.IsTrue(Again(1, "删除", [], step), step.ToJsonString());
+        Assert.IsTrue(Again(1, "删除", [Click("箭头")], Click("箭头")));
+        // The icons of the notification area fold away along with the menu: what brought them up may be done again.
+        Assert.IsFalse(Again(9, "删除", [Click("箭头")], Click("箭头")));
+        Assert.IsTrue(Again(9, "删除", [Click("箭头")], Click("别的")));
+        Assert.IsTrue(Again(1, "立即支付", []));   // each time
+
+        // another item of the menu, before the one agreed to
+        ui.Asked.Clear();
+        e = Ex();
+        w.Popup = 0;
+        Act(e, icon());
+        w.Popup = 7;
+        e.ViewNow();
+        menu.Closed = true;
+        Act(e, Click("删除"));
+        menu.Closed = false;
+        Act(e, Click("更多"));
+        Act(e, Click("删除"));
+        Assert.AreEqual(2, ui.Asked.Count);
+    }
+
     /// <summary>A splash screen may look like a menu.</summary>
     [TestMethod] public void WhatComesAfterAMenuIsFollowed() {
         var e = Ex();
