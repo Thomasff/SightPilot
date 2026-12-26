@@ -10,6 +10,7 @@
 Works with DeepSeek and other vision models that offer an OpenAI-compatible API, using your own key.
 Speech recognition runs locally. No dedicated GPU needed.
 
+[![version](https://img.shields.io/github/v/release/Thomasff/SightPilot?label=version)](https://github.com/Thomasff/SightPilot/releases/latest)
 ![platform](https://img.shields.io/badge/platform-Windows%2011-0078D4)
 ![language](https://img.shields.io/badge/language-C%23-512BD4)
 ![license](https://img.shields.io/badge/license-MIT-green)

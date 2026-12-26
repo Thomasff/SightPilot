@@ -10,6 +10,7 @@
 支持 DeepSeek 等兼容 OpenAI 接口的视觉模型，使用自己的密钥。
 语音识别在本机运行，无需独立显卡。
 
+[![version](https://img.shields.io/github/v/release/Thomasff/SightPilot?label=version)](https://github.com/Thomasff/SightPilot/releases/latest)
 ![platform](https://img.shields.io/badge/platform-Windows%2011-0078D4)
 ![language](https://img.shields.io/badge/language-C%23-512BD4)
 ![license](https://img.shields.io/badge/license-MIT-green)
