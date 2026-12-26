@@ -17,6 +17,8 @@ public static class HostText {
 
     static readonly Dictionary<string, (string Kind, string Text, string English)> Errors = new() {
         ["http-401"] = ("key", "模型不接受这个密钥，请在设置里检查", "The model doesn't accept this key. Check it in Settings"), ["http-403"] = ("key", "这个密钥没有使用该模型的权限", "This key isn't allowed to use the model"),
+        ["deepseek-401"] = ("key", "DeepSeek 官网不接受这个密钥。如果是阿里云、火山等其他平台的，请在设置里改用其他平台来填；如果是官网的，请重新复制一次",
+            "DeepSeek doesn't accept this key. If it is from another provider, such as Alibaba Cloud or OpenRouter, set it up in Settings as another provider. If it is from DeepSeek's own site, copy it again"),
         ["http-402"] = ("quota", "模型账户余额不足", "The model account is out of credit"), ["http-429"] = ("quota", "请求太频繁，或额度用完了", "Too many requests, or the quota is used up"),
         ["http-quota"] = ("quota", "模型账户的余额或额度用完了", "The credit or quota of the model account is used up"),
         ["http-few"] = ("quota", "这个模型账户能发的请求太少，操作电脑不够用。通常充值后会放宽，也可以换一家模型",
@@ -29,7 +31,9 @@ public static class HostText {
     /// <summary>What the service said of it, to put after a sentence that has no full stop; see Reply.Said.</summary>
     internal static string Says(string? said) => said is null ? "" : Lang.Of($"。服务商的说明：{said}", $". The provider says: {said}");
 
-    public static JsonObject ErrorOf(string why, double? after = null, string? said = null) {
+    /// <param name="url">Of the model. Others offer the models of DeepSeek too, with keys of their own.</param>
+    public static JsonObject ErrorOf(string why, double? after = null, string? said = null, string? url = null) {
+        if (why == "http-401" && url is not null && Model.HostOf(url)?.EndsWith("deepseek.com", StringComparison.Ordinal) == true) why = "deepseek-401";
         string code = why.StartsWith("http-", StringComparison.Ordinal) ? why[5..] : why;
         var (kind, text) = Errors.TryGetValue(why, out var known) ? (known.Kind, Lang.Of(known.Text, known.English))
             : why.StartsWith("network", StringComparison.Ordinal) ? ("network", Lang.Of("连不上模型，请检查网络", "Can't reach the model. Check your network"))

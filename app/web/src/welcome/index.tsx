@@ -129,7 +129,7 @@ function Welcome() {
   return (
     <>
       <div class="words" key="key">
-        <h1>{t("welcome.key.title")}</h1>
+        <h1>{ours ? t("welcome.key.title") : t("welcome.key.titleOther")}</h1>
         <p class="sub">{ours ? t("welcome.key.ours") : t("welcome.key.other")}<br />{t("key.safe")}</p>
         <div class="key" onInput={() => (setTyped(!!box.current!.value.trim()), setWarned(false), setProblem(""))}>
           {!ours && (
@@ -140,9 +140,9 @@ function Welcome() {
                 onInput={(e) => setOther({ ...other, name: e.currentTarget.value })} />
             </>
           )}
-          <KeyInput box={box} onEnter={() => ready && void finish(true)} hint={ours ? undefined : t("key.hint.other")} />
+          <KeyInput box={box} onEnter={() => ready && void finish(true)} hint={ours ? t("key.hint.deepSeek") : t("key.hint.other")} />
           <p role="status" class={problem ? "bad" : ""}>
-            {problem || (busy ? t("welcome.key.testing") : (!ours && remarks(service.url.trim())) || (ready ? "" : t("welcome.key.needed", { press: press(hotkey) })))}
+            {problem || (busy ? t("welcome.key.testing") : ours ? t("welcome.key.only") : remarks(service.url.trim()) || (ready ? "" : t("welcome.key.needed", { press: press(hotkey) })))}
           </p>
           <div class="ways">
             {ours && <GetKey of={deepSeek} say={(text) => setProblem(text ?? "")} />}

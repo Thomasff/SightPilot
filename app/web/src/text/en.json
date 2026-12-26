@@ -857,6 +857,7 @@
     "first": "Click the first day"
   },
   "key": {
+    "deepSeek": "DeepSeek's own site",
     "qwen": "Qwen",
     "aliyun": "Alibaba Cloud",
     "get": "Get a key from {{who}}",
@@ -931,16 +932,17 @@
     "hint": {
       "saved": "Saved. Leave empty to keep it",
       "main": "Leave empty to use the main model's key",
+      "deepSeek": "Key from DeepSeek's own site, usually sk-…",
       "other": "Key for this address. Any text if it needs none"
     },
     "service": "Provider",
     "about": {
       "quick": "Cheap. Tested for telling whether you're talking to the assistant and for reviewing commands. The text needed goes to Alibaba Cloud, but no screenshots",
-      "main": "Tested for reading the screen and using the computer",
+      "main": "Only takes keys from DeepSeek's own site. Tested for reading the screen and using the computer",
       "otherQuick": "Must be compatible with the OpenAI format. Connections follow the proxy settings in Windows",
       "other": "Must be compatible with the OpenAI format and able to see images. Untested models may miss when clicking. Connections follow the proxy settings in Windows"
     },
-    "other": "Other",
+    "other": "Another provider",
     "model": "Model name",
     "url": "Base URL",
     "urlMain": "Leave empty to use the main model's",
@@ -1184,13 +1186,15 @@
     },
     "key": {
       "testing": "Testing the key…",
-      "title": "Enter your model API key",
-      "other": "The model must be compatible with the OpenAI format and able to see images. Untested models may miss when clicking.",
+      "title": "Enter your key from DeepSeek's own site",
+      "titleOther": "Enter a key from another provider",
+      "only": "Only keys from DeepSeek's own site work here. For a key from another provider, such as Alibaba Cloud or OpenRouter, choose “Use another provider or model”.",
+      "other": "Enter the base URL and model name the way that provider writes them. The model must be compatible with the OpenAI format and able to see images. Untested models may miss when clicking.",
       "ours": "I recommend DeepSeek, tested for reading the screen and using the computer. DeepSeek bills you for its use.",
       "urlHint": "Base URL, https://…/v1",
       "needed": "I can't start a task without a key. You can also enter it later in Settings, then {{press}} to call me.",
-      "useOurs": "Use DeepSeek instead",
-      "useOther": "Use another model",
+      "useOurs": "Use DeepSeek's own site (recommended)",
+      "useOther": "Use another provider or model",
       "anyway": "Use it anyway"
     },
     "start": "Get started",

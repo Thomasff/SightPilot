@@ -191,7 +191,7 @@ function Editor({ quick, was, like, onDone }: { quick: boolean; was?: Saved; lik
   }
   const onEnter = (e: KeyboardEvent) => e.key === "Enter" && !e.isComposing && void store();
 
-  const hint = was?.hasKey && same ? t("key.hint.saved") : quick && !at ? t("key.hint.main") : ours ? undefined : t("key.hint.other");
+  const hint = was?.hasKey && same ? t("key.hint.saved") : quick && !at ? t("key.hint.main") : !ours ? t("key.hint.other") : quick ? undefined : t("key.hint.deepSeek");
   const labelOf = (part: "service" | "name" | "url" | "context" | "key" | "label") => t(quick ? "key.ofQuick" : "key.ofMain", { what: t(`key.parts.${part}`) });
   const custom = from && !isOf(best, from) ? from : undefined;
   return (

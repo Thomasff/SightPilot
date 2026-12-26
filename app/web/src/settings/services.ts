@@ -6,7 +6,8 @@ import { t } from "../text";
 export interface Service { title: string; name: string; url: string; keys: string }
 
 export const deepSeek: Service = {
-  title: "DeepSeek", name: "deepseek-flash", url: "https://api.deepseek.com", keys: "https://platform.deepseek.com/api_keys",
+  get title() { return t("key.deepSeek"); },
+  name: "deepseek-flash", url: "https://api.deepseek.com", keys: "https://platform.deepseek.com/api_keys",
 };
 export const qwen: Service = {
   get title() { return t("key.qwen"); },

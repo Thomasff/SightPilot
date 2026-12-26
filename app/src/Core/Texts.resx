@@ -73,6 +73,7 @@
   <data name="ModelNoAnswer" xml:space="preserve"><value>收到的不是模型的回答，请检查接口地址和网络</value></data>
   <data name="ModelNoMoney" xml:space="preserve"><value>模型账户余额不足</value></data>
   <data name="ModelNotAllowed" xml:space="preserve"><value>这个密钥没有使用该模型的权限</value></data>
+  <data name="ModelNotDeepSeeks" xml:space="preserve"><value>DeepSeek 官网不接受这个密钥。如果是阿里云、火山等其他平台的，请改用其他平台来填；如果是官网的，请重新复制一次</value></data>
   <data name="ModelNotFound" xml:space="preserve"><value>没有找到这个模型，请检查接口地址和模型名称</value></data>
   <data name="ModelNoVersion" xml:space="preserve"><value>{0}。接口地址通常以 /v1 结尾</value></data>
   <data name="ModelOverloaded" xml:space="preserve"><value>模型服务太忙，没有回答完，请稍后再试</value></data>

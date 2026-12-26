@@ -215,7 +215,7 @@ public static class ModelClient {
         _ when why.Spent && status != 402 => Texts.ModelSpent,
         >= 300 and < 400 => Texts.ModelMoved,
         400 or 413 or 422 => string.Format(Texts.ModelRefused, status),
-        401 => Texts.ModelBadKey,
+        401 => model.Address.Host.EndsWith("deepseek.com") ? Texts.ModelNotDeepSeeks : Texts.ModelBadKey,   // others offer its models too, with keys of their own
         402 => Texts.ModelNoMoney,
         403 => Texts.ModelNotAllowed,
         404 => Whole(Texts.ModelNotFound, model),

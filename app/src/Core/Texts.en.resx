@@ -73,6 +73,7 @@
   <data name="ModelNoAnswer" xml:space="preserve"><value>What came back isn't an answer from a model. Check the base URL and your network</value></data>
   <data name="ModelNoMoney" xml:space="preserve"><value>The model account has run out of credit</value></data>
   <data name="ModelNotAllowed" xml:space="preserve"><value>This key isn't allowed to use the model</value></data>
+  <data name="ModelNotDeepSeeks" xml:space="preserve"><value>DeepSeek doesn't accept this key. If it is from another provider, such as Alibaba Cloud or OpenRouter, set it up as another provider. If it is from DeepSeek's own site, copy it again</value></data>
   <data name="ModelNotFound" xml:space="preserve"><value>Model not found. Check the base URL and model name</value></data>
   <data name="ModelNoVersion" xml:space="preserve"><value>{0}. A base URL usually ends in /v1</value></data>
   <data name="ModelOverloaded" xml:space="preserve"><value>The model service is too busy and didn't finish the answer. Try again later</value></data>

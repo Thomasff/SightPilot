@@ -348,7 +348,7 @@ public sealed partial class Host {
 
     void Idle(string? status, string? why, double? after, string? said) {
         if (status == "error") {
-            Patch(("phase", "error"), ("error", !string.IsNullOrEmpty(why) ? HostText.ErrorOf(why, after, said) : Status["error"]), ("notice", null));
+            Patch(("phase", "error"), ("error", !string.IsNullOrEmpty(why) ? HostText.ErrorOf(why, after, said, Text(Setup["model"]?["url"])) : Status["error"]), ("notice", null));
             Toast("needed", Lang.Of("任务停下了", "The task stopped"), Text(Status["error"]!["text"])!);
         } else if (status == "waiting") {
             Patch(("phase", "asking"));
