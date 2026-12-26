@@ -271,7 +271,7 @@ public partial class LiveEx : DeskEx, IOverlay {
         Picture img;
         for (int left = 3; ; left--) {
             if (left == 0) return (false, Lang.Of("截图失败：画面里有密码框，而且一直在动，等它停下来再截", "Screenshot failed: there is a password box in the picture and it keeps moving. Take it again once it is still"));
-            img = Windows.Screenshot(at);
+            img = Shoot(at);
             var before = fields;
             fields = Windows.PasswordFields(shared!, at, mine);
             if (fields.SequenceEqual(before)) break;
@@ -287,6 +287,19 @@ public partial class LiveEx : DeskEx, IOverlay {
             "图上只能点当前窗口，别的窗口先用 use 切换过去再截图",
             $"Screenshot taken: picture {n} (the whole screen, {detail}, width {w} height {h}){(older ? ", as it was before the user was asked; a menu may have closed by now" : "")}. " +
             "Only the current window can be clicked in it. For another window, switch to it with use and take a new screenshot") + WhereDesktop());
+    }
+
+    /// <summary>Without our own windows. If they cannot be left out in time, a picture with them is better than none.</summary>
+    Picture Shoot(Rect at) {
+        var way = ui.Unseen();
+        double end = Clock.Now + WayS;
+        try {
+            while (Task.WaitAny([way], 20) < 0 && Clock.Now < end) Halt.Check();
+            Halt.Check();
+            return Windows.Screenshot(at);
+        } finally {
+            ui.Seen(way);
+        }
     }
 
     // ---------- windows ----------

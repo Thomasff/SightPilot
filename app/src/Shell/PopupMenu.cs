@@ -145,7 +145,7 @@ public sealed class MenuLook(bool dark, double scale) : ToolStripRenderer {
         foreach (ToolStripItem i in menu.Items)
             (i.AutoSize, i.Margin, i.Padding, i.Size) = (false, default, default, new(width, Px(i is ToolStripSeparator ? Between : Row)));
         menu.HandleCreated += (_, _) => {
-            Native.KeepOutOfCapture(menu.Handle);
+            Captures.Add(menu.Handle);
             Native.RoundCorners(menu.Handle, line);
         };
     }

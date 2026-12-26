@@ -102,7 +102,7 @@ public sealed class Marks : IDisposable {
             s.Spec = spec;
             if (!goesOn) {
                 s.Window = Native.RootOwner(foreground.Last);
-                s.Before = [.. spec.Targets.Select(t => new Glimpse(t))];
+                s.Before = See(spec);
                 s.Side = null;
             }
             Settle(s);
@@ -210,16 +210,28 @@ public sealed class Marks : IDisposable {
     void Look() {
         if (held) {
             if (anew is not { } at || Environment.TickCount64 < at) return;
-            foreach (var s in shown) s.Before = [.. s.Spec.Targets.Select(t => new Glimpse(t))];
+            foreach (var s in shown) s.Before = See(s.Spec);
             (held, anew) = (false, null);
             return;
         }
         foreach (var s in shown.ToList())
-            for (int i = 0; i < s.Before.Length; i++)
-                if (s.Before[i].Changed(new(s.Spec.Targets[i])) > Noticeable) {
-                    Leave(s);
-                    break;
-                }
+            if (Changed(s, Glance(s.Spec)) && (Captures.Hidden || Changed(s, See(s.Spec)))) Leave(s);
+    }
+
+    static bool Changed(Shown s, Glimpse[] now) => s.Before.Zip(now).Any(p => p.First.Changed(p.Second) > Noticeable);
+
+    /// <summary>What the targets look like. Windows of ours that have just moved may still be where they were.</summary>
+    Glimpse[] Glance(MarkSpec m) {
+        if (Captures.Hidden) return [.. m.Targets.Select(t => new Glimpse(t, [], []))];
+        var windows = Captures.Covered([.. shown.Select(s => s.Layer.Handle)]);
+        var pictures = shown.Where(s => s.Painted is not null).Select(s => s.Painted!.Value).ToList();
+        return [.. m.Targets.Select(t => new Glimpse(t, windows, pictures))];
+    }
+
+    /// <summary>The same once the screen shows all of ours as they are now, which takes a moment.</summary>
+    Glimpse[] See(MarkSpec m) {
+        if (!Captures.Hidden && m.Targets.Length > 0) Native.DwmFlush();
+        return Glance(m);
     }
 
     void Age(int ms) {

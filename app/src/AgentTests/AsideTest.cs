@@ -59,7 +59,7 @@ namespace SightPilot.AgentTests;
                 sent.Add(m);
                 string type = (string)m["type"]!;
                 if (type.StartsWith("way", StringComparison.Ordinal)) Note(type);
-                if (type == "way" && answers.Dequeue() is { } ok)
+                if (type is "way" or "way.shot" && answers.Dequeue() is { } ok)
                     loop.Later(0.02, () => host.Handle(new() { ["type"] = "way.clear", ["id"] = (string)m["id"]!, ["ok"] = ok }));
             }
             host = new(Tell, new NoDesktop(), (_, _) => null, h => new NoMic(h)) {
@@ -118,6 +118,22 @@ namespace SightPilot.AgentTests;
             Assert.AreEqual("变了", Play(act)!.Message);
             Same(["front", "way", "front", "way.done"], log);
         }
+    }
+
+    [TestMethod] public void OurWindowsAreLeftOutOfAPictureOfTheScreen() {
+        Play(_ => {
+            var ui = new Ui(host, host.Over);
+            var way = ui.Unseen();
+            Assert.IsTrue(way.Wait(1000));
+            log.Add("picture");
+            ui.Seen(way);
+            var late = ui.Unseen();
+            ui.Seen(late);   // before the answer
+            Thread.Sleep(50);
+        });
+        Same(["way.shot", "picture", "way.done", "way.shot", "way.done"], log);
+        Same(Ids("way.shot"), Ids("way.done"));
+        Assert.AreEqual(0, host.Ways.Count);
     }
 
     [TestMethod] public void MarksAreLetGoOfEvenAfterTheTask() {

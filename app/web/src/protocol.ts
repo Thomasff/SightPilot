@@ -210,6 +210,8 @@ export interface Settings {
   };
   /** Whether the marks on the screen go away by themselves once there was time to read them. */
   marks: { fade: boolean };
+  /** Whether our windows are left out of screenshots, recordings and shared screens. */
+  capture: { hidden: boolean };
   trustedDirs: string[];
   /** Whether commands are reviewed, so that only the doubtful ones are asked about, or each is asked about. */
   commands: "auto" | "ask";

@@ -34,6 +34,8 @@ public static class Native {
     [DllImport("user32.dll")] static extern short GetAsyncKeyState(int vk);
     [DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr h, IntPtr after, int x, int y, int w, int ht, uint flags);
     [DllImport("user32.dll")] static extern int SetWindowRgn(IntPtr h, IntPtr region, bool redraw);
+    [DllImport("user32.dll")] static extern int GetWindowRgnBox(IntPtr h, out Side r);
+    [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr h, out Side r);
     [DllImport("user32.dll", EntryPoint = "GetWindowLongPtrW")] static extern IntPtr GetWindowLong(IntPtr h, int index);
     [DllImport("user32.dll", EntryPoint = "SetWindowLongPtrW")] static extern IntPtr SetWindowLong(IntPtr h, int index, IntPtr value);
     delegate bool EnumProc(IntPtr h, IntPtr l);
@@ -47,6 +49,7 @@ public static class Native {
     [DllImport("gdi32.dll")] static extern IntPtr CreateRectRgn(int l, int t, int r, int b);
     [DllImport("dwmapi.dll")] static extern int DwmSetWindowAttribute(IntPtr h, int attribute, ref int value, int size);
     [DllImport("dwmapi.dll")] static extern int DwmGetWindowAttribute(IntPtr h, int attribute, out Side value, int size);
+    [DllImport("dwmapi.dll")] static extern int DwmGetWindowAttribute(IntPtr h, int attribute, out int value, int size);
     [DllImport("dwmapi.dll")] static extern int DwmEnableBlurBehindWindow(IntPtr h, ref BlurBehind b);
     [DllImport("dwmapi.dll")] public static extern int DwmFlush();
     struct BlurBehind { public uint Flags; public int Enable; public IntPtr Region; public int Maximized; }
@@ -110,8 +113,15 @@ public static class Native {
     public static void Clip(IntPtr h, Rectangle part) => SetWindowRgn(h, CreateRectRgn(part.Left, part.Top, part.Right, part.Bottom), true);   // which then owns the region
 
     /// <summary>What can be seen of a window, which has borders beyond that to drag it by. Empty when it is not on screen.</summary>
-    public static Rectangle Seen(IntPtr h) => IsWindowVisible(h) && !IsIconic(h) && DwmGetWindowAttribute(h, 9, out var r, 16) == 0
+    public static Rectangle Seen(IntPtr h) => IsWindowVisible(h) && !IsIconic(h) && DwmGetWindowAttribute(h, 9, out Side r, 16) == 0
         ? Rectangle.FromLTRB(r.L, r.T, r.R, r.B) : default;
+
+    /// <summary>The same, of one that may be clipped.</summary>
+    public static Rectangle SeenPart(IntPtr h) {
+        var all = Seen(h);
+        if (all.IsEmpty || GetWindowRgnBox(h, out var part) == 0 || !GetWindowRect(h, out var r)) return all;   // 0 for one that is not
+        return new(r.L + part.L, r.T + part.T, part.R - part.L, part.B - part.T);
+    }
 
     /// <summary>In front of the other windows, once, without activating it.</summary>
     public static void Raise(IntPtr h) {
@@ -127,6 +137,8 @@ public static class Native {
 
     /// <summary>A cloaked window is still laid out and drawn, but is not on screen and takes no clicks.</summary>
     public static void Cloak(IntPtr h, bool on) => Attribute(h, 13, on ? 1 : 0);
+
+    public static bool Cloaked(IntPtr h) => DwmGetWindowAttribute(h, 14, out int why, 4) == 0 && why != 0;
 
     public static void DarkTitle(IntPtr h, bool on) => Attribute(h, 20, on ? 1 : 0);
 
@@ -153,11 +165,12 @@ public static class Native {
         DeleteObject(empty);
     }
 
-    /// <summary>Set by --capturable, to look at the windows in a screenshot.</summary>
+    /// <summary>Set by --capturable, to look at the windows in a screenshot whatever the settings say.</summary>
     public static bool Capturable;
 
-    public static void KeepOutOfCapture(IntPtr h) {
-        if (!Capturable && !SetWindowDisplayAffinity(h, 0x11)) Log.Write("A window stays visible in screenshots: " + ClassOf(h));
+    /// <summary>See <see cref="Captures"/>.</summary>
+    public static void KeepOutOfCapture(IntPtr h, bool on) {
+        if (!SetWindowDisplayAffinity(h, on ? 0x11u : 0) && on) Log.Write("A window stays visible in screenshots: " + ClassOf(h));
     }
 
     /// <summary>Whether clicking inside the window may activate it. The browser's windows inside ours decide for

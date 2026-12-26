@@ -33,6 +33,9 @@ public interface IUi : IAsk {
     Task<bool> Way(IReadOnlyList<Spot> points);
     /// <summary>Done with a way, whatever came of it. stay: the pointer rests there.</summary>
     void Back(Task<bool> way, bool stay = false);
+    /// <summary>Has our windows left out of a picture of the screen, until Seen(); whether they are.</summary>
+    Task<bool> Unseen() => Task.FromResult(true);
+    void Seen(Task<bool> way) { }
 
     // What the task works with; for whoever makes the executor.
     Shell Shell(Tools tools);

@@ -158,14 +158,19 @@ public sealed partial class Host {
     // ---------- our windows out of the way of the mouse ----------
 
     /// <summary>See Ui.Way().</summary>
-    internal void ClearWay(Signal over, IReadOnlyList<Spot> points, TaskCompletionSource<bool> answer) {
+    internal void ClearWay(Signal over, IReadOnlyList<Spot> points, TaskCompletionSource<bool> answer) =>
+        AskWay(over, "way", answer, new JsonArray([.. points.Select(p => new JsonArray(p.X, p.Y))]));
+
+    internal void AskWay(Signal over, string type, TaskCompletionSource<bool> answer, JsonArray? path = null) {
         if (!Live(over)) {
             answer.SetResult(false);
             return;
         }
         string ident = NextId("w");
         Ways[ident] = answer;
-        Send(new() { ["type"] = "way", ["id"] = ident, ["path"] = new JsonArray([.. points.Select(p => new JsonArray(p.X, p.Y))]) });
+        var m = new JsonObject { ["type"] = type, ["id"] = ident };
+        if (path is not null) m["path"] = path;
+        Send(m);
     }
 
     void WayDone(string ident) => Send(new() { ["type"] = "way.done", ["id"] = ident });
@@ -184,6 +189,13 @@ public sealed partial class Host {
         EndStay();
         if (stay && Text(Status["phase"]) == "working") Kept = (ident, Loop.Later(StayS, EndStay));
         else WayDone(ident);
+    }
+
+    /// <summary>See Ui.Seen().</summary>
+    internal void EndShot(Task<bool> way) {
+        if (Ways.FirstOrDefault(w => w.Value.Task == way).Key is not { } ident) return;
+        Ways.Remove(ident);
+        if (way.IsCompleted && way.Result) WayDone(ident);
     }
 
     void EndStay() {

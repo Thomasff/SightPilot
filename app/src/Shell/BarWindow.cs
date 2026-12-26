@@ -74,7 +74,7 @@ public class BarWindow : Form {
 
     protected override void OnHandleCreated(EventArgs e) {
         base.OnHandleCreated(e);
-        KeepOutOfCapture(Handle);
+        Captures.Add(Handle);
         SeeThrough(Handle);
         Cloak(Handle, !OnScreen || aside);
     }

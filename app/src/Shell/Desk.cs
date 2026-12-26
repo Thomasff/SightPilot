@@ -56,6 +56,7 @@ public class Desk : ApplicationContext {
         var settings = app.Settings.Current;
         theme = (string?)settings["bar"]!["theme"] ?? "system";
         welcomed = (bool?)settings["welcomed"] ?? false;
+        Captures.Hide((bool?)settings["capture"]?["hidden"] ?? false);
 
         var host = new WebHost(home, web);
         foreground = new();
@@ -154,7 +155,7 @@ public class Desk : ApplicationContext {
     // On the core's queue. Turned into text there, since the message may change once this returns; posted in order.
     void FromCore(JsonObject message) {
         string json = message.ToJsonString(Hub.Json);
-        bool ours = (string?)message["type"] is "way" or "way.done" or "mark.hold";
+        bool ours = (string?)message["type"] is "way" or "way.shot" or "way.done" or "mark.hold";
         ui.Post(_ => {
             if (!ours) {
                 bar.Page.SendText(json);
@@ -180,6 +181,7 @@ public class Desk : ApplicationContext {
             case "mark.clear": marks.Clear((string?)m["id"]); break;
             case "mark.hold": marks.Hold((bool)m["on"]!); break;
             case "way": MakeWay((string)m["id"]!, m["path"]!.AsArray()); break;
+            case "way.shot": Hide((string)m["id"]!); break;
             case "way.done": EndWay((string?)m["id"]); break;
             case "update":
                 bool counts = (string?)m["state"] == "counting";
@@ -209,6 +211,12 @@ public class Desk : ApplicationContext {
         }
         if (way is not null) ways[id] = way;
         Send(new() { ["type"] = "way.clear", ["id"] = id, ["ok"] = way is not null });
+    }
+
+    /// <summary>The core is about to take a picture of the whole screen.</summary>
+    void Hide(string id) {
+        ways[id] = Captures.Shot();
+        Send(new() { ["type"] = "way.clear", ["id"] = id, ["ok"] = true });
     }
 
     /// <param name="id">Null for all: the core is gone.</param>
@@ -262,6 +270,7 @@ public class Desk : ApplicationContext {
         var (toured, did) = (touring, doing);
         touring = tour is not (null or "off");
         doing = tour == "do";
+        Captures.Hide((bool?)s["capture"]?["hidden"] ?? false);
         marks.Fades = (bool?)s["marks"]?["fade"] ?? true;
         manager.SetLook(Dark);
         if (Language.Now != language) {

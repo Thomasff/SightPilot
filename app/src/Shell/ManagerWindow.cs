@@ -54,7 +54,7 @@ public class ManagerWindow : Form {
 
     protected override void OnHandleCreated(EventArgs e) {
         base.OnHandleCreated(e);
-        KeepOutOfCapture(Handle);
+        Captures.Add(Handle);
         ColourTitle();
     }
 

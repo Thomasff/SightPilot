@@ -152,6 +152,10 @@ function PrivacySection() {
   const to = company(main?.url ?? deepSeek.url);
   return (
     <>
+      <Group title={t("settings.privacy.windows")}>
+        <Toggle title={t("settings.privacy.hidden.title")} about={t("settings.privacy.hidden.about")} on={settings.value!.capture.hidden}
+          onChange={(hidden) => void save({ capture: { hidden } })} />
+      </Group>
       <h3>{t("settings.privacy.sent")}</h3>
       <p>{t("settings.privacy.screen", { to })}</p>
       <p>{t("settings.privacy.idle")}</p>
@@ -168,8 +172,6 @@ function PrivacySection() {
       <p>{t("settings.privacy.usage")}</p>
       <h3>{t("settings.privacy.notKept")}</h3>
       <p>{t("settings.privacy.screenshots")}</p>
-      <h3>{t("settings.privacy.unseen")}</h3>
-      <p>{t("settings.privacy.unseenWhat")}</p>
       <h3>{t("settings.privacy.history")}</h3>
       <p>{t("settings.privacy.historyHow")}</p>
     </>

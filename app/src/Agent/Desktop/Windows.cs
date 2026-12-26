@@ -260,7 +260,7 @@ public partial class Windows(Halt halt) {
         return info.Screen;
     }
 
-    /// <summary>What is on the screen there. Our own windows keep out of it by themselves, see the shell's Native.cs. IOException if
+    /// <summary>What is on the screen there. Our own windows are in it unless they were asked to stay out, see LiveEx.Shoot(). IOException if
     /// Windows gives none, as at a permission prompt.</summary>
     public virtual Picture Screenshot(Rect at) {
         int width = at.Right - at.Left, height = at.Bottom - at.Top;

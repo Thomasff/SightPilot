@@ -200,8 +200,11 @@
       "usage": "Model usage is kept on this computer too: only numbers, times, purposes and models, no content. It stays after you delete a chat. You can clear it in “Usage”.",
       "notKept": "What is not kept",
       "screenshots": "Screenshots are discarded after use and never saved as files.",
-      "unseen": "Others can't see SightPilot's windows",
-      "unseenWhat": "The bar, the marks and this window don't show up in screenshots. They don't appear when you take a screenshot, record or share your screen either.",
+      "windows": "SightPilot's windows",
+      "hidden": {
+        "title": "Hide in screenshots and shared screens",
+        "about": "Leaves the bar, the marks and this window out of screenshots, recordings and shared screens. You still see them yourself. They're always hidden when the assistant takes a screenshot of the whole screen"
+      },
       "history": "Deleting history",
       "historyHow": "To delete several chats or all of them at once, right-click one and choose “Select multiple”. By default, a chat's name comes from the first thing you said. Deleting that entry doesn't change the name. To change it, right-click the chat and rename it.",
       "voiceModel": "Downloading the speech model connects to ModelScope or Hugging Face. It only downloads files and sends nothing listed above."
@@ -831,7 +834,7 @@
     "copyMail": "Copy address",
     "write": "Write email",
     "copyStart": "Copy opening text",
-    "shots": "SightPilot's own windows don't appear in screenshots. Describe problems in words, or take a photo with your phone.",
+    "shots": "For problems with the interface, a screenshot helps. Check it for anything you don't want to make public. If SightPilot isn't in it, turn off “Hide in screenshots and shared screens” under “Privacy”.",
     "author": "Author",
     "gitHub": "Open GitHub",
     "notCopied": "Couldn't copy. Please try again.",

@@ -131,6 +131,13 @@ class LiveUi : IUi {
     public void HoldMarks(bool on) => Held.Add(on);
     public Task<bool> Way(IReadOnlyList<Spot> points) => throw new NotSupportedException();
     public void Back(Task<bool> way, bool stay = false) => throw new NotSupportedException();
+    public Func<Task<bool>> Hide = () => Task.FromResult(true);
+    public int Hidden, Shown;
+    public Task<bool> Unseen() {
+        Hidden++;
+        return Hide();
+    }
+    public void Seen(Task<bool> way) => Shown++;
     public Shell Shell(Tools tools) => throw new NotSupportedException();
     public virtual Tools Tools() => throw new NotSupportedException();
     public Crew? Crew() => null;
@@ -791,6 +798,7 @@ class LiveApps(Windows windows) : Apps(windows) {
         var order = new List<Rect>();
         w.Shoot = at => {
             Assert.AreEqual(order.Count, ui.Asked.Count);   // before the user is asked
+            Assert.AreEqual((1, 0), (ui.Hidden, ui.Shown));   // without our own windows
             order.Add(at);
             return Shots.Plain(1600, 800, 9, 9, 9);
         };
@@ -800,6 +808,7 @@ class LiveApps(Windows windows) : Apps(windows) {
         Has("图 1（整个屏幕，high，宽 1600 高 800）", note);
         Assert.AreEqual(("action", "截整个屏幕（会拍到别的窗口）？"), (ui.Asked[0].Kind, ui.Asked[0].Title));
         CollectionAssert.AreEqual(new Rect[] { new(0, 0, 1600, 800) }, order);
+        Assert.AreEqual((1, 1), (ui.Hidden, ui.Shown));
         Assert.AreEqual(1, e.Images.Count);
         Assert.AreEqual((9, 9, 9), Pixel(e.Shots[^1], 210));
         w.Shoot = _ => Shots.Plain(1600, 800, 9, 9, 9);
@@ -821,6 +830,19 @@ class LiveApps(Windows windows) : Apps(windows) {
         ui.Answer = Answer.No;
         Assert.AreEqual(new Acted(false, "已拦截：用户没有同意截整个屏幕（会拍到别的窗口）"), Act(e, look));
         Assert.AreEqual((1, 1), (e.Images.Count, e.Pics.Count));
+    }
+
+    [TestMethod] public void OurWindowsComeBackAfterAPictureThatFailedOrTookThemTooLong() {
+        var e = Ex();
+        var look = Do("look", ("screen", true));
+        w.Shoot = _ => throw new IOException();
+        Assert.IsFalse(Act(e, look).Ok);
+        Assert.AreEqual((1, 1), (ui.Hidden, ui.Shown));
+        w.Shoot = _ => Shots.Plain(1600, 800, 9, 9, 9);
+        e.WayS = 0.05;
+        ui.Hide = () => new TaskCompletionSource<bool>().Task;   // no answer
+        Assert.IsTrue(Act(e, look).Ok);
+        Assert.AreEqual((2, 2), (ui.Hidden, ui.Shown));
     }
 
     /// <summary>A task of a conversation: what was agreed to is kept with its tools.</summary>

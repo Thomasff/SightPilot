@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using System.Drawing.Drawing2D;
 using System.Drawing.Imaging;
 using System.Runtime.InteropServices;
 using static SightPilot.Shell.Native;
@@ -23,7 +24,7 @@ public class Layer : NativeWindow, IDisposable {
             Caption = Texts.MarksTitle, Style = unchecked((int)0x80000000),   // WS_POPUP
             ExStyle = WS_EX_LAYERED | WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE | (clicks ? 0 : WS_EX_TRANSPARENT),
         });
-        KeepOutOfCapture(Handle);
+        Captures.Add(Handle);
     }
 
     public bool Visible { get; private set; }
@@ -74,9 +75,10 @@ public class CloseButton() : Layer(clicks: true) {
     }
 }
 
-/// <summary>What a part of the screen looks like, small enough to compare often. Our own windows are not in it.</summary>
+/// <summary>What a part of the screen looks like, small enough to compare often. What windows of ours cover there does not count.</summary>
 public sealed class Glimpse {
-    const int Most = 160;   // pixels on a side
+    const int Most = 160;    // pixels on a side
+    const int Around = 16;   // pixels a window casts its shadow on
 
     [DllImport("user32.dll")] static extern IntPtr GetDC(IntPtr h);
     [DllImport("user32.dll")] static extern int ReleaseDC(IntPtr h, IntPtr dc);
@@ -84,8 +86,11 @@ public sealed class Glimpse {
     static extern bool StretchBlt(IntPtr to, int x, int y, int w, int h, IntPtr from, int sx, int sy, int sw, int sh, uint op);
 
     readonly int[] pixels;
+    readonly bool[]? covered;   // null for nothing
 
-    public Glimpse(Rectangle r) {
+    /// <param name="windows">Of ours, which may lie on it.</param>
+    /// <param name="pictures">The same for what is drawn on the screen, pixel by pixel.</param>
+    public Glimpse(Rectangle r, IEnumerable<Rectangle> windows, IEnumerable<(Bitmap Picture, Point At)> pictures) {
         int w = Math.Clamp(r.Width, 1, Most), h = Math.Clamp(r.Height, 1, Most);
         using var small = new Bitmap(w, h, PixelFormat.Format32bppRgb);
         using (var g = Graphics.FromImage(small)) {
@@ -94,16 +99,34 @@ public sealed class Glimpse {
             ReleaseDC(0, screen);
             g.ReleaseHdc(to);
         }
-        var data = small.LockBits(new(0, 0, w, h), ImageLockMode.ReadOnly, PixelFormat.Format32bppRgb);
-        pixels = new int[w * h];
-        Marshal.Copy(data.Scan0, pixels, 0, pixels.Length);
-        small.UnlockBits(data);
+        pixels = Read(small);
+        var over = windows.Where(r.IntersectsWith).ToList();
+        var drawn = pictures.Where(p => r.IntersectsWith(new(p.At, p.Picture.Size))).ToList();
+        if (over.Count + drawn.Count == 0) return;
+        using var ours = new Bitmap(w, h, PixelFormat.Format32bppPArgb);
+        using (var g = Graphics.FromImage(ours)) {
+            g.InterpolationMode = InterpolationMode.HighQualityBilinear;   // no thin line is lost
+            g.ScaleTransform((float)w / r.Width, (float)h / r.Height);
+            g.TranslateTransform(-r.X, -r.Y);
+            foreach (var one in over) g.FillRectangle(Brushes.Black, Rectangle.Inflate(one, Around, Around));
+            foreach (var (picture, at) in drawn) g.DrawImage(picture, new Rectangle(at, picture.Size));
+        }
+        covered = [.. Read(ours).Select(p => p != 0)];
+    }
+
+    static int[] Read(Bitmap b) {
+        var data = b.LockBits(new(default, b.Size), ImageLockMode.ReadOnly, b.PixelFormat);
+        var all = new int[b.Width * b.Height];
+        Marshal.Copy(data.Scan0, all, 0, all.Length);
+        b.UnlockBits(data);
+        return all;
     }
 
     /// <summary>The share of it that looks clearly different.</summary>
     public double Changed(Glimpse other) {
         int moved = 0;
         for (int i = 0; i < pixels.Length; i++) {
+            if (covered?[i] == true || other.covered?[i] == true) continue;
             int a = pixels[i], b = other.pixels[i];
             int d = Math.Abs((a & 255) - (b & 255)) + Math.Abs((a >> 8 & 255) - (b >> 8 & 255)) + Math.Abs((a >> 16 & 255) - (b >> 16 & 255));
             if (d > 60) moved++;

@@ -90,6 +90,14 @@ public sealed class Ui(Host host, Signal over) : IUi {
 
     public void Back(Task<bool> way, bool stay = false) => host.Loop.Soon(() => host.LeaveWay(way, stay));
 
+    public Task<bool> Unseen() {
+        var answer = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        host.Loop.Soon(() => host.AskWay(over, "way.shot", answer));
+        return answer.Task;
+    }
+
+    public void Seen(Task<bool> way) => host.Loop.Soon(() => host.EndShot(way));
+
     void Later(Action act) => host.Loop.Soon(() => {
         if (host.Live(over)) act();
     });

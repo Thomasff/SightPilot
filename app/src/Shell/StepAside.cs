@@ -120,9 +120,10 @@ public class StepAside {
         }
         return false;
     }
+}
 
-    class Way(Action done) : IDisposable {
-        Action? done = done;
-        public void Dispose() => Interlocked.Exchange(ref done, null)?.Invoke();
-    }
+/// <summary>Does something once when it is over.</summary>
+class Way(Action done) : IDisposable {
+    Action? done = done;
+    public void Dispose() => Interlocked.Exchange(ref done, null)?.Invoke();
 }
