@@ -176,7 +176,7 @@ class ShippedTest(unittest.TestCase):
 class GuideTest(unittest.TestCase):
     """The guide to SightPilot itself must not fall behind what the user sees."""
     texts = {f.name: f.read_text("utf8") for f in GUIDE.iterdir()}
-    code = "\n".join(f.read_text("utf-8-sig") for kind in ("web/src/**/*.tsx", "web/src/**/*.ts", "src/Shell/*.cs", "src/Core/*.cs",
+    code = "\n".join(f.read_text("utf-8-sig") for kind in ("web/src/**/*.tsx", "web/src/**/*.ts", "src/Shell/*.cs", "src/Core/*.cs", "src/Agent/Work/*.cs",
                                                                "web/src/text/zh-CN.json", "src/Shell/Texts.resx")
                      for f in APP.glob(kind) if "dev" not in f.parts and not f.name.startswith("Fake"))
     code += (APP.parent/"experiments/host/executor.py").read_text("utf8")   # the popups about messages
@@ -190,7 +190,7 @@ class GuideTest(unittest.TestCase):
 
     def test_names_are_those_on_the_screen(self):
         # What the user may say, and how they may call us.
-        said = {"你", "这个软件", "助手", "帮我点", "清掉", "以后不许点发送", "删整行前先问我", "刚才改的不要了", "可以", "周报", "把刚才的步骤记成‘周报’",
+        said = {"你", "这个软件", "助手", "帮我点", "清掉", "以后不许点发送", "删整行前先问我", "点 Installieren 之前先问我", "刚才改的不要了", "可以", "周报", "把刚才的步骤记成‘周报’",
                 "教我怎么……，我自己点", "记住……", "现在的快捷键", "状态条最左边的麦克风"}
         for name, text in self.texts.items():
             for quoted in {q for row in text.splitlines() for q in re.findall("“(.*?)”", row)} - said:
