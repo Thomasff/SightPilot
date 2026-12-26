@@ -31,6 +31,7 @@ namespace SightPilot.AgentTests;
         Assert.IsTrue(desk.Log.Contains("chime"));
         Assert.IsTrue(Items().Contains(("notice", "刚才 Windows 的权限确认，可能来自这一步：点击“A”")));
         Assert.IsTrue(Actions().Contains("等你处理 Windows 的权限确认"));
+        Assert.IsTrue(States().TrueForAll(x => (bool?)x["guiding"] == true == (S(x["action"]) == "等你处理 Windows 的权限确认")), "the bar tells by it that the user is waited for");
         Has("可能是这一步引起的", Str(model.Asked[2]));
         Assert.AreEqual("ok", S(h.Status["outcome"]));
     }

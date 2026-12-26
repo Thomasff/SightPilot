@@ -149,16 +149,19 @@ export function answerTo(j: Job) {
   });
 }
 
-/** What the row tells while no task is worked on, but something goes on or waits for the user. */
-export const background = computed<{ phase: Phase; text: string } | undefined>(() => {
+/** What the row tells while no task is worked on, but something goes on or waits for the user. `busy`: the first, and it is being worked on. */
+export const background = computed<{ phase: Phase; text: string; busy?: boolean } | undefined>(() => {
   if (!over.value) return undefined;
-  if (confirms.value.length > 0) return confirms.value[0].draft ? { phase: "working", text: t("state.writing") } : { phase: "asking", text: t("state.confirm") };
+  if (confirms.value.length > 0) return confirms.value[0].draft ? { phase: "working", text: t("state.writing"), busy: true } : { phase: "asking", text: t("state.confirm") };
   if (inquiry.value || offer.value) return { phase: "asking", text: t("phase.asking") };
   const job = busiest.value;
-  return job && { phase: job.state === "asking" && job.question ? "asking" : "working", text: doing(job) };
+  return job && { phase: job.state === "asking" && job.question ? "asking" : "working", text: doing(job), busy: works(job) };
 });
 /** The one to tell of where there is room for one. */
 export const busiest = computed(() => live.value.find((j) => j.state === "working") ?? live.value[0]);
+
+/** Somebody is at it: neither the user nor its turn is waited for. */
+export const works = (j: Job) => j.state === "working" || (j.state === "asking" && !j.question);
 
 export function doing(j: Job) {
   if (j.state === "queued") return t("bar.job.queued");

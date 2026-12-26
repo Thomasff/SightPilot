@@ -74,6 +74,9 @@
   --warn-ink: #7d5200;
   /* The bar and its panel, made translucent by --bar-alpha. */
   --bar-rgb: 255 255 255;
+  /* Its words while light runs over them, and that light. In the dark the words are dimmer than --ink, or it would not be seen. */
+  --shine-ink: #1b1d21;
+  --shine: #b4bbc7;
 
   --working: #1f6feb;
   --asking: #c27c0e;
@@ -138,6 +141,8 @@
   --warn-soft: #3f3012;
   --warn-ink: #f4c465;
   --bar-rgb: 32 33 37;
+  --shine-ink: #b9bec8;
+  --shine: #ffffff;
 
   --working: #6aa8ff;
   --asking: #f0b23f;

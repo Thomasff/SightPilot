@@ -36,6 +36,16 @@ html:root[data-theme] { color-scheme: light; }
 .note { flex: 0 1 auto; min-width: 8px; max-width: 50%; display: flex; align-items: center; gap: 6px; height: 28px; }
 .main { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink-2); font-variant-numeric: tabular-nums; }
 .main.working { color: var(--ink); }
+/* A narrow light runs over the words, slowly at first and then darting off. It is drawn anew by the page all the while, so it stays small. */
+.main.shines, .box.shines::placeholder {
+  --beam: 50px;
+  color: transparent; background: linear-gradient(100deg, transparent 5%, var(--shine), transparent 95%) calc(-1 * var(--beam)) 0 / var(--beam) 100% no-repeat var(--shine-ink);
+  background-clip: text; animation: shine 2.5s infinite;
+}
+@keyframes shine {
+  from { animation-timing-function: linear(0, 0.023 10%, 0.05 20%, 0.082 30%, 0.12 40%, 0.163 50%, 0.21 60%, 0.23 63%, 0.262 66%, 0.304 69%, 0.357 72%, 0.421 75%, 1); }
+  40%, to { background-position: calc(100% + var(--beam)) 0; }
+}
 
 /* Wherever the mouse does not show the arrows of a move, pressing does something else. */
 .spare { flex: 0 0 12px; align-self: stretch; margin: 0 -4px; }
@@ -64,6 +74,7 @@ html:root[data-theme] { color-scheme: light; }
 }
 :root[data-theme="dark"] .cut::after { box-shadow: inset -28px 0 14px -10px rgb(0 0 0 / 0.7); }
 .box::placeholder { color: var(--ink-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.box.shines::placeholder { width: fit-content; max-width: 100%; }   /* the light ends where the words do */
 
 .buttons { flex: none; display: flex; align-items: center; gap: 2px; }
 .capsule .button { min-height: 28px; border-radius: var(--round-full); }
@@ -110,7 +121,7 @@ html:root[data-theme] { color-scheme: light; }
   from { transform: scale(0.075); opacity: calc(0.4 + 0.6 * var(--reach)); }
   to { transform: scale(calc((5 + 7 * var(--reach)) / 12)); opacity: 0; }
 }
-@media (prefers-reduced-motion: reduce) { .mic.recognizing svg, .glow i, .mic.off.here svg { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .mic.recognizing svg, .glow i, .mic.off.here svg, .main.shines, .box.shines::placeholder { animation: none; } }
 
 /* ---------- what unfolds ---------- */
 

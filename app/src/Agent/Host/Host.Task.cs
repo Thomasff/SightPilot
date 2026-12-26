@@ -265,12 +265,12 @@ public sealed partial class Host {
                 Patch(("waiting", kind == "offer" ? true : null));
                 break;
             case "covered":
-                UncoveredTo = Text(Status["action"]);
-                Patch(("action", Lang.Of("等你处理 Windows 的权限确认", "Waiting for you to answer the Windows permission prompt")));
+                UncoveredTo = (Text(Status["action"]), Status["guiding"]?.DeepClone());
+                Patch(("action", Lang.Of("等你处理 Windows 的权限确认", "Waiting for you to answer the Windows permission prompt")), ("guiding", true));
                 if (True(e["act"]) && True((Setup["notify"] as JsonObject)?["needed"])) desktop.Chime();   // the bar cannot be seen now, only heard
                 break;
             case "uncovered":
-                Patch(("action", UncoveredTo));
+                Patch(("action", UncoveredTo.Action), ("guiding", UncoveredTo.Guiding));
                 if (!True(e["act"])) break;
                 string by = Lang.Of("刚才 Windows 的权限确认，可能来自这一步：", "The Windows permission prompt just now may have come from this step: ") + HostText.Wording(e["act"]!.AsObject());
                 Patch(("notice", by));

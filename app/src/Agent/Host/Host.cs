@@ -76,7 +76,7 @@ public sealed partial class Host {
     internal JsonObject? HeardAt;                   // the status before that
     internal bool HeldVoice;                        // whether all of status["held"] was heard
     internal string Wanted = "";                    // what the task waits for the user to leave to it
-    internal string? UncoveredTo;                   // the action shown before Windows asked for permission
+    internal (string? Action, JsonNode? Guiding) UncoveredTo;   // as they were before Windows asked for permission
     internal string? Waited;                        // the action shown for the wait under way
     internal Func<bool>? Renew;                     // has the task go on with the models the settings name now; false without a key
     readonly Queue<(long Tokens, long Ms)> speeds = [];

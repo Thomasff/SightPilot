@@ -52,7 +52,7 @@ export interface Status {
   outcome?: "ok" | "stopped" | "failed";
   /** It only waits for a Job, so another conversation may be opened meanwhile. That ends the task, and the job goes on. */
   waiting?: true;
-  /** It waits for a change on the screen, which may be for the user to make. Marks stay meanwhile. */
+  /** It waits for a change on the screen, which may be for the user to make, or for their answer to Windows. Marks stay meanwhile. */
   guiding?: true;
 }
 

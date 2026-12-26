@@ -8,7 +8,7 @@ import { Button, Dot, phaseName } from "../ui";
 import { Flow } from "../ui/Flow";
 import {
   answering, background, beside, box, boxEntered, boxLeft, busiest, clickMic, doing, draft, end, explaining, fold, fresh, gripped, hasDraft, live, ongoing, openBox, opened, over, panelOpen, passing, reach, recognizing,
-  near, resume, secondsLeft, setComposing, setDraft, shape, shrink, spoken, submit, talk, talkEnds, talking, typing, unfold,
+  near, resume, secondsLeft, setComposing, setDraft, shape, shrink, spoken, submit, talk, talkEnds, talking, typing, unfold, works,
 } from "./state";
 import { tour } from "../tour";
 import { coming, hears, percent } from "../voice";
@@ -56,7 +56,7 @@ export function Capsule() {
       {(note || behind || !fresh.value) && (
         <span class="note">
           {behind ? <Dot phase={behind.phase} /> : !fresh.value && <Dot phase={s.outcome === "failed" ? "error" : s.outcome === "stopped" ? "paused" : s.phase} />}
-          {note && <span class={`main ${behind?.phase ?? s.phase}`}>{note}</span>}
+          {note && <span class={`main ${behind?.phase ?? s.phase}${busy() ? " shines" : ""}`}>{note}</span>}
         </span>
       )}
       {/* Always a place to take hold of. A click there is meant for the box. */}
@@ -135,6 +135,17 @@ function remark(roomy: boolean) {
   return stateName(s);
 }
 
+/** What stands there is being done right now, so light runs over it. It stops where the user or the screen is waited for,
+ *  and does not disturb the reading of what is only told in passing. */
+function busy() {
+  const s = status.value;
+  if (hasDraft.value) return recognizing.value;
+  if (passing.value || (confirms.value.length > 0 && s.held)) return false;
+  if (background.value) return background.value.busy;
+  if (s.phase === "asking") return !!confirms.value[0]?.draft;
+  return s.phase === "working" && (s.waiting && busiest.value ? works(busiest.value) : !s.guiding);
+}
+
 function placeholder(s: Status, brief: boolean) {
   if (talking.value) return shape.value === "small" || shape.value === "work" ? t("bar.mic.talking") : t("bar.box.holding");
   if (recognizing.value) return t("bar.box.recognizing");
@@ -167,7 +178,7 @@ function Box({ brief }: { brief: boolean }) {
   };
   return (
     <span class="spot">
-      <textarea ref={box} class="box" rows={1} aria-label={t("bar.box.label")} placeholder={placeholder(status.value, brief)} value={draft.value}
+      <textarea ref={box} class={recognizing.value ? "box shines" : "box"} rows={1} aria-label={t("bar.box.label")} placeholder={placeholder(status.value, brief)} value={draft.value}
         onInput={(e) => setDraft(e.currentTarget.value)}
         onPointerDown={(e) => {
           if (e.button !== 0) return;
