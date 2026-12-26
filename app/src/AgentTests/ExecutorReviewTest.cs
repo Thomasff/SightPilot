@@ -251,7 +251,8 @@ namespace SightPilot.AgentTests;
     sealed class WorldEx(DesktopThread pool, Windows windows, Halt halt, nint h, IUi ui, LiveExOptions options) : LiveEx(pool, windows, halt, null, h, ui, options) {
         protected internal override bool InPopup(Node? n) => n?.Type == "弹窗按钮";
         /// <summary>That a yes may hold for the conversation came after the port, see LiveExTest.</summary>
-        protected internal override string? Ask(string what, JsonObject? message = null, (string Text, bool Gap)? command = null, Lasting? lasting = null) => base.Ask(what, message, command);
+        protected internal override string? Ask(string what, JsonObject? message = null, (string Text, bool Gap)? command = null, Lasting? lasting = null, bool light = false, string why = "") =>
+            base.Ask(what, message, command);
     }
 
     sealed class WorldReader(World w) : ITextReader {
@@ -368,11 +369,14 @@ namespace SightPilot.AgentTests;
         _ => S(o) is { } text && text.Contains("{home}", StringComparison.Ordinal) ? text.Replace("{home}", home) : o?.DeepClone(),
     };
 
+    // What is one rule in Python and two here.
+    const string Switched = "rules/defaults.json", One = "\"close\"", Two = "\"close\", \"restart\"";
+
     static JsonNode Play(JsonNode? asked) {
         var s = asked!;
         using var top = new TempFolder();
         string home = Path.Combine(PyPath.RealPath(top.Path), "a", "b");
-        foreach (var (name, text) in s["files"]!.AsObject()) top.Put("a/b/" + name, S(text)!);
+        foreach (var (name, text) in s["files"]!.AsObject()) top.Put("a/b/" + name, name == Switched ? S(text)!.Replace(One, Two) : S(text)!);
         Halt halt = new();
         var w = new World(s, home, halt);
         var outs = new JsonArray();
@@ -409,7 +413,10 @@ namespace SightPilot.AgentTests;
             });
         });
         var files = new JsonObject();
-        foreach (string f in Directory.Exists(home) ? Directory.GetFiles(home, "*", SearchOption.AllDirectories) : []) files[Path.GetRelativePath(home, f).Replace('\\', '/')] = File.ReadAllText(f);
+        foreach (string f in Directory.Exists(home) ? Directory.GetFiles(home, "*", SearchOption.AllDirectories) : []) {
+            string name = Path.GetRelativePath(home, f).Replace('\\', '/'), text = File.ReadAllText(f);
+            files[name] = name == Switched ? text.Replace(Two, One) : text;
+        }
         outs.Add(files);
         string all = PyJson.Write(outs, ascii: true, sorted: true), shown = PyJson.Write(home, ascii: true)[1..^1];
         all = Regex.Replace(all, @"(\\u7528\\u65f6|\\u7b49\\u6ee1\\u4e86|\\u7b49\\u4e86) \d+ (?=\\u79d2)", "$1 ");   // how many seconds a wait took

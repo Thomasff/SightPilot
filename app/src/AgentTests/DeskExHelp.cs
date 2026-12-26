@@ -28,6 +28,7 @@ readonly record struct Ink(byte R, byte G, byte B) {
 /// <summary>What Windows would tell. Every window is there and has no title, unless a test says so.</summary>
 class StageWindows(Halt halt) : Windows(halt) {
     public Func<nint, string> Titles = _ => "", Exes = _ => "";
+    public bool Folder;
     public bool Gone, Small, Held;
     public Spot Mouse;
     public nint Above = 1;   // the window there
@@ -35,6 +36,7 @@ class StageWindows(Halt halt) : Windows(halt) {
 
     public override string Title(nint h) => Titles(h);
     public override string ExeOf(nint h) => Exes(h);
+    public override bool IsFolder(nint h) => Folder;
     public override List<nint> All() => [1];
     public override int PidOf(nint h) => 1;
     public override nint Foreground() => 1;
@@ -178,6 +180,15 @@ class StageEx(StageWindows windows, Halt halt, StageDesk d, DeskExOptions option
     public Func<Acted>? InPlaceOfUi;
     public Func<bool>? Popups;
     public string? Shows, Tree;
+    /// <summary>Whether messages are reviewed, and why the user was asked about them all the same.</summary>
+    public bool Reviews;
+    public List<string> Whys = [];
+
+    protected override bool ReviewsMessages => Reviews;
+    protected internal override string? Ask(string what, JsonObject? message = null, (string Text, bool Gap)? command = null, Lasting? lasting = null, bool light = false, string why = "") {
+        Whys.Add(why);
+        return base.Ask(what, message, command, lasting, light, why);
+    }
 
     /// <summary>The window it is in, and what reads text in it.</summary>
     public StageDesk Desk => (StageDesk)D;

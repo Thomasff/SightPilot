@@ -114,6 +114,8 @@ export interface Confirm {
   /** A third button, for a yes that goes further: 本对话不再问. */
   also?: string;
   no: string;
+  /** The one on the page of permissions that would save the user this question. */
+  setting?: "actions" | "messages" | "commands";
   /** The model is still writing it. Shown to be read along, and not to be answered yet; it may go away again. */
   draft?: boolean;
 }
@@ -211,6 +213,8 @@ export interface Settings {
   trustedDirs: string[];
   /** Whether commands are reviewed, so that only the doubtful ones are asked about, or each is asked about. */
   commands: "auto" | "ask";
+  /** The same for messages to others. */
+  messages: "auto" | "ask";
   /** Whether to look for a new version once a day. */
   updates: { auto: boolean };
   /** Which of the two real cores runs, from the next start on. Only to be changed in settings.json. */
@@ -318,8 +322,8 @@ export interface PanelAction {
 }
 /** `app` picks an app on the memory page, `conversation` one of the past ones. "proposals" is the memory page at what waits for a decision, "key" the
  *  settings at the model key. `section` is a page of the settings. */
-export interface Page { tab: "history" | "memory" | "proposals" | "skills" | "settings" | "key"; app?: string; conversation?: string; section?: Section }
-export type Section = "bar" | "hotkey" | "notify" | "key" | "usage" | "folders" | "privacy" | "about";
+export interface Page { tab: "history" | "memory" | "proposals" | "skills" | "settings" | "key"; app?: string; conversation?: string; section?: Section; /** On the page of permissions. */ at?: Confirm["setting"] }
+export type Section = "permissions" | "bar" | "hotkey" | "notify" | "key" | "usage" | "privacy" | "about";
 
 export type Event =
   | { type: "status"; status: Status }

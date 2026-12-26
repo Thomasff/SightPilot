@@ -12,9 +12,10 @@ export function Group({ title, children }: { title?: string; children: Component
   );
 }
 
-export function Row(p: { title: ComponentChildren; about?: ComponentChildren; children?: ComponentChildren }) {
+/** @param p.lit The user was sent here for this one. */
+export function Row(p: { title: ComponentChildren; about?: ComponentChildren; lit?: boolean; children?: ComponentChildren }) {
   return (
-    <div class="row">
+    <div class={p.lit ? "row lit" : "row"}>
       <div class="what">{p.title}{p.about && <small>{p.about}</small>}</div>
       {p.children}
     </div>

@@ -117,6 +117,11 @@ class LiveUi : IUi {
         Asked.Add(new(kind, title, about, detail, also, yes));
         return Answer;
     }
+    public Answer Allow(Card card) {
+        Asked.Add(card);
+        return Answer;
+    }
+    public bool ReviewsMessages { get; set; }
     public Answer AllowCommand(string command, string cwd, string why = "") => throw new NotSupportedException();
     public void Checking(bool on) => throw new NotSupportedException();
     public void Notice(string text) => Told.Add(text);
@@ -761,7 +766,7 @@ class LiveApps(Windows windows) : Apps(windows) {
         foreach (var page in (JsonNode?[])["声音", null, 3]) {
             done = Act(e, Do("settings", ("page", page)));
             Assert.IsFalse(done.Ok);
-            Has("信任的文件夹", done.Note);   // told which there are
+            Has("权限", done.Note);   // told which there are
         }
         Assert.AreEqual(2, ui.Opened.Count);
         Has("模型 API、用量", e.ActionsDoc);
@@ -1005,6 +1010,25 @@ class LiveApps(Windows windows) : Apps(windows) {
         Has("可能不全", ui.Asked[^1].Detail!);
         e.Ask("发给“张三”", Message(new string('字', 200), false, "合同.pdf", "a_b_.xlsx"));
         Has("可能不全", ui.Asked[^1].Detail!);
+    }
+
+    [TestMethod] public void APopupThatASettingWouldSaveSaysWhich() {
+        string? Setting(Action<LiveEx> asks) {
+            ui.Asked.Clear();
+            asks(Ex());
+            return ui.Asked.Single().Setting;
+        }
+        Assert.AreEqual("actions", Setting(e => e.Gate("点击“关闭”", ["关闭"])));
+        Assert.AreEqual("actions", Setting(e => e.Gate("点击“运行”", ["运行"])));
+        foreach (string name in (string[])["删除", "立即支付", "安装", "重启", "仍要运行"]) Assert.IsNull(Setting(e => e.Gate("点击", [name])), name);
+        Assert.AreEqual("messages", Setting(e => e.Ask("发给“张三”", Message("我晚点到"))));
+        Assert.IsNull(Setting(e => e.Ask("发给“张三”", Message(new string('字', 151)))));   // asked about either way
+        Assert.IsNull(Setting(e => e.Ask("按 enter（发送）", [])));
+        ui.ReviewsMessages = true;
+        Assert.IsNull(Setting(e => e.Ask("发给“张三”", Message("我晚点到"), why: "你没说过*时间*")));
+        Has("**为什么问你**：你没说过\\*时间\\*", ui.Asked[^1].Detail!);
+        Assert.AreEqual("messages", (string?)Host.CardOf(new("action", "x", "y", Setting: "messages"))["setting"]);
+        Assert.IsNull(Host.CardOf(new("action", "x", "y"))["setting"]);
     }
 
     [TestMethod] public void AMessageNobodyCouldRead() {

@@ -8,6 +8,9 @@ public sealed partial class Host {
     /// <summary>Whether commands are reviewed; else the user is asked about each.</summary>
     public bool Reviewing() => Text(Setup["commands"]) != "ask";
 
+    /// <summary>The same for messages. Read off the loop, too.</summary>
+    public bool ReviewsMessages { get; private set; }
+
     /// <summary>The commands in the background, sent whole like the confirmations.</summary>
     void ShowRuns() => Send(new() {
         ["type"] = "runs",

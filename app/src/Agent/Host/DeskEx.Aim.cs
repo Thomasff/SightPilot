@@ -63,7 +63,7 @@ public partial class DeskEx {
                 if (n == 0 || i >= (all ? 8 : 2)) break;
             }
             int asked = Asks.Count;
-            if (Put(about.What, about.Step, about.Sure, lasting: about.Lasting) is { } refusal) return (false, refusal);
+            if (Put(about.What, about.Step, about.Sure, lasting: about.Lasting, light: about.Light) is { } refusal) return (false, refusal);
             // Another row may have come here meanwhile, with the same button.
             // With a film behind it there is no row to tell; but what moved then and rests now was a list on its way.
             bool Same() => Row(p) is var now && (all ? Busy(now, Row(p)).Contains(true) : !Other(row, now, busy) || c.Row is { } bare && !Other(bare, now, busy));

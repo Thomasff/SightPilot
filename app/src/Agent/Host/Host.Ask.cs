@@ -11,11 +11,14 @@ public sealed partial class Host {
         var c = new JsonObject { ["kind"] = card.Kind, ["title"] = card.Title, ["object"] = card.About, ["yes"] = card.Yes ?? Lang.Of("同意", "Allow"), ["no"] = Lang.Of("不同意", "Don't allow") };
         if (!string.IsNullOrEmpty(card.Detail)) c["detail"] = card.Detail;
         if (!string.IsNullOrEmpty(card.Also)) c["also"] = card.Also;
+        if (card.Setting is not null) c["setting"] = card.Setting;
         return c;
     }
 
     public static Card CommandCard(string command, string cwd, string why = "") =>
-        new("action", Lang.Of("运行这条命令？", "Run this command?"), cwd, Fenced(command) + (why != "" ? "\n\n" + Lang.Of("**为什么问你**：", "**Why you are asked**: ") + why : ""));
+        new("action", Lang.Of("运行这条命令？", "Run this command?"), cwd, Fenced(command) + (why != "" ? "\n\n" + WhyAsked(why) : ""));
+
+    internal static string WhyAsked(string why) => Lang.Of("**为什么问你**：", "**Why you are asked**: ") + why;
 
     /// <summary>A command where Markdown is shown.</summary>
     internal static string Fenced(string command) {

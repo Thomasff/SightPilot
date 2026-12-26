@@ -57,7 +57,11 @@ public class OfficeGoldenTest {
 
     [TestMethod] public void GateAsInPython() => Golden.Check("office_gate", q => {
         var ex = Make(new() { Vision = false }, Text(q!["title"]), Text(q["exe"]), Bool(q["popup"]));
-        (ex.Rules, ex.Off) = (Objects(q["rules"]), [.. Texts(q["off"])]);
+        (ex.Rules, ex.Off) = (Objects(q["rules"]), [.. Texts(q["off"]).SelectMany(id => id switch {   // what are several here was one there
+            "close" => [id, "restart"],
+            "run" => [id, "install", "command"],
+            _ => (string[])[id],
+        })]);
         var node = Bool(q["node"]) ? new Node { Element = null!, Parent = null, Depth = 0, Name = "", Type = "", Control = 0, Rect = default, HasText = false } : null;
         return ex.Weigh("点击“某处”", Texts(q["names"]), Texts(q["keys"]), node, q["on"] is { } on ? (Text(on[0]), Bool(on[1])) : null) is not { } found ? null
             : found.Refusal is { } no ? no : new JsonArray(found.What, found.Step, found.Sure);

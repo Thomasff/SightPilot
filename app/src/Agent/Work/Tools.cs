@@ -17,6 +17,8 @@ public sealed class Granted(Action<string>? trust = null) {
     /// as only its tasks use them, one after another.</summary>
     public HashSet<(string App, string To)> Messages { get; } = [];
     public HashSet<string> Steps { get; } = [];
+    /// <summary>How many messages in a row could not be reviewed. As those.</summary>
+    public int Unreviewed { get; set; }
 }
 
 /// <summary>What a tool gives back. Path: of the picture that goes with it, if there is one.</summary>

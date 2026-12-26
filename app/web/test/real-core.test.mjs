@@ -353,6 +353,14 @@ describe("the real core", { concurrency: 4 }, () => {
     assert.equal(await told(), "ask");
   });
 
+  test("how messages are asked about reaches it, and each is unless the user chose otherwise", async (t) => {
+    const c = await app(t);
+    const told = async () => (await c.say("echo setup"), JSON.parse(c.items.at(-1).text).messages);
+    assert.equal(await told(), "ask");
+    await c.ask({ type: "settings.set", patch: { messages: "auto" } });
+    assert.equal(await told(), "auto");
+  });
+
   test("when it breaks down the task fails, and the next one works", async (t) => {
     const c = await app(t);
     await c.say("die");

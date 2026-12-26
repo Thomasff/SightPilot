@@ -77,12 +77,12 @@
       "windows": "Open Windows settings"
     },
     "pages": {
+      "permissions": "Permissions",
       "bar": "Interface",
       "hotkey": "Shortcuts",
       "notify": "Notifications & mic",
       "key": "Model API",
       "usage": "Usage",
-      "folders": "Trusted folders",
       "privacy": "Privacy",
       "about": "About"
     },
@@ -191,7 +191,7 @@
       "idle": "No screenshots are taken when there's no task. If “Always listening” is off and nothing is running in the background, nothing is sent.",
       "files": "When the assistant works with files in the background, it sends what it reads to the model. This goes on after the main work is done, until the background job ends or you stop it.",
       "listening": "With “Always listening” on, it listens even when there's no task. Speech is first turned into text on this computer, and recordings are not uploaded. The text is sent to the cloud to tell whether it was meant for the assistant. What other people or videos say may be sent this way too. While another app is recording, such as voice typing or a meeting, it doesn't listen. If you don't want to be heard, click the microphone on the bar to turn “Always listening” off.",
-      "commands": "With “Auto review” on, before the assistant runs a command, what you said in this task, your rules, the command and any script it runs are sent to the model for checking. The command's output is sent to the assistant's model.",
+      "commands": "With “Auto review” on, before the assistant runs a command, what you said in this task, your rules, the command and any script it runs are sent to the model for checking. With “Auto review” on for messages, what you said, your rules, the recipients and the content are sent to the main model for checking. The command's output is sent to the assistant's model.",
       "provider": "What providers do with what they receive is up to their privacy policies.",
       "updates": "Checking for updates needs a connection to GitHub, so make sure your network can reach it. This only looks for a new version and sends none of the above. You can turn off automatic checks in “About”.",
       "kept": "What is saved only on this computer",
@@ -228,7 +228,50 @@
       "more": "You can also use the microphone button on the bar. Choose which key to hold in “Shortcuts”. The first time you speak, loading the speech model takes a few seconds. After that it uses about 1.5 GB of memory.",
       "note": "You can still hold to talk when this is off. Recordings are turned into text on this computer and never uploaded."
     },
+    "permissions": {
+      "when": "When to ask you first",
+      "rules": {
+        "title": "One by one",
+        "about": "Turn each built-in rule on or off, or add your own",
+        "open": "Memory & rules"
+      }
+    },
+    "actions": {
+      "title": "Actions",
+      "label": "Which actions to ask about first",
+      "all": {
+        "title": "All",
+        "about": "You're asked before it pays, deletes, installs or restarts, and also before it closes windows, clicks “Run” or “Debug”, or takes a screenshot of the whole screen"
+      },
+      "less": {
+        "title": "Important only",
+        "about": "You're still asked before it pays, deletes, installs or restarts. It closes windows and tabs, clicks “Run” or “Debug” and takes screenshots of the whole screen without asking"
+      },
+      "custom": {
+        "title": "Custom",
+        "about": "Of closing windows, clicking “Run” or “Debug” and taking screenshots of the whole screen, some are asked about and some aren't"
+      },
+      "others": " (Other rules turned off separately: {{count}})"
+    },
+    "messages": {
+      "title": "Sending messages",
+      "label": "When to ask before sending messages",
+      "auto": {
+        "title": "Auto review",
+        "about": "The model checks who it goes to and what it says. If that matches what you said, it's sent right away. You're asked if it doesn't match or the model isn't sure, and always if the message is long or it's unclear who it goes to"
+      },
+      "ask": {
+        "title": "Always ask",
+        "about": "Every message waits for your OK"
+      },
+      "off": {
+        "title": "Never ask",
+        "about": "The rule about sending is turned off, so messages are sent without asking or checking"
+      },
+      "note": "Auto review can make mistakes too, and a sent message can't always be taken back. For important contacts, “Always ask” is the better choice."
+    },
     "folders": {
+      "title": "Trusted folders",
       "lead": "The assistant won't ask each time before reading or changing files in these folders, including their subfolders.",
       "wholeDrive": "This is a whole drive. It's better to trust only the folders you need",
       "untrust": "Stop trusting {{dir}}",
@@ -243,7 +286,6 @@
     },
     "commands": {
       "title": "Running commands",
-      "when": "When to ask you",
       "auto": {
         "about": "Commands that only look at trusted folders or the system run right away. Deleting, installing or sending anything out always needs your OK. The model checks the rest first, and you're asked if it isn't sure",
         "title": "Auto review"
@@ -409,7 +451,8 @@
     "writing": "Still writing. Choose when it's done",
     "answered": "Answered",
     "how": "Click a button, or say what's on it",
-    "enter": "Press Enter to choose “{{button}}”"
+    "enter": "Press Enter to choose “{{button}}”",
+    "permissions": "Permissions"
   },
   "changes": {
     "count_one": "Changed 1 file",

@@ -280,7 +280,7 @@ public sealed class RealCore : IService, IDisposable {
         return new() {
             ["type"] = "setup", ["home"] = memory, ["guard"] = guard,
             ["trustedDirs"] = settings.Current["trustedDirs"]!.DeepClone(), ["notify"] = settings.Current["notify"]!.DeepClone(),
-            ["commands"] = (string?)settings.Current["commands"],
+            ["commands"] = (string?)settings.Current["commands"], ["messages"] = (string?)settings.Current["messages"],
             ["pids"] = new JsonArray(Environment.ProcessId),
             ["model"] = At(models.Main()), ["quick"] = At(models.Quick()),
             ["mic"] = mic,

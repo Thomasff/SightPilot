@@ -6,7 +6,11 @@
 @keyframes turn { from { opacity: 0; transform: translateX(16px); } }
 .ask header { flex: none; }
 .ask .kind { display: flex; align-items: center; gap: 6px; margin-bottom: 2px; color: var(--ink-2); font-size: var(--text-s); }
-.ask .count { margin-left: auto; font-variant-numeric: tabular-nums; }
+.ask .count { font-variant-numeric: tabular-nums; }
+/* No answer, so it is far from those. */
+.ask .toward { margin-left: auto; padding: 0 var(--gap-1); border: 0; border-radius: var(--round-s); background: none; color: var(--ink-3); font-size: var(--text-s); cursor: default; }
+.ask .toward:hover { color: var(--ink); text-decoration: underline; }
+.ask .count:last-child { margin-left: auto; }
 .ask.action .kind svg, .ask.rule .kind svg { color: var(--warn-ink); }
 .ask h2 { margin: 0; font-size: var(--text-l); font-weight: 600; }
 .ask h2, .ask #confirm-object { max-height: 4.5em; overflow-y: auto; overflow-wrap: anywhere; }

@@ -14,13 +14,17 @@ public sealed class Ui(Host host, Signal over) : IUi {
     /// <summary>Asks the user and waits for as long as they take.</summary>
     public Answer Allow(string kind, string title, string about, string? detail = null, string? also = null, string? yes = null) => Allow(new(kind, title, about, detail, also, yes));
 
-    Answer Allow(Card card) {
+    public Answer Allow(Card card) {
         var answer = new TaskCompletionSource<Answer>(TaskCreationOptions.RunContinuationsAsynchronously);
         host.Loop.Soon(() => host.Wonder(over, Host.CardOf(card), answer));
         return answer.Task.GetAwaiter().GetResult();
     }
 
     public Answer AllowCommand(string command, string cwd, string why = "") => Allow(Host.CommandCard(command, cwd, why));
+
+    public Answer AllowCommand(string command, string cwd, string why, string? setting) => Allow(Host.CommandCard(command, cwd, why) with { Setting = setting });
+
+    public bool ReviewsMessages => host.ReviewsMessages;
 
     public void Checking(bool on) {
         if (on && host.Live(over)) {

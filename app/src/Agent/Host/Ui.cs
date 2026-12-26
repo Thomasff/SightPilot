@@ -10,6 +10,8 @@ public enum Answer { No, Yes, Also }
 public interface IAsk {
     Answer Allow(string kind, string title, string about, string? detail = null, string? also = null, string? yes = null);
     Answer AllowCommand(string command, string cwd, string why = "");
+    /// <param name="setting">See Card.</param>
+    Answer AllowCommand(string command, string cwd, string why, string? setting) => AllowCommand(command, cwd, why);
     /// <summary>A model is looking at a command. On the loop.</summary>
     void Checking(bool on);
 }
@@ -17,6 +19,9 @@ public interface IAsk {
 /// <summary>What one task's executor needs of the interface: host.Ui. Called on any thread. Once the task is over nothing is asked
 /// or shown any more.</summary>
 public interface IUi : IAsk {
+    Answer Allow(Card card) => Allow(card.Kind, card.Title, card.About, card.Detail, card.Also, card.Yes);
+    /// <summary>Whether messages are reviewed; else the user is asked about each.</summary>
+    bool ReviewsMessages => false;
     void Notice(string text);
     void Mark(Rect? rect, string text, IReadOnlyList<Rect>? many = null);
     void Unmark();

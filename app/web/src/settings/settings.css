@@ -41,6 +41,7 @@
   .rows { border-radius: var(--round-m); background: var(--surface); box-shadow: var(--card); }
   .row { display: flex; align-items: center; flex-wrap: wrap; gap: var(--gap-2) var(--gap-3); min-height: 56px; padding: var(--gap-2) var(--gap-4); }
   .row + .row { background: linear-gradient(var(--line), var(--line)) center top / calc(100% - 2 * var(--gap-4)) 1px no-repeat; }
+  .row.lit { border-radius: var(--round-m); background: var(--accent-soft); }
   .row > .what { flex: 1 1 180px; min-width: 0; }
   .row > .choice { flex-basis: 120px; display: flex; align-items: center; gap: var(--gap-3); align-self: stretch; }
   .choice input { flex: none; width: 16px; height: 16px; margin: 0; accent-color: var(--accent); }

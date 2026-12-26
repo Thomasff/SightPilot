@@ -1,28 +1,29 @@
 import { signal } from "@preact/signals";
-import { Bell, ChartColumn, FolderCheck, Info, Keyboard, KeyRound, PanelTop, Plus, Shield, X } from "lucide-preact";
+import { Bell, ChartColumn, Info, Keyboard, KeyRound, ListChecks, PanelTop, Shield, X } from "lucide-preact";
 import { useEffect, useState } from "preact/hooks";
 import { request, send, settings, updates, voiceModel } from "../link";
 import { rich, t } from "../text";
 import { company, deepSeek, mainInUse } from "./services";
 import type { Page } from "../protocol";
-import { Button, Progress, Segments } from "../ui";
+import { Button, Progress } from "../ui";
 import { coming, download, hears, noRoom, standing, Where } from "../voice";
 import { AboutSection } from "./about";
 import { BarSection } from "./bar";
 import { HotkeySection } from "./hotkey";
 import { KeySection } from "./key";
 import { Aside, Group, Row, Toggle } from "./parts";
-import { change, notice, save } from "./save";
+import { PermissionsSection, pointed } from "./permissions";
+import { notice, save } from "./save";
 import "./settings.css";
 import { UsageSection } from "./usage";
 
 const SECTIONS = {
+  permissions: { Icon: ListChecks, Body: PermissionsSection },
   bar: { Icon: PanelTop, Body: BarSection },
   hotkey: { Icon: Keyboard, Body: HotkeySection },
   notify: { Icon: Bell, Body: NotifySection },
   key: { Icon: KeyRound, Body: KeySection },
   usage: { Icon: ChartColumn, Body: UsageSection },
-  folders: { Icon: FolderCheck, Body: FoldersSection },
   privacy: { Icon: Shield, Body: PrivacySection },
   about: { Icon: Info, Body: AboutSection },
 };
@@ -33,11 +34,12 @@ const open = signal<keyof typeof SECTIONS | null>(null);
 export function SettingsPage({ page }: { page: Page }) {
   const { hasKey } = settings.value!.model;
   // Without a key nothing else matters yet.
-  const at = open.value ?? (hasKey ? "bar" : "key");
+  const at = open.value ?? (hasKey ? "permissions" : "key");
   const { Body } = SECTIONS[at];
   useEffect(() => {
     const to = page.tab === "key" ? "key" : page.section;
     if (to) open.value = to;
+    pointed.value = page.at ?? null;
   }, [page]);
   // Stays put when the first key is saved, and tells nothing old when the page is opened again.
   useEffect(() => {
@@ -49,7 +51,7 @@ export function SettingsPage({ page }: { page: Page }) {
       <nav aria-label={t("settings.nav")}>
         {(Object.entries(SECTIONS) as [typeof at, typeof SECTIONS[typeof at]][]).map(([id, s]) => (
           <button key={id} type="button" aria-current={id === at ? "page" : undefined}
-            onClick={() => ((open.value = id), (notice.value = null))}>
+            onClick={() => ((open.value = id), (notice.value = null), (pointed.value = null))}>
             <s.Icon size={16} />
             {t(`settings.pages.${id}`)}
             {id === "key" && !hasKey && <span class="tag warn">{t("settings.missing")}</span>}
@@ -140,39 +142,6 @@ function NotifySection() {
       <Aside more={<p>{t("settings.mic.more")}</p>}>
         {t("settings.mic.note")}
       </Aside>
-    </>
-  );
-}
-
-function FoldersSection() {
-  const { trustedDirs: dirs, commands } = settings.value!;
-  const add = () => change(async () => {
-    const dir = await request("host.pick-folder", {});
-    const now = settings.value!.trustedDirs;
-    if (dir && !now.some((d) => d.toLowerCase() === dir.toLowerCase()))
-      await request("settings.set", { patch: { trustedDirs: [...now, dir] } });
-  });
-  return (
-    <>
-      <p class="lead">{t("settings.folders.lead")}</p>
-      <Group>
-        {dirs.map((dir) => (
-          <Row key={dir} title={<span class="path">{dir}</span>} about={/^[a-z]:\\$/i.test(dir) && <span class="bad">{t("settings.folders.wholeDrive")}</span>}>
-            <Button look="quiet" aria-label={t("settings.folders.untrust", { dir })}
-              onClick={() => void save({ trustedDirs: dirs.filter((d) => d !== dir) }, { text: t("settings.folders.untrusted", { dir }), undo: () => ({ trustedDirs: [...settings.value!.trustedDirs, dir] }) })}>{t("common.remove")}</Button>
-          </Row>
-        ))}
-        {dirs.length === 0 && <Row title={t("settings.folders.none.title")} about={t("settings.folders.none.about")} />}
-      </Group>
-      <Button icon={<Plus size={16} />} onClick={() => void add()}>{t("settings.folders.add")}</Button>
-      <Aside more={<p>{t("settings.folders.more")}</p>}>{t("settings.folders.note")}</Aside>
-      <Group title={t("settings.commands.title")}>
-        <Row title={t("settings.commands.when")} about={commands === "auto" ? t("settings.commands.auto.about") : t("settings.commands.ask.about")}>
-          <Segments label={t("settings.commands.label")} value={commands} onChange={(commands) => void save({ commands })}
-            options={[{ value: "auto", text: t("settings.commands.auto.title") }, { value: "ask", text: t("settings.commands.ask.title") }]} />
-        </Row>
-      </Group>
-      {commands === "auto" && <p class="aside">{t("settings.commands.note")}</p>}
     </>
   );
 }

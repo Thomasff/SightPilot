@@ -119,6 +119,7 @@ public sealed partial class Host {
                 var gone = m["trustedDirs"] is JsonArray now ? Folders(Setup["trustedDirs"]).Except(Folders(now)).ToList() : [];
                 foreach (var (key, value) in m)
                     if (key != "type") Setup[key] = value?.DeepClone();
+                ReviewsMessages = Text(Setup["messages"]) == "auto";
                 Speak();
                 Jobs.Distrust(gone);
                 if (True(m["mic"])) Mic.Setup(m["mic"]!.AsObject());

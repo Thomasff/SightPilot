@@ -31,6 +31,8 @@ public partial class Windows(Halt halt) {
     public static void AwareOfScaling() => SetProcessDpiAwarenessContext(-4);   // per monitor, version 2
 
     public virtual string Title(nint h) => View.OneLine(Told(512, (text, room) => GetWindowTextW(h, text, room)));
+    /// <summary>A window of the file explorer, whose process also has the taskbar and the desktop.</summary>
+    public virtual bool IsFolder(nint h) => ClassOf(h) == "CabinetWClass";
     static string ClassOf(nint h) => Told(64, (text, room) => GetClassNameW(h, text, room));
 
     static string Told(int room, Func<char[], int, int> ask) {

@@ -650,7 +650,7 @@ public abstract class VisionBase {
         return Ex(new DeskExOptions {
             Reader = new StageReader(), Home = home, Pace = pace ?? Pace(),
             Judge = (messages, think, cancel) => {
-                asked.Add(messages[0]["content"]!.AsArray());
+                asked.Add(messages[0]["content"] as JsonArray ?? [new JsonObject { ["text"] = messages[1]["content"]!.DeepClone() }]);
                 return Task.FromResult(new Reply(left.Dequeue(), Usage: []));
             },
             Confirm = what => {
@@ -734,6 +734,86 @@ public abstract class VisionBase {
         var e = Make([Note("爬山 (23)"), Note("爬山（24）")], [Answer.Also]);
         Do(e, Enter, Enter);
         Same(["发给“爬山”"], said);
+    }
+
+    /// <summary>A reviewer's reply, with one point of the six false if there is one.</summary>
+    static string Verdict(string? wrong = null, string why = "一致") =>
+        $"{{\"why\":\"{why}\",{string.Join(',', ((string[])["send", "who", "same", "new", "files", "rules"]).Select(p => $"\"{p}\":{(p == wrong ? "false" : "true")}"))}}}";
+
+    StageEx Reviewed(params string[] reads) {
+        said.Clear();
+        asked.Clear();
+        var e = Make(reads);
+        e.Reviews = true;
+        return e;
+    }
+
+    [TestMethod] public void AMessageThatPassesTheReviewGoesOutUnasked() {
+        var e = Reviewed(Note(), Verdict());
+        Assert.IsTrue(e.Do(Enter, "跟张三说我晚点到", "快一点").Ok);
+        Same([], said);
+        Same(["enter"], e.Desk.Typed);
+        Assert.AreEqual("review", (string?)e.Asks.Single()["by"]);
+        string told = Step(asked[1]);
+        foreach (string part in (string[])["1. 跟张三说我晚点到\n2. 快一点", "软件：微信", "发给：张三", "文字：我晚点到", "附件：（无）"]) Has(part, told);
+        Assert.IsFalse(e.Agreed.Contains((window.Exe, "张三")));   // only this one
+        e = Make(Note());   // as it is unless the user chose this
+        e.Do(Enter, "跟张三说我晚点到");
+        Assert.AreEqual((1, 1), (said.Count, e.Asks.Count));
+    }
+
+    [TestMethod] public void OneThatDoesNotPassIsAskedAboutWithTheReason() {
+        foreach (string point in (string[])["send", "who", "same", "new", "files", "rules"]) {
+            var e = Reviewed(Note(), Verdict(point, "你说的是“王芳”，不是张三"));
+            Assert.IsTrue(e.Do(Enter, "跟王芳说我晚点到").Ok);
+            Same(["发给“张三”"], said);
+            Same(["你说的是“王芳”，不是张三"], e.Whys);
+        }
+    }
+
+    [TestMethod] public void WhatMayNotBeReadWholeIsNotReviewed() {
+        string cut = Note().Replace("\"cut\": false", "\"cut\": true");
+        Has("true", cut[^8..]);
+        foreach (string read in (string[])[Note(text: new string('字', 151)), Note(text: ""), cut, "不知道"]) {
+            var e = Reviewed(read);
+            Assert.IsTrue(e.Do(Enter, "跟张三说我晚点到").Ok);
+            Assert.AreEqual((1, 1), (said.Count, asked.Count), read);
+        }
+        var agreed = Reviewed(Note());   // nor what the user need not be asked about
+        agreed.Agreed.Add((window.Exe, "张三"));
+        Assert.IsTrue(agreed.Do(Enter).Ok);
+        Assert.AreEqual((0, 1), (said.Count, asked.Count));
+    }
+
+    [TestMethod] public void AnotherChatCameUpDuringTheReview() {
+        foreach (var (now, title) in ((string, string?)[])[(Note("李四"), "发给“李四”"), (Note(text: "改过的字"), "发给“张三”"), ("看不清", "按 enter（发送）"), (Note(), null)]) {
+            var e = Reviewed(Note(), Verdict(), now, now);
+            int snaps = 0;
+            e.OnSnap = () => {
+                if (++snaps == 2) e.Desk.Page = Shots.Plain(2000, 1000, 128, 128, 128);
+            };
+            e.Do(Enter, "跟张三说我晚点到");
+            Same(title is null ? [] : [title], said);
+        }
+    }
+
+    [TestMethod] public void AfterTwoReviewsThatFailedThisChatIsAskedAboutDirectly() {
+        var e = Reviewed(Note(), "", Note(), "说不清", Note());
+        for (int i = 0; i < 3; i++) Assert.IsTrue(e.Do(Enter, "跟张三说我晚点到").Ok);
+        Assert.AreEqual((3, 5), (said.Count, asked.Count));   // the last was only read
+        Has("没有回应", e.Whys[0]);
+        Has("直接问你", e.Whys[2]);
+        e = Reviewed(Note(), "", Note(), Verdict(), Note(), "", Note(), Verdict());   // one that worked in between
+        for (int i = 0; i < 4; i++) e.Do(Enter, "跟张三说我晚点到");
+        Assert.AreEqual((2, 8), (said.Count, asked.Count));
+    }
+
+    [TestMethod] public void WhatAReviewersReplyComesTo() {
+        Assert.AreEqual((true, "一致"), SendReview.Answer(Verdict()));
+        Assert.AreEqual((false, "他说的是\"王芳\"，不是张三"), SendReview.Answer(Verdict("who", "他说的是\"王芳\"，不是张三")));   // quotes left as they are
+        Assert.AreEqual((true, ""), SendReview.Answer(Verdict()[(Verdict().IndexOf("\"send", StringComparison.Ordinal))..]));
+        Assert.IsFalse(SendReview.Answer(Verdict() + Verdict("new"))!.Value.Ok);   // both must be fine
+        foreach (string? raw in (string?[])[null, "", "可以", Verdict().Replace("\"files\":true,", ""), Verdict().Replace("true}", "\"true\"}")]) Assert.IsNull(SendReview.Answer(raw), raw);
     }
 
     [TestMethod] public void WhatCannotBeReadIsAskedAboutAllTheSame() {

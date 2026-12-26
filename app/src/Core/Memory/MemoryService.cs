@@ -118,7 +118,7 @@ public partial class MemoryService : IService, IDisposable {
                         else rule["off"] = true;
                     });
                     break;
-                case "memory.rule.default": rules.SwitchDefault(Str(m, "id"), (bool)m["on"]!); break;
+                case "memory.rule.default": rules.SwitchDefault(m["ids"] is JsonArray ids ? [.. ids.Select(x => (string)x!)] : [Str(m, "id")], (bool)m["on"]!); break;
                 case "memory.words.save": {
                     if (words.Read().File.Mark != Str(m, "mark")) throw new ChangedError();
                     files.Commit([words.Changed([(WordsOf(Str(m, "page")), m["words"]!.AsArray().Select(w => (string)w!))])]);

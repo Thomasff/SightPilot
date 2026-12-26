@@ -29,7 +29,7 @@ import { t } from "../text";
 //   memory.seen       { page, id? }
 //   memory.decide     { name, mark, yes, text? }  { ok, path }: the page it went to
 //   memory.words.save { page, mark, words }        all of a page's words
-//   memory.rule.save { mark, index?, rule }, .delete { mark, index }, .switch { mark, index, on }, .default { id, on }
+//   memory.rule.save { mark, index?, rule }, .delete { mark, index }, .switch { mark, index, on }, .default { id | ids, on }
 
 /** "proposals", "prefs", "flows" or "app:excel". An app may be asked for by any of its names. */
 export type PageId = string;

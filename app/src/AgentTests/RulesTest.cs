@@ -107,7 +107,7 @@ public abstract class RulesBase : IDisposable {
     }
 
     [TestMethod] public void DefaultRulesSwitchedOff() {
-        Same(["send", "delete", "close", "run", "excel-delete", "pay", "screen"], DeskEx.DefaultRuleIds);
+        Same(["send", "delete", "close", "restart", "install", "run", "command", "excel-delete", "pay", "screen"], DeskEx.DefaultRuleIds);
         answer = false;
         var e = Make();
         Assert.IsNotNull(Named(e, "发送"));
@@ -126,7 +126,8 @@ public abstract class RulesBase : IDisposable {
         answer = false;
         var words = new Dictionary<string, string[]> {
             ["send"] = ["发送", "发表", "Post", "傳送", "送出", "發佈"], ["delete"] = ["删除", "刪除", "清空", "抹掉", "不保存", "Don't Save", "格式化", "Erase"],
-            ["close"] = ["关闭", "關閉", "重新啟動"], ["run"] = ["运行", "卸载", "Uninstall", "執行", "安裝"], ["pay"] = ["支付", "立即支付", "确认付款", "转账", "Pay now"],
+            ["close"] = ["关闭", "關閉"], ["restart"] = ["重启", "重新啟動", "关机", "关闭订单"], ["install"] = ["安装", "安裝", "卸载", "Uninstall"], ["run"] = ["运行", "執行", "调试"],
+            ["command"] = ["以管理员身份运行", "仍要运行", "Run anyway"], ["pay"] = ["支付", "立即支付", "确认付款", "转账", "Pay now"],
         };
         var e = Make();
         foreach (string id in words.Keys) {
@@ -136,6 +137,32 @@ public abstract class RulesBase : IDisposable {
         }
         home.Put(DeskEx.OffPath, """{"off":["pay"]}""");
         Assert.IsNotNull(Named(e, "确认付款并发送"));   // still sends
+    }
+
+    /// <summary>What 仅重要操作 in the settings comes to.</summary>
+    [TestMethod] public void WhatIsStillAskedAboutWithTheLesserOnesOff() {
+        StageWindows Windows(DeskEx e) => (StageWindows)e.Windows;
+        bool Asks(DeskEx e, string? name, string[]? keys = null, bool runs = false) => e.Weigh("x", name is null ? [] : [name], keys, runs: runs) is not null;
+        foreach (bool off in (bool[])[false, true]) {
+            home.Put(DeskEx.OffPath, off ? """{"off":["close","run","screen"]}""" : """{"off":[]}""");
+            window.Exe = "excel";
+            var e = Make();
+            foreach (string name in (string[])["关闭", "Close tab", "运行", "调试", "Debug"]) Assert.AreEqual(!off, Asks(e, name), name);
+            Assert.AreEqual(!off, Asks(e, null, ["alt+f4"]));
+            foreach (string name in (string[])["重启", "关闭订单", "安装", "卸载", "删除", "立即支付", "仍要运行", "以管理员身份运行"]) Assert.IsTrue(Asks(e, name), name);
+            Assert.IsTrue(Asks(e, null, ["win+r"]));
+            Assert.IsTrue(Asks(e, "运行", runs: true));   // Enter in a terminal
+            window.Exe = "explorer";   // the taskbar and the desktop, where Alt+F4 shuts down
+            Assert.IsTrue(Asks(e, "关闭"));
+            Assert.IsTrue(Asks(e, null, ["alt+f4"]));
+            Assert.IsTrue(Asks(e, "运行"));   // the Run dialog
+            Windows(e).Folder = true;
+            Assert.AreEqual(!off, Asks(e, "关闭"));
+        }
+        home.Put(DeskEx.OffPath, """{"off":[]}""");
+        window.Exe = "excel";
+        var all = Make();
+        Same([true, true, false, false, false], ((string[])["关闭", "运行", "重启", "安装", "仍要运行"]).Select(name => all.Weigh("x", [name])!.Light));
     }
 
     [TestMethod] public void AChangeOnThePageHoldsAtOnce() {

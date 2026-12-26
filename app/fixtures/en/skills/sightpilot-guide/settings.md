@@ -6,12 +6,12 @@ Click the SightPilot icon at the right end of the taskbar to open the management
 
 | Page | Content |
 | --- | --- |
+| Permissions | When to ask before actions, messages and commands, and the trusted folders |
 | Interface | Language (简体中文, English), theme, what the bar shows (such as tokens used, or writing speed in tok/s), its size, position and colors, whether marks on the screen go away after reading |
 | Shortcuts | Which keys [SUMMON KEY] and [TALK KEY] are. Double-tapping Esc to stop can't be changed |
 | Notifications & mic | Whether to notify you when you are away, always listening |
 | Model API | Main model, quick model, keys, testing the connection |
 | Usage | How many tokens were used, without amounts of money |
-| Trusted folders | The folders, and when to ask about commands |
 | Privacy | What is sent to the cloud |
 | About | Version, checking for updates, feedback, watching the quick tour again |
 

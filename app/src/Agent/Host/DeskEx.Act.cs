@@ -19,6 +19,7 @@ public partial class DeskEx {
     private static partial Regex CellAddress();
 
     public override async Task<Acted> Act(JsonObject a, IReadOnlyList<string> words) {
+        spoken = [.. words];   // the user may say more meanwhile
         string? doing = Str(a["do"]);
         if (Tools is not null && doing is not null && ToolVerbs.ContainsKey(doing)) return await Tool(a);
         var check = Vision && doing != "look" ? a["check"] : null;
@@ -125,7 +126,7 @@ public partial class DeskEx {
         }
         int asked = Asks.Count;
         string title = TitleOf(D.Hwnd);
-        if (Gate(doing, where, shell ? [combo, "enter"] : [combo], on: on, command: !shell || on is not null ? null : lines.GetValueOrDefault(D.Hwnd, ("", false))) is { } refusal) return (false, refusal);
+        if (Gate(doing, where, shell ? [combo, "enter"] : [combo], on: on, command: !shell || on is not null ? null : lines.GetValueOrDefault(D.Hwnd, ("", false)), runs: shell) is { } refusal) return (false, refusal);
         if (DeleteKeys.Contains(combo) && Asks.Count > asked) {   // they may look around before they decide, and select something else
             var (then, those) = D.Focused();
             if (then != control || !those.SequenceEqual(names) || TitleOf(D.Hwnd) != title) return (false, Lang.Of($"用户同意了{doing}，但之后选中的变了，未执行。先看清现在选中了什么", $"The user allowed: {doing}. But the selection changed after that, not done. First see what is selected now"));
@@ -161,7 +162,7 @@ public partial class DeskEx {
         int had = Asks.Count;
         string start = PyText.Slice(text, 0, 30);
         if (Gate((runs ? Lang.Of($"在终端里运行“{start}”", $"Run “{start}” in the terminal") : Lang.Of($"输入“{start}”", $"Type “{start}”")) + press, Touched(runs, into),
-                !submits ? [] : runs ? [line, "enter"] : [line], on: into, command: runs ? (stands, gone) : null) is { } refused)
+                !submits ? [] : runs ? [line, "enter"] : [line], on: into, command: runs ? (stands, gone) : null, runs: runs) is { } refused)
             return (false, refused + (done > 0 ? so : ""));
         if (submits && Asks.Count > had && D.Pressed() != into) return (false, Lang.Of($"用户同意了，但之后焦点变了{so}。先看清现在的焦点在哪", $"The user allowed it, but then the focus changed{so}. First see where the focus is now"));
         lines[D.Hwnd] = ("", true);   // it may be cut off halfway

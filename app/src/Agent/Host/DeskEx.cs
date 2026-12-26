@@ -24,7 +24,7 @@ public delegate Task<Reply> Judge(IReadOnlyList<JsonObject> messages, string thi
 public sealed class DeskPace {
     /// <summary>Whether points on pictures are judged before a click or drag.</summary>
     public bool Aim = true;
-    public double AimWaitS = 0.05, DrawnS = 0.2, HoverS = 1.0, LateS = 0.6, MenuS = 0.3, SendReadS = 15, PeekS = 0.3, TouchReadS = 2;
+    public double AimWaitS = 0.05, DrawnS = 0.2, HoverS = 1.0, LateS = 0.6, MenuS = 0.3, SendReadS = 15, SendReviewS = 10, PeekS = 0.3, TouchReadS = 2;
     // until.py
     public double StillS = 0.5, AskStillS = 1.0, PollS = 0.25, IdleS = 0.5, RestlessS = 10, StallS = 30, TreeS = 1.0, AppearS = 1.0;
     public double AskGapS = 3.0, AskGapMaxS = 30.0, AskMovingS = 5.0;
@@ -63,8 +63,8 @@ public interface ITextReader {
 }
 
 /// <summary>What the rules say of an action, see DeskEx.Weigh(). Refusal: it must not be done. Else the user is to be asked,
-/// with the rest as Put() takes it.</summary>
-public sealed record Weighed(string? Refusal, string What = "", string Step = "", bool Sure = true, Lasting? Lasting = null);
+/// with the rest as Put() takes it. Light: a setting has all of the kind done without asking.</summary>
+public sealed record Weighed(string? Refusal, string What = "", string Step = "", bool Sure = true, Lasting? Lasting = null, bool Light = false);
 
 /// <summary>What the user may agree to for the rest of the conversation. Key: in Granted.Steps. What: in words, to go with 再 or "again".</summary>
 public sealed record Lasting(string Key, string What);

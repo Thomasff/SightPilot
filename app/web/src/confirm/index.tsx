@@ -87,7 +87,9 @@ function Card({ confirm: c, nth, of, turned }: { confirm: Confirm; nth: number; 
   return (
     <div class={`ask ${c.kind} ${armed && !sent ? "armed" : ""} ${turned ? "turned" : ""}`} role="group" aria-labelledby="confirm-title" aria-describedby="confirm-object">
       <header>
-        <div class="kind"><Icon size={14} aria-hidden="true" />{t(`confirm.kinds.${c.kind}`)}{of > 1 ? <span class="count" role="img" aria-label={t("confirm.count", { nth, of })}>{nth}/{of}</span> : next && <span class="tag accent">{t("confirm.next")}</span>}</div>
+        <div class="kind"><Icon size={14} aria-hidden="true" />{t(`confirm.kinds.${c.kind}`)}{of > 1 ? <span class="count" role="img" aria-label={t("confirm.count", { nth, of })}>{nth}/{of}</span> : next && <span class="tag accent">{t("confirm.next")}</span>}
+          {c.setting && <button type="button" class="toward" onClick={() => send({ type: "host.manager", page: { tab: "settings", section: "permissions", at: c.setting } })}>{t("confirm.permissions")}</button>}
+        </div>
         <h2 id="confirm-title">{c.title}</h2>
         <p id="confirm-object">{c.object}</p>
       </header>

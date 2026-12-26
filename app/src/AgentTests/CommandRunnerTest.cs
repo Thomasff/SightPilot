@@ -70,6 +70,11 @@ public class CommandRunnerTest {
             lock (Cards) Cards.Add((command, why));
             return Answer;
         }
+        Answer IAsk.AllowCommand(string command, string cwd, string why, string? setting) {
+            Settings.Add(setting);
+            return ((IAsk)this).AllowCommand(command, cwd, why);
+        }
+        public readonly List<string?> Settings = [];
         void IAsk.Checking(bool on) => Checks.Add(on);
     }
 
@@ -134,6 +139,9 @@ public class CommandRunnerTest {
         Assert.IsTrue((await b.Run("Write-Output 1")).Ok);
         Assert.AreEqual((0, 0), (b.Said.Count, b.Checks.Count));
         Assert.AreEqual(("Write-Output 1", ""), b.Cards.Single());
+        File.WriteAllText(b.At("old.txt"), "x");
+        Assert.IsTrue((await b.Run("Remove-Item old.txt")).Ok);
+        CollectionAssert.AreEqual(new[] { "commands", null }, b.Settings);   // the second is asked about either way
     });
 
     [TestMethod] public void TheOtherModelAndNone() => Go(async b => {

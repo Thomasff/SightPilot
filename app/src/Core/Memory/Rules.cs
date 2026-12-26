@@ -18,7 +18,10 @@ public class Rules(MemoryFiles files) {
         new("send", Texts.RuleSend, Texts.RuleSendNames.Split('|'), [], null, Texts.RuleSendAlso),
         new("delete", Texts.RuleDelete, Texts.RuleDeleteNames.Split('|'), [], null, Texts.RuleDeleteAlso),
         new("close", Texts.RuleClose, Texts.RuleCloseNames.Split('|'), ["alt+f4", "ctrl+w", "ctrl+f4"], null, Texts.RuleCloseAlso),
-        new("run", Texts.RuleRun, Texts.RuleRunNames.Split('|'), ["win+r"], null, Texts.RuleRunAlso),
+        new("restart", Texts.RuleRestart, Texts.RuleRestartNames.Split('|'), [], null, Texts.RuleRestartAlso),
+        new("install", Texts.RuleInstall, Texts.RuleInstallNames.Split('|'), []),
+        new("run", Texts.RuleRun, Texts.RuleRunNames.Split('|'), []),
+        new("command", Texts.RuleCommand, Texts.RuleCommandNames.Split('|'), ["win+r"], null, Texts.RuleCommandAlso),
         new("excel-delete", Texts.RuleExcel, [], ["ctrl+minus"], "excel"),
         new("pay", Texts.RulePay, Texts.RulePayNames.Split('|'), [], null, Texts.RulePayAlso),
         new("screen", Texts.RuleScreen, [], [], null, Texts.RuleScreenAlso),
@@ -88,9 +91,9 @@ public class Rules(MemoryFiles files) {
         }
     }
 
-    public void SwitchDefault(string id, bool on) {
-        if (Defaults.All(d => d.Id != id)) throw new UserError(Texts.RuleNone);
-        files.Commit([Switched([(id, on)])]);
+    public void SwitchDefault(IReadOnlyList<string> ids, bool on) {
+        if (!ids.All(id => Defaults.Any(d => d.Id == id))) throw new UserError(Texts.RuleNone);
+        files.Commit([Switched(ids.Select(id => (id, on)))]);
     }
 
     /// <summary>Default rules switched on or off, not written yet.</summary>

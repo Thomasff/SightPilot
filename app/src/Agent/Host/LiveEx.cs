@@ -29,19 +29,19 @@ public sealed class LiveExOptions {
 /// <summary>The executor on whatever the user has open: executor.LiveEx. Starts in one window, may switch to the others and open apps,
 /// and tells the interface instead of drawing by itself. Commands are run by a CommandRunner, jobs by a Background.</summary>
 public partial class LiveEx : DeskEx, IOverlay {
-    const int TitleChars = 80, SendLong = 150;
+    const int TitleChars = 80;
     internal const double FollowS = 5;   // a window that comes to the front this soon after an action of ours is taken to come from it
 
     static readonly HashSet<string> Free = ["look", "wait", "rule", "unmark", "settings", "end_run", "windows", .. ToolVerbs.Keys];
     static readonly HashSet<string> Long = ["run"];
     /// <summary>The pages of our own window by what they are called there, as Page in protocol.ts.</summary>
     internal static readonly OrderedDictionary<string, (string Tab, string? Section)> OwnPages = new() {
-        ["界面"] = ("settings", "bar"), ["快捷键"] = ("settings", "hotkey"), ["通知和麦克风"] = ("settings", "notify"), ["模型 API"] = ("settings", "key"),
-        ["用量"] = ("settings", "usage"), ["信任的文件夹"] = ("settings", "folders"), ["隐私"] = ("settings", "privacy"), ["关于"] = ("settings", "about"),
+        ["权限"] = ("settings", "permissions"), ["界面"] = ("settings", "bar"), ["快捷键"] = ("settings", "hotkey"), ["通知和麦克风"] = ("settings", "notify"), ["模型 API"] = ("settings", "key"),
+        ["用量"] = ("settings", "usage"), ["隐私"] = ("settings", "privacy"), ["关于"] = ("settings", "about"),
         ["对话"] = ("history", null), ["记忆与规则"] = ("memory", null), ["Skill"] = ("skills", null),
     };
     /// <summary>The same in English, in that order.</summary>
-    static readonly string[] OwnPagesEn = ["Interface", "Shortcuts", "Notifications & mic", "Model API", "Usage", "Trusted folders", "Privacy", "About", "Chats", "Memory & rules", "Skills"];
+    static readonly string[] OwnPagesEn = ["Permissions", "Interface", "Shortcuts", "Notifications & mic", "Model API", "Usage", "Privacy", "About", "Chats", "Memory & rules", "Skills"];
     static string PageNames => Lang.Of(string.Join('、', OwnPages.Keys), string.Join(", ", OwnPagesEn));
     internal static string OwnDoc => LiveText.OwnDoc.Replace("{pages}", PageNames).Replace("{desktop}", LiveText.Desktop);
 
@@ -141,12 +141,14 @@ public partial class LiveEx : DeskEx, IOverlay {
     /// <summary>What is asked about, as a question.</summary>
     static string Title(string what) => Lang.En && what != "" ? $"{char.ToUpperInvariant(what[0])}{what[1..]}?" : what + "？";
 
-    protected internal override string? Ask(string what, JsonObject? message = null, (string Text, bool Gap)? command = null, Lasting? lasting = null) {
+    protected override bool ReviewsMessages => ui.ReviewsMessages;
+
+    protected internal override string? Ask(string what, JsonObject? message = null, (string Text, bool Gap)? command = null, Lasting? lasting = null, bool light = false, string why = "") {
         if (lasting is not null && Allowed.Steps.Contains(lasting.Key)) return null;
         Answer answer;
         if (message is not null) {
-            var (detail, also) = MessageCard(what, message);
-            answer = ui.Allow("action", Title(what), Name(D.Hwnd), detail, also);
+            var (detail, also) = MessageCard(what, message, why);
+            answer = ui.Allow(new("action", Title(what), Name(D.Hwnd), detail, also, Setting: ReviewsMessages || Doubtful(message) ? null : "messages"));
         } else if (command is { } typed) {
             answer = ui.Allow("action", Title(what), Name(D.Hwnd), TypedCard(typed.Text, typed.Gap));
         } else if (Array.Exists(Noted, n => what.StartsWith(n.Start, StringComparison.Ordinal) && what.Contains(n.End, StringComparison.Ordinal))) {
@@ -158,8 +160,8 @@ public partial class LiveEx : DeskEx, IOverlay {
                 agreed = null;
                 if (yes.What == what && yes.Menu.Pid == menu.Pid && yes.Menu.From == menu.From && menu.By is not null && Same(yes.Menu.By, menu.By) && Clock.Now - yes.At < AgreedS) return null;
             }
-            answer = ui.Allow(what.StartsWith("删除规则", StringComparison.Ordinal) || what.StartsWith("Delete rule", StringComparison.OrdinalIgnoreCase) ? "rule" : "action", Title(what), Name(D.Hwnd),
-                lasting is null ? null : ForChat(lasting.What), lasting is null ? null : LiveText.ChatAlso);
+            answer = ui.Allow(new(what.StartsWith("删除规则", StringComparison.Ordinal) || what.StartsWith("Delete rule", StringComparison.OrdinalIgnoreCase) ? "rule" : "action", Title(what), Name(D.Hwnd),
+                lasting is null ? null : ForChat(lasting.What), lasting is null ? null : LiveText.ChatAlso, Setting: light ? "actions" : null));
             if (lasting is not null && answer == Answer.Also) Allowed.Steps.Add(lasting.Key);
             if (menu is not null && answer != Answer.No) agreed = new(what, Pays ? menu with { By = null } : menu, Clock.Now);   // a payment is asked about each time
         }
@@ -179,7 +181,8 @@ public partial class LiveEx : DeskEx, IOverlay {
         $"Choose “{LiveText.ChatAlso}” and you won't be asked again in this chat about {what}.");
 
     /// <summary>What is shown of a message before it goes out, see DeskEx.Put().</summary>
-    internal static (string Detail, string? Also) MessageCard(string what, JsonObject m) {
+    /// <param name="why">See Ask().</param>
+    internal static (string Detail, string? Also) MessageCard(string what, JsonObject m, string why = "") {
         if (m.Count == 0) return (Lang.Of("没看清会发给谁、发什么。先看一眼窗口，再决定。", "Could not make out what will be sent or to whom. Look at the window before you decide."), null);
         string said = m["text"]!.GetValue<string>();
         List<string> files = [.. m["files"]!.AsArray().Select(x => Plainly(x!.GetValue<string>()))], parts = [];
@@ -187,6 +190,7 @@ public partial class LiveEx : DeskEx, IOverlay {
         else if (files.Count == 0) parts.Add(Lang.Of("没看清内容，先看一眼窗口。", "Could not make out the text. Look at the window first."));
         if (files.Count > 0) parts.Add(Lang.Of("**附件**：" + string.Join("、", files), "**Attachments**: " + string.Join(", ", files)));
         if (Is(m["cut"]) || PyText.Len(said) > SendLong) parts.Add(Lang.Of("内容较长，这里可能不全，全文看窗口。", "The text is long and may not be complete here. See the window for all of it."));   // of what is scrolled out of the box the picture may show no sign
+        if (why != "") parts.Add(Host.WhyAsked(Plainly(why)));
         return (string.Join("\n\n", [.. parts, "---", ForChat(Lang.En ? $"this: {Plainly(what)}" : Plainly(what))]), LiveText.ChatAlso);
     }
 
@@ -276,7 +280,7 @@ public partial class LiveEx : DeskEx, IOverlay {
         Fresh();
         int asked = Asks.Count;
         if (!Off.Contains(ScreenRule) && Ask(Lang.Of("截整个屏幕（会拍到别的窗口）", "Take a screenshot of the whole screen (other windows will be in it)"),
-                lasting: new(ScreenRule, Lang.Of("截整个屏幕", "taking screenshots of the whole screen"))) is { } refusal) return (false, refusal);
+                lasting: new(ScreenRule, Lang.Of("截整个屏幕", "taking screenshots of the whole screen")), light: true) is { } refusal) return (false, refusal);
         var (n, (w, h)) = Keep(img, at, detail);
         bool older = Asks.Count > asked;   // the picture is older than the answer
         return (true, Lang.Of($"已截图：图 {n}（整个屏幕，{detail}，宽 {w} 高 {h}）{(older ? "，是问用户之前的样子，菜单现在可能已经关了" : "")}。" +
@@ -475,7 +479,7 @@ public partial class LiveEx : DeskEx, IOverlay {
             return (true, Lang.Of($"“{app}”已经开着。", $"“{app}” is open already. ") + Switch(d)
                 + (more != "" ? Lang.Of($"\n它另外还开着：{more}，要用就 use 过去", $"\nIt also has these open: {more}. Switch with use if you need one") : ""));
         }
-        if (Gate(Lang.Of($"打开“{app}”", $"Open “{app}”"), [app, app.Contains("卸载", StringComparison.Ordinal) ? "安装" : ""]) is { } refusal) return (false, refusal);
+        if (Gate(Lang.Of($"打开“{app}”", $"Open “{app}”"), [app, app.Contains("卸载", StringComparison.Ordinal) ? "安装" : ""], runs: true) is { } refusal) return (false, refusal);
         return Started(app, () => apps.Start(id));
     }
 

@@ -92,23 +92,30 @@
   <data name="PageProposals" xml:space="preserve"><value>To review</value></data>
   <data name="ProposalPartial" xml:space="preserve"><value>This one is incomplete, so there's no telling where to save it</value></data>
   <data name="RuleBadKey" xml:space="preserve"><value>Can't make out the shortcut “{0}”. Write it like Enter or Ctrl+S</value></data>
-  <data name="RuleClose" xml:space="preserve"><value>Ask me before closing, restarting, resetting or shutting down</value></data>
+  <data name="RuleClose" xml:space="preserve"><value>Ask me before closing windows or tabs</value></data>
   <data name="RuleCloseAlso" xml:space="preserve"><value>Closing small dialogs doesn't count</value></data>
-  <data name="RuleCloseNames" xml:space="preserve"><value>Close|Restart|Reset|Shut down</value></data>
+  <data name="RuleCloseNames" xml:space="preserve"><value>Close</value></data>
+  <data name="RuleCommand" xml:space="preserve"><value>Ask me before running commands in a terminal</value></data>
+  <data name="RuleCommandAlso" xml:space="preserve"><value>Opening the Run dialog, running something as administrator, and running what Windows warned about count too</value></data>
+  <data name="RuleCommandNames" xml:space="preserve"><value>Run as administrator|Run anyway</value></data>
   <data name="RuleDelete" xml:space="preserve"><value>Ask me before deleting, emptying or not saving</value></data>
   <data name="RuleDeleteAlso" xml:space="preserve"><value>Pressing Delete on files, mail, slides and the like selected in a list counts too. Clearing cells or text with it doesn't</value></data>
   <data name="RuleDeleteNames" xml:space="preserve"><value>Delete|Empty trash|Erase|Don't save</value></data>
   <data name="RuleExcel" xml:space="preserve"><value>Ask me before deleting cells or rows with a shortcut</value></data>
   <data name="RuleFileBroken" xml:space="preserve"><value>The rules file is damaged and can't be read. Fix or delete rules\rules.json, then try again</value></data>
+  <data name="RuleInstall" xml:space="preserve"><value>Ask me before installing or uninstalling programs</value></data>
+  <data name="RuleInstallNames" xml:space="preserve"><value>Install|Uninstall</value></data>
   <data name="RuleNoWhat" xml:space="preserve"><value>Describe the rule in a sentence first</value></data>
   <data name="RuleNone" xml:space="preserve"><value>No such rule</value></data>
   <data name="RuleNothing" xml:space="preserve"><value>Add at least one button name or shortcut, or the assistant can't tell when the rule applies</value></data>
   <data name="RulePay" xml:space="preserve"><value>Ask me before paying or transferring money</value></data>
   <data name="RulePayAlso" xml:space="preserve"><value>Names like PayPal or Payment method don't count</value></data>
   <data name="RulePayNames" xml:space="preserve"><value>Pay now|Place order|Transfer money</value></data>
-  <data name="RuleRun" xml:space="preserve"><value>Ask me before running, installing or uninstalling programs</value></data>
-  <data name="RuleRunAlso" xml:space="preserve"><value>Running a command with Enter in a terminal counts too</value></data>
-  <data name="RuleRunNames" xml:space="preserve"><value>Run|Debug|Install|Uninstall</value></data>
+  <data name="RuleRestart" xml:space="preserve"><value>Ask me before restarting, shutting down or resetting</value></data>
+  <data name="RuleRestartAlso" xml:space="preserve"><value>Closing an account or an order, or turning a feature off, counts too</value></data>
+  <data name="RuleRestartNames" xml:space="preserve"><value>Restart|Shut down|Reset</value></data>
+  <data name="RuleRun" xml:space="preserve"><value>Ask me before clicking “Run” or “Debug”</value></data>
+  <data name="RuleRunNames" xml:space="preserve"><value>Run|Debug</value></data>
   <data name="RuleScreen" xml:space="preserve"><value>Ask me before taking a screenshot of the whole screen</value></data>
   <data name="RuleScreenAlso" xml:space="preserve"><value>Other windows will be in it, and it is sent to the model. Password boxes it can recognize are blacked out</value></data>
   <data name="RuleSend" xml:space="preserve"><value>Ask me before sending, submitting or publishing</value></data>

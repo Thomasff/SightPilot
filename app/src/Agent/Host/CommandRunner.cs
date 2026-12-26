@@ -134,6 +134,7 @@ public class CommandRunner(string who, int most, Tools? tools, Shell? shell, IAs
     async Task<Verdict?> Permit(string command, string cwd, IReadOnlyList<string> words, Func<bool, Task<bool>> mayStart, Func<bool> stopped) {
         var s = shell!;
         Verdict? v = null;
+        string? setting = null;
         if (s.Review()) {
             for (int left = Rechecks; ; left--) {
                 try {
@@ -150,10 +151,12 @@ public class CommandRunner(string who, int most, Tools? tools, Shell? shell, IAs
                 break;
             }
         } else {
-            v = new Verdict { Reads = (await s.Reviewer.Look(command, cwd)).Reads };
+            var look = await s.Reviewer.Look(command, cwd);
+            v = new Verdict { Reads = look.Reads };
+            if (look.Danger is null) setting = "commands";   // others are asked about either way
         }
         v = new Verdict { Why = v.By == "local" ? v.Why : Lang.Of("模型拿不准：", "The model isn't sure: ") + v.Why, By = "user", Reads = v.Reads, Ms = v.Ms };
-        v.Ok = await Task.Run(() => ui.AllowCommand(command, cwd, v.Why)) != Answer.No;
+        v.Ok = await Task.Run(() => ui.AllowCommand(command, cwd, v.Why, setting)) != Answer.No;
         // What was said meanwhile is taken up afterwards; the user agreed all the same.
         return await mayStart(false) ? v : null;
     }
