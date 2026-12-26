@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
@@ -243,9 +244,10 @@ public sealed partial class Jobs(Host host) {
     internal string About(string? conversation = null) {
         string[] dirs = [.. Trusted()];
         var windows = Environment.OSVersion.Version;
+        string today = DateTime.Now.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
         var rows = new List<string> {
-            Lang.Of($"今天是 {DateTime.Now:yyyy'-'MM'-'dd}，系统是 Windows {windows.Major}.{windows.Minor}.{windows.Build}。",
-                $"Today is {DateTime.Now:yyyy'-'MM'-'dd}. The system is Windows {windows.Major}.{windows.Minor}.{windows.Build}."),
+            Lang.Of($"今天是 {today}，系统是 Windows {windows.Major}.{windows.Minor}.{windows.Build}。",
+                $"Today is {today}. The system is Windows {windows.Major}.{windows.Minor}.{windows.Build}."),
             Lang.Of("可以读写的文件夹：", "Folders you can read and write: ") + (dirs.Length > 0 ? string.Join(Lang.Of("、", ", "), dirs)
                 : Lang.Of("还没有。要用的位置会弹窗问用户", "none yet. A popup asks the user about any place you need to use")),
         };

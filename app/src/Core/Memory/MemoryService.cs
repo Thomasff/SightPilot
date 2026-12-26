@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 
@@ -428,7 +429,7 @@ public partial class MemoryService : IService, IDisposable {
     /// <summary>For scripts: what the review after a task would leave behind.</summary>
     void Propose(JsonArray items) {
         for (int i = 0, n = 1; i < items.Count; n++) {
-            string path = $"{MemoryFiles.Proposals}/{DateTime.Now:yyyyMMdd-HHmmss}-{n}.md";
+            string path = string.Create(CultureInfo.InvariantCulture, $"{MemoryFiles.Proposals}/{DateTime.Now:yyyyMMdd-HHmmss}-{n}.md");
             if (File.Exists(files.Resolve(path))) continue;
             var it = items[i++]!;
             files.Commit([new(path, "", $"类别：{it["kind"]}\n位置：{it["path"]}\n来源：{it["why"]}\n内容：\n{it["text"]}\n")]);

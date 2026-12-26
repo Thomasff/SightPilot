@@ -1,3 +1,5 @@
+using System.Globalization;
+
 namespace SightPilot.Shell;
 
 /// <summary>What went wrong, in home\shell.log. Never what the user typed or what is on screen.</summary>
@@ -29,7 +31,7 @@ public static class Log {
     public static void Write(object what) {
         lock (gate) {
             try {
-                if (path is not null) System.IO.File.AppendAllText(path, $"{DateTime.Now:yyyy-MM-dd HH:mm:ss.fff} {what}\r\n");
+                if (path is not null) System.IO.File.AppendAllText(path, string.Create(CultureInfo.InvariantCulture, $"{DateTime.Now:yyyy-MM-dd HH:mm:ss.fff} {what}\r\n"));
             } catch (Exception e) when (e is IOException or UnauthorizedAccessException) {
                 // Nowhere left to say it.
             }

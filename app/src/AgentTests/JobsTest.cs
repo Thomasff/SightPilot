@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using SightPilot.Agent;
@@ -257,6 +258,12 @@ namespace SightPilot.AgentTests;
         Same(["后台做完了"], Of("toast").Select(x => x["title"]!.GetValue<string>()));   // not twice
         Has("「做事」", Str(m.Heard[0]));
         Assert.IsTrue(File.Exists(Path.Join(home, "history", "k1", "agents", "a1.jsonl")));
+    }
+
+    [TestMethod] public void TheDayIsToldTheSameInAnyRegion() {
+        CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo("th-TH");   // where it is the year 2569 in 2026; of this test only
+        var m = Go(new([Hand(("task", "端口改成 81"), ("title", "改端口"))], Read(), Edit(), "改好了"), []);
+        Has($"今天是 {DateTime.Now.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)}", Str(m.Heard[0]));
     }
 
     [TestMethod] public void PreferencesAndRulesGoWithTheWork() {

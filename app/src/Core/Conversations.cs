@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json.Nodes;
 
 namespace SightPilot.Core;
@@ -37,7 +38,7 @@ public class Conversations(Hub hub, SettingsStore settings, History history) : I
         ["id"] = id, ["title"] = Texts.NewChat, ["workspace"] = workspace, ["updatedAt"] = Now, ["items"] = new JsonArray(),
     };
 
-    static string NewId(Random random) => $"{DateTime.Now:yyyyMMdd-HHmmss}-{random.Next(0x1000, 0x10000):x}";
+    static string NewId(Random random) => string.Create(CultureInfo.InvariantCulture, $"{DateTime.Now:yyyyMMdd-HHmmss}-{random.Next(0x1000, 0x10000):x}");
 
     public IEnumerable<string> Handles => ["conversation.", "workspace", "history."];
 

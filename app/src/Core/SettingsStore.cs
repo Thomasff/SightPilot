@@ -62,7 +62,7 @@ public partial class SettingsStore : IService {
         } catch (Exception e) when (e is JsonException or InvalidOperationException or ArgumentException or NullReferenceException) {
             // Not JSON, not an object, or a key twice.
         }
-        if (!whole) File.Copy(path, Path.ChangeExtension(path, $"bad-{DateTime.Now:yyyyMMdd-HHmmss}.json"), overwrite: true);
+        if (!whole) File.Copy(path, Path.ChangeExtension(path, string.Create(CultureInfo.InvariantCulture, $"bad-{DateTime.Now:yyyyMMdd-HHmmss}.json")), overwrite: true);
     }
 
     /// <summary>The interface is in another language now.</summary>
