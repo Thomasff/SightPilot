@@ -2,7 +2,7 @@ using System.Drawing.Drawing2D;
 
 namespace SightPilot.Shell;
 
-/// <summary>The icon in the tray, drawn: a hollow pointer in flight in one colour, with a dot when there is news. That of the
+/// <summary>The icon in the tray, drawn: a pointer with an eye in it, in one colour, with a dot when there is news. That of the
 /// app and its window is app.ico, the same pointer on a dark tile.</summary>
 public static class AppIcon {
     public enum Look { Idle, Working, Needed }
@@ -32,11 +32,11 @@ public static class AppIcon {
         using var g = Graphics.FromImage(picture);
         g.SmoothingMode = SmoothingMode.AntiAlias;
         g.PixelOffsetMode = PixelOffsetMode.HighQuality;
-        using var ink = new SolidBrush(darkTaskbar ? Color.FromArgb(0xf7, 0xf8, 0xfa) : Color.FromArgb(0x18, 0x1d, 0x26));
+        using var ink = new SolidBrush(darkTaskbar ? Color.FromArgb(0xf7, 0xf8, 0xfa) : Color.FromArgb(0x19, 0x1b, 0x20));
         using var pointer = Pointer(s);
         g.FillPath(ink, pointer);
         if (look == Look.Idle) return picture;
-        float dot = s * 0.46f;
+        float dot = s * 0.36f;
         var at = new RectangleF(s - dot, s - dot, dot, dot);
         // Cut out a ring, so the dot stands apart whatever the taskbar's colour.
         g.CompositingMode = CompositingMode.SourceCopy;
@@ -52,21 +52,31 @@ public static class AppIcon {
     /// <summary>The finished drawing, which has a box of 100 by 100.</summary>
     static GraphicsPath Pointer(float size) {
         var path = new GraphicsPath(FillMode.Alternate);
-        path.AddPolygon([new PointF(0, 0), new(100, 11.8f), new(14.1f, 65), new(28, 41.3f)]);
-        // Hollow, with the corner at the notch rounded.
-        path.StartFigure();
-        PointF from = new(41.01638f, 35.905705f), corner = new(32.7f, 39.6f), to = new(28.395761f, 31.582299f);
-        path.AddLines([new PointF(17.4f, 11.1f), new(82, 17.7f), from]);
-        path.AddBezier(from, Toward(from), Toward(to), to);
+        path.AddLines([new PointF(87.369f, 41.413f), new(14.828f, 25.203f), new(20.688777f, 34)]);
+        Curve(new(38.676837f, 61), new(62.834f, 58.675f));
+        path.CloseFigure();
+        // Hollow, but for the pupil that hangs from its upper edge.
+        path.AddLine(72.843f, 44.053f, 57.193f, 40.44f);
+        Curve(new(50.113f, 49.285f), new(44.489f, 37.469f));
+        path.AddLine(path.GetLastPoint(), new(28.809f, 33.951f));
+        Curve(new(50.851f, 63.194f), new(72.843f, 44.053f));
+        path.CloseFigure();
+        // The lower corner, which stands apart.
+        path.AddLine(54, 84, 58, 62.5f);
+        Curve(new(39.676837f, 61), new(26.018572f, 42));
         path.CloseFigure();
         using var place = new Matrix();
         place.Scale(size / 100, size / 100);
-        place.Translate(8.5f, 23.27f);
-        place.Scale(0.83f, 0.83f);
-        place.RotateAt(7.270218f, new(50, 38));
+        place.Translate(-11, -11);
+        place.Scale(1.22f, 1.22f);
         path.Transform(place);
         return path;
 
-        PointF Toward(PointF p) => new(p.X + (corner.X - p.X) * 2 / 3, p.Y + (corner.Y - p.Y) * 2 / 3);
+        void Curve(PointF corner, PointF to) {
+            var from = path.GetLastPoint();
+            path.AddBezier(from, Toward(from, corner), Toward(to, corner), to);
+        }
+
+        static PointF Toward(PointF p, PointF corner) => new(p.X + (corner.X - p.X) * 2 / 3, p.Y + (corner.Y - p.Y) * 2 / 3);
     }
 }
