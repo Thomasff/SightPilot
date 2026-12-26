@@ -68,6 +68,12 @@
       "chinese": "简体中文",
       "english": "English"
     },
+    "startup": {
+      "title": "开机后自动打开",
+      "about": "登录 Windows 后只显示状态条。“一直听”会先关着，要用时再打开",
+      "blocked": "已在 Windows 的启动应用里关闭，要在那里打开",
+      "windows": "打开 Windows 设置"
+    },
     "pages": {
       "bar": "界面",
       "hotkey": "快捷键",

@@ -1,8 +1,8 @@
 import { ChevronDown, Mic, RotateCcw, Square } from "lucide-preact";
-import { useLayoutEffect, useRef, useState } from "preact/hooks";
+import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { WIDTH, widthOf } from "../bar/width";
 import { request, settings } from "../link";
-import type { BarField, BarPosition, Settings } from "../protocol";
+import type { BarField, BarPosition, Requests, Settings } from "../protocol";
 import { t } from "../text";
 import { Button, Dot, phaseName, Segments } from "../ui";
 import { Aside, Group, Row, Toggle } from "./parts";
@@ -106,6 +106,31 @@ function PositionPicker({ position }: { position: BarPosition }) {
   );
 }
 
+/** Only there if the program is installed. */
+function StartupRow() {
+  const [state, setState] = useState<Requests["host.startup"][1]>(null);
+  useEffect(() => {
+    // Again as the user comes back: they may have changed it in Windows.
+    const look = () => void request("host.startup", {}).then(setState, () => undefined);
+    look();
+    window.addEventListener("focus", look);
+    return () => window.removeEventListener("focus", look);
+  }, []);
+  if (!state) return null;
+  const title = t("settings.startup.title");
+  if (state === "blocked") {
+    return (
+      <Row title={title} about={t("settings.startup.blocked")}>
+        <Button onClick={() => void change(() => request("host.startup", { windows: true }))}>{t("settings.startup.windows")}</Button>
+      </Row>
+    );
+  }
+  return (
+    <Toggle title={title} about={t("settings.startup.about")} on={state === "on"}
+      onChange={(on) => void change(async () => setState(await request("host.startup", { on })))} />
+  );
+}
+
 export function BarSection() {
   const saved = settings.value!.bar;
   // What a slider or the colour dialog is at while still being moved; saved when it is let go.
@@ -133,6 +158,7 @@ export function BarSection() {
           <Segments label={t("settings.language.title")} value={settings.value!.language} onChange={(language) => void save({ language })}
             options={[{ value: "system", text: t("common.system") }, { value: "zh-CN", text: t("settings.language.chinese") }, { value: "en", text: t("settings.language.english") }]} />
         </Row>
+        <StartupRow />
       </Group>
 
       <div class="showing">

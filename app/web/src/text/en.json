@@ -68,6 +68,12 @@
       "chinese": "简体中文",
       "english": "English"
     },
+    "startup": {
+      "title": "Open when Windows starts",
+      "about": "Shows only the bar after you sign in. Always listening is off at first; turn it on when you want it",
+      "blocked": "Turned off in the startup apps of Windows. Turn it on again there",
+      "windows": "Open Windows settings"
+    },
     "pages": {
       "bar": "Interface",
       "hotkey": "Shortcuts",

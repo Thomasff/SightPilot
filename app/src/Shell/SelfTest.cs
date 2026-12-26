@@ -22,6 +22,7 @@ static class SelfTest {
         Combos();
         Places();
         Installed();
+        AtStartup();
         Bubbles();
         Colours();
         Paths();
@@ -54,6 +55,18 @@ static class SelfTest {
         Is("web beside the program", at.Web, @"C:\none\SightPilot\web");
         Is("no repository", at.Root, null);
         foreach (string own in new[] { at.Home, at.Voice }) Is("apart from the program", own.StartsWith(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile)), true);
+    }
+
+    static void AtStartup() {
+        const string ours = "\"C:\\some where\\SightPilot.exe\" --startup";
+        string State(string? run, params byte[] approved) => Startup.Judge(run, approved.Length > 0 ? approved : null, ours);
+        Is("not at startup", State(null), "off");
+        Is("at startup", State(ours), "on");
+        Is("in other letters", State(ours.ToLowerInvariant()), "on");
+        Is("another copy", State("\"D:\\SightPilot.exe\" --startup"), "off");
+        Is("left on in Task Manager", State(ours, 2, 0, 0), "on");
+        Is("turned off in Task Manager", State(ours, 3, 0, 0), "blocked");
+        Is("turned off there, then here", State(null, 3, 0, 0), "off");
     }
 
     static void Taps() {

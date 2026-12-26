@@ -1,3 +1,5 @@
+using System.Text.Json.Nodes;
+
 namespace SightPilot.Core;
 
 /// <summary>The parts put together. The shell and the development server both start from here.</summary>
@@ -16,8 +18,10 @@ public sealed class App : IDisposable {
     /// <param name="voice">The folder for the model that understands speech; null in tests that do without.</param>
     /// <param name="other">Another model than that one, for tests.</param>
     /// <param name="install">See <see cref="Update"/>; null if this is not installed.</param>
-    public App(string home, string source, string[]? core, string? releases = null, bool guard = false, string[]? python = null, string? voice = null, VoiceModel.Model? other = null, Action<string>? install = null) {
+    /// <param name="deaf">Has the microphone not always on, whatever it was the last time.</param>
+    public App(string home, string source, string[]? core, string? releases = null, bool guard = false, string[]? python = null, string? voice = null, VoiceModel.Model? other = null, Action<string>? install = null, bool deaf = false) {
         Settings = new(Hub, home);
+        if (deaf && (bool)Settings.Current["mic"]!["enabled"]!) Settings.Change(new() { ["mic"] = new JsonObject { ["enabled"] = false } });   // before the core is told
         if (python is not null && (string?)Settings.Current["core"] == "python") core = python;
         var keys = new KeyStore(Settings, home);
         var models = new Models(Settings, keys);

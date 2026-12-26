@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using System.Diagnostics;
+using System.Security;
 using System.Text.Json.Nodes;
 using Microsoft.Win32;
 using SightPilot.Core;
@@ -38,14 +39,17 @@ public class Desk : ApplicationContext {
     bool welcomed, barReady, listens;
     bool locked;           // the computer is
     bool touring, doing;   // the first steps are under way; they are at the first task
+    readonly bool installed;
     readonly Dictionary<string, IDisposable> ways = [];   // where the core is clicking now
 
     /// <summary>For the executor, before it clicks.</summary>
     public StepAside Aside { get; }
 
     /// <param name="play">A scenario to play at once.</param>
-    public Desk(App app, string home, string web, string? play) {
-        (this.app, this.play) = (app, play);
+    /// <param name="startup">Windows opened it: the bar is enough.</param>
+    /// <param name="installed">So that Windows can.</param>
+    public Desk(App app, string home, string web, string? play, bool startup, bool installed) {
+        (this.app, this.play, this.installed) = (app, play, installed);
         ui = new WindowsFormsSynchronizationContext();
         SynchronizationContext.SetSynchronizationContext(ui);
         // Nothing runs in the core yet, so its settings can be read directly this once.
@@ -135,7 +139,8 @@ public class Desk : ApplicationContext {
 
         bar.Show();
         bar.Page.Start();
-        if (play is null) manager.Open(null, quiet: false);
+        if (startup && welcomed) ShowBar();
+        else if (play is null) manager.Open(null, quiet: false);
     }
 
     bool Dark => theme == "system" ? Theme.AppsDark : theme == "dark";
@@ -347,6 +352,7 @@ public class Desk : ApplicationContext {
                 case "host.close": manager.Dismiss(); break;
                 case "host.pick-folder": PickFolder(page, m); break;
                 case "host.app-icon": SendIcon(page, m); break;
+                case "host.startup": AnswerStartup(page, m); break;
                 case "host.open": OpenLink(page, m); break;
                 case "host.open-file" or "host.file-menu": OnFile(page, m, menu: type == "host.file-menu"); break;
                 case "conversation.open" when page == manager.Page:
@@ -388,6 +394,22 @@ public class Desk : ApplicationContext {
         try {
             Links.Open((string)m["url"]!);
         } catch (UserError e) {
+            answer["error"] = e.Message;
+        }
+        page.Send(answer);
+    }
+
+    /// <summary>Tells whether Windows opens us, after changing that if the page asks to. Null if we are not installed.</summary>
+    void AnswerStartup(WebPage page, JsonObject m) {
+        var answer = new JsonObject { ["type"] = "reply", ["req"] = m["req"]?.DeepClone(), ["data"] = null };
+        try {
+            if (installed) {
+                if (m["on"] is { } on) Startup.Set((bool)on);
+                if ((bool?)m["windows"] == true) Startup.OpenWindowsSettings();
+                answer["data"] = Startup.State;
+            }
+        } catch (Exception e) when (e is IOException or UnauthorizedAccessException or SecurityException or Win32Exception) {
+            Log.Write(e);
             answer["error"] = e.Message;
         }
         page.Send(answer);

@@ -435,6 +435,9 @@ export interface Requests {
   "host.pick-folder": [{}, string | null];
   /** An app's icon by its process name, as a data: URL; null if there is none to be found. */
   "host.app-icon": [{ app: string }, string | null];
+  /** Whether Windows opens the program as the user signs in, after changing that with `on`. "blocked": the user turned it off in Windows,
+   *  whose page for that `windows` opens. null if the program is not installed. */
+  "host.startup": [{ on?: boolean; windows?: true }, "on" | "off" | "blocked" | null];
   /** Opens an address in the browser or the mail program. Only GitHub and the author's mail are allowed. */
   "host.open": [{ url: string }, null];
   /** Opens a file or folder with its usual program. What could run is only shown in its folder. An error says why it did not. */

@@ -54,6 +54,11 @@ Source: "{#From}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs creat
 Name: "{autoprograms}\{#Name}"; Filename: "{app}\SightPilot.exe"
 Name: "{autodesktop}\{#Name}"; Filename: "{app}\SightPilot.exe"; Tasks: desktopicon
 
+[Registry]
+; Written by the program if the user has it open with Windows, see Startup.cs.
+Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: none; ValueName: "{#Name}"; Flags: dontcreatekey uninsdeletevalue
+Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run"; ValueType: none; ValueName: "{#Name}"; Flags: dontcreatekey uninsdeletevalue
+
 [Run]
 Filename: "{app}\SightPilot.exe"; Description: "{cm:LaunchProgram,{#Name}}"; Flags: nowait postinstall skipifsilent
 ; An update that the program started itself.

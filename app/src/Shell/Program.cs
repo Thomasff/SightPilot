@@ -4,12 +4,13 @@ using SightPilot.Core;
 
 namespace SightPilot.Shell;
 
-// Usage: SightPilot.exe [--home <folder>] [--web <folder>] [--demo] [--play <scenario>] [--python] [--guard] [--capturable] [--selftest]
+// Usage: SightPilot.exe [--home <folder>] [--web <folder>] [--demo] [--play <scenario>] [--python] [--guard] [--capturable] [--startup] [--selftest]
 //   --demo        the stand-in core, which plays scripts and touches nothing, with sample conversations and memories
 //   --play        plays a scenario of the stand-in core right away
 //   --python      the core before this one, in Python, in the repository only; "core": "python" in settings.json does the same
 //   --guard       trying things out: keeps text with the name of the Windows account from the model
 //   --capturable  debugging: the windows show up in screenshots, and the pages have developer tools
+//   --startup     Windows opens it as the user signs in: only the bar is shown, and nothing is listened to yet
 //   --selftest    checks the parts that need no desktop; prints what failed, exit code 1 if anything did
 static class Program {
     [STAThread]
@@ -21,6 +22,7 @@ static class Program {
         Language.Use("system");   // until the settings are read
         string home = "";
         try {
+            bool startup = args.Contains("--startup");
             bool demo = args.Contains("--demo") || Option("--play") is not null;
             var at = Places.Find(AppContext.BaseDirectory, demo);
             home = Path.GetFullPath(Option("--home") ?? at.Home);
@@ -30,7 +32,7 @@ static class Program {
             using var installed = at.Root is null ? new Mutex(false, "SightPilot-installed") : null;
             using var wake = new EventWaitHandle(false, EventResetMode.AutoReset, NameFor(home), out bool first);
             if (!first) {
-                wake.Set();
+                if (!startup) wake.Set();
                 return 0;
             }
             Log.Open(home);
@@ -45,8 +47,8 @@ static class Program {
 
             string[]? python = demo || at.Root is null ? null : App.PythonCore(at.Root);
             Desk? open = null;
-            using var app = new App(home, at.Source, demo ? null : args.Contains("--python") && python is not null ? python : App.Core, guard: args.Contains("--guard"), python: python, voice: at.Voice, install: at.Root is null ? setup => open!.Install(setup) : null);
-            using var desk = open = new Desk(app, home, web, Option("--play"));
+            using var app = new App(home, at.Source, demo ? null : args.Contains("--python") && python is not null ? python : App.Core, guard: args.Contains("--guard"), python: python, voice: at.Voice, install: at.Root is null ? setup => open!.Install(setup) : null, deaf: startup);
+            using var desk = open = new Desk(app, home, web, Option("--play"), startup, installed: at.Root is null && !demo);
             var waiting = ThreadPool.RegisterWaitForSingleObject(wake, (_, _) => desk.Wake(), null, -1, false);
             Application.Run(desk);
             waiting.Unregister(null);
