@@ -15,6 +15,7 @@ All of this is under “Settings → Model API”. It runs on the user's own key
 
 - To switch to one already added, click its name. This applies from the next task. To change or delete one, click “···” to its right. Several keys from the same provider can also be added, one entry each.
 - GPT, Claude, SiliconFlow and others work if their API is compatible with the OpenAI format. Enter them under “Other”. The main model must also be able to see images, and ones that haven't been tested may miss when clicking.
+- GPT-6 Astra and GPT-6.1 Sol can't use tools through this kind of API. As the main model, they can't work with files in the background, and the memory assistant doesn't work.
 - Models on the user's own computer (such as Ollama) work the same way. The address can start with http://localhost, and if no key is needed, type any few characters. All other addresses must start with https.
 - “Context length (optional)” is the most tokens the model can take at once, at least 64000. If not sure, leave it empty.
 

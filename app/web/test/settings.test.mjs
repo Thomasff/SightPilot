@@ -391,6 +391,27 @@ describe("settings", { concurrency: true }, () => {
     assert.deepEqual([result.role, result.tool_call_id], ["tool", "1"]);
   });
 
+  test("one that takes no tools is still asked about the picture", async (t) => {
+    let blind;
+    const service = createServer((req, answer) => {
+      let body = "";
+      req.setEncoding("utf8").on("data", (d) => (body += d)).on("end", () => {
+        const b = JSON.parse(body), picture = Array.isArray(b.messages[0].content);
+        if (b.tools || (picture && blind)) return answer.writeHead(400).end();
+        answer.writeHead(200, { "Content-Type": "text/event-stream" })
+          .end(`data: ${JSON.stringify({ choices: [{ delta: { content: picture ? "760, 420" : "好" }, finish_reason: "stop" }] })}\n\n`);
+      });
+    });
+    await new Promise((done) => service.listen(0, "127.0.0.1", done));
+    t.after(() => service.close());
+    const c = await core(t, newHome(t));
+    await c.ask({ type: "settings.key", name: "m", url: `http://127.0.0.1:${service.address().port}/v1`, key: "k" });
+    for (blind of [false, true]) {
+      const { sees, tools } = (await c.ask({ type: "settings.test", quick: false })).data;
+      assert.deepEqual([sees, tools], [blind ? "no" : "yes", false]);
+    }
+  });
+
   test("what a model thought before its answer is no part of it", async (t) => {
     let said;
     const service = createServer((_, answer) => answer.writeHead(200, { "Content-Type": "text/event-stream" })

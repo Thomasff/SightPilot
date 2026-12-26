@@ -20,6 +20,9 @@ public partial class ModelTest(Models models, Action<JsonObject> note) : IServic
     static string Ask => Language.Of(
         "图片宽 1024、高 576 像素。请调用 click，点红色方块的中心。x 和 y 是图片上的像素坐标，从左上角算起。",
         "The picture is 1024 pixels wide and 576 pixels high. Call click to click the center of the red square. x and y are pixel coordinates in the picture, counted from its top left corner.");
+    static string Where => Language.Of(
+        "图片宽 1024、高 576 像素。红色方块的中心在哪里？只回复 x 和 y 两个数，用逗号隔开。x 和 y 是图片上的像素坐标，从左上角算起。",
+        "The picture is 1024 pixels wide and 576 pixels high. Where is the center of the red square? Reply only with the two numbers x and y, separated by a comma. x and y are pixel coordinates in the picture, counted from its top left corner.");
     static string Click => $$"""
         [{ "name": "click", "description": "{{Language.Of("点击图片上的一点", "Click a point in the picture")}}", "parameters": { "type": "object", "required": ["x", "y"],
            "properties": { "x": { "type": "integer", "description": "{{Language.Of("横向像素", "Horizontal pixel")}}" }, "y": { "type": "integer", "description": "{{Language.Of("纵向像素", "Vertical pixel")}}" } } } }]
@@ -53,33 +56,45 @@ public partial class ModelTest(Models models, Action<JsonObject> note) : IServic
     }
 
     public static async Task<(string Sees, bool Tools)> Look(ModelAt model, Action<JsonObject> note) {
-        var messages = new JsonArray(new JsonObject {
-            ["role"] = "user",
-            ["content"] = new JsonArray(
-                new JsonObject { ["type"] = "text", ["text"] = Ask },
-                new JsonObject { ["type"] = "image_url", ["image_url"] = new JsonObject { ["url"] = Picture } }),
-        });
-        Task<ModelAnswer> Next() => ModelClient.Ask(model, new("test", messages) {
-            Tools = JsonNode.Parse(Click)!.AsArray(), MaxTokens = 300, Limit = TimeSpan.FromSeconds(60),
-        }, note, null, CancellationToken.None);
+        var messages = About(Ask);
         try {
-            var answer = await Next();
-            // One that does not use the tool may still say where.
-            var at = Numbers().Matches(answer.Calls.FirstOrDefault()?.Arguments ?? answer.Text)
-                .Select(m => double.Parse(m.Value, System.Globalization.CultureInfo.InvariantCulture)).ToList();
-            string sees = at.Count < 2 ? "no" : Math.Abs(at[^2] - X) <= Near && Math.Abs(at[^1] - Y) <= Near ? "yes" : "off";
+            var answer = await Next(true);
+            string sees = Sees(answer);
             if (answer.Calls.Count == 0) return (sees, false);
             messages.Add((JsonNode)answer.Message(model));
             foreach (var c in answer.Calls) messages.Add((JsonNode)new JsonObject { ["role"] = "tool", ["tool_call_id"] = c.Id, ["content"] = Language.Of("点好了", "Clicked") });
             try {
-                await Next();
+                await Next(true);
                 return (sees, true);
             } catch (ModelError e) when (Refuses(e)) {
                 return (sees, false);
             }
         } catch (ModelError e) when (Refuses(e)) {
             // It answered before, so it is the picture or the tool that it does not take.
-            return ("no", false);
+            messages = About(Where);
+            try {
+                return (Sees(await Next(false)), false);
+            } catch (ModelError again) when (Refuses(again)) {
+                return ("no", false);
+            }
+        }
+
+        static JsonArray About(string text) => new(new JsonObject {
+            ["role"] = "user",
+            ["content"] = new JsonArray(
+                new JsonObject { ["type"] = "text", ["text"] = text },
+                new JsonObject { ["type"] = "image_url", ["image_url"] = new JsonObject { ["url"] = Picture } }),
+        });
+
+        Task<ModelAnswer> Next(bool tools) => ModelClient.Ask(model, new("test", messages) {
+            Tools = tools ? JsonNode.Parse(Click)!.AsArray() : null, MaxTokens = 300, Limit = TimeSpan.FromSeconds(60),
+        }, note, null, CancellationToken.None);
+
+        // One that does not use the tool may still say where.
+        static string Sees(ModelAnswer answer) {
+            var at = Numbers().Matches(answer.Calls.FirstOrDefault()?.Arguments ?? answer.Text)
+                .Select(m => double.Parse(m.Value, System.Globalization.CultureInfo.InvariantCulture)).ToList();
+            return at.Count < 2 ? "no" : Math.Abs(at[^2] - X) <= Near && Math.Abs(at[^1] - Y) <= Near ? "yes" : "off";
         }
 
         static bool Refuses(ModelError e) => e.Code is "400" or "404" or "413" or "415" or "422";
