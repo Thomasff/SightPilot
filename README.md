@@ -96,6 +96,7 @@ Risky actions are recognized mainly by button names and keys, so icon buttons wi
 ## Known limitations
 
 - For safety, it can't control apps that run as administrator.
+- Confirmation before a click depends on recognizing the button's text. Send, delete and pay buttons are recognized in Chinese, English, Japanese, Korean, German, French, Spanish, Portuguese and Russian; close, install and similar buttons only in Chinese and English. For other languages, add your own rule, such as “Ask me before clicking Installieren”.
 - Drawing apps, games and similar interfaces have no readable text, so it has to rely on screenshots. This is slower, and clicks may miss.
 - “Stop” may not be heard while the PC is playing sound through its speakers. Use `Esc` instead.
 - To leave it watching the screen unattended for a long time, turn off automatic sleep first.

@@ -3,6 +3,7 @@
 ## Confirmation popups and rules
 
 - Before it sends, pays, deletes, empties or doesn't save, closes or restarts, installs, uninstalls or runs something, takes a screenshot of the whole screen, or runs a risky command, a popup asks. Click a button (with mouse, touch or pen), or say or type what is on it (“Allow”, “Don't allow”). Only the exact words count, “OK” doesn't. It never allows anything by itself after a while.
+- Confirmation before a click depends on recognizing the button's text. Send, delete and pay buttons are recognized in Chinese, English, Japanese, Korean, German, French, Spanish, Portuguese and Russian; close, install and similar buttons only in Chinese and English. For other languages, add your own rule, such as “Ask me before clicking Installieren”.
 - The popup for messages and mail shows who it goes to and what it says. Sending with Enter is asked about too.
 - “Allow” counts only once, unless the button says otherwise. Messages, screenshots of the whole screen, and closing windows or tabs also have “Allow in this chat”, which covers only the same person or group, or the same app. For files elsewhere the choices are “Allow in this chat” and “Always trust this folder”.
 - Users can set rules just by saying them, such as “Never click Send from now on” or “Ask me before deleting whole rows”. Rules are enforced by the program and don't depend on your remembering them.

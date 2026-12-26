@@ -232,7 +232,7 @@ public sealed class SkillsTest : IDisposable {
 
     [TestMethod] public void NamesAreThoseOnTheScreen() {
         // What the user may say, and how they may call us.
-        string[] said = ["你", "这个软件", "助手", "帮我点", "清掉", "以后不许点发送", "删整行前先问我", "刚才改的不要了", "可以", "周报", "把刚才的步骤记成‘周报’",
+        string[] said = ["你", "这个软件", "助手", "帮我点", "清掉", "以后不许点发送", "删整行前先问我", "点 Installieren 之前先问我", "刚才改的不要了", "可以", "周报", "把刚才的步骤记成‘周报’",
             "教我怎么……，我自己点", "记住……", "现在的快捷键", "状态条最左边的麦克风"];
         var texts = GuideTexts();
         string code = Interface();
