@@ -261,9 +261,14 @@ namespace SightPilot.AgentTests;
     }
 
     [TestMethod] public void TheDayIsToldTheSameInAnyRegion() {
-        CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo("th-TH");   // where it is the year 2569 in 2026; of this test only
-        var m = Go(new([Hand(("task", "端口改成 81"), ("title", "改端口"))], Read(), Edit(), "改好了"), []);
-        Has($"今天是 {DateTime.Now.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)}", Str(m.Heard[0]));
+        var usual = CultureInfo.CurrentCulture;
+        CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo("th-TH");   // where it is the year 2569 in 2026
+        try {
+            var m = Go(new([Hand(("task", "端口改成 81"), ("title", "改端口"))], Read(), Edit(), "改好了"), []);
+            Has($"今天是 {DateTime.Now.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)}", Str(m.Heard[0]));
+        } finally {
+            CultureInfo.CurrentCulture = usual;   // the next test may run on this thread
+        }
     }
 
     [TestMethod] public void PreferencesAndRulesGoWithTheWork() {
