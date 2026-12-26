@@ -57,7 +57,7 @@ The installer is not code-signed. If Windows says it protected your PC, choose *
 | Action | How |
 | --- | --- |
 | Open the bar, or change your mind | Double-tap `Ctrl` |
-| Hold to talk | Hold the right `Ctrl` |
+| Hold to talk | Hold the right `Ctrl`, or double-tap `Ctrl` and hold the second tap |
 | Always listening | Click the microphone on the left of the bar |
 | Stop the task | Press `Esc` twice, or say “stop” |
 
