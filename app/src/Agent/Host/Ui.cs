@@ -3,12 +3,12 @@ using SightPilot.Agent.Work;
 
 namespace SightPilot.Agent.Host;
 
-/// <summary>Also: the third button, what it says stands on it.</summary>
+/// <summary>Also: the third button, what it says stands on it. Yes counts once, unless its own button says otherwise.</summary>
 public enum Answer { No, Yes, Also }
 
 /// <summary>What tools need of the interface. Allow and AllowCommand block until the user answered: never on the loop.</summary>
 public interface IAsk {
-    Answer Allow(string kind, string title, string about, string? detail = null, string? also = null);
+    Answer Allow(string kind, string title, string about, string? detail = null, string? also = null, string? yes = null);
     Answer AllowCommand(string command, string cwd, string why = "");
     /// <summary>A model is looking at a command. On the loop.</summary>
     void Checking(bool on);

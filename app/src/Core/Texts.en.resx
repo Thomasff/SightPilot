@@ -102,6 +102,8 @@
   <data name="RuleRun" xml:space="preserve"><value>Ask me before running, installing or uninstalling programs</value></data>
   <data name="RuleRunAlso" xml:space="preserve"><value>Running a command with Enter in a terminal counts too</value></data>
   <data name="RuleRunNames" xml:space="preserve"><value>Run|Debug|Install|Uninstall</value></data>
+  <data name="RuleScreen" xml:space="preserve"><value>Ask me before taking a screenshot of the whole screen</value></data>
+  <data name="RuleScreenAlso" xml:space="preserve"><value>Other windows will be in it, and it is sent to the model. Password boxes it can recognize are blacked out</value></data>
   <data name="RuleSend" xml:space="preserve"><value>Ask me before sending, submitting or publishing</value></data>
   <data name="RuleSendAlso" xml:space="preserve"><value>Sending with Enter in chat and mail apps counts too</value></data>
   <data name="RuleSendNames" xml:space="preserve"><value>Send|Submit|Publish|Post</value></data>

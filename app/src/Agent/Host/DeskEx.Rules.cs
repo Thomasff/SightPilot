@@ -58,11 +58,14 @@ public partial class DeskEx {
         + @"|(?<!\w)pay (?:(?:now|and|bills?|invoices?)(?!\w)|[&\d]|[a-zA-Z]{3} ?\d|" + Money + @")|(?<!\w)(?:and|&) pay(?!\w)"
         + @"|(?<!\w)(?:confirm|make|complete|submit|send) (?:a |the )?(?:payment|purchase|transfer)(?!\w)"
         + @"|(?<!\w)place (?:your |the )?order(?!\w)|(?<!\w)(?:transfer|send) (?:(?:money|funds)(?!\w)|" + Money + ")"), []);
+    static readonly DefaultRule Close = new("close", "关闭、重启、重置或关机", "close, restart, reset or shut down", Any("关闭|重启|重新启动|重置|关机|關閉|重啟|重啓|重新啟動|重新啓動|重新開機|重設(?!大小)|關機|restart|reboot|relaunch|reset|close|shut ?down"),
+        ["alt+f4", "ctrl+w", "ctrl+f4"], Dialogs: false);   // closing a dialog is routine
+    // The whole name of what closes a window or tab and nothing else, such as an account or an order.
+    static readonly Regex Shut = Any("^ ?(?:关闭|關閉|close)(?: ?(?:此|当前|當前|this |the |current )?(?:窗口|視窗|标签页?|標籤頁?|分頁|选项卡|window|tab))?(?: ?(?:按钮|按鈕|button))?(?: ?[(（][\\w+ ]+[)）])?" + End);
     static readonly DefaultRule[] DefaultRules = [
         Send,
         new("delete", "删除", "delete", Any("删除|刪除|delete"), []),
-        new("close", "关闭、重启、重置或关机", "close, restart, reset or shut down", Any("关闭|重启|重新启动|重置|关机|關閉|重啟|重啓|重新啟動|重新啓動|重新開機|重設(?!大小)|關機|restart|reboot|relaunch|reset|close|shut ?down"),
-            ["alt+f4", "ctrl+w", "ctrl+f4"], Dialogs: false),   // closing a dialog is routine
+        Close,
         // Opening or clicking into a terminal runs nothing; the Enter that submits a command does (see ActNow).
         new("run", "运行或安装", "run, install or uninstall", Any(@"运行|调试|安装|運行|執行(?!長|緒|檔(?!案)|摘要)|調試|偵錯|安裝|(?<!\w)run(?!\w)|debug|install"), ["win+r"]),
         // A key means this only in one app: in Excel Ctrl+- deletes cells or rows, elsewhere it zooms out.
@@ -73,7 +76,9 @@ public partial class DeskEx {
         new("run", "卸载", "uninstall", Any("卸载(?!项目)|卸載(?!專案)"), []),
         Pay,
         SendToo,
+        new(ScreenRule, "截整个屏幕", "take a screenshot of the whole screen", null, []),   // neither a name nor a key, see LiveEx.Screen()
     ];
+    protected const string ScreenRule = "screen";
     /// <summary>The ids of the default rules, in order.</summary>
     public static IReadOnlyList<string> DefaultRuleIds => [.. DefaultRules.Select(r => r.Id).Distinct()];
 
@@ -131,7 +136,7 @@ public partial class DeskEx {
     /// <param name="command">See Ask().</param>
     protected internal string? Gate(string doing, IReadOnlyList<string>? names = null, IReadOnlyList<string>? keys = null, Node? node = null, (string Name, bool Dialog)? on = null,
                                     (string Text, bool Gap)? command = null) =>
-        Weigh(doing, names, keys, node, on) is not { } found ? null : found.Refusal ?? Put(found.What, found.Step, found.Sure, command: command);
+        Weigh(doing, names, keys, node, on) is not { } found ? null : found.Refusal ?? Put(found.What, found.Step, found.Sure, command: command, lasting: found.Lasting);
 
     /// <summary>Whether the step weighed last pays.</summary>
     protected bool Pays { get; private set; }
@@ -159,7 +164,25 @@ public partial class DeskEx {
         if (sends && (named || other is null || on is null) && rules.Contains(Send))   // a chat may look like a terminal
             return AskFirst(For(named || other is null ? Send : other), named || other is not null, sends);
         // Enter on a button that deletes sends nothing, so whether and to whom it sends does not matter.
-        return other is null ? null : AskFirst(For(other), true, named || other == SendToo);
+        return other is null ? null : AskFirst(For(other), true, named || other == SendToo) with { Lasting = other == Close && !named ? Closing(said, node) : null };
+    }
+
+    // The taskbar and the start menu, where closing is about any program, or Windows itself, and settings, where 关闭 switches something off.
+    static readonly HashSet<string> ShellApps = ["", "explorer", "shellexperiencehost", "startmenuexperiencehost", "systemsettings", "sechealthui"];
+
+    /// <summary>For a step that closes a window or tab of this app and does nothing else as far as its names tell; else null.</summary>
+    Lasting? Closing(List<string> said, Node? node) {
+        string exe = Windows.ExeOf(D.Hwnd);
+        var hits = said.Where(x => Hits(Close.Names!, x)).ToList();
+        if (ShellApps.Contains(exe) || !hits.TrueForAll(x => Hits(Shut, x)) || DefaultRules.Any(r => r != Close && r.Names is not null && said.Any(x => Hits(r.Names, x)))) return null;
+        if (hits.Count > 0 && Browsers.Contains(exe) && (node is null || OnPage(node))) return null;   // on a page it may close a request or an account
+        return new($"close:{exe}", Lang.Of("关闭这个软件的窗口或标签页", "closing windows or tabs of this app"));
+    }
+
+    static bool OnPage(Node? n) {
+        for (; n is not null; n = n.Parent)
+            if (n.Control == Controls.Document) return true;
+        return false;
     }
 
     /// <summary>Product: a popup that says what is about to happen; yes allows this one action, "also" the next messages to the
@@ -167,7 +190,8 @@ public partial class DeskEx {
     /// never on the loop.</summary>
     /// <param name="message">What it would send, see Message(); {} where that could not be read.</param>
     /// <param name="command">What was typed into the terminal that is to run it, see lines; "" where that is not known. Null: runs nothing there.</param>
-    protected internal virtual string? Ask(string what, JsonObject? message = null, (string Text, bool Gap)? command = null) {
+    /// <param name="lasting">What "also" is about where it is no message; only the product offers it.</param>
+    protected internal virtual string? Ask(string what, JsonObject? message = null, (string Text, bool Gap)? command = null, Lasting? lasting = null) {
         var answer = Confirm?.Invoke(what) ?? Answer.No;
         var asked = new JsonObject { ["what"] = what, ["ok"] = AsOk(answer) };
         if (message is not null) asked["message"] = message.DeepClone();
@@ -200,10 +224,11 @@ public partial class DeskEx {
     /// <param name="step">The action in words where it may send something; then they are asked about that message.</param>
     /// <param name="sure">Ask also about a step that turns out to send nothing.</param>
     /// <param name="read">Where the message was read already.</param>
-    /// <param name="command">See Ask().</param>
-    protected internal string? Put(string what, string step = "", bool sure = true, (Picture Image, JsonObject? Message)? read = null, (string Text, bool Gap)? command = null) {
+    /// <param name="command">See Ask(), as for lasting.</param>
+    protected internal string? Put(string what, string step = "", bool sure = true, (Picture Image, JsonObject? Message)? read = null, (string Text, bool Gap)? command = null,
+                                   Lasting? lasting = null) {
         Addressed = false;
-        if (step == "") return Ask(what, command: command);
+        if (step == "") return Ask(what, command: command, lasting: lasting);
         if (Judge is null) return Ask(what, []);
         if (read is null) {
             var now = Snap(true).Image;

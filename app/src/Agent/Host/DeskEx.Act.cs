@@ -277,7 +277,8 @@ public partial class DeskEx {
         Node? n0 = At(from.X, from.Y), n1 = At(to.X, to.Y);
         List<string> said0 = Sparse || n0 is null ? WordsAt(from) : [], said1 = Sparse || n1 is null ? WordsAt(to) : [];
         string name = Str(a["name"])!, doing = Lang.Of($"拖动“{name}”", $"Drag: {name}");
-        if (said1.Prepend(n1?.Name ?? "").Any(x => Hits(Trash, x))) {
+        Fresh();
+        if (!Off.Contains("delete") && said1.Prepend(n1?.Name ?? "").Any(x => Hits(Trash, x))) {
             if (Ask(Lang.Of($"{doing}（拖进回收站是删除）", $"{doing} (dropping it in the recycle bin deletes it)")) is { } refusal) return (false, refusal);
         } else if (Blocked(n1, doing, [name, .. said1]) is { } refusal) {
             return (false, refusal);

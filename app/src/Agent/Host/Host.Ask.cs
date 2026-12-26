@@ -8,7 +8,7 @@ namespace SightPilot.Agent.Host;
 public sealed partial class Host {
     /// <summary>host.card: a confirmation as the interface shows it, still without its id.</summary>
     public static JsonObject CardOf(Card card) {
-        var c = new JsonObject { ["kind"] = card.Kind, ["title"] = card.Title, ["object"] = card.About, ["yes"] = Lang.Of("同意", "Allow"), ["no"] = Lang.Of("不同意", "Don't allow") };
+        var c = new JsonObject { ["kind"] = card.Kind, ["title"] = card.Title, ["object"] = card.About, ["yes"] = card.Yes ?? Lang.Of("同意", "Allow"), ["no"] = Lang.Of("不同意", "Don't allow") };
         if (!string.IsNullOrEmpty(card.Detail)) c["detail"] = card.Detail;
         if (!string.IsNullOrEmpty(card.Also)) c["also"] = card.Also;
         return c;

@@ -102,6 +102,8 @@
   <data name="RuleRun" xml:space="preserve"><value>运行、安装或卸载程序前先问我</value></data>
   <data name="RuleRunAlso" xml:space="preserve"><value>在终端里按回车执行命令也算</value></data>
   <data name="RuleRunNames" xml:space="preserve"><value>运行|调试|安装|卸载</value></data>
+  <data name="RuleScreen" xml:space="preserve"><value>截整个屏幕前先问我</value></data>
+  <data name="RuleScreenAlso" xml:space="preserve"><value>会拍到别的窗口，发给模型看；认得出的密码框会涂黑</value></data>
   <data name="RuleSend" xml:space="preserve"><value>发送、提交、发布前先问我</value></data>
   <data name="RuleSendAlso" xml:space="preserve"><value>在聊天和邮件软件里按回车发出去也算</value></data>
   <data name="RuleSendNames" xml:space="preserve"><value>发送|提交|发布|发表</value></data>

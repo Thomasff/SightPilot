@@ -488,7 +488,8 @@
     "when": {
       "names": "click a button with {{names}} in its name",
       "keys": "press {{keys}}",
-      "both": "click a button with {{names}} in its name, or press {{keys}}"
+      "both": "click a button with {{names}} in its name, or press {{keys}}",
+      "screen": "take a screenshot of the whole screen"
     },
     "does": {
       "ask": "When the assistant is about to {{when}}, it asks you first.",

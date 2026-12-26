@@ -2,12 +2,13 @@
 
 ## Confirmation popups and rules
 
-- Before it sends, pays, deletes, empties or doesn't save, closes or restarts, installs, uninstalls or runs something, or runs a risky command, a popup asks. Click a button (with mouse, touch or pen), or say or type what is on it (“Allow”, “Don't allow”). Only the exact words count, “OK” doesn't. It never allows anything by itself after a while.
-- The popup for messages and mail shows who it goes to and what it says. Sending with Enter is asked about too. After “Allow, don't ask again”, it doesn't ask again in this task for the same person or group.
+- Before it sends, pays, deletes, empties or doesn't save, closes or restarts, installs, uninstalls or runs something, takes a screenshot of the whole screen, or runs a risky command, a popup asks. Click a button (with mouse, touch or pen), or say or type what is on it (“Allow”, “Don't allow”). Only the exact words count, “OK” doesn't. It never allows anything by itself after a while.
+- The popup for messages and mail shows who it goes to and what it says. Sending with Enter is asked about too.
+- “Allow” counts only once, unless the button says otherwise. Messages, screenshots of the whole screen, and closing windows or tabs also have “Allow in this chat”, which covers only the same person or group, or the same app. For files elsewhere the choices are “Allow in this chat” and “Always trust this folder”.
 - Users can set rules just by saying them, such as “Never click Send from now on” or “Ask me before deleting whole rows”. Rules are enforced by the program and don't depend on your remembering them.
 - Rules can be viewed, changed, turned off and deleted in “Memory & rules”. Built-in ones can only be turned off, not changed.
 - **To be asked before every command:** Choose “Always ask” below “Settings → Trusted folders”. No rule is needed.
-- **It asks too often:** Add folders used often to “Settings → Trusted folders”; choose “Auto review” for commands on the same page; turn off built-in rules that aren't wanted.
+- **It asks too often:** Add folders used often to “Settings → Trusted folders”; choose “Auto review” for commands on the same page; turn off built-in rules that aren't wanted, such as the one about screenshots of the whole screen.
 
 ## Memory
 

@@ -81,8 +81,33 @@ public abstract class RulesBase : IDisposable {
         Has("（暂无）", e.RuleNews());
     }
 
+    [TestMethod] public void WhatMayBeClosedWithoutAskingAgain() {
+        string? Key(string? name, string[]? keys = null, Node? node = null) {
+            var found = Make().Weigh("x", name is null ? [] : [name], keys, node);
+            Assert.IsNotNull(found, name);   // asked about either way
+            return found.Lasting?.Key;
+        }
+        foreach (string name in (string[])["关闭", "关闭(C)", "关闭窗口", "关闭标签页", "Close", "Close tab", "關閉"]) Assert.AreEqual("close:excel", Key(name), name);
+        foreach (string keys in (string[])["alt+f4", "ctrl+w", "ctrl+f4"]) Assert.AreEqual("close:excel", Key(null, [keys]), keys);
+        foreach (string name in (string[])["关闭订单", "关闭全部窗口", "关闭并不保存", "重启", "关机", "重置", "Close account", "Restart", "删除", "立即支付"]) Assert.IsNull(Key(name), name);
+        foreach (string exe in (string[])["explorer", "startmenuexperiencehost", "systemsettings", ""]) {
+            window.Exe = exe;
+            Assert.IsNull(Key("关闭"), exe);
+            Assert.IsNull(Key(null, ["alt+f4"]), exe);
+        }
+        window.Exe = "msedge";
+        Node page = Node("订单", new(0, 0, 90, 90), "文档", Controls.Document), tab = Node("关闭", new(0, 0, 9, 9));
+        Node onPage = new() { Element = null!, Parent = page, Depth = 1, Name = "关闭", Type = "按钮", Control = 0, Rect = new(0, 0, 9, 9), HasText = false };
+        Assert.AreEqual("close:msedge", Key("关闭", node: tab));
+        Assert.IsNull(Key("关闭", node: onPage));
+        Assert.IsNull(Key("关闭"));   // no telling where it is
+        window.Exe = "excel";
+        PutRules("""{"what":"先问我","names":["关闭"],"then":"ask"}""");
+        Assert.IsNull(Key("关闭"));   // the user's own rule
+    }
+
     [TestMethod] public void DefaultRulesSwitchedOff() {
-        Same(["send", "delete", "close", "run", "excel-delete", "pay"], DeskEx.DefaultRuleIds);
+        Same(["send", "delete", "close", "run", "excel-delete", "pay", "screen"], DeskEx.DefaultRuleIds);
         answer = false;
         var e = Make();
         Assert.IsNotNull(Named(e, "发送"));

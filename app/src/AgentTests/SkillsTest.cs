@@ -216,6 +216,7 @@ public sealed class SkillsTest : IDisposable {
         var web = Directory.GetFiles(Path.Combine(app, @"web\src"), "*.ts*", SearchOption.AllDirectories).Where(f => Path.GetExtension(f) is ".ts" or ".tsx");
         return string.Join('\n', web.Concat(Directory.GetFiles(Path.Combine(app, @"src\Shell"), "*.cs")).Concat(Directory.GetFiles(Path.Combine(app, @"src\Core"), "*.cs"))
             .Concat(Directory.GetFiles(Path.Combine(app, @"src\Agent\Host"), "*.cs"))   // the popups about messages
+            .Concat(Directory.GetFiles(Path.Combine(app, @"src\Agent\Work"), "*.cs"))   // and files
             .Append(Path.Combine(app, @"web\src\text\zh-CN.json")).Append(Path.Combine(app, @"src\Shell\Texts.resx"))
             .Where(Real).Select(File.ReadAllText));
     }

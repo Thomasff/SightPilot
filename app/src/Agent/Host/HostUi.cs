@@ -12,7 +12,7 @@ public sealed class Ui(Host host, Signal over) : IUi {
     Shell? shell;
 
     /// <summary>Asks the user and waits for as long as they take.</summary>
-    public Answer Allow(string kind, string title, string about, string? detail = null, string? also = null) => Allow(new(kind, title, about, detail, also));
+    public Answer Allow(string kind, string title, string about, string? detail = null, string? also = null, string? yes = null) => Allow(new(kind, title, about, detail, also, yes));
 
     Answer Allow(Card card) {
         var answer = new TaskCompletionSource<Answer>(TaskCreationOptions.RunContinuationsAsynchronously);

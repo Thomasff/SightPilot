@@ -141,7 +141,8 @@ public partial class LiveEx : DeskEx, IOverlay {
     /// <summary>What is asked about, as a question.</summary>
     static string Title(string what) => Lang.En && what != "" ? $"{char.ToUpperInvariant(what[0])}{what[1..]}?" : what + "？";
 
-    protected internal override string? Ask(string what, JsonObject? message = null, (string Text, bool Gap)? command = null) {
+    protected internal override string? Ask(string what, JsonObject? message = null, (string Text, bool Gap)? command = null, Lasting? lasting = null) {
+        if (lasting is not null && Allowed.Steps.Contains(lasting.Key)) return null;
         Answer answer;
         if (message is not null) {
             var (detail, also) = MessageCard(what, message);
@@ -157,7 +158,9 @@ public partial class LiveEx : DeskEx, IOverlay {
                 agreed = null;
                 if (yes.What == what && yes.Menu.Pid == menu.Pid && yes.Menu.From == menu.From && menu.By is not null && Same(yes.Menu.By, menu.By) && Clock.Now - yes.At < AgreedS) return null;
             }
-            answer = ui.Allow(what.StartsWith("删除规则", StringComparison.Ordinal) || what.StartsWith("Delete rule", StringComparison.OrdinalIgnoreCase) ? "rule" : "action", Title(what), Name(D.Hwnd));
+            answer = ui.Allow(what.StartsWith("删除规则", StringComparison.Ordinal) || what.StartsWith("Delete rule", StringComparison.OrdinalIgnoreCase) ? "rule" : "action", Title(what), Name(D.Hwnd),
+                lasting is null ? null : ForChat(lasting.What), lasting is null ? null : LiveText.ChatAlso);
+            if (lasting is not null && answer == Answer.Also) Allowed.Steps.Add(lasting.Key);
             if (menu is not null && answer != Answer.No) agreed = new(what, Pays ? menu with { By = null } : menu, Clock.Now);   // a payment is asked about each time
         }
         Asks.Add(new() { ["what"] = what, ["ok"] = AsOk(answer) });
@@ -171,6 +174,10 @@ public partial class LiveEx : DeskEx, IOverlay {
     internal static string Plainly(string text) =>
         Indent().Replace(Marked().Replace(text, @"\$0"), m => new string('\u3000', (m.Length + 1) / 2));
 
+    /// <summary>What the third button is about.</summary>
+    static string ForChat(string what) => Lang.Of($"选“{LiveText.ChatAlso}”，这个对话里再{what}就不问了。",
+        $"Choose “{LiveText.ChatAlso}” and you won't be asked again in this chat about {what}.");
+
     /// <summary>What is shown of a message before it goes out, see DeskEx.Put().</summary>
     internal static (string Detail, string? Also) MessageCard(string what, JsonObject m) {
         if (m.Count == 0) return (Lang.Of("没看清会发给谁、发什么。先看一眼窗口，再决定。", "Could not make out what will be sent or to whom. Look at the window before you decide."), null);
@@ -180,8 +187,7 @@ public partial class LiveEx : DeskEx, IOverlay {
         else if (files.Count == 0) parts.Add(Lang.Of("没看清内容，先看一眼窗口。", "Could not make out the text. Look at the window first."));
         if (files.Count > 0) parts.Add(Lang.Of("**附件**：" + string.Join("、", files), "**Attachments**: " + string.Join(", ", files)));
         if (Is(m["cut"]) || PyText.Len(said) > SendLong) parts.Add(Lang.Of("内容较长，这里可能不全，全文看窗口。", "The text is long and may not be complete here. See the window for all of it."));   // of what is scrolled out of the box the picture may show no sign
-        return (string.Join("\n\n", [.. parts, "---", Lang.Of($"选“{LiveText.SendAlso}”，这次任务里再{Plainly(what)}就不问了。",
-            $"Choose “{LiveText.SendAlso}” and you won't be asked about this again during this task: {Plainly(what)}.")]), LiveText.SendAlso);
+        return (string.Join("\n\n", [.. parts, "---", ForChat(Lang.En ? $"this: {Plainly(what)}" : Plainly(what))]), LiveText.ChatAlso);
     }
 
     /// <summary>What is shown of a command before a terminal runs it. Only what we typed is known, not the line it stands in.</summary>
@@ -267,11 +273,15 @@ public partial class LiveEx : DeskEx, IOverlay {
             if (fields.SequenceEqual(before)) break;
         }
         WindowReader.Cover(img, fields, at);
-        if (Ask(Lang.Of("截整个屏幕（会拍到别的窗口）", "Take a screenshot of the whole screen (other windows will be in it)")) is { } refusal) return (false, refusal);
+        Fresh();
+        int asked = Asks.Count;
+        if (!Off.Contains(ScreenRule) && Ask(Lang.Of("截整个屏幕（会拍到别的窗口）", "Take a screenshot of the whole screen (other windows will be in it)"),
+                lasting: new(ScreenRule, Lang.Of("截整个屏幕", "taking screenshots of the whole screen"))) is { } refusal) return (false, refusal);
         var (n, (w, h)) = Keep(img, at, detail);
-        return (true, Lang.Of($"已截图：图 {n}（整个屏幕，{detail}，宽 {w} 高 {h}），是问用户之前的样子，菜单现在可能已经关了。" +
+        bool older = Asks.Count > asked;   // the picture is older than the answer
+        return (true, Lang.Of($"已截图：图 {n}（整个屏幕，{detail}，宽 {w} 高 {h}）{(older ? "，是问用户之前的样子，菜单现在可能已经关了" : "")}。" +
             "图上只能点当前窗口，别的窗口先用 use 切换过去再截图",
-            $"Screenshot taken: picture {n} (the whole screen, {detail}, width {w} height {h}), as it was before the user was asked; a menu may have closed by now. " +
+            $"Screenshot taken: picture {n} (the whole screen, {detail}, width {w} height {h}){(older ? ", as it was before the user was asked; a menu may have closed by now" : "")}. " +
             "Only the current window can be clicked in it. For another window, switch to it with use and take a new screenshot") + WhereDesktop());
     }
 

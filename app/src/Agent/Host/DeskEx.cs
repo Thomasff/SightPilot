@@ -64,7 +64,10 @@ public interface ITextReader {
 
 /// <summary>What the rules say of an action, see DeskEx.Weigh(). Refusal: it must not be done. Else the user is to be asked,
 /// with the rest as Put() takes it.</summary>
-public sealed record Weighed(string? Refusal, string What = "", string Step = "", bool Sure = true);
+public sealed record Weighed(string? Refusal, string What = "", string Step = "", bool Sure = true, Lasting? Lasting = null);
+
+/// <summary>What the user may agree to for the rest of the conversation. Key: in Granted.Steps. What: in words, to go with 再 or "again".</summary>
+public sealed record Lasting(string Key, string What);
 
 /// <summary>The window as the model last saw it, or was told of it. Shown: the pictures of it sent, by the part they show.</summary>
 public sealed class Eyed(nint hwnd, (Picture Image, Rect At) frame, OrderedDictionary<Rect, int>? shown = null, Spot? pointer = null) {
@@ -215,8 +218,11 @@ public partial class DeskEx : TaskExecutor {
     protected internal bool Batch { get; set; }
     /// <summary>Windows there when the list began.</summary>
     protected internal HashSet<nint> Known { get; set; } = [];
-    /// <summary>Messages the user need not be asked about again.</summary>
-    protected internal HashSet<(string App, string To)> Agreed { get; } = [];
+    readonly Granted own = new();
+    /// <summary>What the user need not be asked about again in this conversation.</summary>
+    protected Granted Allowed => Tools?.Granted ?? own;
+    /// <summary>Messages among that.</summary>
+    protected internal HashSet<(string App, string To)> Agreed => Allowed.Messages;
     /// <summary>Judge calls under way; those of steps cut off are left to end, for their token count.</summary>
     protected internal HashSet<Task> Asking { get; } = [];
     /// <summary>Data URIs waiting to go to the model with the next action result.</summary>

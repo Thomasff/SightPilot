@@ -15,6 +15,7 @@ export const sayKey = (combo: string) =>
 /** What the assistant is about to do when a rule stops it: click a button with “Send” in its name, or press Enter. */
 export function sayWhen(r: Partial<RuleForm>) {
   const names = r.names ?? [], keys = r.keys ?? [];   // the file may say null
+  if (names.length + keys.length === 0) return t("rules.when.screen");   // the only one about neither
   return t(names.length === 0 ? "rules.when.keys" : keys.length === 0 ? "rules.when.names" : "rules.when.both",
     { names: either(names.map((n) => `“${n}”`)), keys: either(keys.map(sayKey)) });
 }

@@ -250,6 +250,8 @@ namespace SightPilot.AgentTests;
 
     sealed class WorldEx(DesktopThread pool, Windows windows, Halt halt, nint h, IUi ui, LiveExOptions options) : LiveEx(pool, windows, halt, null, h, ui, options) {
         protected internal override bool InPopup(Node? n) => n?.Type == "弹窗按钮";
+        /// <summary>That a yes may hold for the conversation came after the port, see LiveExTest.</summary>
+        protected internal override string? Ask(string what, JsonObject? message = null, (string Text, bool Gap)? command = null, Lasting? lasting = null) => base.Ask(what, message, command);
     }
 
     sealed class WorldReader(World w) : ITextReader {
@@ -274,9 +276,10 @@ namespace SightPilot.AgentTests;
     }
 
     sealed class WorldUi(World w) : IUi {
-        public Answer Allow(string kind, string title, string about, string? detail = null, string? also = null) {
+        public Answer Allow(string kind, string title, string about, string? detail = null, string? also = null, string? yes = null) {
             // The command a terminal is to run is shown in C# alone, see LiveExTest.
             if (detail is not null && (detail.StartsWith("助手输入的是下面这些", StringComparison.Ordinal) || detail.StartsWith("助手后来输入的是下面这些", StringComparison.Ordinal) || detail.StartsWith("没看到要运行什么", StringComparison.Ordinal))) detail = null;
+            (detail, also) = LiveExTest.AsBefore(detail, also);
             w.Note(["allow", .. Trimmed(new(kind, title, about, detail, also)).Select(x => x?.DeepClone())]);
             var all = w.S["answers"]!.AsArray();
             var said = all[w.Asked++ % all.Count];

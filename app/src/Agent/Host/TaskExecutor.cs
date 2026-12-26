@@ -5,7 +5,7 @@ using SightPilot.Agent.Work;
 namespace SightPilot.Agent.Host;
 
 /// <summary>What the user is asked: the arguments of IAsk.Allow.</summary>
-public sealed record Card(string Kind, string Title, string About, string? Detail = null, string? Also = null);
+public sealed record Card(string Kind, string Title, string About, string? Detail = null, string? Also = null, string? Yes = null);
 
 /// <summary>What the host asks of the executor of a task besides what the main loop does. Tests stand in for it.</summary>
 public abstract class TaskExecutor : Executor {

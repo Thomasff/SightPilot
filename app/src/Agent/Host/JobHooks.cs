@@ -6,7 +6,7 @@ namespace SightPilot.Agent.Host;
 /// <summary>What a job's tools need of the interface, see Ui: jobs.Asking. Its confirmations do not end with the main task.</summary>
 sealed class Asking(Host host, JobHooks hooks, Worker worker) : IAsk {
     /// <summary>Blocks the thread of a tool until the user answered, or the job ended.</summary>
-    public Answer Allow(string kind, string title, string about, string? detail = null, string? also = null) => Allow(new(kind, title, about, detail, also));
+    public Answer Allow(string kind, string title, string about, string? detail = null, string? also = null, string? yes = null) => Allow(new(kind, title, about, detail, also, yes));
 
     public Answer AllowCommand(string command, string cwd, string why = "") => Allow(Host.CommandCard(command, cwd, why));
 

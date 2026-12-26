@@ -73,7 +73,7 @@ public sealed class BackupTest : IDisposable {
     /// <summary>The tools of the main agent, or of a job. Who is asked answers as Answers says.</summary>
     Tools New(string by = "", params string[] unsaved) => new([root], new() { Ask = Ask, Backup = b, Lock = alone, Unsaved = unsaved }) { Turn = "t1", By = by };
 
-    Answer Ask(string kind, string title, string about, string? detail, string? also) {
+    Answer Ask(string kind, string title, string about, string? detail, string? also, string? yes) {
         bool free = false;   // another thread can get the locks while the user is asked
         var th = new Thread(() => {
             foreach (object x in new[] { alone, b.Lock }) {

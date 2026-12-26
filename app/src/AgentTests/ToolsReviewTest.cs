@@ -120,7 +120,7 @@ public class ToolsReviewTest {
     }
 
     sealed class Quiet : IAsk {
-        public Answer Allow(string kind, string title, string about, string? detail, string? also) => Answer.No;
+        public Answer Allow(string kind, string title, string about, string? detail, string? also, string? yes) => Answer.No;
         public Answer AllowCommand(string command, string cwd, string why) => Answer.Yes;
         public void Checking(bool on) { }
     }
@@ -134,7 +134,7 @@ public class ToolsReviewTest {
         Loop.Run(async () => {
             bool stopped = false;
             var backup = new Backup(d.At("backup"), recycle: File.Delete);
-            var tools = new Tools([d.At("root")], new() { Backup = backup, Ask = (_, _, _, _, _) => {
+            var tools = new Tools([d.At("root")], new() { Backup = backup, Ask = (_, _, _, _, _, _) => {
                 stopped = true;
                 return Answer.Yes;
             } }) { Turn = "7.0" };

@@ -21,6 +21,7 @@ public class Rules(MemoryFiles files) {
         new("run", Texts.RuleRun, Texts.RuleRunNames.Split('|'), ["win+r"], null, Texts.RuleRunAlso),
         new("excel-delete", Texts.RuleExcel, [], ["ctrl+minus"], "excel"),
         new("pay", Texts.RulePay, Texts.RulePayNames.Split('|'), [], null, Texts.RulePayAlso),
+        new("screen", Texts.RuleScreen, [], [], null, Texts.RuleScreenAlso),
     ];
 
     /// <summary>The user's rules and the state of their file.</summary>

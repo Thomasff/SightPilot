@@ -146,7 +146,7 @@ namespace SightPilot.AgentTests;
 
     sealed class Agrees : IAsk {
         public int Asked;
-        public Answer Allow(string kind, string title, string about, string? detail = null, string? also = null) => throw new NotSupportedException();
+        public Answer Allow(string kind, string title, string about, string? detail = null, string? also = null, string? yes = null) => throw new NotSupportedException();
         public Answer AllowCommand(string command, string cwd, string why = "") {
             Asked++;
             return Answer.Yes;
@@ -259,7 +259,7 @@ namespace SightPilot.AgentTests;
 
     /// <summary>Whom the user tells to trust the whole folder.</summary>
     sealed class Trusts : IAsk {
-        public Answer Allow(string kind, string title, string about, string? detail = null, string? also = null) => Answer.Also;
+        public Answer Allow(string kind, string title, string about, string? detail = null, string? also = null, string? yes = null) => Answer.Also;
         public Answer AllowCommand(string command, string cwd, string why = "") => throw new NotSupportedException();
         public void Checking(bool on) { }
     }

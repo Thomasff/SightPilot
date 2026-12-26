@@ -34,7 +34,7 @@ public class ToolsTest {
 
     static void Has(string part, string text) => StringAssert.Contains(text, part);
     static void HasNot(string part, string text) => Assert.IsFalse(text.Contains(part), text);
-    static AskUser Never => (_, title, about, _, _) => throw new InvalidOperationException($"asked: {title} {about}");
+    static AskUser Never => (_, title, about, _, _, _) => throw new InvalidOperationException($"asked: {title} {about}");
 
     /// <summary>A trusted folder with rules in it, and one outside.</summary>
     sealed class Place : IDisposable {
@@ -56,7 +56,7 @@ public class ToolsTest {
         public string Put(string name, string text = "") => Put(name, Utf8.GetBytes(text));
         public string PutFar(string name, string text) => tmp.Put("outside/" + name, text);
 
-        public List<(string Kind, string Title, string About, string? Detail, string? Also)> Asked = [];
+        public List<(string Kind, string Title, string About, string? Detail, string? Also, string? Yes)> Asked = [];
         public List<string> Trusted = [];
 
         /// <summary>Tools that ask, and what they asked.</summary>
@@ -64,8 +64,8 @@ public class ToolsTest {
             (Asked, Trusted) = ([], []);
             var (left, asked) = (new Queue<Answer>(answers), Asked);
             var granted = new Granted(Trusted.Add);
-            return (new([Root], new() { Closed = closed ?? [], Readable = readable ?? [], Granted = granted, Ask = (kind, title, about, detail, also) => {
-                asked.Add((kind, title, about, detail, also));
+            return (new([Root], new() { Closed = closed ?? [], Readable = readable ?? [], Granted = granted, Ask = (kind, title, about, detail, also, yes) => {
+                asked.Add((kind, title, about, detail, also, yes));
                 return left.Dequeue();
             } }), granted);
         }
@@ -482,7 +482,7 @@ public class ToolsTest {
         Assert.IsFalse(t.Ok(b));
         Refused("用户没有同意", () => t.Read(b));
         CollectionAssert.AreEqual((string[])["trust", "trust", "trust"], d.Asked.Select(x => x.Kind).ToArray());
-        Assert.AreEqual((PyPath.RealPath(a), "信任整个文件夹"), (d.Asked[0].About, d.Asked[0].Also));
+        Assert.AreEqual((PyPath.RealPath(a), "本对话内同意", "一直信任这个文件夹"), (d.Asked[0].About, d.Asked[0].Yes, d.Asked[0].Also));
         Assert.AreEqual(0, d.Trusted.Count);
         var other = new Tools([d.Root], new() { Granted = granted });   // a sub-agent
         Assert.AreEqual("1| c", other.Read(a).Text);
@@ -516,7 +516,7 @@ public class ToolsTest {
         // It leads elsewhere once the user has answered.
         Directory.CreateDirectory(d.Third);
         File.WriteAllText(Path.Combine(d.Third, "s.txt"), "other");
-        var moved = new Tools([d.Root], new() { Ask = (_, _, _, _, _) => {
+        var moved = new Tools([d.Root], new() { Ask = (_, _, _, _, _, _) => {
             Directory.Delete(d.At("link"));
             Junction(d.At("link"), d.Third);
             return Answer.Yes;
@@ -597,7 +597,7 @@ public class ToolsTest {
         using var d = new Place();
         d.PutFar("a.txt", "text");
         foreach (Func<Tools, string> act in (Func<Tools, string>[])[t => t.Search(d.Out, "text"), t => t.List(d.Far("*.txt"))]) {
-            string got = act(new([d.Root], new() { Ask = (_, _, _, _, _) => {
+            string got = act(new([d.Root], new() { Ask = (_, _, _, _, _, _) => {
                 Thread.Sleep(600);
                 return Answer.Yes;
             } }) { SearchS = 0.5 });

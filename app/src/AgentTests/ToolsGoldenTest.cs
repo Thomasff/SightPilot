@@ -118,8 +118,10 @@ public class ToolsGoldenTest {
         string At(string path) => path.StartsWith("<T>", StringComparison.Ordinal) ? path.Replace("<T>", top) : Path.Join(top, path.Replace('/', '\\'));
         string Full(JsonNode? path) => S(path).Replace("<T>", top);
 
-        Answer Ask(string kind, string title, string about, string? detail, string? also) {
-            asked.Add(new JsonArray(kind, title, about, detail, also));
+        Answer Ask(string kind, string title, string about, string? detail, string? also, string? yes) {
+            // What the buttons say came after the port.
+            detail = detail?.Replace("助手在这个对话里可以读和改", "助手可以读和改").Replace("“一直信任这个文件夹”指的是 ", "“信任整个文件夹”会一直信任 ").Replace("和子文件夹，以后都不再问。", "和子文件夹。");
+            asked.Add(new JsonArray(kind, title, about, detail, also is null ? null : "信任整个文件夹"));
             if (!PyPath.NormCase(about).StartsWith(PyPath.NormCase(top), StringComparison.Ordinal)) return Answer.No;   // nothing real is ever opened to a made-up step
             return (answers.Count > 0 ? answers.Dequeue() : "no") switch { "no" => Answer.No, "yes" => Answer.Yes, _ => Answer.Also };
         }

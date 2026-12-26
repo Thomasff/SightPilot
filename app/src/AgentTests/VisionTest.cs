@@ -1323,6 +1323,10 @@ public abstract class VisionBase {
         Has("拖进回收站是删除", e.What());
         Assert.AreEqual(1, e.Desk.Clicks.Count(c => c.StartsWith("drag", StringComparison.Ordinal)));
         Assert.IsFalse(e.Do("""{"do":"drag","img":1,"from":[800,400],"to":[1700,0],"name":"圆"}""").Ok);
+        int asked = e.Asks.Count;
+        e.Off = ["delete"];   // the rule about deleting switched off
+        Assert.IsTrue(e.Do(a.With("name", "把文件拖走")).Ok);
+        Assert.AreEqual(asked, e.Asks.Count);
     }
 
     [TestMethod] public void DragOnAPictureThatIsNotThere() {

@@ -64,7 +64,7 @@ public class CommandRunnerTest {
             return (c ?? C).Run((JsonObject)JsonNode.Parse(a.ToJsonString())!, ["做事"], _ => Task.FromResult(May && !Stopped), () => Stopped, leave);
         }
 
-        Answer IAsk.Allow(string kind, string title, string about, string? detail, string? also) => throw new InvalidOperationException("asked: " + title);
+        Answer IAsk.Allow(string kind, string title, string about, string? detail, string? also, string? yes) => throw new InvalidOperationException("asked: " + title);
         Answer IAsk.AllowCommand(string command, string cwd, string why) {
             Assert.IsFalse(SynchronizationContext.Current is Loop, "on the loop");
             lock (Cards) Cards.Add((command, why));

@@ -109,7 +109,7 @@ export interface Confirm {
   /** For changes to files. */
   diff?: DiffLine[];
   yes: string;
-  /** A third button, for a yes that goes further: 信任整个文件夹. */
+  /** A third button, for a yes that goes further: 本对话不再问. */
   also?: string;
   no: string;
   /** The model is still writing it. Shown to be read along, and not to be answered yet; it may go away again. */

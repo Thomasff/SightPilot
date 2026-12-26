@@ -113,8 +113,8 @@ class LiveUi : IUi {
     public int Cleared;
     public List<(string Tab, string? Section)> Opened = [];
 
-    public Answer Allow(string kind, string title, string about, string? detail = null, string? also = null) {
-        Asked.Add(new(kind, title, about, detail, also));
+    public Answer Allow(string kind, string title, string about, string? detail = null, string? also = null, string? yes = null) {
+        Asked.Add(new(kind, title, about, detail, also, yes));
         return Answer;
     }
     public Answer AllowCommand(string command, string cwd, string why = "") => throw new NotSupportedException();
@@ -818,6 +818,56 @@ class LiveApps(Windows windows) : Apps(windows) {
         Assert.AreEqual((1, 1), (e.Images.Count, e.Pics.Count));
     }
 
+    /// <summary>A task of a conversation: what was agreed to is kept with its tools.</summary>
+    Live Task(Tools tools, string? home = null) => new(w, halt, 1, ui, new() { Apps = new LiveApps(w), Mine = new HashSet<int>(), Reader = new LiveReader(), Tools = tools, Home = home });
+
+    [TestMethod] public void WhatIsAgreedToForTheConversationOutlastsTheTask() {
+        using var home = new TempFolder();
+        var granted = new Granted();
+        Tools Chat(Granted g) => new([home.Path], new() { Granted = g });
+        w.Shoot = _ => Shots.Plain(1600, 800, 9, 9, 9);
+        w.Fields = () => [];
+        var look = Do("look", ("screen", true));
+        var (_, note, _) = Act(Task(Chat(granted)), look);
+        Has("是问用户之前的样子", note);
+        Assert.AreEqual(LiveText.ChatAlso, ui.Asked[^1].Also);
+        Has("这个对话里再截整个屏幕就不问了", ui.Asked[^1].Detail!);
+        Act(Task(Chat(granted)), look);
+        Assert.AreEqual(2, ui.Asked.Count);   // 同意 counts once
+        ui.Answer = Answer.Also;
+        Act(Task(Chat(granted)), look);
+        Task(Chat(granted)).Gate("点击“关闭”", ["关闭"]);
+        Task(Chat(granted)).Agreed.Add(("weixin", "张三"));
+        Assert.AreEqual(4, ui.Asked.Count);
+        ui.Answer = Answer.No;
+        var next = Task(Chat(granted));
+        (var ok, note, _) = Act(next, look);
+        Assert.IsTrue(ok, note);
+        Lacks("问用户", note);
+        Assert.IsNull(next.Gate("点击“关闭”", ["关闭"]));
+        Assert.IsTrue(next.Agreed.Contains(("weixin", "张三")));
+        Assert.AreEqual(4, ui.Asked.Count);
+        Assert.IsNotNull(next.Gate("点击“重启”", ["重启"]));
+        var other = Task(Chat(new()));   // another conversation
+        Assert.IsFalse(Act(other, look).Ok);
+        Assert.IsNotNull(other.Gate("点击“关闭”", ["关闭"]));
+        Assert.AreEqual(0, other.Agreed.Count);
+    }
+
+    [TestMethod] public void TheWholeScreenIsNotAskedForWithItsRuleOff() {
+        using var home = new TempFolder();
+        home.Put(DeskEx.OffPath, """{"off":["screen"]}""");
+        w.Shoot = _ => Shots.Plain(1600, 800, 9, 9, 9);
+        w.Fields = () => [];
+        ui.Answer = Answer.No;
+        var e = Task(new([home.Path]), home.Path);
+        var (ok, note, _) = Act(e, Do("look", ("screen", true)));
+        Assert.IsTrue(ok, note);
+        Assert.AreEqual(0, ui.Asked.Count);
+        home.Put(DeskEx.OffPath, """{"off":[]}""");
+        Assert.IsFalse(Act(e, Do("look", ("screen", true))).Ok);   // on again at once
+    }
+
     [TestMethod] public void ClosedWindowAndNoWindow() {
         var e = Ex();
         w.Open.Remove(1);
@@ -945,10 +995,10 @@ class LiveApps(Windows windows) : Apps(windows) {
         Assert.IsNull(e.Ask("发给“张三”", Message("1. 先看 *第一点*\n    <b>再说</b>", false, "合同.pdf", "a_b_.xlsx")));
         Assert.AreEqual("also", (string?)e.Asks[^1]["ok"]);
         var card = ui.Asked.Single();
-        Assert.AreEqual(("action", "发给“张三”？", "预算.xlsx - Excel", LiveText.SendAlso), (card.Kind, card.Title, card.About, card.Also));
+        Assert.AreEqual(("action", "发给“张三”？", "预算.xlsx - Excel", LiveText.ChatAlso), (card.Kind, card.Title, card.About, card.Also));
         Has("1\\. 先看 \\*第一点\\*\n\u3000\u3000\\<b\\>再说\\<\\/b\\>", card.Detail!);   // what was typed is no Markdown
         Has(@"**附件**：合同\.pdf、a\_b\_\.xlsx", card.Detail!);
-        Has(LiveText.SendAlso, card.Detail!);
+        Has(LiveText.ChatAlso, card.Detail!);
         Lacks("可能不全", card.Detail!);
         e.Ask("发给“张三”", Message("", true));
         Has("没看清内容", ui.Asked[^1].Detail!);
@@ -966,11 +1016,16 @@ class LiveApps(Windows windows) : Apps(windows) {
         Has("没看清会发给谁", card.Detail!);
     }
 
+    /// <summary>The third button as Python has it, where a yes held for the task.</summary>
+    internal static (string? Detail, string? Also) AsBefore(string? detail, string? also) => also != LiveText.ChatAlso ? (detail, also)
+        : (detail!.Replace("选“本对话不再问”，这个对话里再", "选“同意，不再问”，这次任务里再"), "同意，不再问");
+
     /// <summary>Texts and what is made of made-up ones, as Python has them.</summary>
     [TestMethod] public void AsInPython() {
         var words = typeof(LiveText).GetProperties().ToDictionary(
             f => string.Concat(f.Name.Select((c, i) => (i > 0 && char.IsUpper(c) ? "_" : "") + char.ToUpperInvariant(c))), f => (string)f.GetValue(null)!);
         words["RUN_DOC"] = CommandRunner.RunDoc;
+        words["SEND_ALSO"] = "同意，不再问";   // see AsBefore()
         words["AGENT_DOC"] = words["AGENT_DOC"].Replace("用户的偏好和规则由程序附给它；流程和软件记忆它看不到，里面和这件事有关的要求也写进 task。", "");   // that came after the port
         var e = Ex();
         Golden.Check("executor", asked => {
@@ -981,7 +1036,8 @@ class LiveApps(Windows windows) : Apps(windows) {
                 case "plainly":
                     return LiveEx.Plainly(text);
                 case "message":
-                    var (detail, also) = LiveEx.MessageCard(text, asked[2]!.AsObject());
+                    var (shown, third) = LiveEx.MessageCard(text, asked[2]!.AsObject());
+                    var (detail, also) = AsBefore(shown, third);
                     return also is null ? new JsonArray(detail) : new JsonArray(detail, also);
                 case "memory":
                     var card = LiveEx.MemoryCard(text);

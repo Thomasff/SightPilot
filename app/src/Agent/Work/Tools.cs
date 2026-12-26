@@ -11,6 +11,12 @@ public sealed class Granted(Action<string>? trust = null) {
     /// <summary>Real paths in lower case.</summary>
     public List<string> Files { get; } = [];
     public List<string> Folders { get; } = [];
+    /// <summary>Files to be changed without a backup, too big for one.</summary>
+    public HashSet<string> Large { get; } = [];
+    /// <summary>What the main agent need not ask about again: messages by whom they go to, other steps by Lasting.Key. Without a lock,
+    /// as only its tasks use them, one after another.</summary>
+    public HashSet<(string App, string To)> Messages { get; } = [];
+    public HashSet<string> Steps { get; } = [];
 }
 
 /// <summary>What a tool gives back. Path: of the picture that goes with it, if there is one.</summary>
@@ -19,7 +25,7 @@ public readonly record struct Told(string Text, string? Path = null) {
 }
 
 /// <summary>Who may be asked about a place or a change, see IAsk.Allow.</summary>
-public delegate Answer AskUser(string kind, string title, string about, string? detail = null, string? also = null);
+public delegate Answer AskUser(string kind, string title, string about, string? detail = null, string? also = null, string? yes = null);
 
 public sealed class ToolsOptions {
     /// <summary>Files or folders inside the roots that stay read-only (rules and permission settings).</summary>
@@ -55,8 +61,6 @@ public partial class Tools {
     readonly Granted granted;
     readonly Backup? backup;
     readonly object alone;
-    /// <summary>Those the user agreed to have changed without a backup.</summary>
-    readonly ConcurrentDictionary<string, bool> large = [];
 
     /// <param name="roots">Folders the tools may touch.</param>
     public Tools(IEnumerable<string> roots, ToolsOptions? options = null) {
@@ -90,6 +94,8 @@ public partial class Tools {
     /// <summary>What was read, by real path in lower case: when it was last written, its size, and the lines read without a gap
     /// (double.PositiveInfinity for all). A job's next Tools take it over, while a call that was given up may still go on.</summary>
     public ConcurrentDictionary<string, (long Time, long Size, double Lines)> Seen { get; set; } = [];
+
+    public Granted Granted => granted;
 
     /// <summary>One read, list or search returns at most about this much text.</summary>
     internal int ReadChars;
@@ -143,21 +149,21 @@ public partial class Tools {
         string place = folder ? real : PyPath.DirName(real);
         bool wide = Wide(place);
         if (folder && wide && use is null) throw new ToolError(Lang.Of($"{why}。它是文件夹，范围太大，写明具体的文件", $"{why}. It is a folder and covers too much; name the exact file"));
-        string? also = wide ? null : Lang.Of("信任整个文件夹", "Trust the whole folder");
+        string? also = wide ? null : Lang.Of("一直信任这个文件夹", "Always trust this folder");
         string what = Lang.Of(folder ? "文件夹" : "文件", folder ? "folder" : "file");
         string title = folder && wide ? Lang.Of($"让助手{use}？", $"Let the assistant {use}?") : Lang.Of($"让助手读写这个{what}？", $"Let the assistant read and change this {what}?");
         List<string> detail = folder && wide
             ? [Lang.Of("它不在信任的文件夹里，而且范围很大。同意只管这一次，下次会再问，也不会放开修改里面的文件。",
                 "It isn't in a trusted folder, and it covers a lot. Allowing it counts only this once: you'll be asked again next time, and it doesn't allow changing the files inside.")
                 + (look ? "" : Lang.Of("命令本身照常检查。", " The command itself is checked as usual."))]
-            : [Lang.Of($"它不在信任的文件夹里。同意后，助手可以读和改这个{what}",
-                $"It isn't in a trusted folder. If you allow it, the assistant can read and change this {what}")
+            : [Lang.Of($"它不在信任的文件夹里。同意后，助手在这个对话里可以读和改这个{what}",
+                $"It isn't in a trusted folder. If you allow it, the assistant can read and change this {what} in this chat")
                 + (folder ? Lang.Of("里的所有内容，包括子文件夹。", " and everything in it, including subfolders.") : Lang.Of("。", "."))];
         if (name != key) detail.Add(Lang.Of($"助手写的是 {path}，实际指向上面的位置。", $"The assistant wrote {path}, which actually leads to the place above."));
         if (!there) detail.Add(Lang.Of($"这个{what}现在还不存在。", $"This {what} doesn't exist yet."));
-        if (also is not null) detail.Add(Lang.Of($"“{also}”会一直信任 {place}，包括里面的所有文件和子文件夹。",
+        if (also is not null) detail.Add(Lang.Of($"“{also}”指的是 {place}，包括里面的所有文件和子文件夹，以后都不再问。",
             $"“{also}” means {place} is always trusted from now on, including all files and subfolders in it."));
-        var got = Ask("trust", title, real, string.Join("\n\n", detail), also);
+        var got = Ask("trust", title, real, string.Join("\n\n", detail), also, folder && wide ? null : InChat);
         if (got == Answer.No) throw new ToolError(Lang.Of($"已拦截：用户没有同意使用 {path}", $"Blocked: the user did not allow: using {path}"));
         if (folder && wide) {
             once!.Add(key);
@@ -170,6 +176,9 @@ public partial class Tools {
         // Checked anew: only the place that was shown is allowed, whatever the path leads to by now.
         return Checked(path, write, look, folder, use, once, true);
     }
+
+    /// <summary>The yes that holds for the rest of the conversation.</summary>
+    static string InChat => Lang.Of("本对话内同意", "Allow in this chat");
 
     /// <summary>Why a path may not be used or "", and whether the user could allow it.</summary>
     /// <param name="name">As written, in lower case.</param>
@@ -411,7 +420,9 @@ public partial class Tools {
 
     void Keep(string p, string turn) {
         string key = PyPath.NormCase(p);
-        if (backup is null || Inside(key, unsaved) || large.ContainsKey(key)) return;
+        if (backup is null || Inside(key, unsaved)) return;
+        lock (granted)
+            if (granted.Large.Contains(key)) return;
         try {
             backup.Keep(turn, p, By);
         } catch (Exception e) when (FileErrors.Any(e)) {
@@ -427,9 +438,9 @@ public partial class Tools {
 
     void WithoutBackup(TooBig e) {
         if (Ask is null || Ask("action", Lang.Of("改了不能撤回，仍要改吗？", "This change can't be reverted. Make it anyway?"), e.Path, Lang.Of($"这个文件有 {e.Size >> 20} MB，太大，不存备份。",
-            $"This file is {e.Size >> 20} MB, too big to keep a backup.")) == Answer.No)
+            $"This file is {e.Size >> 20} MB, too big to keep a backup."), yes: InChat) == Answer.No)
             throw new ToolError(Lang.Of($"已拦截：{e.Message}，用户没有同意在不能撤回的情况下修改", $"Blocked: {e.Message}; the user did not allow: changing it without being able to revert"), e);
-        large[PyPath.NormCase(e.Path)] = true;
+        lock (granted) granted.Large.Add(PyPath.NormCase(e.Path));
     }
 
     /// <summary>Checks and backs up the files a command says it will change. Their real paths, for After(), which is to be

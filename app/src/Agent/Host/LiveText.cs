@@ -66,5 +66,5 @@ SightPilot 的 API 密钥和密码一样：不问用户要，不替他填，也�
     public static string Private => Lang.Of("（标题含个人信息）", "(the title has personal information)");
     public static string InTheWay => Lang.Of("目标被助手自己的窗口挡住，现在移不开，未执行", "The target is covered by the assistant's own window, which cannot be moved away now, not done");
     /// <summary>The third button about a message. It can be said aloud, so no "TA" in it.</summary>
-    public static string SendAlso => Lang.Of("同意，不再问", "Allow, don't ask again");
+    public static string ChatAlso => Lang.Of("本对话不再问", "Allow in this chat");
 }

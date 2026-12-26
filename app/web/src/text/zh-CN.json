@@ -483,7 +483,8 @@
     "when": {
       "names": "点名称里有{{names}}的按钮时",
       "keys": "按 {{keys}} 时",
-      "both": "点名称里有{{names}}的按钮，或按 {{keys}} 时"
+      "both": "点名称里有{{names}}的按钮，或按 {{keys}} 时",
+      "screen": "截整个屏幕时"
     },
     "does": {
       "ask": "助手要{{when}}，先问你。",
