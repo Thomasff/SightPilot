@@ -8,7 +8,7 @@ import { t } from "../text";
 import { Button, Segments } from "../ui";
 import { Aside, Group, Row } from "./parts";
 import { change, notice } from "./save";
-import { company, deepSeek, isOf, mainInUse, qwen, type Service, type Tested, verdict } from "./services";
+import { company, deepSeek, isOf, mainInUse, qwen, remarks, type Service, type Tested, verdict } from "./services";
 
 type Saved = MainModel | QuickModel;
 
@@ -205,7 +205,7 @@ function Editor({ quick, was, like, onDone }: { quick: boolean; was?: Saved; lik
           <Row title={t("key.model")}>
             <input ref={name} class="field" aria-label={labelOf("name")} defaultValue={custom?.name} spellcheck={false} onKeyDown={onEnter} />
           </Row>
-          <Row title={t("key.url")}>
+          <Row title={t("key.url")} about={remarks(at, quick)}>
             <input class="field" aria-label={labelOf("url")} placeholder={quick ? t("key.urlMain") : "https://…/v1"} value={url} spellcheck={false}
               onInput={(e) => setUrl(e.currentTarget.value)} onKeyDown={onEnter} />
           </Row>

@@ -38,10 +38,11 @@
   <data name="Internal" xml:space="preserve"><value>内部错误：{0}</value></data>
   <data name="JobsNotStopped" xml:space="preserve"><value>后台的工作没能停下，对话没有删除。{0}</value></data>
   <data name="KeyAgain" xml:space="preserve"><value>换了接口地址，密钥要重新填</value></data>
-  <data name="KeyBadContext" xml:space="preserve"><value>上下文长度不对。要填整数，至少 64000，不清楚就留空</value></data>
+  <data name="KeyAzure" xml:space="preserve"><value>{0}。Azure 的要填 https://资源名.openai.azure.com/openai/v1</value></data>
+  <data name="KeyBadContext" xml:space="preserve"><value>上下文长度要填整数，至少 64000，再少就放不下一个任务。不清楚就留空</value></data>
   <data name="KeyBadField" xml:space="preserve"><value>内容不对：{0}</value></data>
   <data name="KeyBadLetters" xml:space="preserve"><value>密钥里不会有空格、换行或中文，请重新复制一次</value></data>
-  <data name="KeyBadUrl" xml:space="preserve"><value>接口地址不对。要以 https:// 开头，只有本机的地址可以用 http://</value></data>
+  <data name="KeyBadUrl" xml:space="preserve"><value>接口地址不对。要以 https:// 开头，只有本机和局域网的 IP 地址可以用 http://</value></data>
   <data name="KeyDefault" xml:space="preserve"><value>默认</value></data>
   <data name="KeyEmpty" xml:space="preserve"><value>密钥是空的</value></data>
   <data name="KeyGone" xml:space="preserve"><value>这把密钥已经不在了</value></data>
@@ -50,6 +51,8 @@
   <data name="KeyNameTaken" xml:space="preserve"><value>已经有一个叫“{0}”的了，换个名字</value></data>
   <data name="KeyNoModel" xml:space="preserve"><value>还没有填模型名称</value></data>
   <data name="KeyNoUrl" xml:space="preserve"><value>还没有填接口地址</value></data>
+  <data name="KeyUrlEnd" xml:space="preserve"><value>接口地址只填到 {0} 为止，去掉后面的 {1}</value></data>
+  <data name="KeyUrlQuery" xml:space="preserve"><value>接口地址不能带 ? 和后面的内容</value></data>
   <data name="KeyWhichDelete" xml:space="preserve"><value>没有收到要删哪把密钥</value></data>
   <data name="KeyWhichUse" xml:space="preserve"><value>没有收到要用哪把密钥</value></data>
   <data name="MemoryEmpty" xml:space="preserve"><value>还没有写内容</value></data>

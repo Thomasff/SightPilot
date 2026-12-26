@@ -284,6 +284,26 @@ describe("settings", { concurrency: true }, () => {
     assert.deepEqual(main()[1], { ...other, name: "bigger", context: null });
   });
 
+  test("an address that cannot work is refused with what to change", async (t) => {
+    const c = await core(t, newHome(t));
+    const put = async (url) => (await c.ask({ type: "settings.key", name: "m", url, key: "sk-a" })).error;
+    for (const end of ["/responses", "/messages", "/models", "/completions"])
+      assert.equal(await put(`https://a.example/v1${end}/`), `接口地址只填到 /v1 为止，去掉后面的 ${end}`);
+    assert.equal(await put("https://a.example/v1beta/models"), "接口地址只填到 /v1beta 为止，去掉后面的 /models");
+    assert.equal(await put("https://a.example/v1?x=1"), "接口地址不能带 ? 和后面的内容");
+    assert.equal(await put("https://a.openai.azure.com/openai/deployments/b/chat/completions?api-version=2024-10-21"), "接口地址不能带 ? 和后面的内容。Azure 的要填 https://资源名.openai.azure.com/openai/v1");
+    for (const url of ["https://a.example/v1/chat/completions", "https://a.example/models", "https://a.openai.azure.com/openai/v1"]) assert.equal(await put(url), undefined, url);
+  });
+
+  test("only what stays in the local network may go unencrypted", async (t) => {
+    const c = await core(t, newHome(t));
+    const put = async (url) => (await c.ask({ type: "settings.key", name: "m", url, key: "sk-a" })).error;
+    for (const at of ["localhost:11434", "192.168.1.20:11434", "10.0.0.5", "172.16.0.1", "172.31.255.1", "169.254.1.1", "[fd00::1]:8080", "[fe80::1]"])
+      assert.equal(await put(`http://${at}/v1`), undefined, at);
+    for (const at of ["8.8.8.8", "172.15.0.1", "172.32.0.1", "192.169.1.1", "11.0.0.1", "192.168.1.20.example.com", "10.example.com", "nas", "[2001:db8::1]", "[::ffff:8.8.8.8]"])
+      assert.match((await put(`http://${at}/v1`)) ?? "", /https/, at);
+  });
+
   test("what was saved when there was only one is taken over", async (t) => {
     const home = newHome(t);
     let c = await core(t, home);

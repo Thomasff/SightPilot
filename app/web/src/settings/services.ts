@@ -22,6 +22,19 @@ export function company(url: string) {
   return /(^|\.)deepseek\.com$/.test(host) ? "DeepSeek" : /(^|\.)aliyuncs\.com$/.test(host) ? t("key.aliyun") : host;
 }
 
+/** A service on this computer ("here") or in the local network. As app/src/Core/Near.cs. */
+export function near(url: string) {
+  const host = URL.canParse(url) ? new URL(url).hostname : "";
+  if (/^(localhost|127(\.\d+){3}|\[::1\])$/.test(host)) return "here";
+  return /^(10\.\d+|172\.(1[6-9]|2\d|3[01])|192\.168|169\.254)\.\d+\.\d+$|^\[(f[cd]..|fe[89ab].):/.test(host) ? "lan" : undefined;
+}
+
+/** What to know about a service close by. */
+export function remarks(url: string, quick = false) {
+  const at = near(url);
+  return at && [at === "lan" && url.startsWith("http:") && t(quick ? "key.near.openQuick" : "key.near.open"), t("key.near.loads"), !quick && t("key.near.room")].filter(Boolean).join(t("common.gap"));
+}
+
 export const mainInUse = (model: { key: string | null; keys: MainModel[] }) => model.keys.find((k) => k.id === model.key);
 
 /** Where the quick model is: without an address of its own, where the main one is. */

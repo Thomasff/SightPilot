@@ -3,7 +3,7 @@ import type { ComponentChildren } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { request, settings, voiceModel } from "../link";
 import { GetKey, KeyInput, sendKey } from "../settings/key";
-import { deepSeek, isOf, mainInUse, type Tested, verdict } from "../settings/services";
+import { deepSeek, isOf, mainInUse, remarks, type Tested, verdict } from "../settings/services";
 import { t } from "../text";
 import { Button } from "../ui";
 import { bytes } from "../text/format";
@@ -140,9 +140,9 @@ function Welcome() {
                 onInput={(e) => setOther({ ...other, name: e.currentTarget.value })} />
             </>
           )}
-          <KeyInput box={box} onEnter={() => ready && void finish(true)} />
+          <KeyInput box={box} onEnter={() => ready && void finish(true)} hint={ours ? undefined : t("key.hint.other")} />
           <p role="status" class={problem ? "bad" : ""}>
-            {problem || (busy ? t("welcome.key.testing") : ready ? "" : t("welcome.key.needed", { press: press(hotkey) }))}
+            {problem || (busy ? t("welcome.key.testing") : (!ours && remarks(service.url.trim())) || (ready ? "" : t("welcome.key.needed", { press: press(hotkey) })))}
           </p>
           <div class="ways">
             {ours && <GetKey of={deepSeek} say={(text) => setProblem(text ?? "")} />}

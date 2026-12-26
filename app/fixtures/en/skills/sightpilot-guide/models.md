@@ -16,7 +16,8 @@ All of this is under “Settings → Model API”. It runs on the user's own key
 - To switch to one already added, click its name. This applies from the next task. To change or delete one, click “···” to its right. Several keys from the same provider can also be added, one entry each.
 - GPT, Claude, SiliconFlow and others work if their API is compatible with the OpenAI format. Enter them under “Other”. The main model must also be able to see images, and ones that haven't been tested may miss when clicking.
 - GPT-6 Astra and GPT-6.1 Sol can't use tools through this kind of API. As the main model, they can't work with files in the background, and the memory assistant doesn't work.
-- Models on the user's own computer (such as Ollama) work the same way. The address can start with http://localhost, and if no key is needed, type any few characters. All other addresses must start with https.
+- Models on the user's own computer (such as Ollama) work the same way. The address can start with http://localhost, and if no key is needed, type any few characters. For one on another computer in the local network, use its IP address, such as http://192.168.1.20:11434/v1. This isn't encrypted, so only do it in a network you trust. All other addresses must start with https. The first time, the model has to load, which may take a minute or two. The service's own context length has to be set to at least 64000 too.
+- The base URL ends at the /v1 part, without /responses or the like after it, and without a ? and what follows it. For Azure it is https://RESOURCE.openai.azure.com/openai/v1, and the model name is the name of the deployment.
 - “Context length (optional)” is the most tokens the model can take at once, at least 64000. If not sure, leave it empty.
 
 ## Common questions

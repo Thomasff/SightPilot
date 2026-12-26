@@ -898,8 +898,14 @@
     "url": "Base URL",
     "urlMain": "Leave empty to use the main model's",
     "context": "Context length (optional)",
-    "contextAbout": "The most tokens the model can take at once, at least 64000. If set, long chats are compacted before they reach it",
+    "contextAbout": "The most tokens the model can take at once, at least 64000, as a task doesn't fit in less. If set, long chats are compacted before they reach it",
     "contextHint": "Leave empty if not sure",
+    "near": {
+      "open": "This address isn't encrypted. Others in the local network may be able to see the key, chats and screenshots, so only use it in a network you trust.",
+      "openQuick": "This address isn't encrypted. Others in the local network may be able to see the key and the text sent, so only use it in a network you trust.",
+      "loads": "The first time, the model has to load, which may take a minute or two.",
+      "room": "The service's own context length has to be set to at least 64000 too."
+    },
     "key": "API key",
     "label": "Name",
     "labelAbout": "Anything you'll recognize",

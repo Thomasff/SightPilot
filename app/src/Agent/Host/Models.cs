@@ -326,7 +326,7 @@ public sealed class Model(HttpClient client, string url, string key, string name
 
     /// <summary>Whether a service is asked without the proxy of Windows: one on this computer, and those we name ourselves.
     /// As app/src/Core/ModelClient.cs.</summary>
-    internal static bool Direct(string url) => !Uri.TryCreate(url, UriKind.Absolute, out var at) || at.IsLoopback
+    internal static bool Direct(string url) => !Uri.TryCreate(url, UriKind.Absolute, out var at) || Near.Is(at)
         || at.Host.EndsWith("deepseek.com", StringComparison.Ordinal) || at.Host.EndsWith("aliyuncs.com", StringComparison.Ordinal);
 
     /// <summary>host.connector(): one client for all that are asked directly and one for the others, with connections kept 55 s and no

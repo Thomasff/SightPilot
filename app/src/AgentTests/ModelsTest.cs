@@ -493,9 +493,10 @@ public class ModelsTest {
     }
 
     [TestMethod] public void WhichServicesAreAskedDirectly() {
-        foreach (string url in (string[])["https://api.deepseek.com", "https://dashscope.aliyuncs.com/compatible-mode/v1", "http://localhost:11434/v1", "http://127.0.0.1:1", "http://127.8.8.8/v1", "http://[::1]:8080"])
+        foreach (string url in (string[])["https://api.deepseek.com", "https://dashscope.aliyuncs.com/compatible-mode/v1", "http://localhost:11434/v1", "http://127.0.0.1:1", "http://127.8.8.8/v1", "http://[::1]:8080",
+                "https://192.168.1.2/v1", "http://10.0.0.5:11434/v1", "http://[fd00::1]:8080"])
             Assert.IsTrue(Model.Direct(url), url);
-        foreach (string url in (string[])["https://api.example.com/v1", "https://deepseek.com.example.com", "https://192.168.1.2/v1"]) Assert.IsFalse(Model.Direct(url), url);
+        foreach (string url in (string[])["https://api.example.com/v1", "https://deepseek.com.example.com", "https://192.168.1.2.example.com/v1", "https://172.32.0.1/v1"]) Assert.IsFalse(Model.Direct(url), url);
     }
 
     [TestMethod, DoNotParallelize] public void OtherServicesGoThroughTheProxy() {

@@ -38,10 +38,11 @@
   <data name="Internal" xml:space="preserve"><value>Internal error: {0}</value></data>
   <data name="JobsNotStopped" xml:space="preserve"><value>The background work couldn't be stopped, so the chat wasn't deleted. {0}</value></data>
   <data name="KeyAgain" xml:space="preserve"><value>The base URL changed, so enter the key again</value></data>
-  <data name="KeyBadContext" xml:space="preserve"><value>The context length isn't right. Enter a whole number, at least 64000, or leave it empty if you're not sure</value></data>
+  <data name="KeyAzure" xml:space="preserve"><value>{0}. For Azure, enter https://RESOURCE.openai.azure.com/openai/v1</value></data>
+  <data name="KeyBadContext" xml:space="preserve"><value>The context length must be a whole number, at least 64000. A task doesn't fit in less. Leave it empty if you're not sure</value></data>
   <data name="KeyBadField" xml:space="preserve"><value>Not valid: {0}</value></data>
   <data name="KeyBadLetters" xml:space="preserve"><value>A key has no spaces, line breaks or Chinese characters. Please copy it again</value></data>
-  <data name="KeyBadUrl" xml:space="preserve"><value>The base URL isn't right. It must start with https://. Only addresses on this computer can use http://</value></data>
+  <data name="KeyBadUrl" xml:space="preserve"><value>The base URL isn't right. It must start with https://. Only this computer and IP addresses in the local network can use http://</value></data>
   <data name="KeyDefault" xml:space="preserve"><value>Default</value></data>
   <data name="KeyEmpty" xml:space="preserve"><value>The key is empty</value></data>
   <data name="KeyGone" xml:space="preserve"><value>This key is no longer there</value></data>
@@ -50,6 +51,8 @@
   <data name="KeyNameTaken" xml:space="preserve"><value>There is already one called “{0}”. Use another name</value></data>
   <data name="KeyNoModel" xml:space="preserve"><value>Enter the model name first</value></data>
   <data name="KeyNoUrl" xml:space="preserve"><value>Enter the base URL first</value></data>
+  <data name="KeyUrlEnd" xml:space="preserve"><value>End the base URL at {0}, without the {1} after it</value></data>
+  <data name="KeyUrlQuery" xml:space="preserve"><value>Remove the ? and what follows it from the base URL</value></data>
   <data name="KeyWhichDelete" xml:space="preserve"><value>Didn't get which key to delete</value></data>
   <data name="KeyWhichUse" xml:space="preserve"><value>Didn't get which key to use</value></data>
   <data name="MemoryEmpty" xml:space="preserve"><value>Write something first</value></data>

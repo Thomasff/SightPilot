@@ -76,7 +76,9 @@ public partial class KeyStore : IService {
         string name = Field("name", Models.MainName), url = Field("url", Models.Url).TrimEnd('/');
         if (name.Length == 0) throw new UserError(Texts.KeyNoModel);
         if (!quick && url.Length == 0) throw new UserError(Texts.KeyNoUrl);
+        if (url.Contains('?')) throw new UserError(Azure().IsMatch(url) ? string.Format(Texts.KeyAzure, Texts.KeyUrlQuery) : Texts.KeyUrlQuery);
         if (!SettingsStore.IsAddress(url)) throw new UserError(Texts.KeyBadUrl);
+        if (TooFar().Match(url) is { Success: true } far) throw new UserError(string.Format(Texts.KeyUrlEnd, far.Groups[1].Value, far.Groups[2].Value));
         if (!SettingsStore.IsContext(message["context"])) throw new UserError(Texts.KeyBadContext);
         if (!quick && key.Length == 0) {
             if (id.Length == 0) throw new UserError(Texts.KeyMissing);
@@ -102,6 +104,13 @@ public partial class KeyStore : IService {
         else if (moved) File.Delete(PathOf(id));
         Save(quick, all, Find(Keys(quick), id) is null ? id : InUse(quick));
     }
+
+    [GeneratedRegex(@"^https://[^/?]+\.azure\.com[/?]", RegexOptions.IgnoreCase)]
+    private static partial Regex Azure();
+
+    /// <summary>The address of something other than chat, as in the examples of a service. Only after a version: elsewhere it may be right.</summary>
+    [GeneratedRegex(@"(/v[0-9][0-9a-z]*)(/(?:responses|messages|models|completions))\z", RegexOptions.IgnoreCase)]
+    private static partial Regex TooFar();
 
     // ---------- the entries, in the settings ----------
 

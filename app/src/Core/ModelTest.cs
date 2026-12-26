@@ -48,7 +48,7 @@ public partial class ModelTest(Models models, Action<JsonObject> note) : IServic
         long ms = 0;
         var messages = new JsonArray(new JsonObject { ["role"] = "user", ["content"] = Language.Of("测试连接，只回复一个字：好", "Testing the connection. Reply with one word only: OK") });
         // An answer cut short is an answer too: some think first.
-        await ModelClient.Ask(model, new("test", messages) { MaxTokens = 20, Limit = TimeSpan.FromSeconds(20) },
+        await ModelClient.Ask(model, new("test", messages) { MaxTokens = 20, Limit = ModelClient.Patience(model, TimeSpan.FromSeconds(20)) },
             record => { ms = (long)record["ms"]!; note(record); }, null, CancellationToken.None);
         var result = new JsonObject { ["ms"] = ms };
         if (!quick && (model.Url, model.Name) != (Models.Url, Models.MainName)) (result["sees"], result["tools"]) = await Look(model, note);
@@ -87,7 +87,7 @@ public partial class ModelTest(Models models, Action<JsonObject> note) : IServic
         });
 
         Task<ModelAnswer> Next(bool tools) => ModelClient.Ask(model, new("test", messages) {
-            Tools = tools ? JsonNode.Parse(Click)!.AsArray() : null, MaxTokens = 300, Limit = TimeSpan.FromSeconds(60),
+            Tools = tools ? JsonNode.Parse(Click)!.AsArray() : null, MaxTokens = 300, Limit = ModelClient.Patience(model, TimeSpan.FromSeconds(60)),
         }, note, null, CancellationToken.None);
 
         // One that does not use the tool may still say where.

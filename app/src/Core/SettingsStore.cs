@@ -215,9 +215,9 @@ public partial class SettingsStore : IService {
 
     static bool Asked(JsonObject o) => Text(o["name"]) is { Length: > 0 } && Text(o["url"]) is { } url && IsAddress(url);
 
-    /// <summary>Of a model. Encrypted on its way, unless it stays on this computer. Empty for the usual one.</summary>
+    /// <summary>Of a model. Encrypted on its way, unless it stays close by. Empty for the usual one.</summary>
     public static bool IsAddress(string url) => url.Length == 0 || Uri.TryCreate(url, UriKind.Absolute, out var u)
-        && (u.Scheme == "https" || u.Scheme == "http" && u.IsLoopback) && u.UserInfo.Length == 0 && u.Query.Length == 0 && u.Fragment.Length == 0;
+        && (u.Scheme == "https" || u.Scheme == "http" && Near.Is(u)) && u.UserInfo.Length == 0 && u.Query.Length == 0 && u.Fragment.Length == 0;
 
     static bool Hotkey(JsonNode? v) => v is JsonObject { Count: 2 } o && Text(o["kind"]) switch {
         "double" => Text(o["key"]) is "Ctrl" or "Alt" or "Shift",
