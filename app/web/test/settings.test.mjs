@@ -338,4 +338,41 @@ describe("settings", { concurrency: true }, () => {
     }
     assert.ok(took.at(-1) < 1800, took.join(" "));
   });
+
+  test("a service that refuses is told of in its own words, without the key", async (t) => {
+    let status, body;
+    const service = createServer((_, answer) => answer.writeHead(status).end(typeof body === "string" ? body : JSON.stringify(body)));
+    await new Promise((done) => service.listen(0, "127.0.0.1", done));
+    t.after(() => service.close());
+    const c = await core(t, newHome(t));
+    const at = `http://127.0.0.1:${service.address().port}`;
+    const test = async (url, ...answer) => {
+      [status, body] = answer;
+      assert.equal((await c.ask({ type: "settings.quick", id: c.settings.model.quick?.id, name: "m", url, key: "secret-key" })).error, undefined);
+      return (await c.ask({ type: "settings.test", quick: true })).error;
+    };
+    const v1 = at + "/v1";
+    assert.equal(await test(v1, 400, { error: { message: "bad  field for secret-key" } }), "模型服务不接受这次请求（400）。服务商的说明：bad field for ***");
+    assert.equal(await test(v1, 400, { error: { message: "Not in good standing", code: "Arrearage" } }), "模型账户的余额或额度用完了。服务商的说明：Not in good standing");
+    assert.equal(await test(v1, 403, { error: { message: "Exhausted", code: "AllocationQuota.FreeTierOnly" } }), "模型账户的余额或额度用完了。服务商的说明：Exhausted");
+    assert.equal(await test(v1, 401, { error: { message: "wrong: secr***" } }), "模型不接受这个密钥，请检查有没有填错");
+    assert.equal(await test(v1, 404, { error: "model 'm' not found" }), "没有找到这个模型，请检查接口地址和模型名称。服务商的说明：model 'm' not found");
+    assert.equal(await test(at, 404, "<html>"), "没有找到这个模型，请检查接口地址和模型名称。接口地址通常以 /v1 结尾");
+    assert.equal(await test(at, 200, "<html>"), "收到的不是模型的回答，请检查接口地址和网络。接口地址通常以 /v1 结尾");
+    assert.equal(await test(v1, 200, 'data: {"error":{"message":"Insufficient balance"}}\n\n'), "模型账户的余额或额度用完了。服务商的说明：Insufficient balance");
+  });
+
+  test("what a model thought before its answer is no part of it", async (t) => {
+    let said;
+    const service = createServer((_, answer) => answer.writeHead(200, { "Content-Type": "text/event-stream" })
+      .end(`data: ${JSON.stringify({ choices: [{ delta: { content: said }, finish_reason: "stop" }] })}\n\n`));
+    await new Promise((done) => service.listen(0, "127.0.0.1", done));
+    t.after(() => service.close());
+    const c = await core(t, newHome(t));
+    await c.ask({ type: "settings.key", name: "m", url: `http://127.0.0.1:${service.address().port}/v1`, key: "k" });
+    for (const [text, sees] of [["<think>1, 2</think>\n760, 420", "yes"], ["<think>maybe 760, 420", "no"]]) {
+      said = text;
+      assert.equal((await c.ask({ type: "settings.test", quick: false })).data.sees, sees);
+    }
+  });
 });

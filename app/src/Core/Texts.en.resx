@@ -61,19 +61,22 @@
   <data name="MemoryNotText" xml:space="preserve"><value>Not a text file</value></data>
   <data name="MemoryNotUtf8" xml:space="preserve"><value>Not UTF-8 text, so it can't be read</value></data>
   <data name="MemoryOutside" xml:space="preserve"><value>This place is not in the memory folder</value></data>
-  <data name="ModelBadKey" xml:space="preserve"><value>The model doesn't accept this key. Check it in Settings</value></data>
+  <data name="ModelBadKey" xml:space="preserve"><value>The model doesn't accept this key. Check it for mistakes</value></data>
   <data name="ModelBlocked" xml:space="preserve"><value>The model service blocked this answer</value></data>
   <data name="ModelBroke" xml:space="preserve"><value>The model service failed partway. Try again later</value></data>
   <data name="ModelCut" xml:space="preserve"><value>The connection to the model service dropped before the answer was complete</value></data>
   <data name="ModelError" xml:space="preserve"><value>The model service had an error ({0}). Try again later</value></data>
-  <data name="ModelMoved" xml:space="preserve"><value>The model's base URL redirects elsewhere. Change it to the final address in Settings</value></data>
+  <data name="ModelMoved" xml:space="preserve"><value>The model's base URL redirects elsewhere. Change it to the final address</value></data>
   <data name="ModelNoAnswer" xml:space="preserve"><value>What came back isn't an answer from a model. Check the base URL and your network</value></data>
   <data name="ModelNoMoney" xml:space="preserve"><value>The model account has run out of credit</value></data>
   <data name="ModelNotAllowed" xml:space="preserve"><value>This key isn't allowed to use the model</value></data>
-  <data name="ModelNotFound" xml:space="preserve"><value>Model not found. Check the base URL and model name in Settings</value></data>
+  <data name="ModelNotFound" xml:space="preserve"><value>Model not found. Check the base URL and model name</value></data>
+  <data name="ModelNoVersion" xml:space="preserve"><value>{0}. A base URL usually ends in /v1</value></data>
   <data name="ModelOverloaded" xml:space="preserve"><value>The model service is too busy and didn't finish the answer. Try again later</value></data>
   <data name="ModelRefused" xml:space="preserve"><value>The model service rejected this request ({0})</value></data>
+  <data name="ModelSays" xml:space="preserve"><value>{0}. The provider says: {1}</value></data>
   <data name="ModelSilent" xml:space="preserve"><value>The model service didn't respond. Check your network and try again</value></data>
+  <data name="ModelSpent" xml:space="preserve"><value>The credit or quota of the model account is used up</value></data>
   <data name="ModelTooMany" xml:space="preserve"><value>Too many requests, or the quota is used up. Try again later</value></data>
   <data name="ModelUnreached" xml:space="preserve"><value>Can't reach the model service. Check your network or proxy and try again</value></data>
   <data name="NewChat" xml:space="preserve"><value>New chat</value></data>

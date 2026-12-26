@@ -8,6 +8,9 @@
   :scope:has(.greeted) { --from: 1.9s; }
   :scope:has(.key, .voice, .loading) { --ball: clamp(88px, 20vh, 140px); }
   :scope:has(.many, .ideas) { --ball: 88px; padding-top: clamp(24px, 6vh, 44px); }
+  /* With three boxes the button has to be in view as well. */
+  :scope:has(.field + .field) { --ball: clamp(56px, 12vh, 140px); padding-top: clamp(20px, 5vh, 100px); }
+  :scope:has(.field + .field) .words { margin-top: var(--gap-4); padding-top: 0; }
   :scope:has(.know) { --ball: 0px; padding-top: clamp(16px, 7vh, 64px); }
   :scope:has(.know) .ball { position: absolute; opacity: 0; }
 

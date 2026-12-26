@@ -84,16 +84,24 @@ public sealed class Model(HttpClient client, string url, string key, string name
         if (off && purpose is ("slow" or "fast") && body.ContainsKey("max_tokens")) body["stop"] = new JsonArray(MadeUp);   // not with thoughts, which may well speak of the user
         var call = new Call();
         var text = new List<JsonNode?>();
+        var thoughts = new Thoughts();
         string? finish = null;
         long ms;
         try {
             var end = await Send(body, call, false, d => {
                 var piece = Piece(d["content"]);
+                if (Said(piece) is { } words) piece = thoughts.Take(words);
                 text.Add(piece);
                 sink?.Invoke(Said(piece) ?? throw new Failure("TypeError"));
             }, cancel);
-            if (call.Refused) finish = Said(end);
-            else {
+            if (thoughts.Rest() is { Length: > 0 } rest) {
+                text.Add(rest);
+                sink?.Invoke(rest);
+            }
+            if (call.Refused) {
+                text.Clear();
+                finish = Said(end);
+            } else {
                 if (end is null || Is(end, "insufficient_system_resource")) end = "network:incomplete";   // cut off, by the line or by the service
                 finish = Said(end) ?? throw new Failure("AttributeError");
                 call.Result = "ok";
@@ -112,7 +120,7 @@ public sealed class Model(HttpClient client, string url, string key, string name
             ms = call.Ms();
             Note(call, purpose, HostOf(Url), messages, ms);
         }
-        return new(Join(text), finish, ms, call.Usage as JsonObject, call.After);
+        return new(Thoughts.After(Join(text)), finish, ms, call.Usage as JsonObject, call.After, call.Said);
     }
 
     /// <summary>One turn of a worker, thinking and with tools. The message goes back as it is, thoughts included, or the service refuses
@@ -130,13 +138,15 @@ public sealed class Model(HttpClient client, string url, string key, string name
         body["messages"] = sent;
         var call = new Call();
         List<JsonNode?> text = [], thoughts = [];
+        var before = new Thoughts();
         var calls = new SortedDictionary<long, Part>();
         string finish;
         bool failed;
         long ms;
         try {
             var end = await Send(body, call, true, d => {
-                text.Add(Piece(d["content"]));
+                var piece = Piece(d["content"]);
+                text.Add(Said(piece) is { } words ? before.Take(words) : piece);
                 thoughts.Add(Piece(d["reasoning_content"]));
                 foreach (var p in Each(d["tool_calls"])) {
                     var part = Dict(p);
@@ -149,10 +159,11 @@ public sealed class Model(HttpClient client, string url, string key, string name
                     one.Arguments.Append(Word(f["arguments"]));
                 }
             }, cancel);
+            text.Add(before.Rest());
             finish = end is null ? "network:incomplete" : Said(end) ?? throw new Failure("AttributeError");   // the line was cut, or this is no model
             failed = finish.StartsWith("http-", StringComparison.Ordinal) || finish.StartsWith("network:", StringComparison.Ordinal)
                 || finish is "content_filter" or "insufficient_system_resource";
-            (call.Result, call.Error) = failed ? ("error", Without(Without(finish, "http-"), "network:")) : ("ok", null);
+            if (!call.Refused) (call.Result, call.Error) = failed ? ("error", Without(Without(finish, "http-"), "network:")) : ("ok", null);
         } catch (Exception) when (cancel.IsCancellationRequested) {
             throw new OperationCanceledException(cancel);
         } catch (Exception e) {   // as in Ask()
@@ -164,8 +175,8 @@ public sealed class Model(HttpClient client, string url, string key, string name
             Note(call, purpose, host, messages, ms);
         }
         var usage = call.Usage as JsonObject;
-        if (failed) return new(null, finish, ms, usage);
-        var message = new JsonObject { ["role"] = "assistant", ["content"] = Join(text) };
+        if (failed) return new(null, finish, ms, usage, Said: call.Said);
+        var message = new JsonObject { ["role"] = "assistant", ["content"] = Thoughts.After(Join(text)) };
         var broken = new List<string>();
         if (thoughts.Any(Replies.Truthy)) message["reasoning_content"] = Join(thoughts);
         foreach (var (i, c) in calls) {
@@ -198,6 +209,7 @@ public sealed class Model(HttpClient client, string url, string key, string name
         /// <summary>The service did not take the request.</summary>
         public bool Refused;
         public int? After;
+        public string? Said;
 
         public long Ms() => (long)Math.Round(Stopwatch.GetElapsedTime(start).TotalMilliseconds);
     }
@@ -209,7 +221,7 @@ public sealed class Model(HttpClient client, string url, string key, string name
     }
 
     /// <summary>Sends body and hands on every piece of the answer. How it finished: as the service says, null if it did not, "http-503"
-    /// if it refused, "network:stream" if it broke off.</summary>
+    /// if it refused, "http-quota" if the account has nothing left, "network:stream" if it broke off.</summary>
     /// <param name="tools">Whether a tool call counts as the first of the answer.</param>
     async Task<JsonNode?> Send(JsonObject body, Call call, bool tools, Action<JsonObject> take, CancellationToken cancel) {
         using var request = Request(Sent(body));
@@ -218,13 +230,21 @@ public sealed class Model(HttpClient client, string url, string key, string name
         cancel.ThrowIfCancellationRequested();
         if (r.StatusCode != HttpStatusCode.OK) {
             (call.Refused, call.Result, call.Error, call.After) = (true, "error", $"{(int)r.StatusCode}", After(r.Headers));
-            return $"http-{(int)r.StatusCode}";
+            var refusal = await Refusal.Read(r, HostOf(Url) ?? "", key, cancel);
+            call.Said = refusal.Said;
+            return refusal.Spent && r.StatusCode != HttpStatusCode.PaymentRequired ? "http-quota" : $"http-{(int)r.StatusCode}";
         }
         JsonNode? finish = null;
         await foreach (string line in Lines(r, cancel)) {
             if (!line.StartsWith("data:", StringComparison.Ordinal) || PyText.Strip(line[5..]) == "[DONE]") continue;
             var b = Dict(PyJson.Parse(line[5..]));
-            if (Replies.Truthy(b["error"])) return "network:stream";
+            if (Replies.Truthy(b["error"])) {
+                var refusal = Refusal.Of(b, HostOf(Url) ?? "", key);
+                call.Said = refusal.Said;
+                if (!refusal.Spent) return "network:stream";
+                (call.Refused, call.Result, call.Error) = (true, "error", "stream");
+                return "http-quota";
+            }
             if (Replies.Truthy(b["usage"])) call.Usage = b["usage"];
             foreach (var choice in Each(b["choices"])) {
                 var c = Dict(choice);

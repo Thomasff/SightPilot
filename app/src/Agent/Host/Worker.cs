@@ -44,12 +44,12 @@ public sealed partial class Worker {
     static readonly Dictionary<string, string> RefusedZh = new() {
         ["no-key"] = "还没有填模型的密钥", ["http-400"] = "模型服务不接受这次请求", ["http-401"] = "模型不接受这个密钥", ["http-402"] = "模型账户余额不足",
         ["http-403"] = "这个密钥没有使用该模型的权限", ["http-404"] = "没有找到这个模型", ["http-413"] = "模型服务不接受这次请求，内容太长",
-        ["http-422"] = "模型服务不接受这次请求", ["content_filter"] = "模型服务拦下了这次回答",
+        ["http-422"] = "模型服务不接受这次请求", ["http-quota"] = "模型账户的余额或额度用完了", ["content_filter"] = "模型服务拦下了这次回答",
     }, RefusedEn = new() {
         ["no-key"] = "No key has been entered for the model", ["http-400"] = "The model service rejected this request", ["http-401"] = "The model doesn't accept this key",
         ["http-402"] = "The model account has run out of credit", ["http-403"] = "This key isn't allowed to use the model", ["http-404"] = "Model not found",
         ["http-413"] = "The model service rejected this request because it is too long", ["http-422"] = "The model service rejected this request",
-        ["content_filter"] = "The model service blocked this answer",
+        ["http-quota"] = "The credit or quota of the model account is used up", ["content_filter"] = "The model service blocked this answer",
     };
     const int RemindFirst = 3, RemindAgain = 5;   // the same call so many times in a row
     const int Odds = 3;                           // replies in a row that are empty or cut
@@ -298,10 +298,11 @@ public sealed partial class Worker {
     /// <summary>The model's reply; null if stopped or, with the state set, given up.</summary>
     async Task<ChatReply?> Think() {
         string why = "";
+        string? said = null;
         foreach (double? pause in (double?[])[.. crew.Pace.RetryS, null]) {
             var reply = await Request();
             if (reply is null or { Message.Count: > 0 }) return reply;
-            why = reply.Finish ?? "None";
+            (why, said) = (reply.Finish ?? "None", reply.Said);
             crew.Hooks.Trail(this, new() { ["kind"] = "failed", ["why"] = why });
             if (Refused.ContainsKey(why) || pause is not double s) break;
             await UnlessCut(async cancel => {
@@ -310,8 +311,8 @@ public sealed partial class Worker {
             });
             if (Cut) return null;
         }
-        Finish("failed", Lang.Of($"{Refused.GetValueOrDefault(why, "连不上模型服务，或它一直太忙")}（{why}），停下了，还没做完。做过的都留着，可以接着做",
-            $"{Refused.GetValueOrDefault(why, "Can't reach the model service, or it is still too busy")} ({why}). Stopped before it was done. What was done is kept, and it can go on from there"));
+        Finish("failed", Lang.Of($"{Refused.GetValueOrDefault(why, "连不上模型服务，或它一直太忙")}（{why}），停下了，还没做完。做过的都留着，可以接着做{HostText.Says(said)}",
+            $"{Refused.GetValueOrDefault(why, "Can't reach the model service, or it is still too busy")} ({why}). Stopped before it was done. What was done is kept, and it can go on from there{HostText.Says(said)}"));
         return null;
     }
 

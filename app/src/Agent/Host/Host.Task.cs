@@ -322,7 +322,7 @@ public sealed partial class Host {
                     .. s.Paused ? [] : ((string, JsonNode?)[])[("pause", null)]]);
                 break;
             case "idle":
-                Idle(Text(e["status"]), Text(e["why"]), HostText.Number(e["after"]));
+                Idle(Text(e["status"]), Text(e["why"]), HostText.Number(e["after"]), Text(e["said"]));
                 break;
             case "stop":
                 if (!True(Status["outcome"])) Item(new() { ["kind"] = "notice", ["text"] = Lang.Of("已停止", "Stopped") });
@@ -340,9 +340,9 @@ public sealed partial class Host {
         }
     }
 
-    void Idle(string? status, string? why, double? after) {
+    void Idle(string? status, string? why, double? after, string? said) {
         if (status == "error") {
-            Patch(("phase", "error"), ("error", !string.IsNullOrEmpty(why) ? HostText.ErrorOf(why, after) : Status["error"]), ("notice", null));
+            Patch(("phase", "error"), ("error", !string.IsNullOrEmpty(why) ? HostText.ErrorOf(why, after, said) : Status["error"]), ("notice", null));
             Toast("needed", Lang.Of("任务停下了", "The task stopped"), Text(Status["error"]!["text"])!);
         } else if (status == "waiting") {
             Patch(("phase", "asking"));

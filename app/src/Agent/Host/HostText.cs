@@ -18,17 +18,22 @@ public static class HostText {
     static readonly Dictionary<string, (string Kind, string Text, string English)> Errors = new() {
         ["http-401"] = ("key", "模型不接受这个密钥，请在设置里检查", "The model doesn't accept this key. Check it in Settings"), ["http-403"] = ("key", "这个密钥没有使用该模型的权限", "This key isn't allowed to use the model"),
         ["http-402"] = ("quota", "模型账户余额不足", "The model account is out of credit"), ["http-429"] = ("quota", "请求太频繁，或额度用完了", "Too many requests, or the quota is used up"),
+        ["http-quota"] = ("quota", "模型账户的余额或额度用完了", "The credit or quota of the model account is used up"),
         ["network:incomplete"] = ("network", "模型的回答传到一半断了，请检查网络", "The model's answer broke off halfway. Check your network"), ["network:stream"] = ("other", "模型服务答到一半出错了", "The model service failed halfway through its answer"),
         ["network:ProxyError"] = ("network", "通过系统代理连不上模型，请检查代理软件", "Can't reach the model through the system proxy. Check your proxy app"),
         ["invalid"] = ("other", "模型连续几次的回答都看不懂", "The model's answers made no sense several times in a row"),
     };
 
-    public static JsonObject ErrorOf(string why, double? after = null) {
+    /// <summary>What the service said of it, to put after a sentence that has no full stop; see Reply.Said.</summary>
+    internal static string Says(string? said) => said is null ? "" : Lang.Of($"。服务商的说明：{said}", $". The provider says: {said}");
+
+    public static JsonObject ErrorOf(string why, double? after = null, string? said = null) {
         string code = why.StartsWith("http-", StringComparison.Ordinal) ? why[5..] : why;
         var (kind, text) = Errors.TryGetValue(why, out var known) ? (known.Kind, Lang.Of(known.Text, known.English))
             : why.StartsWith("network", StringComparison.Ordinal) ? ("network", Lang.Of("连不上模型，请检查网络", "Can't reach the model. Check your network"))
             : ("other", Lang.Of($"模型服务出错（{code}）", $"The model service had an error ({code})"));
-        return new() { ["kind"] = kind, ["text"] = after is { } s && s != 0 ? Lang.Of($"{text}。{Asked(s)}再试", $"{text}. {Asked(s)} before trying again") : text, ["canRetry"] = true };
+        if (after is { } s && s != 0) text = Lang.Of($"{text}。{Asked(s)}再试", $"{text}. {Asked(s)} before trying again");
+        return new() { ["kind"] = kind, ["text"] = text + Says(said), ["canRetry"] = true };
     }
 
     /// <summary>How long the service asks to wait, see Reply.After.</summary>

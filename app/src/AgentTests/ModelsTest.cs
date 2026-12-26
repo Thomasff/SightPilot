@@ -198,6 +198,86 @@ public class ModelsTest {
         Assert.AreEqual(("network:ConnectError", "ConnectError"), (reply.Finish, S(notes[0]["error"])));
     }
 
+    static string Pieces(params string[] pieces) => string.Concat(pieces.Select(p => $"data: {new JsonObject { ["choices"] = new JsonArray(new JsonObject { ["delta"] = new JsonObject { ["content"] = p } }) }.ToJsonString()}\n\n"))
+        + """data: {"choices":[{"delta":{},"finish_reason":"stop"}]}""" + "\n\n";
+
+    /// <summary>Some services write the thoughts before the answer, drafts of actions among them.</summary>
+    [TestMethod] public void ThoughtsBeforeTheAnswerAreNoPartOfIt() {
+        foreach (var (pieces, said) in ((string[], string)[])[
+            (["<think>\nDelete? {\"do\":1} no\n</think>\n\n{\"do\":2}"], "{\"do\":2}"),
+            (["\n<th", "ink>{\"do\":1}</thi", "nk>", "\n", "{\"do\"", ":2}"], "{\"do\":2}"),
+            (["{\"do\":1} no\n", "</think>\n\n{\"do\":2}"], "{\"do\":2}"),   // begun by the service before the first word
+            (["<think>never done"], ""),
+            (["<", "b> is a tag"], "<b> is a tag"),
+            (["{\"text\":\"a <think> b </think> c\"}"], "{\"text\":\"a <think> b </think> c\"}"),
+            (["<thin"], "<thin"),
+        ]) {
+            using var service = new Service(Http(Pieces(pieces)));
+            using var client = Model.Client(30, 55);
+            Loop.Run(async () => {
+                var m = new Model(client, service.Url, "k", "m1");
+                var heard = new List<string>();
+                var reply = await m.Ask([User("【快层】")], "off", heard.Add);
+                Assert.AreEqual((said, "stop"), (reply.Raw, reply.Finish));
+                if (!pieces[0].StartsWith("{\"do")) Assert.AreEqual(said, string.Concat(heard));
+                Assert.AreEqual(said, S((await m.Chat([User("做")], null)).Message!["content"]));
+            });
+        }
+    }
+
+    /// <summary>Why, in the words of the service; and that nothing is left in the account, whatever the status.</summary>
+    [TestMethod] public void WhatTheServiceSaysOfARefusal() {
+        string spent = "http-quota", many = new('x', 500);
+        foreach (var (status, body, finish, said) in ((string, string, string, string?)[])[
+            ("400 X", """{"error":{"message":"max_tokens\n is  too large","type":"invalid_request_error"}}""", "http-400", "max_tokens is too large"),
+            ("404 X", """{"error":"model 'm1' not found"}""", "http-404", "model 'm1' not found"),
+            ("400 X", """{"code":20012,"message":"Model does not exist."}""", "http-400", "Model does not exist."),
+            ("400 X", """[{"error":{"code":400,"message":"API key not valid","status":"INVALID_ARGUMENT"}}]""", "http-400", "API key not valid"),
+            ("400 X", """{"error":{"message":"for secret-key only"}}""", "http-400", "for *** only"),
+            ("401 X", """{"error":{"message":"Incorrect API key provided: secr****-key"}}""", "http-401", null),
+            ("503 X", "<html>busy</html>", "http-503", null), ("503 X", "", "http-503", null), ("500 X", """{"error":{"message":7}}""", "http-500", null),
+            ("400 X", $$$"""{"error":{"message":"{{{many}}}"}}""", "http-400", many[..200] + "…"),
+            ("402 X", """{"error":{"message":"Insufficient Balance"}}""", "http-402", "Insufficient Balance"),
+            ("400 X", """{"error":{"message":"Access denied","code":"Arrearage"}}""", spent, "Access denied"),
+            ("403 X", """{"error":{"message":"Exhausted","code":"AllocationQuota.FreeTierOnly"}}""", spent, "Exhausted"),
+            ("429 X", """{"error":{"message":"Recharge","type":"exceeded_current_quota_error"}}""", spent, "Recharge"),
+            ("429 X", """{"error":{"message":"Billing","type":"insufficient_quota","code":"insufficient_quota"}}""", spent, "Billing"),
+            ("400 X", """{"type":"error","error":{"type":"invalid_request_error","message":"You have reached your specified API usage limits."}}""", spent, "You have reached your specified API usage limits."),
+            ("400 X", """{"error":{"type":"invalid_request_error","message":"Your credit balance is too low."}}""", spent, "Your credit balance is too low."),
+            ("429 X", """{"error":{"type":"rate_limit_error","message":"Slow down"}}""", "http-429", "Slow down"),
+        ]) {
+            using var service = new Service(Http(body, status));
+            using var client = Model.Client(30, 55);
+            var notes = new List<JsonObject>();
+            Loop.Run(async () => {
+                var m = new Model(client, service.Url, "secret-key", "m1", notes.Add);
+                var reply = await m.Ask([User("【快层】")], "off");
+                Assert.AreEqual((finish, said), (reply.Finish, reply.Said), body);
+                var chat = await m.Chat([User("做")], null);
+                Assert.AreEqual((finish, said), (chat.Finish, chat.Said), body);
+            });
+            Assert.IsTrue(notes.TrueForAll(n => S(n["error"]) == status[..3]));
+        }
+        using var aliyun = new Service(Http("""{"error":{"message":"Per minute","code":"insufficient_quota"}}""", "429 X"));   // only too fast there
+        Assert.AreEqual("http-429", Ask(aliyun, url: "https://dashscope.aliyuncs.com/v1").Item1.Finish);
+        using var halfway = new Service(Http("""data: {"error":{"message":"Insufficient balance"}}""" + "\n\n"));
+        Assert.AreEqual((spent, "Insufficient balance"), (Ask(halfway).Item1.Finish, Ask(halfway).Item1.Said));
+        using var broken = new Service(Http("""data: {"error":{"message":"Oops"}}""" + "\n\n"));
+        Assert.AreEqual(("network:stream", "Oops"), (Ask(broken).Item1.Finish, Ask(broken).Item1.Said));
+    }
+
+    /// <summary>One that refuses and then never ends its answer does not hold up the task.</summary>
+    [TestMethod] public void ARefusalIsNotWaitedForLong() {
+        using var service = new Service(async (_, _, to) => {
+            await to.WriteAsync("HTTP/1.1 400 X\r\nContent-Length: 900\r\n\r\n{"u8.ToArray());
+            await Service.Silent(to);
+            return false;
+        });
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        Assert.AreEqual(("http-400", null), (Ask(service).Item1.Finish, Ask(service).Item1.Said));
+        Assert.IsTrue(clock.Elapsed.TotalSeconds < 12);
+    }
+
     [TestMethod] public void AReplyCutOffIsAFailure() {
         string half = """data: {"choices":[{"delta":{"content":"{\"do\""}}]}""" + "\n\n";
         foreach (var (more, why) in ((string, string)[])[("", "incomplete"), ("""data: {"error":{"message":"x"}}""" + "\n\n", "stream"),

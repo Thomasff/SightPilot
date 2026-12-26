@@ -603,6 +603,15 @@ public class CrewTest {
         Has(w.Result!, "密钥");
     });
 
+    [TestMethod] public void AnEmptyAccountIsNotTriedAgain() => With(async d => {
+        var c = d.Crew(new ChatReply(null, "http-quota", 1, Said: "Recharge"));
+        var w = c.Dispatch("改", [], null, []);
+        await State(w, "failed");
+        Has(w.Result!, "余额或额度用完了");
+        Has(w.Result!, "服务商的说明：Recharge");
+        Assert.AreEqual(1, d.Model.Asked.Count);
+    });
+
     [TestMethod] public void OddReplies() => With(async d => {
         var cut = Said("", [Write], "length");
         var call = cut.Message!["tool_calls"]![0]!;

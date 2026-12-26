@@ -29,7 +29,7 @@ export function Below() {
       {s.phase === "error" && s.error && (
         <section class="error">
           <p>{s.error.text}</p>
-          {s.error.kind === "key" && <Button onClick={() => send({ type: "host.manager", page: { tab: "key" } })}>{t("bar.toSettings")}</Button>}
+          {["key", "quota"].includes(s.error.kind) && <Button onClick={() => send({ type: "host.manager", page: { tab: "key" } })}>{t("bar.toSettings")}</Button>}
           {s.error.canRetry && <Button look="primary" onClick={() => send({ type: "retry" })}>{t("common.retry")}</Button>}
         </section>
       )}

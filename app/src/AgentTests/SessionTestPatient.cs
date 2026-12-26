@@ -105,6 +105,19 @@ public sealed class SessionTestPatient : SessionTests {
     }
 
     [TestMethod]
+    public void What_the_service_says_is_told_and_an_empty_account_at_once() {
+        var more = Replying(A, Over);
+        bool first = true;
+        var s = Made(new FakeEx(Time), (messages, think, sink, cancel) => {
+            if (!first) return more(messages, think, sink, cancel);
+            first = false;
+            return Task.FromResult(new Reply(Finish: "http-quota", Said: "Recharge"));
+        });
+        Assert.AreEqual("done", Drive(s, (0.5, s.Retry)));
+        Assert.AreEqual(("http-quota", "Recharge", 1), ((string?)Of(s, "idle").First()["why"], (string?)Of(s, "idle").First()["said"], Times("failed", s)));
+    }
+
+    [TestMethod]
     public void Noise_during_an_error_keeps_the_error() {
         var ex = new FakeEx(Time);
         var s = New(ex, Replying("http-401", A, Over), patient: true, listen: true);

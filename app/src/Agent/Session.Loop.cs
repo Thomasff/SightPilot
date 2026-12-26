@@ -376,7 +376,7 @@ public sealed partial class Session {
             var reply = await call;
             if (string.IsNullOrEmpty(reply.Raw) && reply.Finish is { } f && (f.StartsWith("http-", StringComparison.Ordinal) || f.StartsWith("network", StringComparison.Ordinal))) {
                 Calls--;
-                (Broken, BusyFor, Overthought) = (f, reply.After, overthought);
+                (Broken, BusyFor, BrokenSaid, Overthought) = (f, reply.After, reply.Said, overthought);
                 return null;
             }
             Troubles = 0;
@@ -411,8 +411,8 @@ public sealed partial class Session {
     /// They may also say something new, or stop.</summary>
     async Task Trouble() {
         string why = Broken!;
-        var after = BusyFor;
-        (Broken, BusyFor) = (null, null);
+        var (after, said) = (BusyFor, BrokenSaid);
+        (Broken, BusyFor, BrokenSaid) = (null, null, null);
         Emit("failed", ("why", why), ("after", after));
         if (Troubles < pace.RetryS.Length && !RefusedFor.Contains(why) && (after ?? 0) <= MaxAfterS) {
             Troubles++;
@@ -420,7 +420,7 @@ public sealed partial class Session {
             return;
         }
         Troubles = 0;
-        await Rest("error", ("why", why), ("after", after));
+        await Rest("error", [("why", why), ("after", after), .. said is null ? [] : ((string, JsonNode?)[])[("said", said)]]);
     }
 
     async Task Handle(string layer, Reply reply, int v) {

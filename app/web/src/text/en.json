@@ -318,7 +318,7 @@
     },
     "heardSoFar": "Heard “{{words}}…",
     "heard": "Heard “{{words}}”",
-    "unjudged": "No connection. Skipped “{{words}}”",
+    "unjudged": "No answer from the model. Skipped “{{words}}”",
     "hints": {
       "confirm": "It always asks before things like this. To make it stay away from something or ask more often, just tell it, for example “never click Send”.",
       "away": "It won't take over while you use another window. Click “Use it now” or switch back, and it goes on.",
@@ -383,6 +383,7 @@
     "title": "Quick tour",
     "skipped": "Tour skipped. You can see it again in “Settings → About”.",
     "goOn": "Go back to it",
+    "back": "Back to the tour",
     "send": "It's filled in. Press Enter to send.",
     "write": "Type what you want done, then press Enter to send."
   },

@@ -39,7 +39,7 @@ public record ModelAnswer(string Text, string Reasoning, IReadOnlyList<ToolCall>
     public long? Input { get; init; }
 }
 
-/// <summary>A request that failed, in words for the user: never those of the service.</summary>
+/// <summary>A request that failed, in words for the user, with those of the service after them if it gave any, see <see cref="Refusal"/>.</summary>
 /// <param name="code">For the usage record: the HTTP status or the kind of failure.</param>
 /// <param name="passing">Likely to be over in a moment, and nothing was answered yet.</param>
 public class ModelError(string code, string message, bool passing = false) : UserError(message) {
@@ -122,7 +122,7 @@ public static class ModelClient {
         long Ms() => (long)Stopwatch.GetElapsedTime(start).TotalMilliseconds;
         long? first = null;
         string result = "error", error = "";
-        var got = new Incoming();
+        var got = new Incoming(model);
         using var limit = new CancellationTokenSource(request.Limit);
         using var quiet = CancellationTokenSource.CreateLinkedTokenSource(stop, limit.Token);
         quiet.CancelAfter(Silence);
@@ -134,7 +134,7 @@ public static class ModelClient {
             var http = Direct(model.Address) ? Straight : Proxied;
             // Not on the queue: which proxy to take is looked up before anything is awaited, and may take seconds.
             using var answer = await Task.Run(() => http.SendAsync(message, HttpCompletionOption.ResponseHeadersRead, quiet.Token), quiet.Token);
-            if (answer.StatusCode != HttpStatusCode.OK) throw Refused((int)answer.StatusCode);
+            if (answer.StatusCode != HttpStatusCode.OK) throw Refused((int)answer.StatusCode, await Refusal.Read(answer, model.Address.Host, model.Key, quiet.Token), model);
             using var lines = new StreamReader(await answer.Content.ReadAsStreamAsync(quiet.Token));
             while (await lines.ReadLineAsync(quiet.Token) is { } line) {
                 quiet.CancelAfter(Silence);
@@ -180,16 +180,23 @@ public static class ModelClient {
     static long Images(JsonArray messages) =>
         messages.Sum(m => m!["content"] is JsonArray parts ? parts.LongCount(p => (string?)p!["type"] == "image_url") : 0);
 
-    static ModelError Refused(int status) => new(status.ToString(), status switch {
+    static ModelError Refused(int status, Refusal why, ModelAt model) => new(status.ToString(), Says(status switch {
+        _ when why.Spent && status != 402 => Texts.ModelSpent,
         >= 300 and < 400 => Texts.ModelMoved,
         400 or 413 or 422 => string.Format(Texts.ModelRefused, status),
         401 => Texts.ModelBadKey,
         402 => Texts.ModelNoMoney,
         403 => Texts.ModelNotAllowed,
-        404 => Texts.ModelNotFound,
+        404 => Whole(Texts.ModelNotFound, model),
         429 => Texts.ModelTooMany,
         _ => string.Format(Texts.ModelError, status),
-    }, passing: status is 429 or 500 or 502 or 503 or 504);
+    }, why), passing: !why.Spent && status is 429 or 500 or 502 or 503 or 504);
+
+    static string Says(string text, Refusal why) => why.Said is null ? text : string.Format(Texts.ModelSays, text, why.Said);
+
+    /// <summary>With a word on the address where it has no path: DeepSeek is asked that way, nearly all others are not.</summary>
+    static string Whole(string text, ModelAt model) =>
+        new Uri(model.Url).AbsolutePath == "/" && !model.Address.Host.EndsWith("deepseek.com") ? string.Format(Texts.ModelNoVersion, text) : text;
 
     static JsonObject Body(ModelAt model, ModelRequest request) {
         string host = model.Address.Host;
@@ -217,7 +224,7 @@ public static class ModelClient {
     }
 
     /// <summary>An answer put together from its pieces.</summary>
-    sealed class Incoming {
+    sealed class Incoming(ModelAt model) {
         sealed class Piece {
             public string Id = "", Name = "";
             public readonly StringBuilder Arguments = new();
@@ -225,6 +232,7 @@ public static class ModelClient {
 
         public StringBuilder Text { get; } = new();
         readonly StringBuilder reasoning = new();
+        readonly Thoughts thoughts = new();
         readonly SortedDictionary<int, Piece> calls = [];
         string? finish;
         JsonObject? usage;
@@ -234,12 +242,17 @@ public static class ModelClient {
             bool any = false;
             try {
                 var chunk = JsonNode.Parse(data)!.AsObject();
-                if (chunk["error"] is not null) throw new ModelError("stream", Texts.ModelBroke);
+                if (chunk["error"] is not null) {
+                    var why = Refusal.Of(chunk, model.Address.Host, model.Key);
+                    throw new ModelError("stream", Says(why.Spent ? Texts.ModelSpent : Texts.ModelBroke, why));
+                }
                 usage = chunk["usage"] as JsonObject ?? usage;
                 foreach (var choice in chunk["choices"] as JsonArray ?? []) {
                     finish = (string?)choice!["finish_reason"] ?? finish;
                     if (choice["delta"] is not JsonObject delta) continue;
-                    any |= Add(Text, delta["content"]) | Add(reasoning, delta["reasoning_content"]);
+                    string said = (string?)delta["content"] ?? "";
+                    Text.Append(thoughts.Take(said));
+                    any |= said.Length > 0 | Add(reasoning, delta["reasoning_content"]);
                     foreach (var part in delta["tool_calls"] as JsonArray ?? []) {
                         string id = (string?)part!["id"] ?? "";
                         // Some leave the index out; then an id tells that another one begins.
@@ -257,7 +270,7 @@ public static class ModelClient {
             return any;
         }
 
-        static string NotAnAnswer => Texts.ModelNoAnswer;
+        string NotAnAnswer => Whole(Texts.ModelNoAnswer, model);
 
         static bool Add(StringBuilder to, JsonNode? piece) {
             int before = to.Length;
@@ -269,7 +282,7 @@ public static class ModelClient {
             null => throw (Text.Length + reasoning.Length + calls.Count == 0 ? new ModelError("format", NotAnAnswer) : new("incomplete", Texts.ModelCut)),
             "content_filter" => throw new ModelError(finish, Texts.ModelBlocked),
             "insufficient_system_resource" => throw new ModelError(finish, Texts.ModelOverloaded),
-            _ => new(Text.ToString(), reasoning.ToString(),
+            _ => new(Thoughts.After(Text.Append(thoughts.Rest()).ToString()), reasoning.ToString(),
                 [.. calls.Select(c => new ToolCall(c.Value.Id != "" ? c.Value.Id : $"call_{c.Key}", c.Value.Name, c.Value.Arguments.ToString()))], finish != "length") { Input = Count("prompt_tokens") },
         };
 

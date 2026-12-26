@@ -3,12 +3,13 @@ using System.Text.Json.Nodes;
 namespace SightPilot.Agent;
 
 /// <summary>What came of one request for text. A failure is one too: Finish is "http-503" or "network:ReadTimeout" then, without
-/// Raw, and After is how many seconds the service asks to wait.</summary>
-public sealed record Reply(string? Raw = null, string? Finish = null, long? Ms = null, JsonObject? Usage = null, int? After = null);
+/// Raw, After is how many seconds the service asks to wait, and Said why, in its words. "http-quota" is an account with nothing
+/// left, whatever the status was.</summary>
+public sealed record Reply(string? Raw = null, string? Finish = null, long? Ms = null, JsonObject? Usage = null, int? After = null, string? Said = null);
 
 /// <summary>What came of one turn of a worker. Message goes back as it is; Broken has the ids of calls whose arguments were no
-/// JSON object. A failure has no message.</summary>
-public sealed record ChatReply(JsonObject? Message = null, string? Finish = null, long? Ms = null, JsonObject? Usage = null, IReadOnlyList<string>? Broken = null);
+/// JSON object. A failure has no message, and Said as in Reply.</summary>
+public sealed record ChatReply(JsonObject? Message = null, string? Finish = null, long? Ms = null, JsonObject? Usage = null, IReadOnlyList<string>? Broken = null, string? Said = null);
 
 /// <summary>A model as the main loop has it. sink gets the text piece by piece as it comes. Cancelling abandons the call.
 /// The messages must not be changed by who is asked, and may grow once this returned its task.</summary>

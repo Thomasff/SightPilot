@@ -15,10 +15,11 @@ import { TryIt } from "./TryIt";
 import "./welcome.css";
 
 /** Shown instead of the manager's pages until it is finished once, and then for the user's first call. Everything takes
- *  place below one ball of light, which stays while the words change. */
-export function First() {
+ *  place below one ball of light, which stays while the words change.
+ *  @param back the user was here before and only looked at the settings */
+export function First({ back }: { back: boolean }) {
   const { welcomed } = settings.value!;
-  const met = useRef(!welcomed);   // it has said hello already when the user gets to their first call
+  const met = useRef(!welcomed || back);   // it has said hello already when the user gets to their first call
   return (
     <main class="stage">
       <Ball />
@@ -35,7 +36,10 @@ function Welcome() {
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState("");
   const saved = mainInUse(model);
-  const [service, setService] = useState(saved && !isOf(deepSeek, saved) ? { name: saved.name, url: saved.url } : null);   // null: the recommended one
+  const [ours, setOurs] = useState(!saved || isOf(deepSeek, saved));   // the recommended one
+  const [other, setOther] = useState(ours || !saved ? { name: "", url: "" } : { name: saved.name, url: saved.url });
+  const service = ours ? deepSeek : other;
+  const moved = !!saved && service.url.trim().replace(/\/+$/, "") !== saved.url;   // the key there is was not meant for it
   const [warned, setWarned] = useState(false);   // it works, but not well, and the user knows
   useEffect(() => {
     if (at === "key") box.current!.focus();
@@ -48,8 +52,8 @@ function Welcome() {
     setProblem("");
     try {
       if (test) {
-        if (box.current?.value) await sendKey(box.current, model.key, service ?? deepSeek);
-        else if (service && saved && (service.name !== saved.name || service.url !== saved.url)) await request("settings.key", { id: saved.id, ...service });
+        if (box.current?.value) await sendKey(box.current, model.key, service);
+        else if (saved && (service.name !== saved.name || service.url !== saved.url)) await request("settings.key", { id: saved.id, ...service });
         if (!warned) {
           const { bad, text } = verdict(await request<Tested>("settings.test", { quick: false }));
           if (bad) {
@@ -114,19 +118,26 @@ function Welcome() {
       </div>
     );
   }
-  const ready = model.hasKey || typed;
+  const ready = model.hasKey && !moved || typed;
+  function swap() {
+    box.current!.value = "";   // a key for one is not to go to the other
+    setTyped(false);
+    setOurs(!ours);
+    setProblem("");
+    setWarned(false);
+  }
   return (
     <>
       <div class="words" key="key">
         <h1>{t("welcome.key.title")}</h1>
-        <p class="sub">{service ? t("welcome.key.other") : t("welcome.key.ours")}<br />{t("key.safe")}</p>
+        <p class="sub">{ours ? t("welcome.key.ours") : t("welcome.key.other")}<br />{t("key.safe")}</p>
         <div class="key" onInput={() => (setTyped(!!box.current!.value.trim()), setWarned(false), setProblem(""))}>
-          {service && (
+          {!ours && (
             <>
               <input class="field" aria-label={t("key.url")} placeholder={t("welcome.key.urlHint")} value={service.url} spellcheck={false}
-                onInput={(e) => setService({ ...service, url: e.currentTarget.value })} />
+                onInput={(e) => setOther({ ...other, url: e.currentTarget.value })} />
               <input class="field" aria-label={t("key.model")} placeholder={t("key.model")} value={service.name} spellcheck={false}
-                onInput={(e) => setService({ ...service, name: e.currentTarget.value })} />
+                onInput={(e) => setOther({ ...other, name: e.currentTarget.value })} />
             </>
           )}
           <KeyInput box={box} onEnter={() => ready && void finish(true)} />
@@ -134,9 +145,9 @@ function Welcome() {
             {problem || (busy ? t("welcome.key.testing") : ready ? "" : t("welcome.key.needed", { press: press(hotkey) }))}
           </p>
           <div class="ways">
-            {!service && <GetKey of={deepSeek} say={(text) => setProblem(text ?? "")} />}
-            <Button look="quiet" disabled={busy} onClick={() => (setService(service ? null : { name: "", url: "" }), setProblem(""), setWarned(false))}>
-              {service ? t("welcome.key.useOurs") : t("welcome.key.useOther")}
+            {ours && <GetKey of={deepSeek} say={(text) => setProblem(text ?? "")} />}
+            <Button look="quiet" disabled={busy} onClick={swap}>
+              {ours ? t("welcome.key.useOther") : t("welcome.key.useOurs")}
             </Button>
           </div>
         </div>

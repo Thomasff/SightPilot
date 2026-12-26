@@ -12,7 +12,7 @@ import { company, deepSeek, isOf, mainInUse, qwen, type Service, type Tested, ve
 
 type Saved = MainModel | QuickModel;
 
-/** Its text is read once, when it is sent, and kept nowhere else. */
+/** Its text is read only when it is sent, and kept nowhere else. */
 export function KeyInput({ box, onEnter, label = t("key.input"), hint = t("key.inputHint") }: {
   box: Ref<HTMLInputElement>; onEnter: () => void; label?: string; hint?: string;
 }) {
@@ -54,12 +54,11 @@ export function GetKey({ of, say = (text) => (notice.value = text ? { text, bad:
   return <Button look="quiet" icon={<ExternalLink size={14} />} onClick={() => void open()}>{t("key.get", { who: company(of.url) })}</Button>;
 }
 
-/** Throws with a message for the user; what was typed then stays for correcting.
+/** Throws with a message for the user. What was typed stays either way: the key may yet turn out to be for another address.
  *  @param id the one it takes the place of */
 export async function sendKey(box: HTMLInputElement, id: string | null, at: { name: string; url: string }) {
   if (!box.value.trim()) throw new Error(t("key.missing"));
   await request("settings.key", { key: box.value, ...at, ...(id && { id }) });
-  box.value = "";
 }
 
 export function KeySection() {

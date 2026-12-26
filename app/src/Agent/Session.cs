@@ -107,7 +107,7 @@ public sealed partial class Session : IListener {
     /// <summary>The pause is as long as the service asks for, but past this the user is told at once.</summary>
     internal const int MaxAfterS = 30;
     /// <summary>What the account or the request itself is refused for is told at once: trying again changes nothing.</summary>
-    static readonly HashSet<string> RefusedFor = ["http-400", "http-401", "http-402", "http-403", "http-404", "http-422"];
+    static readonly HashSet<string> RefusedFor = ["http-400", "http-401", "http-402", "http-403", "http-404", "http-422", "http-quota"];
     /// <summary>Failed actions on the same thing before the assistant must stop and ask, and in a row, whatever they were on;
     /// looking in between does not start the count anew.</summary>
     internal const int MaxFails = 3, MaxRow = 5;
@@ -178,6 +178,8 @@ public sealed partial class Session : IListener {
     // A model call that failed, see Trouble().
     internal string? Broken;
     internal int? BusyFor;
+    /// <summary>What the service said of it.</summary>
+    internal string? BrokenSaid;
     internal int Troubles;
     internal bool Again;
     internal readonly Signal Heard = new(), Wake = new();

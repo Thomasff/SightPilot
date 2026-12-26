@@ -123,8 +123,8 @@ html:root[data-theme] { color-scheme: light; }
 
 /* The card scrolls in its middle and keeps its buttons in sight, so everything beside it gives way first. */
 .bar > .confirm { display: flex; flex-direction: column; overflow: hidden; }
-.bar > .error { flex: none; display: flex; align-items: center; gap: var(--gap-2); }
-.bar > .error p { flex: 1; overflow-wrap: anywhere; }
+.bar > .error { flex: none; display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--gap-2); }
+.bar > .error p { flex: auto; overflow-wrap: anywhere; }
 .bar > .question, .bar > .offer { overflow-y: auto; overflow-wrap: anywhere; }
 .bar > .offer { flex: none; }
 .lacking .where { margin-top: var(--gap-2); }
