@@ -11,6 +11,14 @@
 }
 .manager > main { height: 100%; }
 
+/* A line above it all, which moves the rest down. */
+.no-key {
+  display: flex; align-items: center; justify-content: center; gap: var(--gap-3); height: 44px; margin: 0;
+  background: var(--warn-soft); color: var(--warn-ink);
+}
+.keyless > .tabs { top: 54px; }
+.keyless > main { height: calc(100% - 44px); }
+
 /* What floats over a page. */
 .glass { background: var(--glass); box-shadow: var(--glass-edge); backdrop-filter: var(--blur); }
 

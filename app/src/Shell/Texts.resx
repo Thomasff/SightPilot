@@ -15,6 +15,7 @@
   <data name="FileGone" xml:space="preserve"><value>找不到这个文件，可能已经移走或删除了。</value></data>
   <data name="FileNotHere" xml:space="preserve"><value>只能打开本机上的文件。</value></data>
   <data name="FileNotOpened" xml:space="preserve"><value>没能打开。</value></data>
+  <data name="GetWebView" xml:space="preserve"><value>下载 WebView2</value></data>
   <data name="KeysTaken" xml:space="preserve"><value>“{0}”已被别的软件占用，请换一个。</value></data>
   <data name="KeysTitle" xml:space="preserve"><value>快捷键没有生效</value></data>
   <data name="KeysUnread" xml:space="preserve"><value>看不懂“{0}”，请换一个。</value></data>
@@ -31,7 +32,7 @@
   <data name="MenuRelativePath" xml:space="preserve"><value>相对路径</value></data>
   <data name="MenuReveal" xml:space="preserve"><value>在资源管理器中显示</value></data>
   <data name="MenuRuns" xml:space="preserve"><value>会运行，不直接打开</value></data>
-  <data name="NoWebView" xml:space="preserve"><value>这台电脑没有安装 WebView2 运行时，界面打不开。请从微软网站下载安装后重试。</value></data>
+  <data name="NoWebView" xml:space="preserve"><value>这台电脑没有安装 WebView2 运行时，界面打不开。下载安装后再点“重试”。</value></data>
   <data name="NotCopied" xml:space="preserve"><value>没能复制，剪贴板正被别的软件占用。</value></data>
   <data name="NotStarted" xml:space="preserve"><value>SightPilot 没能启动。
 

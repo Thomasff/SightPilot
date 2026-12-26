@@ -3,7 +3,7 @@ import { confirms, connected, conversation, jobs, mic, onEvent, proposals, reque
 import type { Item, Job, Phase } from "../protocol";
 import { t } from "../text";
 import { changed, example, go, sooner, tour } from "../tour";
-import { coming, hears, percent } from "../voice";
+import { allowMic, coming, hears, percent } from "../voice";
 import { hint, sending, skipped, tucked } from "./tour";
 import type { Shape } from "./width";
 
@@ -480,10 +480,15 @@ export function listenAlways(on: boolean) {
 
 /** A click on the microphone. */
 export function clickMic() {
-  const { state, by } = mic.peek();
+  const { state, by, denied } = mic.peek();
   const { enabled, known } = settings.peek()!.mic;
   if (state === "talking" || state === "recognizing") return;
   if (!hears.peek()) return lack(true);
+  if (denied) {
+    allowMic().catch((e: Error) => pass(e.message));
+    if (state === "off") mic.value = { state };   // the core tells of it only after someone tried to talk: the next click is an ordinary one
+    return;
+  }
   if (state === "failed") send({ type: "mic.restart" });
   else if (state === "automuted") {
     // Not off, but heard after all. What is in the box stays there.
@@ -572,11 +577,11 @@ effect(() => {
 });
 const unclear = computed(() => mic.value.unclear);
 effect(() => {
-  if (unclear.value) once(() => t(unclear.value === "cut" ? "bar.cut" : "bar.unclear"));
+  if (unclear.value) once(() => t(mic.value.denied ? "bar.micDenied" : unclear.value === "cut" ? "bar.cut" : "bar.unclear"));
 });
 const failed = computed(() => mic.value.state === "failed");
 effect(() => {
-  if (failed.value) once(() => t(mic.value.retrying ? "bar.micRetrying" : "bar.micFailed"));
+  if (failed.value) once(() => t(mic.value.denied ? "bar.micDenied" : mic.value.retrying ? "bar.micRetrying" : "bar.micFailed"));
 });
 const ignored = computed(() => mic.value.ignored);
 effect(() => {

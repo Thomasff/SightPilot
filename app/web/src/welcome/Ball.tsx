@@ -3,6 +3,7 @@ import { useEffect, useRef } from "preact/hooks";
 import { mic, onEvent, request, send, settings } from "../link";
 import { t } from "../text";
 import { Flow } from "../ui/Flow";
+import { allowMic } from "../voice";
 
 /** The ball of light everything takes place below. The light around it answers to the user's voice; where they choose
  *  whether it always listens, it is the microphone itself, and looks like the one in the bar. */
@@ -31,8 +32,9 @@ export function Ball() {
 
 /** As on the microphone in the bar. */
 function click() {
-  const { state } = mic.peek();
-  if (state === "failed") send({ type: "mic.restart" });
+  const { state, denied } = mic.peek();
+  if (denied) void allowMic().catch(() => undefined);
+  else if (state === "failed") send({ type: "mic.restart" });
   else if (state === "automuted") send({ type: "mic.anyway" });
   else void request("settings.set", { patch: { mic: { enabled: !settings.peek()!.mic.enabled } } }).catch(() => undefined);
 }

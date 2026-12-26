@@ -9,7 +9,7 @@ import type { Page } from "../protocol";
 import { SettingsPage } from "../settings";
 import { SkillsPage } from "../skills";
 import { t } from "../text";
-import "../ui";
+import { Button } from "../ui";
 import { First } from "../welcome";
 import "./manager.css";
 
@@ -45,8 +45,10 @@ function Manager() {
   }
   if (!settings.value.welcomed || tour !== "off") return <First back={back.current} />;
   const tab = { proposals: "memory", key: "settings" }[page.value.tab as string] ?? page.value.tab;
+  const keyless = !settings.value.model.hasKey && tab !== "settings";
   return (
-    <div class="manager">
+    <div class={`manager ${keyless ? "keyless" : ""}`}>
+      {keyless && <p class="no-key">{t("tabs.noKey")}<Button onClick={() => (page.value = { tab: "key" })}>{t("tabs.toKey")}</Button></p>}
       <nav class="tabs glass" role="tablist">
         {TABS.map((id) => (
           <button key={id} type="button" role="tab" aria-selected={id === tab} onClick={() => (page.value = { tab: id })}>

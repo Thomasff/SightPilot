@@ -280,10 +280,11 @@ static class SelfTest {
     }
 
     static void Addresses() {
-        foreach (string url in (string[])["https://github.com/Thomasff", "https://github.com/a/b/issues/new?title=1&body=2", "mailto:thomasstt@163.com", "mailto:thomasstt@163.com?subject=a&body=b"])
+        foreach (string url in (string[])["https://github.com/Thomasff", "https://github.com/a/b/issues/new?title=1&body=2", "mailto:thomasstt@163.com", "mailto:thomasstt@163.com?subject=a&body=b",
+            "ms-settings:privacy-microphone", "https://developer.microsoft.com/microsoft-edge/webview2/consumer/"])
             Is(url, Links.Allowed(url), true);
         foreach (string url in (string[])["", "github.com", "http://github.com/a", "https://github.com.evil.example/", "https://github.com@evil.example/", "https://me@github.com/",
-            "https://github.com:444/", "https://evil.example/github.com", "mailto:other@163.com", "mailto:thomasstt@163.com,other@163.com?subject=a", @"C:\Windows\notepad.exe", "file:///c:/a.exe", "ms-settings:"])
+            "https://github.com:444/", "https://evil.example/github.com", "mailto:other@163.com", "mailto:thomasstt@163.com,other@163.com?subject=a", @"C:\Windows\notepad.exe", "file:///c:/a.exe", "ms-settings:", "ms-settings:privacy-webcam", "https://developer.microsoft.com/"])
             Is(url, Links.Allowed(url), false);
     }
 

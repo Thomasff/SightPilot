@@ -82,6 +82,8 @@ export interface Mic {
   retrying?: boolean;
   /** While "listening": nothing but silence comes, as from a microphone that is muted. */
   silent?: boolean;
+  /** Beside "failed", "silent" or "unclear": Windows lets no desktop program use the microphone. */
+  denied?: boolean;
   /** While "hearing": what was made out so far. More of it, or the words themselves, take its place. */
   draft?: string;
   /** The last words recognized. */

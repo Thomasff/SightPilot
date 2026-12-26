@@ -15,6 +15,7 @@
   <data name="FileGone" xml:space="preserve"><value>Can't find this file. It may have been moved or deleted.</value></data>
   <data name="FileNotHere" xml:space="preserve"><value>Only files on this computer can be opened.</value></data>
   <data name="FileNotOpened" xml:space="preserve"><value>Couldn't open it.</value></data>
+  <data name="GetWebView" xml:space="preserve"><value>Download WebView2</value></data>
   <data name="KeysTaken" xml:space="preserve"><value>Another app already uses “{0}”. Choose another.</value></data>
   <data name="KeysTitle" xml:space="preserve"><value>The shortcut isn't working</value></data>
   <data name="KeysUnread" xml:space="preserve"><value>“{0}” isn't a valid shortcut. Choose another.</value></data>
@@ -31,7 +32,7 @@
   <data name="MenuRelativePath" xml:space="preserve"><value>Relative path</value></data>
   <data name="MenuReveal" xml:space="preserve"><value>Show in File Explorer</value></data>
   <data name="MenuRuns" xml:space="preserve"><value>Runs code, not opened directly</value></data>
-  <data name="NoWebView" xml:space="preserve"><value>The WebView2 Runtime isn't installed on this computer, so the window can't be shown. Download and install it from Microsoft's website, then try again.</value></data>
+  <data name="NoWebView" xml:space="preserve"><value>The WebView2 Runtime isn't installed on this computer, so the window can't be shown. Download and install it, then click “Try again”.</value></data>
   <data name="NotCopied" xml:space="preserve"><value>Couldn't copy. Another app is using the clipboard.</value></data>
   <data name="NotStarted" xml:space="preserve"><value>SightPilot couldn't start.
 

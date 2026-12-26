@@ -3,6 +3,7 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Threading.Channels;
+using Microsoft.Win32;
 using Microsoft.Win32.SafeHandles;
 using SightPilot.Agent.Desktop;
 using SightPilot.Agent.Voice;
@@ -17,6 +18,8 @@ public class Mic : Link, IListener {
     // For the tests to change.
     internal double UnclearS = 4;      // for the user to say it again
     internal double AfterTalkS = 0.5;  // for the page to say that there is text in the box now
+    /// <summary>Whether Windows lets no desktop program use the microphone.</summary>
+    internal Func<bool> Denied = Refused;
     internal double RetryS = 5;        // before it tries to listen again after it broke down
     internal double SoundS = 2.5;      // that long it has to work then: without any sound it breaks down again after 2 s
     const double OnsetS = 0.25;        // by when someone has been talking as the process tells of it
@@ -210,6 +213,17 @@ public class Mic : Link, IListener {
         if (host.Session is { Typing: true }) host.Hold();
     }
 
+    /// <summary>The switches in the settings of Windows: for everyone, for this user, and for desktop programs. Where they are kept
+    /// is not documented, so this only decides what the user is told.</summary>
+    static bool Refused() {
+        const string Kept = @"Software\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\microphone";
+        try {
+            return new[] { @"HKEY_LOCAL_MACHINE\" + Kept, @"HKEY_CURRENT_USER\" + Kept, $@"HKEY_CURRENT_USER\{Kept}\NonPackaged" }.Any(k => Registry.GetValue(k, "Value", null) is "Deny");
+        } catch (Exception e) when (FileErrors.Any(e) || e is System.Security.SecurityException) {
+            return false;
+        }
+    }
+
     // ---------- the interface ----------
 
     /// <summary>tell(**more)</summary>
@@ -222,6 +236,7 @@ public class Mic : Link, IListener {
         if (retry is not null && state == "failed") mic["retrying"] = true;
         if (silent && state == "listening") mic["silent"] = true;
         foreach (var (key, value) in more) mic[key] = value;
+        if ((state == "failed" || mic.ContainsKey("silent") || mic.ContainsKey("unclear")) && Denied()) mic["denied"] = true;
         if (more.Length == 0 && JsonNode.DeepEquals(mic, told)) return;
         told = mic;
         host.Send(new() { ["type"] = "mic", ["mic"] = mic.DeepClone() });
@@ -252,7 +267,7 @@ public class Mic : Link, IListener {
             }
         } else if (kind is "words" or "draft") Tell((kind == "words" ? "heard" : "draft", Text(e)));
         else if (kind is "ignored" or "unjudged") Tell((kind, True(e["text"]) ? Text(e) : true));
-        else Tell();
+        else if (kind != "error" || enabled) Tell();   // else Broke() has told what there is to tell
     }
 
     // ---------- not made out in the middle of a task ----------
@@ -398,7 +413,7 @@ public class Mic : Link, IListener {
 
     /// <summary>The microphone is gone, or the whole process is ("ended"). Then it is not started again by itself: it may end each time.</summary>
     void Broke(JsonObject e) {
-        string why = Text(e);
+        string why = Denied() ? Lang.Of("Windows 没有允许桌面软件使用麦克风", "Windows doesn't let desktop apps use the microphone") : Text(e);
         bool ended = e.ContainsKey("ended"), talking = held == "talking";
         if (!failed) Console.Error.WriteLine("mic: " + why);
         (open, failed, silent) = (false, enabled, false);

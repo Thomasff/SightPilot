@@ -85,7 +85,7 @@ public class WebPage : Panel {
                 WebView2RuntimeNotFoundException => Texts.NoWebView,
                 TimeoutException => Texts.PageSilent,
                 _ => string.Format(Texts.PageFailed, e.Message),
-            });
+            }, e is WebView2RuntimeNotFoundException);
         }
     }
 
@@ -147,14 +147,15 @@ public class WebPage : Panel {
         old?.Dispose();
     }
 
-    void Fail(string why) {
+    /// <param name="lacking">It takes the WebView2 Runtime, which is not there.</param>
+    void Fail(string why, bool lacking = false) {
         Close();
         IsBroken = true;
-        BuildNotice(why);
+        BuildNotice(why, lacking);
         Broken?.Invoke(why);
     }
 
-    void BuildNotice(string why) {
+    void BuildNotice(string why, bool lacking) {
         int pad = LogicalToDeviceUnits(24);
         var column = new FlowLayoutPanel {
             Dock = DockStyle.Fill, FlowDirection = FlowDirection.TopDown, WrapContents = false, Padding = new(pad), BackColor = SystemColors.Window,
@@ -163,9 +164,20 @@ public class WebPage : Panel {
             AutoSize = true, MaximumSize = new(LogicalToDeviceUnits(560), 0), ForeColor = SystemColors.WindowText,
             Font = new("Microsoft YaHei UI", 10), Text = string.Format(Texts.Report, why, Log.File), Margin = new(0, 0, 0, pad / 2),
         };
-        var again = new Button { AutoSize = true, Text = Texts.Again, Font = text.Font, Padding = new(pad / 3, pad / 8, pad / 3, pad / 8) };
-        again.Click += (_, _) => Start();
-        column.Controls.AddRange([text, again]);
+        Button New(string name, Action click) {
+            var button = new Button { AutoSize = true, Text = name, Font = text.Font, Padding = new(pad / 3, pad / 8, pad / 3, pad / 8) };
+            button.Click += (_, _) => click();
+            return button;
+        }
+        column.Controls.Add(text);
+        if (lacking) column.Controls.Add(New(Texts.GetWebView, () => {
+            try {
+                Links.Open(Links.WebView);
+            } catch (UserError e) {
+                text.Text = e.Message + "\n" + Links.WebView;
+            }
+        }));
+        column.Controls.Add(New(Texts.Again, Start));
         notice = column;
         Controls.Add(column);
     }

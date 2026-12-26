@@ -1,7 +1,7 @@
 import { computed } from "@preact/signals";
 import { useState } from "preact/hooks";
 import { amount, gauge, progress } from "./download";
-import { onEvent, request, send, voiceModel } from "./link";
+import { mic, onEvent, request, send, voiceModel } from "./link";
 import { t } from "./text";
 import { bytes } from "./text/format";
 import { Button } from "./ui";
@@ -25,6 +25,12 @@ onEvent((e) => {
 });
 
 export const download = () => send({ type: "voiceModel.download" });
+
+/** Where Windows can be told to let desktop programs use the microphone. Then it goes on by itself, unless it gave up. */
+export function allowMic() {
+  if (mic.peek().state === "failed" && !mic.peek().retrying) send({ type: "mic.restart" });
+  return request("host.open", { url: "ms-settings:privacy-microphone" });
+}
 
 /** How it stands with it, in a line. */
 export function standing() {

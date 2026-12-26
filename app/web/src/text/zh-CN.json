@@ -22,7 +22,9 @@
     "memory": "记忆与规则",
     "skills": "Skill",
     "settings": "设置",
-    "toReview": "{{count}} 条待确认"
+    "toReview": "{{count}} 条待确认",
+    "noKey": "还没有可用的模型密钥，填好才能开始任务。",
+    "toKey": "去填写"
   },
   "common": {
     "system": "跟随系统",
@@ -311,6 +313,7 @@
     "mic": {
       "off": "点击打开一直听，按住说话",
       "failed": "麦克风出错，已停止听。点击重试",
+      "denied": "Windows 没有允许桌面软件使用麦克风。点击去打开",
       "retrying": "麦克风出错，没在听，会自动重试。点击马上重试",
       "automuted": "正在打字，先不听。点击离开输入框，接着听",
       "listening": "正在听，点击关掉",
@@ -371,6 +374,7 @@
     "unclear": "没听清，请再说一遍",
     "micRetrying": "麦克风出错，会自动重试",
     "micFailed": "麦克风出错，已停止听",
+    "micDenied": "Windows 关掉了麦克风",
     "news": {
       "update": "{{seconds}} 秒后安装新版本并重新打开",
       "updated": "已更新到 {{version}}",
@@ -1120,6 +1124,11 @@
       "anyway": "仍然使用"
     },
     "start": "开始使用",
+    "denied": {
+      "title": "Windows 没有允许使用麦克风",
+      "about": "到 Windows 设置里允许桌面应用使用麦克风，再回来试一次。",
+      "open": "打开 Windows 设置"
+    },
     "listen": {
       "label": "一直听",
       "off": "点麦克风，一直听",

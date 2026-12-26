@@ -174,6 +174,17 @@ public abstract class MicPlay : HostPlay {
         SameAll([State("listening"), silent, State("listening"), State("hearing"), State("listening"), silent, Failed], Mics());
     }
 
+    [TestMethod] public void WindowsDoesNotAllowIt() {
+        bool denied = true;
+        makeMic = h => new StillMic(h) { RetryS = 0.1, SoundS = 0.1, Denied = () => denied };
+        Hear(new(), [Ready(), Ear(0.05, "silent", ("on", true)), Ear(0.1, "error", ("text", "打不开")), At(0.15, () => denied = false), Ready(0.3), At(0.6, () => { })]);
+        SameAll([State("listening"), State("listening", ("silent", true), ("denied", true)), State("failed", ("retrying", true), ("denied", true)), State("listening")], Mics());
+        denied = true;
+        Play(new(), [Hold(0.05, true), Level(0.1), Hold(0.15, false), Ear(0.2, "error", ("text", "打不开"), ("talk", Obj(("number", 1))))]);   // only held
+        SameJson(State("off", ("unclear", true), ("denied", true)), Mics()[^1]);
+        Assert.IsTrue(sent.Exists(m => HostText.Same(m, Msg("toast", ("title", "没能录音"), ("text", "Windows 没有允许桌面软件使用麦克风")))));
+    }
+
     [TestMethod] public void AnotherProgramRecords() {
         Hear(new(), [Ready(), Onset(0.05), Ear(0.1, "others", ("app", "微信输入法")), Ear(0.1, "nothing"), At(0.15, Box(true, true)), At(0.2, Msg("mic.anyway")),
             Ear(0.25, "others", ("app", null)), At(0.3, Box(true))]);

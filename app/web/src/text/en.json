@@ -22,7 +22,9 @@
     "memory": "Memory & rules",
     "skills": "Skills",
     "settings": "Settings",
-    "toReview": "{{count}} to review"
+    "toReview": "{{count}} to review",
+    "noKey": "There's no working model key yet. Tasks can't start without one.",
+    "toKey": "Add key"
   },
   "common": {
     "system": "System",
@@ -312,6 +314,7 @@
     "mic": {
       "off": "Click for always listening, hold to talk",
       "failed": "Microphone error, so it stopped listening. Click to try again",
+      "denied": "Windows doesn't let desktop apps use the microphone. Click to change that",
       "retrying": "Microphone error, not listening. It will keep trying. Click to try now",
       "automuted": "Not listening while you type. Click to leave the box and listen again",
       "listening": "Listening. Click to turn off",
@@ -372,6 +375,7 @@
     "unclear": "Didn't catch that. Please say it again",
     "micRetrying": "Mic error, trying again",
     "micFailed": "Mic error, stopped listening",
+    "micDenied": "Mic blocked by Windows",
     "news": {
       "update": "Installing the new version and restarting in {{seconds}} s",
       "updated": "Updated to {{version}}",
@@ -1135,6 +1139,11 @@
       "anyway": "Use it anyway"
     },
     "start": "Get started",
+    "denied": {
+      "title": "Windows is blocking the microphone",
+      "about": "Let desktop apps use the microphone in Windows Settings, then come back and try again.",
+      "open": "Open Windows Settings"
+    },
     "listen": {
       "label": "Always listening",
       "off": "Click the microphone and I'll always listen",
