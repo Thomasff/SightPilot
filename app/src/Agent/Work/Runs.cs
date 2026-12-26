@@ -5,6 +5,7 @@ using System.Globalization;
 using System.Runtime.InteropServices;
 using System.Text;
 using System.Text.RegularExpressions;
+using Microsoft.Win32;
 using Microsoft.Win32.SafeHandles;
 
 namespace SightPilot.Agent.Work;
@@ -64,11 +65,19 @@ public sealed partial class Run {
     private static partial Regex Login();   // a password within a value
     [GeneratedRegex(@"^[a-z]:[\\/]", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)] private static partial Regex Place();   // where a key is kept is no key
 
+    /// <summary>What runs a command. Windows runs no scripts, npm among them, until told otherwise: those on this computer may run
+    /// here unless the user chose something. chosen: that, for each place where it can be set.</summary>
+    internal static string[] Line(string command, params string?[] chosen) =>
+        ["powershell.exe", "-NoProfile", "-NonInteractive", .. chosen.All(c => c is null or "" or "Undefined") ? (string[])["-ExecutionPolicy", "RemoteSigned"] : [],
+         "-Command", "[Console]::OutputEncoding=[Text.Encoding]::UTF8\n" + command];
+
+    static string? Chosen(string root) => Registry.GetValue(root + @"\Software\Microsoft\PowerShell\1\ShellIds\Microsoft.PowerShell", "ExecutionPolicy", null) as string;
+
     internal void Launch() {
         using var write = Child.Pipe(out var read);
         pipe = new FileStream(read, FileAccess.Read, 0);
         try {
-            (process, Pid) = Child.Start(["powershell.exe", "-NoProfile", "-NonInteractive", "-Command", "[Console]::OutputEncoding=[Text.Encoding]::UTF8\n" + Command], Cwd, write,
+            (process, Pid) = Child.Start(Line(Command, Environment.GetEnvironmentVariable("PSExecutionPolicyPreference"), Chosen("HKEY_CURRENT_USER"), Chosen("HKEY_LOCAL_MACHINE")), Cwd, write,
                 hide: (name, value) => Secret().IsMatch(name) && !Place().IsMatch(value) || Login().IsMatch(value));
         } catch {
             pipe.Dispose();

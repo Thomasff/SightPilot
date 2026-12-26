@@ -116,6 +116,23 @@ public class RunsTest {
         Assert.AreEqual(0, b.Seen.Count);   // it never went to the background
     });
 
+    /// <summary>Windows runs no scripts until told otherwise, and npm is one. What the user chose stays.</summary>
+    [TestMethod] public void ScriptsRunWhereNothingWasChosen() {
+        using var dir = new TempFolder();
+        dir.Put("a.ps1", "\"ran $args\"");
+        string Out(params string?[] chosen) {
+            var line = Run.Line("& .\\a.ps1 x", chosen);
+            var how = new ProcessStartInfo(line[0], line[1..]) { WorkingDirectory = dir.Path, RedirectStandardOutput = true, RedirectStandardError = true, CreateNoWindow = true };
+            how.Environment["PSExecutionPolicyPreference"] = "Restricted";   // as on a new computer, whatever this one has
+            using var p = Process.Start(how)!;
+            _ = p.StandardError.ReadToEndAsync();
+            return p.StandardOutput.ReadToEnd().Trim();
+        }
+        Assert.AreEqual("ran x", Out(null, null, "Undefined"));
+        Assert.AreEqual("", Out(null, "AllSigned"));
+        Assert.AreEqual("", Out("Restricted", null));
+    }
+
     [TestMethod] public void KeysOfTheUserAreNotHandedOn() => Go(async b => {
         (string, string)[] all = [("SOME_API_KEY1", "k-1"), ("MY_TOKEN", "k-2"), ("API_TOKENS", "k-12"), ("DB_PASSWORD", "k-3"), ("KEYBOARD", "k-4"), ("TOKENIZERS_PARALLELISM", "no"), ("MY_CREDENTIALS", @"C:\a\b.json"), ("GITHUB_PAT", "k-5"),
             ("SSH_PASSPHRASE", "k-6"), ("NPM_AUTH", "k-7"), ("PAT", "k-9"), ("GIT_URL", "https://k-10@github.com"), ("DB", "Server=x;Password=k-11"), ("DATABASE_URL", "postgres://me:k-8@host/db"), ("SITE_URL", "http://host:80/a@b")];
