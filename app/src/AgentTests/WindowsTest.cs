@@ -72,9 +72,11 @@ namespace SightPilot.AgentTests;
 
     /// <summary>apps() of golden_desk.py</summary>
     internal static JsonArray Found(JsonArray q) {
+        // Python did not know what comes with Windows by its id: here it is only an id like others.
+        const string Known = "Microsoft.WindowsCalculator_8wekyb3d8bbwe!App", Other = "Microsoft.WindowsCalculator_8wekyb3d8bbwx!App";
         string want = (string)q[2]!;
-        var a = new Menu((string)q[3]!, [.. q[1]!.AsArray().Select(x => ((string)x![0]!, (string)x[1]!))]);
-        return new(new JsonArray([.. a.Find(want).Select(x => (JsonNode)new JsonArray(x.Name, x.Id))]), new JsonArray([.. a.Near(want).Select(x => (JsonNode)x)]), a.Reads);
+        var a = new Menu((string)q[3]!, [.. q[1]!.AsArray().Select(x => ((string)x![0]!, ((string)x[1]!).Replace(Known, Other)))]);
+        return new(new JsonArray([.. a.Find(want).Select(x => (JsonNode)new JsonArray(x.Name, x.Id.Replace(Other, Known)))]), new JsonArray([.. a.Near(want).Select(x => (JsonNode)x)]), a.Reads);
     }
 
     [TestMethod] public void Find() {
@@ -88,6 +90,15 @@ namespace SightPilot.AgentTests;
     }
 
     /// <summary>The real start menu.</summary>
+    /// <summary>In a language of Windows whose names we do not know.</summary>
+    [TestMethod] public void WhatComesWithWindowsIsKnownByItsId() {
+        var german = new Menu("", ("HP Calculator", "hp"), ("Rechner", "Microsoft.WindowsCalculator_8wekyb3d8bbwe!App"), ("Editor", "Microsoft.WindowsNotepad_8wekyb3d8bbwe!App"),
+            ("Einstellungen", "windows.immersivecontrolpanel_cw5n1h2txyewy!microsoft.windows.immersivecontrolpanel"));
+        foreach (var (name, found) in ((string, string)[])[("计算器", "Rechner"), ("Calculator", "Rechner"), ("calc", "Rechner"), ("记事本", "Editor"), ("Notepad", "Editor"), ("设置", "Einstellungen"), ("Rechner", "Rechner")])
+            Assert.AreEqual(found, german.Find(name).Single().Name, name);
+        Assert.AreEqual(0, german.Find("画图").Count);
+    }
+
     [TestMethod] public void Apps() {
         var a = new Apps(new Windows(new Halt()));
         CollectionAssert.AreEqual((string[])["计算器"], a.Find("计算器").Select(x => x.Name).ToArray());

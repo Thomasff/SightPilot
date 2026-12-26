@@ -23,6 +23,13 @@ public class Apps(Windows windows) {
         ["照片", "photos"], ["相机", "camera"], ["时钟", "clock"], ["日历", "calendar"], ["微信", "wechat"], ["企业微信", "wecom"], ["钉钉", "dingtalk"],
         ["飞书", "feishu", "lark"], ["便笺", "sticky notes"], ["qq音乐", "qq music"], ["网易云音乐", "netease cloud music"], ["腾讯会议", "tencent meeting"],
     ];
+    // The same in every language of Windows, by the first name in Both. Not all have one that says what they are.
+    static readonly Dictionary<string, string> Ids = new() {
+        ["文件资源管理器"] = "Microsoft.Windows.Explorer", ["记事本"] = "Microsoft.WindowsNotepad_8wekyb3d8bbwe!App", ["画图"] = "Microsoft.Paint_8wekyb3d8bbwe!App",
+        ["计算器"] = "Microsoft.WindowsCalculator_8wekyb3d8bbwe!App", ["设置"] = "windows.immersivecontrolpanel_cw5n1h2txyewy!microsoft.windows.immersivecontrolpanel",
+        ["终端"] = "Microsoft.WindowsTerminal_8wekyb3d8bbwe!App", ["截图工具"] = "Microsoft.ScreenSketch_8wekyb3d8bbwe!App", ["控制面板"] = "Microsoft.Windows.ControlPanel",
+        ["相机"] = "Microsoft.WindowsCamera_8wekyb3d8bbwe!App", ["时钟"] = "Microsoft.WindowsAlarms_8wekyb3d8bbwe!App", ["便笺"] = "Microsoft.MicrosoftStickyNotes_8wekyb3d8bbwe!App",
+    };
     static readonly Dictionary<string, string> Browsers = new() { ["chrome"] = "google chrome", ["msedge"] = "microsoft edge" };   // by process name
 
     protected Windows Windows => windows;
@@ -71,12 +78,14 @@ public class Apps(Windows windows) {
         return [want, .. (Both.FirstOrDefault(b => b.Contains(want)) ?? []).Where(x => x != want)];
     }
 
-    /// <summary>The apps a name may mean: those called so, else those whose name, else whose id, has it as whole words or, in
-    /// the name, at the end. "QQ" is not taken for "QQ音乐": see Near.</summary>
+    /// <summary>The apps a name may mean: those called so, else what comes with Windows under that name, else those whose name, else
+    /// whose id, has it as whole words or, in the name, at the end. "QQ" is not taken for "QQ音乐": see Near.</summary>
     public virtual List<(string Name, string Id)> Find(string name) {
         var calls = Calls(name);
+        string? id = Both.FirstOrDefault(b => b.Contains(calls[0])) is { } both ? Ids.GetValueOrDefault(both[0]) : null;
         Func<(string Name, string Id), string, bool>[] ways = [
             (x, want) => PyText.Lower(x.Name) == want,
+            (x, want) => string.Equals(x.Id, id, StringComparison.OrdinalIgnoreCase),
             (x, want) => PyText.Lower(x.Name) is var low && (Whole(want, low) || low.EndsWith(want, StringComparison.Ordinal)),
             (x, want) => Whole(want, PyText.Lower(x.Id)),
         ];
