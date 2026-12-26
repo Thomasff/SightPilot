@@ -58,7 +58,7 @@ async function core(t, { samples = false } = {}) {
 const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
 const play = (c, name) => c.send({ type: "dev.play", name });
 
-describe("the stand-in core", { concurrency: true }, () => {
+describe("the stand-in core", { concurrency: 4 }, () => {
   test("every script is listed and can be read", async (t) => {
     const c = await core(t);
     const { data } = await c.ask({ type: "dev.list" });

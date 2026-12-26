@@ -93,7 +93,7 @@ async function app(t, { core = STUB, key = "sk-test", before = () => {}, env = {
   return c;
 }
 
-describe("the real core", { concurrency: true }, () => {
+describe("the real core", { concurrency: 4 }, () => {
   test("a task is passed on, and its entries are kept", async (t) => {
     const c = await app(t);
     await c.say("做点什么");
