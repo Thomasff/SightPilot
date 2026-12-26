@@ -10,7 +10,7 @@ namespace SightPilot.Core;
 ///                               -> { ms, sees?, tools? } ms until all of the answer was there
 /// A main model other than the usual one is also asked to click on something in a picture:
 ///   sees    "yes", "off" when it pointed elsewhere, "no" when it takes no pictures or did not point at all
-///   tools   whether it used the tool it was given
+///   tools   whether it used the tool it was given, and went on after that
 /// </summary>
 /// <param name="note">Hears of every request, see <see cref="ModelClient"/>.</param>
 public partial class ModelTest(Models models, Action<JsonObject> note) : IService {
@@ -59,18 +59,30 @@ public partial class ModelTest(Models models, Action<JsonObject> note) : IServic
                 new JsonObject { ["type"] = "text", ["text"] = Ask },
                 new JsonObject { ["type"] = "image_url", ["image_url"] = new JsonObject { ["url"] = Picture } }),
         });
+        Task<ModelAnswer> Next() => ModelClient.Ask(model, new("test", messages) {
+            Tools = JsonNode.Parse(Click)!.AsArray(), MaxTokens = 300, Limit = TimeSpan.FromSeconds(60),
+        }, note, null, CancellationToken.None);
         try {
-            var answer = await ModelClient.Ask(model, new("test", messages) {
-                Tools = JsonNode.Parse(Click)!.AsArray(), MaxTokens = 300, Limit = TimeSpan.FromSeconds(60),
-            }, note, null, CancellationToken.None);
+            var answer = await Next();
             // One that does not use the tool may still say where.
             var at = Numbers().Matches(answer.Calls.FirstOrDefault()?.Arguments ?? answer.Text)
                 .Select(m => double.Parse(m.Value, System.Globalization.CultureInfo.InvariantCulture)).ToList();
-            return (at.Count < 2 ? "no" : Math.Abs(at[^2] - X) <= Near && Math.Abs(at[^1] - Y) <= Near ? "yes" : "off", answer.Calls.Count > 0);
-        } catch (ModelError e) when (e.Code is "400" or "404" or "413" or "415" or "422") {
+            string sees = at.Count < 2 ? "no" : Math.Abs(at[^2] - X) <= Near && Math.Abs(at[^1] - Y) <= Near ? "yes" : "off";
+            if (answer.Calls.Count == 0) return (sees, false);
+            messages.Add((JsonNode)answer.Message(model));
+            foreach (var c in answer.Calls) messages.Add((JsonNode)new JsonObject { ["role"] = "tool", ["tool_call_id"] = c.Id, ["content"] = Language.Of("点好了", "Clicked") });
+            try {
+                await Next();
+                return (sees, true);
+            } catch (ModelError e) when (Refuses(e)) {
+                return (sees, false);
+            }
+        } catch (ModelError e) when (Refuses(e)) {
             // It answered before, so it is the picture or the tool that it does not take.
             return ("no", false);
         }
+
+        static bool Refuses(ModelError e) => e.Code is "400" or "404" or "413" or "415" or "422";
     }
 
     [GeneratedRegex(@"\d+(\.\d+)?")]

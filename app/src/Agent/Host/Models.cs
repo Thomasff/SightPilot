@@ -81,6 +81,7 @@ public sealed class Model(HttpClient client, string url, string key, string name
         purpose ??= PurposeOf(messages);
         var body = new JsonObject { ["model"] = name, ["messages"] = Copy(messages), ["stream"] = true, ["stream_options"] = new JsonObject { ["include_usage"] = true } };
         Add(body, Asked(HostOf(Url) ?? "", !off, off ? FastTokens : SlowTokens, think));
+        if (OwnThoughts.Effort(HostOf(Url) ?? "", name, hard: false) is { } effort) body["reasoning_effort"] = effort;
         if (off && purpose is ("slow" or "fast") && body.ContainsKey("max_tokens")) body["stop"] = new JsonArray(MadeUp);   // not with thoughts, which may well speak of the user
         var call = new Call();
         var text = new List<JsonNode?>();
@@ -131,10 +132,10 @@ public sealed class Model(HttpClient client, string url, string key, string name
         string host = HostOf(Url) ?? "";
         var body = new JsonObject { ["model"] = name, ["stream"] = true, ["stream_options"] = new JsonObject { ["include_usage"] = true } };
         Add(body, Asked(host, true, maxTokens, think));
+        if (OwnThoughts.Effort(host, name, think == "high") is { } effort) body["reasoning_effort"] = effort;
         if (tools is { Count: > 0 }) body["tools"] = tools.DeepClone();
         var sent = Copy(messages);
-        if (!host.EndsWith("deepseek.com", StringComparison.Ordinal))   // the only one that takes its thoughts back
-            foreach (var m in sent) m!.AsObject().Remove("reasoning_content");
+        OwnThoughts.Keep(sent, host, name);
         body["messages"] = sent;
         var call = new Call();
         List<JsonNode?> text = [], thoughts = [];
@@ -157,6 +158,7 @@ public sealed class Model(HttpClient client, string url, string key, string name
                     if (one.Id == "") one.Id = Word(part["id"]);
                     if (one.Name == "") one.Name = Word(f["name"]);
                     one.Arguments.Append(Word(f["arguments"]));
+                    if (part["extra_content"] is JsonObject extra) one.Extra = extra;
                 }
             }, cancel);
             text.Add(before.Rest());
@@ -190,11 +192,14 @@ public sealed class Model(HttpClient client, string url, string key, string name
             }
             if (!fine) broken.Add(c.Id);
             if (message["tool_calls"] is not JsonArray all) message["tool_calls"] = all = [];
-            all.Add(new JsonObject {
+            var made = new JsonObject {
                 ["id"] = c.Id, ["type"] = "function",
                 ["function"] = new JsonObject { ["name"] = c.Name, ["arguments"] = fine && bare != "" ? arguments : "{}" },
-            });
+            };
+            if (c.Extra is not null) made["extra_content"] = c.Extra.DeepClone();
+            all.Add(made);
         }
+        if (message.ContainsKey("reasoning_content") || calls.Values.Any(c => c.Extra is not null)) message[OwnThoughts.By] = OwnThoughts.Of(host, name);
         return new(message, finish, ms, usage, broken);
     }
 
@@ -218,6 +223,8 @@ public sealed class Model(HttpClient client, string url, string key, string name
     sealed class Part {
         public string Id = "", Name = "";
         public readonly StringBuilder Arguments = new();
+        /// <summary>What the service gave with it, to be sent back.</summary>
+        public JsonObject? Extra;
     }
 
     /// <summary>Sends body and hands on every piece of the answer. How it finished: as the service says, null if it did not, "http-503"

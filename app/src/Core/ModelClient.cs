@@ -19,7 +19,7 @@ public record ModelAt(string Url, string Name, string Key, bool Quick, long? Con
 }
 
 /// <param name="Purpose">What it is asked for, as the usage page groups it.</param>
-/// <param name="Messages">As they are sent, with "reasoning_content" where a model that thought gave one.</param>
+/// <param name="Messages">As they are sent, but for what <see cref="OwnThoughts"/> takes out.</param>
 public record ModelRequest(string Purpose, JsonArray Messages) {
     /// <summary>Name, description and parameters of each.</summary>
     public JsonArray? Tools { get; init; }
@@ -31,12 +31,31 @@ public record ModelRequest(string Purpose, JsonArray Messages) {
 }
 
 /// <param name="Arguments">JSON, if the model kept to it.</param>
-public record ToolCall(string Id, string Name, string Arguments);
+public record ToolCall(string Id, string Name, string Arguments) {
+    /// <summary>What the service gave with it, to be sent back.</summary>
+    public JsonObject? Extra { get; init; }
+}
 
 /// <param name="Full">False if it was too long and ends in the middle.</param>
 public record ModelAnswer(string Text, string Reasoning, IReadOnlyList<ToolCall> Calls, bool Full) {
     /// <summary>Tokens of the request, if the service told.</summary>
     public long? Input { get; init; }
+
+    /// <summary>As a message of the conversation, for requests that follow.</summary>
+    /// <param name="from">The model that gave it.</param>
+    public JsonObject Message(ModelAt from) {
+        var message = new JsonObject { ["role"] = "assistant", ["content"] = Text, [OwnThoughts.By] = OwnThoughts.Of(from.Address.Host, from.Name) };
+        if (Reasoning != "") message["reasoning_content"] = Reasoning;
+        if (Calls.Count == 0) return message;
+        var calls = new JsonArray();
+        foreach (var c in Calls) {
+            var call = new JsonObject { ["id"] = c.Id, ["type"] = "function", ["function"] = new JsonObject { ["name"] = c.Name, ["arguments"] = c.Arguments } };
+            if (c.Extra is not null) call["extra_content"] = c.Extra.DeepClone();
+            calls.Add((JsonNode)call);
+        }
+        message["tool_calls"] = calls;
+        return message;
+    }
 }
 
 /// <summary>A request that failed, in words for the user, with those of the service after them if it gave any, see <see cref="Refusal"/>.</summary>
@@ -202,6 +221,7 @@ public static class ModelClient {
         string host = model.Address.Host;
         bool deepSeek = host.EndsWith("deepseek.com"), qwen = host.EndsWith("aliyuncs.com");
         var messages = request.Messages.DeepClone().AsArray();
+        OwnThoughts.Keep(messages, host, model.Name);
         var body = new JsonObject {
             ["model"] = model.Name, ["messages"] = messages, ["stream"] = true,
             ["stream_options"] = new JsonObject { ["include_usage"] = true },
@@ -212,10 +232,8 @@ public static class ModelClient {
         if (deepSeek) {
             body["thinking"] = new JsonObject { ["type"] = request.Think ? "enabled" : "disabled" };
             if (request.Think) body["reasoning_effort"] = "low";
-        } else {
-            if (qwen) body["enable_thinking"] = request.Think;
-            foreach (var m in messages) m!.AsObject().Remove("reasoning_content");
-        }
+        } else if (qwen) body["enable_thinking"] = request.Think;
+        else if (OwnThoughts.Effort(host, model.Name, hard: false) is { } effort) body["reasoning_effort"] = effort;
         if (deepSeek || qwen) {
             body["max_tokens"] = request.MaxTokens;
             if (!request.Think) body["temperature"] = 0;
@@ -227,6 +245,7 @@ public static class ModelClient {
     sealed class Incoming(ModelAt model) {
         sealed class Piece {
             public string Id = "", Name = "";
+            public JsonObject? Extra;
             public readonly StringBuilder Arguments = new();
         }
 
@@ -261,6 +280,7 @@ public static class ModelClient {
                         if (call.Id == "") call.Id = id;
                         if (call.Name == "") call.Name = (string?)part["function"]?["name"] ?? "";
                         Add(call.Arguments, part["function"]?["arguments"]);
+                        if (part["extra_content"] is JsonObject extra) call.Extra = extra;
                         any = true;
                     }
                 }
@@ -283,7 +303,7 @@ public static class ModelClient {
             "content_filter" => throw new ModelError(finish, Texts.ModelBlocked),
             "insufficient_system_resource" => throw new ModelError(finish, Texts.ModelOverloaded),
             _ => new(Thoughts.After(Text.Append(thoughts.Rest()).ToString()), reasoning.ToString(),
-                [.. calls.Select(c => new ToolCall(c.Value.Id != "" ? c.Value.Id : $"call_{c.Key}", c.Value.Name, c.Value.Arguments.ToString()))], finish != "length") { Input = Count("prompt_tokens") },
+                [.. calls.Select(c => new ToolCall(c.Value.Id != "" ? c.Value.Id : $"call_{c.Key}", c.Value.Name, c.Value.Arguments.ToString()) { Extra = c.Value.Extra })], finish != "length") { Input = Count("prompt_tokens") },
         };
 
         /// <summary>null for what the service did not tell.</summary>

@@ -815,7 +815,7 @@
       "failed": "“{{name}}” didn't connect. {{why}}",
       "blind": "It can't see images, so it can't work in apps whose controls have no text.",
       "off": "Asked to click a square in an image, it clicked somewhere else, so it may miss when using the computer.",
-      "noTools": "It didn't call the tool it was asked to, so file work in the background and the memory assistant may not work.",
+      "noTools": "It has trouble calling tools, so file work in the background and the memory assistant may not work.",
       "but": "Connected, answered in {{seconds}} s, but there are problems. {{problems}}",
       "fine": "Connected, answered in {{seconds}} s.",
       "fineAll": "Connected, answered in {{seconds}} s. Images and tools work too."

@@ -70,8 +70,7 @@ public class ModelMemoryAi(Func<ModelAt?> model, Action<JsonObject> note) : IMem
         string before = "";   // what the page still shows in the same place
         for (int round = 0; round < MaxRounds; round++) {
             var answer = await Ask(at, talk, before, say, stop);
-            var message = Message("assistant", answer.Text);
-            if (answer.Reasoning != "") message["reasoning_content"] = answer.Reasoning;
+            var message = answer.Message(at);
             if (answer.Calls.Count > 0) {
                 Run(talk, message, answer.Calls, tools, out bool any);
                 before = any ? "" : before + answer.Text + (answer.Text == "" ? "" : "\n\n");
@@ -171,10 +170,8 @@ public class ModelMemoryAi(Func<ModelAt?> model, Action<JsonObject> note) : IMem
     /// <param name="any">Whether one of them worked, which the page shows.</param>
     static void Run(Talk talk, JsonObject message, IReadOnlyList<ToolCall> calls, MemoryTools tools, out bool any) {
         var read = calls.Select(c => (c.Id, c.Name, Args: Arguments(c.Arguments))).ToList();
-        message["tool_calls"] = new JsonArray([.. read.Select((c, i) => (JsonNode)new JsonObject {
-            ["id"] = c.Id, ["type"] = "function",
-            ["function"] = new JsonObject { ["name"] = c.Name, ["arguments"] = c.Args is null ? "{}" : calls[i].Arguments },
-        })]);
+        for (int i = 0; i < read.Count; i++)
+            if (read[i].Args is null) message["tool_calls"]![i]!["function"]!["arguments"] = "{}";
         talk.Messages.Add(message);
         any = false;
         int done = 0;

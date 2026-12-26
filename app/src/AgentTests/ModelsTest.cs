@@ -366,6 +366,55 @@ public class ModelsTest {
         Assert.IsTrue(old[1].ContainsKey("reasoning_content"));
     }
 
+    /// <summary>Some services refuse the next request without them, and others may refuse what they did not write themselves.</summary>
+    [TestMethod] public void ThoughtsGoBackToTheModelTheyCameFrom() {
+        var signed = Part(0, "x", "read", "{}");
+        signed["tool_calls"]![0]!["extra_content"] = new JsonObject { ["google"] = new JsonObject { ["thought_signature"] = "sig" } };
+        var bodies = new List<JsonObject>();
+        using var service = Says(Stream([Delta("reasoning_content", "想"), signed, Part(1, "y", "read", "{}")]), bodies);
+        using var client = Model.Client(30, 55, real => new Here(real, service.Port));
+        Loop.Run(async () => {
+            Model At(string host, string name) => new(client, $"https://{host}/v1", "k", name);
+            async Task<string> Sent(Model to, JsonObject message) {
+                await to.Chat([User("做"), message], null);
+                return PyJson.Write(bodies[^1]["messages"]![1]);
+            }
+            var first = At("api.example.com", "a");
+            var message = (await first.Chat([User("做")], null)).Message!;
+            const string Calls = """[{"id": "x", "type": "function", "function": {"name": "read", "arguments": "{}"}, "extra_content": {"google": {"thought_signature": "sig"}}}, {"id": "y", "type": "function", "function": {"name": "read", "arguments": "{}"}}]""";
+            string plain = Calls.Replace(""", "extra_content": {"google": {"thought_signature": "sig"}}""", "");
+            string kept = $$"""{"role": "assistant", "content": "", "reasoning_content": "想", "tool_calls": {{Calls}}}""";
+            string bare = $$"""{"role": "assistant", "content": "", "tool_calls": {{plain}}}""";
+            Assert.AreEqual(kept, await Sent(first, message));
+            Assert.AreEqual(kept, await Sent(At("api.example.com", "a"), message.DeepClone().AsObject()));   // a job gone on with later
+            Assert.AreEqual(bare, await Sent(At("api.example.com", "b"), message));
+            Assert.AreEqual(bare, await Sent(At("api.other.com", "a"), message));
+            Assert.AreEqual(kept.Replace(Calls, plain), await Sent(At("api.deepseek.com", "a"), message));   // refuses calls without any thoughts
+            var qwen = At("dashscope.aliyuncs.com", "a");
+            Assert.IsFalse((await Sent(qwen, (await qwen.Chat([User("做")], null)).Message!)).Contains('想'));
+        });
+    }
+
+    /// <summary>Where thinking cannot be turned off, it is as short as it gets, but for a worker.</summary>
+    [TestMethod] public void HowHardOthersThink() {
+        var bodies = new List<JsonObject>();
+        using var service = Says(Http(Stop), bodies);
+        using var client = Model.Client(30, 55, real => new Here(real, service.Port));
+        Loop.Run(async () => {
+            foreach (var (host, name) in ((string, string)[])[("api.moonshot.ai", "kimi-k3.1-pro"), ("api.moonshot.cn", "kimi-k3"), ("generativelanguage.googleapis.com", "gemini-3-flash"),
+                ("api.moonshot.ai", "kimi-k2.6"), ("generativelanguage.googleapis.com", "gemma-4"), ("api.example.com", "gemini-3-flash")]) {
+                var m = new Model(client, $"https://{host}/v1", "k", name);
+                await m.Ask([User("【快层】")], "off");
+                await m.Ask([User("【慢层】")], "low");
+                await m.Chat([User("做")], null);
+            }
+        });
+        foreach (var b in bodies)
+            foreach (string k in (string[])["model", "messages", "stream", "stream_options"]) b.Remove(k);
+        const string Low = """{"reasoning_effort": "low"}""", High = """{"reasoning_effort": "high"}""";
+        Assert.AreEqual(string.Join('\n', [Low, Low, High, Low, Low, High, Low, Low, High, .. Enumerable.Repeat("{}", 9)]), string.Join('\n', bodies.Select(b => PyJson.Write(b))));
+    }
+
     [TestMethod] public void FailuresOfAChat() {
         void Fails(Service service, string finish, string error) {
             var (reply, note) = Chat(service);
@@ -764,6 +813,7 @@ public class ModelsTest {
                 reply = new JsonObject { ["raw"] = r.Raw, ["finish"] = r.Finish, ["usage"] = r.Usage?.DeepClone(), ["after"] = r.After };
             } else {
                 var r = await m.Chat(messages, q["tools"] as JsonArray, q["max_tokens"]!.GetValue<int>(), think: S(q["think"])!);
+                r.Message?.Remove(OwnThoughts.By);   // Python did not note it
                 reply = new JsonObject { ["message"] = r.Message, ["finish"] = r.Finish, ["usage"] = r.Usage?.DeepClone(), ["broken"] = r.Broken is null ? null : new JsonArray([.. r.Broken.Select(b => (JsonNode)b)]) };
             }
         } catch (Exception e) when (e is not AssertFailedException) {

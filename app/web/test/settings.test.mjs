@@ -362,6 +362,35 @@ describe("settings", { concurrency: true }, () => {
     assert.equal(await test(v1, 200, 'data: {"error":{"message":"Insufficient balance"}}\n\n'), "模型账户的余额或额度用完了。服务商的说明：Insufficient balance");
   });
 
+  // Gemini and others give a call something to be sent back, and refuse the next request without it: nothing works in the background then.
+  test("the test goes on after the first call, with what came with it", async (t) => {
+    let strict;
+    const seen = [];
+    const extra_content = { google: { thought_signature: "sig" } };
+    const service = createServer((req, answer) => {
+      let body = "";
+      req.setEncoding("utf8").on("data", (d) => (body += d)).on("end", () => {
+        const b = JSON.parse(body);
+        seen.push(b);
+        if (b.messages.length > 1 && strict) return answer.writeHead(400).end();
+        const delta = b.messages.length > 1 || !b.tools ? { content: "好" }
+          : { reasoning_content: "想", tool_calls: [{ index: 0, id: "1", function: { name: "click", arguments: '{"x":760,"y":420}' }, extra_content }] };
+        answer.writeHead(200, { "Content-Type": "text/event-stream" }).end(`data: ${JSON.stringify({ choices: [{ delta, finish_reason: "stop" }] })}\n\n`);
+      });
+    });
+    await new Promise((done) => service.listen(0, "127.0.0.1", done));
+    t.after(() => service.close());
+    const c = await core(t, newHome(t));
+    await c.ask({ type: "settings.key", name: "m", url: `http://127.0.0.1:${service.address().port}/v1`, key: "k" });
+    for (strict of [false, true]) {
+      const { sees, tools } = (await c.ask({ type: "settings.test", quick: false })).data;
+      assert.deepEqual([sees, tools], ["yes", !strict]);
+    }
+    const [, call, result] = seen[2].messages;
+    assert.deepEqual(call, { role: "assistant", content: "", reasoning_content: "想", tool_calls: [{ id: "1", type: "function", function: { name: "click", arguments: '{"x":760,"y":420}' }, extra_content }] });
+    assert.deepEqual([result.role, result.tool_call_id], ["tool", "1"]);
+  });
+
   test("what a model thought before its answer is no part of it", async (t) => {
     let said;
     const service = createServer((_, answer) => answer.writeHead(200, { "Content-Type": "text/event-stream" })
