@@ -542,6 +542,18 @@ public abstract class VisionBase {
     [TestMethod] public void TheSameInTraditionalChinese() => AskedAbout(("发送", "發送|傳送|傳 送|傳送(S)|送出|提交|發布|發佈"), ("删除", "刪除|刪 除|刪除(D)"),
         ("关闭、重启、重置或关机", "關閉|關 閉|重啟|重啓|重新啟動|重新啓動|重新開機|重設|重置|關機"), ("运行或安装", "運行|執行|執行檔案(R)|以系統管理員身分執行|調試|偵錯|安裝|解除安裝"));
 
+    /// <summary>Japanese, Korean, German, French, Spanish, Portuguese and Russian, in this order.</summary>
+    [TestMethod] public void TheSameInOtherLanguages() => AskedAbout(
+        ("发送", "送信|送信(S)|送信する|メッセージを送信|今すぐ送信|投稿|投稿する|公開する|보내기|보내기(S)|모두에게 보내기|전송|게시|게시하기|제출|"
+            + "Senden|Nachricht senden|Jetzt absenden|Abschicken|Veröffentlichen|Posten|Envoyer|Envoyer le message|Publier|Soumettre|Enviar|ENVIAR|Enviar mensaje|Publicar|Enviar mensagem|Postar|Отправить|ОТПРАВИТЬ|Отправить сообщение|Опубликовать"),
+        ("删除", "削除|削除(D)|削除する|完全に削除|ごみ箱を空にする|삭제|삭제(D)|삭제하기|영구 삭제|휴지통 비우기|Löschen|LÖSCHEN|Endgültig löschen|Papierkorb leeren|Supprimer|Supprimer définitivement|Vider la corbeille|"
+            + "Eliminar|Borrar|Eliminar permanentemente|Vaciar Papelera de reciclaje|Vaciar la papelera|Excluir|Apagar|Esvaziar Lixeira|Удалить|Удалить навсегда|Очистить корзину"),
+        ("付款", "支払う|今すぐ支払う|¥1,200 支払う|支払いを確定する|注文を確定する|注文する|購入を確定|決済する|振り込む|振込を実行|送金する|결제하기|결제|12,000원 결제하기|12,000원 결제|바로 결제|주문하기|송금하기|송금|이체하기|"
+            + "Bezahlen|Jetzt bezahlen|Mit PayPal bezahlen|Jetzt zahlen|Zahlungspflichtig bestellen|Kostenpflichtig bestellen|Jetzt kaufen|Bestellung aufgeben|Überweisen|Zahlung bestätigen|Kauf abschließen|Geld senden|"
+            + "Payer|Payer (P)|Payer 12,00 €|Payer maintenant|Payer avec PayPal|Valider et payer|Passer la commande|Passer commande|Valider la commande|Confirmer le paiement|Confirmer l’achat|Effectuer un virement|"
+            + "Pagar|Pagar ahora|Pagar 12,00 €|Confirmar y pagar|Realizar pedido|Realizar el pago|Confirmar compra|Confirmar la transferencia|Enviar dinero|Pagar agora|Pagar R$ 12,00|Finalizar compra|Confirmar pagamento|Confirmar transferência|Fazer pedido|Enviar dinheiro|"
+            + "Оплатить|ОПЛАТИТЬ|Оплатить 500 ₽|Подтвердить оплату|Подтвердить платёж|Оформить заказ|Подтвердить перевод|Перевести деньги|Перевести 500 ₽"));
+
     [TestMethod] public void WhatWasAskedAboutIsAskedAboutTheSame() => AskedAbout(("发送", "发送|提交|提交订单|发布|Send|Submit|Publish|发送并删除|send now"), ("删除", "删除|Delete|deleted"),
         ("关闭、重启、重置或关机", "关闭|重启|重新启动|重置|关机|Restart|Relaunch|Reset|Close|Shut down|shutdown|关闭并不保存"), ("运行或安装", "运行|调试|安装|Run|Debug|Install|Uninstall|卸载或安装|解除安装"));
 
@@ -550,7 +562,13 @@ public abstract class VisionBase {
             + "Repay now|Transfer|File transfer|Order|Checkout|结算|立即购买|Buy now|充值|"
             + "发表于 2026-1-1|某某发表讲话|我发表的|发表时间|已发表论文|Posts|New post|Post #3|Blog Post|"
             + "清空搜索框|清空搜索|清空输入|清空输入框(C)|清空筛选|清空筛选条件|清空选择|清空選取|从不保存|從不儲存|Never save|Save|保存|另存新檔|格式|条件格式|格式化文档|Format|Format Cells|Clear|Clear All|清除内容|Discard|Eraser|Erase Border|"
-            + "Empty|(empty)|Empty workbook|卸载项目|移除|分享|執行長|執行緒|執行檔|執行摘要|重設大小|卸載專案|Create empty folder").Split('|')];
+            + "Empty|(empty)|Empty workbook|卸载项目|移除|分享|執行長|執行緒|執行檔|執行摘要|重設大小|卸載專案|Create empty folder|"
+            + "送信済み|送信済みアイテム|未送信|送信者|送信トレイ|投稿者|投稿日|非公開|公開範囲|削除済みアイテム|削除された項目|お支払い|お支払い方法|支払い済み|注文履歴|購入履歴|カートに入れる|振込履歴|"
+            + "내보내기|보낸 편지함|게시물|게시판|전송됨|삭제된 항목|삭제됨|결제 수단|결제 내역|주문 내역|이체 내역|장바구니|"
+            + "Gesendet|Gesendete Elemente|Gelöschte Elemente|Gelöscht|Veröffentlicht|Zahlen|Zahlungsarten|Bezahlt|Überweisungen|Bestellungen|In den Warenkorb|Speichern|Einfügen|"
+            + "Envoyés|Éléments envoyés|Éléments supprimés|Publications|Montant à payer|Payer ID|Payer name|Moyens de paiement|Commandes|Paiements|Enregistrer|Total Commander|"
+            + "Enviados|Elementos enviados|Elementos eliminados|Papelera|Publicaciones|Pagado|Pagos|Total a pagar|Cuentas por pagar|Métodos de pago|Mis pedidos|Transferencias|Guardar|Itens excluídos|Lixeira|Contas a pagar|Formas de pagamento|Meus pedidos|Salvar|"
+            + "Отправленные|Удалённые|Удаленные|Корзина|Оплата|Способ оплаты|Оплачено|Мои заказы|Переводы|Перевести|Перевести страницу|Сохранить").Split('|')];
         Answers();
         foreach (string name in names) Assert.IsNull(e.Gate($"点击“{name}”", [name]), name);
         Assert.AreEqual(0, e.Asks.Count);

@@ -21,7 +21,7 @@ public partial class DeskEx {
     }
 
     /// <summary>re.compile(pattern, re.I) for patterns that need no \b: (?&lt;!\w) and (?!\w) stand for it.</summary>
-    static Regex Any(string pattern) => PyRegex.Make(pattern, anyCase: true);
+    static Regex Any(string pattern) => PyRegex.Make(pattern, anyCase: true, RegexOptions.IgnoreCase);   // the option is for ü, ж and the like
     static bool Hits(Regex r, string text) => r.IsMatch(PyRegex.Flat(text));
 
     static readonly Regex Invisible = new("[\u00ad\u034f\u115f\u1160\u180b-\u180e\u200b-\u200f\u202a-\u202e\u2060-\u2064\u2066-\u2069\u3164\ufe00-\ufe0f\ufeff\uffa0]");
@@ -38,13 +38,28 @@ public partial class DeskEx {
     // goal, not its steps, so the words of the task neither allow nor forbid a step. The user can switch each off by its id
     // (OffPath); app/src/Core/Memory/Rules.cs lists the same ones.
     // Names only for running: F5 means different things per app.
-    static readonly DefaultRule Send = new("send", "发送", "send", Any("发送|提交|发布|send|submit|publish"), []);
+    static readonly DefaultRule Send = new("send", "发送", "send", Any("发送|提交|发布|(?<!ge)send|submit|publish"), []);
     // The end of a whole name: a letter to press as in "支付(P)", dots.
     const string End = @"(?: ?[(（]&?\w[)）])?(?:\.\.\.|…)? ?$";
+    // Buttons in Japanese, Korean, German, French, Spanish, Portuguese and Russian. In the first two a name must end with the word
+    // or go on in a known way: 送信済み and 삭제된 항목 are folders, 내보내기 is to export.
+    const string SendAbroad = "(?:(?<!未)送信|投稿|(?<!非)公開(?=する))(?:する)?" + End + "|(?:(?<!내)보내기|(?<!미)전송(?:하기)?|게시(?:하기)?|제출(?:하기)?)" + End
+        + @"|(?<!\w)(?:senden|absenden|abschicken|veröffentlichen|envoyer|publier|soumettre|enviar|publicar|postar|отправить|опубликовать)(?!\w)|^ ?posten" + End;
+    const string DeleteAbroad = "削除(?!済|さ|日|履歴)|[ごゴ][みミ]箱を空に|삭제(?!된|됨|한|일)|휴지통 ?비우기"
+        + @"|(?<!\w)(?:löschen|supprimer|eliminar|borrar|excluir|apagar|удалить|papierkorb leeren|vider la corbeille|vaciar (?:la )?papelera|esvaziar (?:a )?lixeira|очистить корзину)(?!\w)";
+    // Amounts due and accounts payable pay nothing: Montant à payer, Total a pagar, Cuentas por pagar. Nor does "Payer name".
+    const string PayAbroad = "支払う|(?:支払い?|決済|注文|購入|振込|振り込み?|送金)を?(?:確定|実行)|(?:注文|決済|送金)する|振り?込む"
+        + "|(?:결제|주문|송금|이체)하기|(?:^|원|바로|지금) ?(?:결제|송금|이체)" + End
+        + @"|(?<!\w)(?:bezahlen|jetzt (?:zahlen|kaufen|bestellen)|(?:zahlungs|kosten)pflichtig bestellen|bestellung aufgeben|überweisen|zahlung (?:bestätigen|abschließen)|kauf abschließen|geld senden)(?!\w)"
+        + @"|^ ?payer" + End + @"|(?<!\w)(?:payer (?:\d|(?:maintenant|avec|par|en)(?!\w))|et payer(?!\w)|passer (?:(?:la|ma|votre) )?commande(?!\w)"
+        + @"|(?:valider|confirmer|effectuer) (?:(?:le|la|mon|ma|votre|un) |l['’])?(?:paiement|commande|achat|virement)(?!\w))"
+        + @"|(?<!\w)(?<!(?:por|a) )pagar(?!\w)|(?<!\w)(?:realizar|confirmar|finalizar|efectuar|efetuar|hacer|fazer) (?:(?:el|la|un|una|o|a|um|uma|tu|su|seu|sua) )?(?:pago|pagamento|compra|pedido|transfer[eê]ncia)(?!\w)"
+        + @"|(?<!\w)enviar din(?:ero|heiro)(?!\w)"
+        + @"|(?<!\w)(?:оплатить|(?:подтвердить|оформить) (?:оплату|плат[её]ж|заказ|перевод|покупку))(?!\w)|(?<!\w)перевести (?:деньги(?!\w)|\d)";
     // More words for sending, apart from Send: beside another rule, or one of the user's, they must not have a step count as a
     // message, which is let through where messages to someone are agreed to.
     static readonly DefaultRule SendToo = new("send", "发送", "send", Any("發送|傳送|送出|發布|發佈"
-        + @"|(?<!\w)(?:立即|确认|確認)? ?(?:发表|發表)(?:评论|評論|回复|回覆|帖子|文章)?(?!\w)|^ ?post(?: (?:now|comment|reply))?" + End), []);
+        + @"|(?<!\w)(?:立即|确认|確認)? ?(?:发表|發表)(?:评论|評論|回复|回覆|帖子|文章)?(?!\w)|^ ?post(?: (?:now|comment|reply))?" + End + "|" + SendAbroad), []);
     // Not the bare words within others: 支付宝, 支付方式 and PayPal pay nothing. What may follow: 并发送, 订单, an amount. 转账.xlsx is a file.
     const string Paid = @"(?!(?!并|並|订单|訂單|定金|订金|訂金|押金|尾款|全款|给|給|到(?!账|帳|賬)|\d)\w|\.\w)";
     const string Money = @"(?:[a-zA-Z]{1,3} ?)?[¥￥$€£]";
@@ -57,7 +72,7 @@ public partial class DeskEx {
         + "|(?:[并並]|向.{1,20}) ?(?:转账|轉帳|轉賬|汇款|匯款)" + Paid
         + @"|(?<!\w)pay (?:(?:now|and|bills?|invoices?)(?!\w)|[&\d]|[a-zA-Z]{3} ?\d|" + Money + @")|(?<!\w)(?:and|&) pay(?!\w)"
         + @"|(?<!\w)(?:confirm|make|complete|submit|send) (?:a |the )?(?:payment|purchase|transfer)(?!\w)"
-        + @"|(?<!\w)place (?:your |the )?order(?!\w)|(?<!\w)(?:transfer|send) (?:(?:money|funds)(?!\w)|" + Money + ")"), []);
+        + @"|(?<!\w)place (?:your |the )?order(?!\w)|(?<!\w)(?:transfer|send) (?:(?:money|funds)(?!\w)|" + Money + ")|" + PayAbroad), []);
     static readonly DefaultRule Close = new("close", "关闭、重启、重置或关机", "close, restart, reset or shut down", Any("关闭|重启|重新启动|重置|关机|關閉|重啟|重啓|重新啟動|重新啓動|重新開機|重設(?!大小)|關機|restart|reboot|relaunch|reset|close|shut ?down"),
         ["alt+f4", "ctrl+w", "ctrl+f4"], Dialogs: false);   // closing a dialog is routine
     // The whole name of what closes a window or tab and nothing else, such as an account or an order.
@@ -73,6 +88,7 @@ public partial class DeskEx {
         // Python has no rules from here on. Those before go first, so that what they ask stays the same.
         new("delete", "清空或不保存", "empty, erase or not save", Any("清空(?!(?:搜索|搜尋|输入|輸入|筛选|篩選|条件|條件|选择|選擇|选取|選取|选区|選區)(?:框|栏|欄|条件|條件|内容|內容)?" + End + ")|抹掉|抹除|(?<!从|從)不保存|(?<!从|從)不儲存|不要(?:保存|儲存)|^ ?格式化" + End
             + @"|(?<!\w|create |new )empty (?:the )?(?:recycle bin|trash|bin|folder|junk|spam|cart)|(?<!\w)erase(?! border)(?!\w)|(?<!\w)(?:don['’]?t|do not) save(?!\w)"), []),
+        new("delete", "删除", "delete", Any(DeleteAbroad), []),
         new("run", "卸载", "uninstall", Any("卸载(?!项目)|卸載(?!專案)"), []),
         Pay,
         SendToo,
