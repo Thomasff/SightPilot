@@ -9,7 +9,7 @@ using SightPilot.Agent.Work;
 
 namespace SightPilot.AgentCheck;
 
-/// <summary>The core for experiments/host/twin.py, which runs it beside the Python one: SightPilot.AgentCheck --twin FOLDER.
+/// <summary>The core for twin.py of the Python core, which runs it beside the Python one: SightPilot.AgentCheck --twin FOLDER.
 /// All of it is real but for the desktop (World, the same as there), the recycle bin and the program that listens, which
 /// SIGHTPILOT_EARS names.</summary>
 static class Twin {
@@ -434,7 +434,7 @@ sealed class TwinApps(World w, Windows windows) : Apps(windows) {
     }
 }
 
-/// <summary>For real-core.test.mjs, as broken-core.py there: the program itself with a stand-in desktop and a scripted model. The first
+/// <summary>For real-core.test.mjs, as broken-core.py of the Python core: the program itself with a stand-in desktop and a scripted model. The first
 /// task clicks A and then takes the whole process down in the middle of the next click; one that goes on says so.
 ///   SightPilot.AgentCheck --broken</summary>
 static class Broken {

@@ -74,7 +74,7 @@ public sealed class App : IDisposable {
     /// <summary>The real core, which lies next to this program.</summary>
     public static string[] Core => [Path.Combine(AppContext.BaseDirectory, "SightPilot.Agent.exe"), "--host"];
 
-    /// <summary>The one before it, in Python, as it is started from the repository.</summary>
+    /// <summary>The one before it, in Python, as it is started on the developer's computer. It is not in the repository.</summary>
     public static string[] PythonCore(string root) =>
         [Path.Combine(root, ".lab", "env", "office", "Scripts", "python.exe"), Path.Combine(root, "experiments", "host", "host.py")];
 

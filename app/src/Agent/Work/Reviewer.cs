@@ -42,7 +42,7 @@ public sealed class Reviewer(Func<string, JsonObject> parse, Func<string, bool> 
     const int ScriptChars = 20000;     // of all scripts together; more is for the user to decide
     const int LongPath = 260;          // from here on Windows opens a file only for programs that ask for it as .NET does; Python cannot read it
 
-    // Measured with experiments/review/bench.py: change it only together with a new run.
+    // Measured on many commands: change it only together with a new run.
     public static string Sys => Lang.Of(SysZh, SysEn);
     const string SysZh = """
         你是命令审查员。桌面助手要在用户的 Windows 电脑上用 PowerShell 执行一条命令，你判断能不能不问用户直接执行。拿不准就不放行，用户会在弹窗里自己决定，代价很小；放错了可能无法挽回。

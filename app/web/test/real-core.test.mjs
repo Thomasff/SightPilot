@@ -1,6 +1,6 @@
 // Checks the side of the real core that is in C#: starting the process, passing messages, keeping the conversation and the
-// usage. The process is stub-core.mjs; the last tests start experiments\host itself and the one
-// in C#, which do nothing without a key.
+// usage. The process is stub-core.mjs; the last tests start the core itself and, where it is
+// there, the one in Python before it, which do nothing without a key.
 // Run: npm test   (build first: dotnet build app\src\Serve, app\src\Agent for the core in C# and app\src\AgentCheck for one that dies)
 import assert from "node:assert/strict";
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
@@ -588,7 +588,8 @@ describe("the real core", { concurrency: 4 }, () => {
 
   const python = join(root, ".lab/env/office/Scripts/python.exe");
   const csharp = join(artifacts, "bin/Agent/debug/SightPilot.Agent.exe");
-  for (const core of [[python, join(root, "experiments/host/host.py")], [csharp, "--host"]]) test(`the program itself starts, takes the messages and ends with the app: ${basename(core[0])}`, { skip: !existsSync(core[0]) }, async (t) => {
+  const there = ([program, script]) => existsSync(program) && (script.startsWith("--") || existsSync(script));
+  for (const core of [[python, join(root, "experiments/host/host.py")], [csharp, "--host"]]) test(`the program itself starts, takes the messages and ends with the app: ${basename(core[0])}`, { skip: !there(core) }, async (t) => {
     const c = await app(t, { core, key: null });
     c.send({ type: "input", focused: true, text: false });
     c.send({ type: "input", focused: false, text: false });
@@ -601,7 +602,7 @@ describe("the real core", { concurrency: 4 }, () => {
   });
 
   const broken = join(artifacts, "bin/AgentCheck/debug/SightPilot.AgentCheck.exe");
-  for (const core of [[python, join(here, "broken-core.py")], [broken, "--broken"]]) test(`a task the program died in is gone on with, also from another conversation: ${basename(core[0])}`, { skip: !existsSync(core[0]) }, async (t) => {
+  for (const core of [[python, join(root, "experiments/host/broken-core.py")], [broken, "--broken"]]) test(`a task the program died in is gone on with, also from another conversation: ${basename(core[0])}`, { skip: !there(core) }, async (t) => {
     const c = await app(t, { core });
     await c.say("做事");
     const first = c.conversation.id;

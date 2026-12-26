@@ -11,7 +11,7 @@ namespace SightPilot.Core;
 
 /// <summary>
 /// The skills, for the user to look through, switch and delete: folders with a SKILL.md, in skills\ of the data folder
-/// and, shared with other assistants, in ~\.agents\skills. experiments/tools/skills.py lists the same ones for the model.
+/// and, shared with other assistants, in ~\.agents\skills. Skills.cs of the agent lists the same ones for the model.
 /// Which are off, and the originals the preinstalled ones came from, is kept in skills.json, written here only.
 /// </summary>
 public partial class Skills : IService {

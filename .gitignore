@@ -6,7 +6,6 @@
 !/.github/
 !/LICENSE
 !/app/
-!/experiments/
 
 # The logo at the top of the README. Its films and screenshots are on the branch "assets"
 !/asset/
@@ -27,53 +26,6 @@
 !/app/scenarios/
 !/app/src/
 !/app/web/
-
-# The core, in Python
-/experiments/*
-!/experiments/correction/
-!/experiments/desktop/
-!/experiments/host/
-!/experiments/ocr/
-!/experiments/real/
-!/experiments/tools/
-!/experiments/vision/
-!/experiments/voice/
-!/experiments/run_tests.py
-/experiments/*/*
-!/experiments/*/*.py
-!/experiments/correction/flags.json
-!/experiments/desktop/fixtures.json
-!/experiments/desktop/Lamp.cs
-!/experiments/desktop/Mark.cs
-!/experiments/tools/parse.ps1
-!/experiments/voice/requirements.txt
-
-# Scripts for research only
-/experiments/correction/abort_bill.py
-/experiments/correction/inventory.py
-/experiments/correction/summarize.py
-/experiments/desktop/apps.py
-/experiments/desktop/baseline.py
-/experiments/desktop/long_stats.py
-/experiments/desktop/textprobe.py
-/experiments/desktop/views_sample.py
-/experiments/desktop/winuse.py
-/experiments/ocr/*.py
-!/experiments/ocr/ocr_server.py
-/experiments/real/*.py
-!/experiments/real/run.py
-/experiments/tools/live.py
-/experiments/tools/memory.py
-/experiments/tools/validate_memory.py
-/experiments/vision/*.py
-!/experiments/vision/test_*.py
-/experiments/voice/bench.py
-/experiments/voice/compare.py
-/experiments/voice/live.py
-/experiments/voice/measure.py
-/experiments/voice/real.py
-/experiments/voice/replay.py
-/experiments/voice/to_wav.py
 
 # Never, wherever it is
 *.md

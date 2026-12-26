@@ -220,8 +220,8 @@ public class ReviewTest {
     }
 
     [TestMethod] public void ThePromptIsTheOneOfPython() {
-        string python = Path.Combine(TestEnv.Repo, "experiments/tools/review.py");
-        if (File.Exists(python)) StringAssert.Contains(File.ReadAllText(python).ReplaceLineEndings("\n"), "SYS = \"\"\"" + Reviewer.Sys + "\"\"\"");
+        string python = TestEnv.Tool("review.py");
+        StringAssert.Contains(File.ReadAllText(python).ReplaceLineEndings("\n"), "SYS = \"\"\"" + Reviewer.Sys + "\"\"\"");
     }
 
     [TestMethod] public void TakesAnswersAsPython() => Golden.Check("review_answers", q =>

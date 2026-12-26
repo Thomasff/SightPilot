@@ -1,4 +1,4 @@
-// A stand-in for experiments\host\host.py, for real-core.test.mjs: the same messages, no desktop and no model. What it
+// A stand-in for the core, for real-core.test.mjs: the same messages, no desktop and no model. What it
 // does depends on the words. "echo" tells the last message of a type it was sent.
 import { createInterface } from "node:readline";
 

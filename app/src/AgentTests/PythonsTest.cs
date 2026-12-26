@@ -164,7 +164,7 @@ public class PythonsTest {
 
     /// <summary>The registry cannot be made up here, so both look at the real one.</summary>
     [TestMethod] public void ThisComputerAsInPython() {
-        var ask = new ProcessStartInfo(TestEnv.Python, ["-X", "utf8", Path.Combine(TestEnv.Repo, "experiments/tools/golden_runs.py"), "here"]) {
+        var ask = new ProcessStartInfo(TestEnv.Python, ["-X", "utf8", TestEnv.Tool("golden_runs.py"), "here"]) {
             RedirectStandardOutput = true, StandardOutputEncoding = Encoding.UTF8, CreateNoWindow = true };
         using var p = Process.Start(ask)!;
         string[] said = p.StandardOutput.ReadToEnd().Split('\n', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);

@@ -4,7 +4,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using SightPilot.Agent;
 
-// Asks the C# helpers what experiments/correction/golden.py asked the Python ones, and shows where the answers differ.
+// Asks the C# helpers what the Python ones were asked, and shows where the answers differ.
 // SightPilot.AgentCheck [folder of answers]
 // SightPilot.AgentCheck --live PID,PID... FOLDER is the core for a live test instead, see Live.
 // SightPilot.AgentCheck --twin FOLDER, --broken and --command COMMAND FOLDER are the core over a made-up desktop, see Twin.cs.

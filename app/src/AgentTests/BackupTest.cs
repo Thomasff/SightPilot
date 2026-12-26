@@ -811,7 +811,7 @@ public sealed class BackupTest : IDisposable {
     }
 
     static string Python(string script, params string[] args) {
-        var got = Start(TestEnv.Python, ["-X", "utf8", "-c", $"import os, sys\nsys.path.insert(0, sys.argv[1])\nimport backup as B\nout = []\n{script}", Path.Combine(TestEnv.Repo, @"experiments\tools"), .. args]);
+        var got = Start(TestEnv.Python, ["-X", "utf8", "-c", $"import os, sys\nsys.path.insert(0, sys.argv[1])\nimport backup as B\nout = []\n{script}", Path.GetDirectoryName(TestEnv.Tool("backup.py"))!, .. args]);
         Assert.AreEqual(0, got.Code, got.Error);
         return got.Out;
     }

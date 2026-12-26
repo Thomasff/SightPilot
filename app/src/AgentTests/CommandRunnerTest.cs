@@ -5,7 +5,7 @@ using SightPilot.Agent.Work;
 
 namespace SightPilot.AgentTests;
 
-/// <summary>CommandTest of experiments/host/test_host.py as far as it is about running the commands, without the host; and the
+/// <summary>CommandTest of test_host.py as far as it is about running the commands, without the host; and the
 /// tools of a job. The commands are real, harmless, and work in a temp folder.</summary>
 [TestClass]
 public class CommandRunnerTest {

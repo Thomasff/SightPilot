@@ -10,7 +10,7 @@ using SightPilot.Agent.Work;
 namespace SightPilot.AgentTests;
 
 /// <summary>Whole tasks of LiveEx in a made-up desktop, against what the Python said, asked and sent there:
-/// experiments/host/golden_live.py has the same desktop.</summary>
+/// golden_live.py has the same desktop.</summary>
 [TestClass] public class ExecutorReviewTest {
     static readonly Comparer<string> ByChar = Comparer<string>.Create(PyText.Compare);
     static string? S(JsonNode? o) => o?.GetValueKind() == JsonValueKind.String ? o.GetValue<string>() : null;

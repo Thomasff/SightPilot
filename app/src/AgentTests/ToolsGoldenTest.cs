@@ -8,7 +8,7 @@ using SightPilot.Agent.Work;
 
 namespace SightPilot.AgentTests;
 
-/// <summary>Against what tools.py and toolkit.py answered: experiments/tools/golden_tools.py.</summary>
+/// <summary>Against what tools.py and toolkit.py answered: golden_tools.py.</summary>
 [TestClass]
 public class ToolsGoldenTest {
     const int Length = 90;   // of the path of the temp folder, as there

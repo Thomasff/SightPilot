@@ -8,7 +8,7 @@ using SightPilot.Agent.Work;
 
 namespace SightPilot.AgentTests;
 
-/// <summary>experiments/tools/test_tools.py, without what is about Tools.run.</summary>
+/// <summary>test_tools.py, without what is about Tools.run.</summary>
 [TestClass]
 public class ToolsTest {
     static readonly UTF8Encoding Utf8 = new(false);

@@ -10,7 +10,7 @@ using SightPilot.Agent.Work;
 
 namespace SightPilot.AgentTests;
 
-/// <summary>The same made-up jobs as experiments/host/golden_crew.py plays with the Python core.</summary>
+/// <summary>The same made-up jobs as golden_crew.py plays with the Python core.</summary>
 [TestClass]
 public class CrewGoldenTest {
     const double StuckS = 0.1;   // nothing happened for so long: it waits while the user speaks

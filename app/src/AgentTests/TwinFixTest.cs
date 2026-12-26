@@ -2,7 +2,7 @@ using SightPilot.Agent.Host;
 
 namespace SightPilot.AgentTests;
 
-/// <summary>What experiments/host/twin.py found to differ between the two cores.</summary>
+/// <summary>What twin.py found to differ between the two cores.</summary>
 [TestClass] public class TwinFixTest : CommandPlay {
     [TestMethod] public void TheAppGoesDuringACommand() {
         bool gone = false;

@@ -7,7 +7,7 @@ using SightPilot.Agent;
 
 namespace SightPilot.AgentTests;
 
-/// <summary>Whole sessions against what the Python core made of them, see experiments/correction/golden_session.py: made-up replies,
+/// <summary>Whole sessions against what the Python core made of them, see golden_session.py: made-up replies,
 /// screens and users, played the same way here.</summary>
 [TestClass]
 public sealed partial class SessionGoldenTest {

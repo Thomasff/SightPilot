@@ -7,7 +7,7 @@ using SightPilot.Agent.Host;
 namespace SightPilot.Agent.Desktop;
 
 /// <summary>Reads the text in pictures with PP-OCRv6 small, on the CPU: one model finds the lines, the other reads them. What is
-/// done around them is as in RapidOCR with the settings of experiments/ocr/ocr_server.py, but for lines that are not level: they
+/// done around them is as in RapidOCR with the settings of the Python core, but for lines that are not level: they
 /// are cut out by their upright bounds instead of being turned.</summary>
 public sealed class Ocr : IDisposable {
     public const string Finder = "PP-OCRv6_det_small.onnx", Recognizer = "PP-OCRv6_rec_small.onnx";

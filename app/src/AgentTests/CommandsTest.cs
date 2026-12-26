@@ -139,8 +139,8 @@ public class CommandsTest {
     }
 
     [TestMethod] public void TheParserIsTheOneOfPython() {
-        string python = Path.Combine(TestEnv.Repo, "experiments/tools/parse.ps1");
-        if (File.Exists(python)) CollectionAssert.AreEqual(File.ReadAllBytes(python), File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Work", "parse.ps1")));
+        string python = TestEnv.Tool("parse.ps1");
+        CollectionAssert.AreEqual(File.ReadAllBytes(python), File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Work", "parse.ps1")));
     }
 
     // ---------- against Python ----------

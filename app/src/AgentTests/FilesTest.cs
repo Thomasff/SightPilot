@@ -44,7 +44,7 @@ public class FilesTest {
         Cmd($"mklink /J \"{tmp.At("broken")}\" \"{tmp.At("gone")}\"");
         Directory.Delete(tmp.At("gone"));
         string[] names = ["real", "REAL/deep/file.TXT", "join", "join/deep/FILE.txt", "join/new/x.txt", "join/../Real", "broken", "broken/x", "none/a/b", "real/deep/file.txt/x", "real.", "real /deep", "real/*"];
-        var ask = new ProcessStartInfo(TestEnv.Python, ["-X", "utf8", Path.Combine(TestEnv.Repo, "experiments/tools/golden_files.py"), "links", tmp.Path]) {
+        var ask = new ProcessStartInfo(TestEnv.Python, ["-X", "utf8", TestEnv.Tool("golden_files.py"), "links", tmp.Path]) {
             RedirectStandardInput = true, RedirectStandardOutput = true, StandardOutputEncoding = Encoding.UTF8 };
         using var p = Process.Start(ask)!;
         p.StandardInput.Write(string.Join('\n', names));

@@ -40,7 +40,7 @@ public static class Golden {
     /// <param name="part">Only every so many-th line from this one on, and the first, which may prepare the rest.</param>
     public static void Check(string name, Func<JsonNode?, JsonNode?> ask, int threads = 1, int tries = 1, int part = 0, int parts = 1) {
         string file = Path.Combine(AppContext.BaseDirectory, "golden", name + ".jsonl");
-        if (!File.Exists(file)) Assert.Inconclusive($"no {name}.jsonl: record it first with the golden_*.py of its part in experiments");
+        if (!File.Exists(file)) Assert.Inconclusive($"no {name}.jsonl: what the Python core answered is not in the repository");
         int all = 0, off = 0;
         var shown = new List<string>();
         (JsonNode? Asked, string Wanted, string Got) Answer(string line) {
@@ -79,12 +79,20 @@ public static class Threads {
 public static class TestEnv {
     /// <summary>The project's folder, found from where the tests were built to.</summary>
     public static string Repo { get; } = Up(AppContext.BaseDirectory);
-    /// <summary>The Python the core still runs on.</summary>
+    /// <summary>The Python of the developer's computer.</summary>
     public static string Python => Path.Combine(Repo, @".lab\env\office\Scripts\python.exe");
+
+    /// <summary>A script of tools in the Python core. This one was ported from it, and the tests name its files (desk.py, test_host.py and
+    /// others), but they are not in the repository: without them, the test is skipped.</summary>
+    public static string Tool(string name) {
+        string path = Path.Combine(Repo, "experiments", "tools", name);
+        if (!File.Exists(path)) Assert.Inconclusive($"no {name}: the Python core is not in the repository");
+        return path;
+    }
 
     static string Up(string from) {
         for (var d = new DirectoryInfo(from); d is not null; d = d.Parent)
-            if (Directory.Exists(Path.Combine(d.FullName, "experiments"))) return d.FullName;
-        throw new DirectoryNotFoundException("experiments not found above " + from);
+            if (File.Exists(Path.Combine(d.FullName, "app", "Directory.Build.props"))) return d.FullName;
+        throw new DirectoryNotFoundException("the project not found above " + from);
     }
 }

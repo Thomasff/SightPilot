@@ -7,7 +7,7 @@ using System.Text.Json.Nodes;
 namespace SightPilot.Core;
 
 /// <summary>
-/// The core that does the work: a process of its own (experiments\host) that takes and gives the messages
+/// The core that does the work: a process of its own (SightPilot.Agent.exe) that takes and gives the messages
 /// of protocol.ts as lines of JSON. This side starts it, keeps the conversation, the usage and the keys, and passes the
 /// rest on. It is started with the app, and again when it is needed after it broke down. It ends when its input is closed,
 /// so also when this app dies.

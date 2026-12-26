@@ -7,7 +7,7 @@ namespace SightPilot.Shell;
 // Usage: SightPilot.exe [--home <folder>] [--web <folder>] [--demo] [--play <scenario>] [--python] [--guard] [--capturable] [--startup] [--selftest]
 //   --demo        the stand-in core, which plays scripts and touches nothing, with sample conversations and memories
 //   --play        plays a scenario of the stand-in core right away
-//   --python      the core before this one, in Python, in the repository only; "core": "python" in settings.json does the same
+//   --python      the core before this one, in Python, on the developer's computer only; "core": "python" in settings.json does the same
 //   --guard       trying things out: keeps text with the name of the Windows account from the model
 //   --capturable  debugging: the windows show up in screenshots, and the pages have developer tools
 //   --startup     Windows opens it as the user signs in: only the bar is shown, and nothing is listened to yet

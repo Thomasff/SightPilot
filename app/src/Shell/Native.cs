@@ -14,8 +14,8 @@ public static class Native {
     const uint SWP_NOSIZE = 1, SWP_NOMOVE = 2, SWP_NOACTIVATE = 0x10;
     static readonly IntPtr Topmost = new(-1), NotTopmost = new(-2);
 
-    /// <summary>In dwExtraInfo of all input we send, to tell it from the user's. The same as OURS in
-    /// experiments\desktop\desk.py.</summary>
+    /// <summary>In dwExtraInfo of all input we send, to tell it from the user's. The same as Ours in
+    /// Input.cs of the agent.</summary>
     public const uint OurInput = 0x53505054;
 
     [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
