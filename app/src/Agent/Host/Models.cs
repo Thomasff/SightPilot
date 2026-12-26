@@ -43,15 +43,16 @@ public sealed class Model(HttpClient client, string url, string key, string name
 
     /// <summary>What to add to a request. Every service has its own word for thinking, and may refuse one it does not know, or a
     /// limit or a temperature under this name: one we do not know gets none of them. As app/src/Core/ModelClient.cs.</summary>
-    internal static JsonObject Asked(string host, bool think, int maxTokens, string? effort = null) {
+    internal static JsonObject Asked(string host, bool think, int maxTokens, string? effort = null, string model = "") {
         var more = new JsonObject();
-        if (host.EndsWith("deepseek.com", StringComparison.Ordinal)) {
+        bool deepSeek = host.EndsWith("deepseek.com", StringComparison.Ordinal);
+        if (deepSeek) {
             more["thinking"] = new JsonObject { ["type"] = think ? "enabled" : "disabled" };
             if (think) more["reasoning_effort"] = effort;
-        } else if (host.EndsWith("aliyuncs.com", StringComparison.Ordinal)) more["enable_thinking"] = think;
-        if (more.Count > 0) {
+        } else if (OwnThoughts.Switch(host, model)) more["enable_thinking"] = think;
+        if (deepSeek || host.EndsWith("aliyuncs.com", StringComparison.Ordinal)) {
             more["max_tokens"] = maxTokens;
-            if (!think) more["temperature"] = 0;
+            if (!think && !OwnThoughts.Always(host, model)) more["temperature"] = 0;
         }
         return more;
     }
@@ -76,13 +77,22 @@ public sealed class Model(HttpClient client, string url, string key, string name
     /// <summary>As Session wants it. A failure is a reply too: Finish "http-503" or "network:ReadTimeout", with an empty Raw, and
     /// After, see After(). Cancelled, it is noted as cut.</summary>
     public async Task<Reply> Ask(IReadOnlyList<JsonObject> messages, string think, Action<string>? sink = null, string? purpose = null, CancellationToken cancel = default) {
+        var reply = await AskOnce(messages, think, sink, purpose, cancel);
+        return Learned(reply.Finish, reply.Said) ? await AskOnce(messages, think, sink, purpose, cancel) : reply;
+    }
+
+    bool Learned(string? finish, string? said) => finish == "http-400" && OwnThoughts.Learn(HostOf(Url) ?? "", name, said);
+
+    async Task<Reply> AskOnce(IReadOnlyList<JsonObject> messages, string think, Action<string>? sink, string? purpose, CancellationToken cancel) {
         cancel.ThrowIfCancellationRequested();
         bool off = think == "off";
         purpose ??= PurposeOf(messages);
         var body = new JsonObject { ["model"] = name, ["messages"] = Copy(messages), ["stream"] = true, ["stream_options"] = new JsonObject { ["include_usage"] = true } };
-        Add(body, Asked(HostOf(Url) ?? "", !off, off ? FastTokens : SlowTokens, think));
-        if (OwnThoughts.Effort(HostOf(Url) ?? "", name, hard: false) is { } effort) body["reasoning_effort"] = effort;
-        if (off && purpose is ("slow" or "fast") && body.ContainsKey("max_tokens")) body["stop"] = new JsonArray(MadeUp);   // not with thoughts, which may well speak of the user
+        string host = HostOf(Url) ?? "";
+        if (host.EndsWith("mistral.ai", StringComparison.Ordinal)) body.Remove("stream_options");   // may refuse it, and tells the usage anyway
+        Add(body, Asked(host, !off, off ? FastTokens : SlowTokens, think, name));
+        if (OwnThoughts.Effort(host, name, hard: false) is { } effort) body["reasoning_effort"] = effort;
+        if (off && purpose is ("slow" or "fast") && body.ContainsKey("temperature")) body["stop"] = new JsonArray(MadeUp);   // not with thoughts, which may well speak of the user
         var call = new Call();
         var text = new List<JsonNode?>();
         var thoughts = new Thoughts();
@@ -90,7 +100,7 @@ public sealed class Model(HttpClient client, string url, string key, string name
         long ms;
         try {
             var end = await Send(body, call, false, d => {
-                var piece = Piece(d["content"]);
+                var piece = Piece(Thoughts.Told(d["content"]));
                 if (Said(piece) is { } words) piece = thoughts.Take(words);
                 text.Add(piece);
                 sink?.Invoke(Said(piece) ?? throw new Failure("TypeError"));
@@ -128,10 +138,16 @@ public sealed class Model(HttpClient client, string url, string key, string name
     /// what follows; Broken has the ids of calls whose arguments were no JSON object, {} now. A failure has no message and a
     /// Finish as from Ask(), or "content_filter".</summary>
     public async Task<ChatReply> Chat(IReadOnlyList<JsonObject> messages, JsonArray? tools, int maxTokens = WorkTokens, string purpose = "work", string think = "high", CancellationToken cancel = default) {
+        var reply = await ChatOnce(messages, tools, maxTokens, purpose, think, cancel);
+        return Learned(reply.Finish, reply.Said) ? await ChatOnce(messages, tools, maxTokens, purpose, think, cancel) : reply;
+    }
+
+    async Task<ChatReply> ChatOnce(IReadOnlyList<JsonObject> messages, JsonArray? tools, int maxTokens, string purpose, string think, CancellationToken cancel) {
         cancel.ThrowIfCancellationRequested();
         string host = HostOf(Url) ?? "";
         var body = new JsonObject { ["model"] = name, ["stream"] = true, ["stream_options"] = new JsonObject { ["include_usage"] = true } };
-        Add(body, Asked(host, true, maxTokens, think));
+        if (host.EndsWith("mistral.ai", StringComparison.Ordinal)) body.Remove("stream_options");   // as in Ask()
+        Add(body, Asked(host, true, maxTokens, think, name));
         if (OwnThoughts.Effort(host, name, think == "high") is { } effort) body["reasoning_effort"] = effort;
         if (tools is { Count: > 0 }) body["tools"] = tools.DeepClone();
         var sent = Copy(messages);
@@ -146,7 +162,7 @@ public sealed class Model(HttpClient client, string url, string key, string name
         long ms;
         try {
             var end = await Send(body, call, true, d => {
-                var piece = Piece(d["content"]);
+                var piece = Piece(Thoughts.Told(d["content"]));
                 text.Add(Said(piece) is { } words ? before.Take(words) : piece);
                 thoughts.Add(Piece(d["reasoning_content"]));
                 foreach (var p in Each(d["tool_calls"])) {

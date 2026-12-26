@@ -26,7 +26,8 @@ sealed record Refusal(string? Said, bool Spent) {
         } catch (Exception) when (!stop.IsCancellationRequested) { }
         JsonNode? said = null;
         try {
-            said = JsonNode.Parse(Encoding.UTF8.GetString(body, 0, length));
+            string text = Encoding.UTF8.GetString(body, 0, length);
+            said = JsonNode.Parse(text.StartsWith("data:", StringComparison.Ordinal) ? text[5..].Split('\n')[0] : text);   // some of Aliyun's, as a line of a stream
         } catch (JsonException) { }   // a page of some gateway, or nothing
         var refusal = Of(said, host, key);
         // Why a key is not taken is clear, and some services quote part of it.

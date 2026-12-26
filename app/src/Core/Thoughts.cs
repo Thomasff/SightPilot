@@ -1,4 +1,5 @@
 using System.Text;
+using System.Text.Json.Nodes;
 
 namespace SightPilot;
 
@@ -11,6 +12,18 @@ sealed class Thoughts {
     readonly StringBuilder held = new();
     At at;
 
+    /// <summary>There were some.</summary>
+    public bool Any { get; private set; }
+
+    /// <summary>The text where the content is a list, as Mistral writes it: { type: "thinking", thinking } and { type: "text", text }.</summary>
+    public static JsonNode? Told(JsonNode? content) =>
+        content is JsonArray parts ? string.Concat(parts.Select(p => Is(p, "text") && p!["text"] is JsonValue v && v.TryGetValue(out string? text) ? text : "")) : content;
+
+    /// <summary>Whether there are thoughts in such a list.</summary>
+    public static bool In(JsonNode? content) => content is JsonArray parts && parts.Any(p => Is(p, "thinking"));
+
+    static bool Is(JsonNode? part, string type) => part is JsonObject o && o["type"] is JsonValue v && v.TryGetValue(out string? its) && its == type;
+
     /// <summary>What there is of the answer in the next piece of the text.</summary>
     public string Take(string piece) {
         if (at == At.Answer || at == At.Begin && held.Length == 0 && string.IsNullOrWhiteSpace(piece)) return piece;
@@ -20,7 +33,7 @@ sealed class Thoughts {
             string start = text.TrimStart();
             if (Open.StartsWith(start, StringComparison.Ordinal) && start != Open) return "";   // may still become one
             if (!start.StartsWith(Open, StringComparison.Ordinal)) return Rest();
-            (at, text) = (At.Within, start[Open.Length..]);
+            (at, text, Any) = (At.Within, start[Open.Length..], true);
         }
         if (at == At.Within) {
             int end = text.IndexOf(Close, StringComparison.Ordinal);

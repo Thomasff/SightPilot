@@ -41,14 +41,15 @@ export const mainInUse = (model: { key: string | null; keys: MainModel[] }) => m
 export const quickUrl = (quick: QuickModel, main?: MainModel) => quick.url || (main?.url ?? deepSeek.url);
 
 /** What a test found out, in words. `bad` when the assistant would not work well with it. */
-export interface Tested { ms: number; sees?: "yes" | "off" | "no"; tools?: boolean }
-export function verdict({ ms, sees, tools }: Tested) {
+export interface Tested { ms: number; sees?: "yes" | "off" | "no"; tools?: boolean; thinks?: boolean }
+export function verdict({ ms, sees, tools, thinks }: Tested) {
   const problems = [
     sees === "no" && t("key.test.blind"),
     sees === "off" && t("key.test.off"),
     tools === false && t("key.test.noTools"),
   ].filter(Boolean);
   const seconds = (ms / 1000).toFixed(1);
-  return problems.length ? { bad: true, text: t("key.test.but", { seconds, problems: problems.join(t("common.gap")) }) }
-    : { bad: false, text: t(sees ? "key.test.fineAll" : "key.test.fine", { seconds }) };
+  const text = problems.length ? t("key.test.but", { seconds, problems: problems.join(t("common.gap")) })
+    : t(sees ? "key.test.fineAll" : "key.test.fine", { seconds });
+  return { bad: problems.length > 0, text: thinks ? text + t("common.gap") + t("key.test.thinks") : text };
 }

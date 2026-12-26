@@ -822,7 +822,8 @@
       "noTools": "It has trouble calling tools, so file work in the background and the memory assistant may not work.",
       "but": "Connected, answered in {{seconds}} s, but there are problems. {{problems}}",
       "fine": "Connected, answered in {{seconds}} s.",
-      "fineAll": "Connected, answered in {{seconds}} s. Images and tools work too."
+      "fineAll": "Connected, answered in {{seconds}} s. Images and tools work too.",
+      "thinks": "This model thinks before every answer, so it will be a bit slower."
     },
     "deleted": "“{{name}}” deleted.",
     "deletedQuick": "“{{name}}” deleted. The main model now does the small jobs.",

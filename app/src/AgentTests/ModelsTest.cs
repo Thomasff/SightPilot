@@ -234,6 +234,7 @@ public class ModelsTest {
             ("400 X", """{"code":20012,"message":"Model does not exist."}""", "http-400", "Model does not exist."),
             ("400 X", """[{"error":{"code":400,"message":"API key not valid","status":"INVALID_ARGUMENT"}}]""", "http-400", "API key not valid"),
             ("400 X", """{"error":{"message":"for secret-key only"}}""", "http-400", "for *** only"),
+            ("400 X", "data: " + """{"error":{"message":"As a line of a stream"}}""" + "\n\n", "http-400", "As a line of a stream"),
             ("401 X", """{"error":{"message":"Incorrect API key provided: secr****-key"}}""", "http-401", null),
             ("503 X", "<html>busy</html>", "http-503", null), ("503 X", "", "http-503", null), ("500 X", """{"error":{"message":7}}""", "http-500", null),
             ("400 X", $$$"""{"error":{"message":"{{{many}}}"}}""", "http-400", many[..200] + "…"),
@@ -395,6 +396,65 @@ public class ModelsTest {
         });
     }
 
+    /// <summary>Aliyun refuses to turn thinking off for some models, and the switch altogether for others. That is learned once.</summary>
+    [TestMethod] public void OneThatCannotButThinkIsAskedAgain() {
+        var bodies = new List<JsonObject>();
+        string why = "";
+        using var service = new Service(async (_, body, to) => {
+            var asked = PyJson.Parse(Encoding.UTF8.GetString(body))!.AsObject();
+            foreach (string k in (string[])["model", "messages", "stream", "stream_options"]) asked.Remove(k);
+            bodies.Add(asked);
+            await to.WriteAsync(Encoding.UTF8.GetBytes(asked.ContainsKey("enable_thinking")
+                ? Http($$$"""data: {"error":{"code":"invalid_parameter_error","message":"{{{why}}}"}}""" + "\n\n", "400 X") : Http(Stop)));
+            return true;
+        });
+        using var client = Model.Client(30, 55, real => new Here(real, service.Port));
+        var notes = new List<JsonObject>();
+        string Asked(string host, string name, string finish = "stop") {
+            bodies.Clear();
+            Loop.Run(async () => {
+                var m = new Model(client, $"https://{host}/v1", "secret-key", name, notes.Add);   // "k" would be taken out of what the service says
+                Assert.AreEqual(finish, (await m.Ask([User("【快层】")], "off")).Finish);
+                Assert.AreEqual(finish, (await m.Ask([User("【慢层】")], "low")).Finish);
+                Assert.AreEqual(finish, (await m.Chat([User("做")], null)).Finish);
+            });
+            return string.Join('\n', bodies.Select(b => PyJson.Write(b)));
+        }
+        const string Aliyun = "dashscope.aliyuncs.com", Off = """{"enable_thinking": false, "max_tokens": 4000, "temperature": 0, "stop": ["\n用户"]}""";
+        const string Low = """{"max_tokens": 4000, "reasoning_effort": "low"}""", Work = """{"max_tokens": 16000}""";
+        why = "The value of the enable_thinking parameter is restricted to True.";
+        Assert.AreEqual(string.Join('\n', Off, Low, Low, Work), Asked(Aliyun, "only-thinks"));
+        Assert.AreEqual("error ok ok ok", string.Join(' ', notes.Select(n => S(n["result"]))));
+        Assert.AreEqual(string.Join('\n', Low, Low, Work), Asked(Aliyun, "only-thinks"));
+        Assert.AreEqual(string.Join('\n', Off, """{"max_tokens": 4000}""", """{"max_tokens": 4000}""", Work), Asked(Aliyun, "kimi/only-thinks"));   // takes "max" only
+        Assert.AreEqual(string.Join('\n', Low, Low, Work), Asked(Aliyun, "MiniMax/MiniMax-M4"));   // would think all the same, and say nothing
+        why = "The model never-thinks does not support enable_thinking.";
+        Assert.AreEqual(string.Join('\n', Off, """{"max_tokens": 4000, "temperature": 0, "stop": ["\n用户"]}""", """{"max_tokens": 4000}""", Work), Asked(Aliyun, "never-thinks"));
+        why = "Something else";
+        Assert.AreEqual(3, Asked(Aliyun, "refused", "http-400").Split('\n').Length);
+    }
+
+    /// <summary>Mistral writes its thoughts into the content, which is a list then, and refuses fields it does not know.</summary>
+    [TestMethod] public void ContentInAList() {
+        JsonObject List(params string[] parts) => new() { ["content"] = PyJson.Parse($"[{string.Join(',', parts)}]") };
+        const string Think = """{"type":"thinking","thinking":[{"type":"text","text":"Delete? {\"do\":1}"}]}""";
+        var bodies = new List<JsonObject>();
+        using var service = Says(Stream([List(Think), List(Think, """{"type":"text","text":"{\"do\""}"""), Delta("content", ":2}"), Part(0, "x", "read", "{}")]), bodies);
+        using var client = Model.Client(30, 55, real => new Here(real, service.Port));
+        Loop.Run(async () => {
+            var m = new Model(client, "https://api.mistral.ai/v1", "k", "mistral-large-latest");
+            var heard = new List<string>();
+            var reply = await m.Ask([User("【快层】")], "off", heard.Add);
+            Assert.AreEqual(("{\"do\":2}", "tool_calls", "{\"do\":2}"), (reply.Raw, reply.Finish, string.Concat(heard)));
+            var chat = await m.Chat([User("做")], null);
+            Assert.AreEqual("""{"do":2}""", S(chat.Message!["content"]));
+            Assert.AreEqual("x function read {}", Calls(chat));
+            await m.Chat([User("做"), chat.Message], null);
+        });
+        Assert.IsTrue(bodies.TrueForAll(b => !b.ContainsKey("stream_options")));
+        Assert.AreEqual("role content tool_calls", string.Join(' ', bodies[^1]["messages"]![1]!.AsObject().Select(p => p.Key)));
+    }
+
     /// <summary>Where thinking cannot be turned off, it is as short as it gets, but for a worker.</summary>
     [TestMethod] public void HowHardOthersThink() {
         var bodies = new List<JsonObject>();
@@ -402,7 +462,7 @@ public class ModelsTest {
         using var client = Model.Client(30, 55, real => new Here(real, service.Port));
         Loop.Run(async () => {
             foreach (var (host, name) in ((string, string)[])[("api.moonshot.ai", "kimi-k3.1-pro"), ("api.moonshot.cn", "kimi-k3"), ("generativelanguage.googleapis.com", "gemini-3-flash"),
-                ("api.moonshot.ai", "kimi-k2.6"), ("generativelanguage.googleapis.com", "gemma-4"), ("api.example.com", "gemini-3-flash")]) {
+                ("api.mistral.ai", "mistral-large-latest"), ("api.mistral.ai", "mistral-medium-3-5"), ("api.moonshot.ai", "kimi-k2.6"), ("generativelanguage.googleapis.com", "gemma-4"), ("api.example.com", "gemini-3-flash")]) {
                 var m = new Model(client, $"https://{host}/v1", "k", name);
                 await m.Ask([User("【快层】")], "off");
                 await m.Ask([User("【慢层】")], "low");
@@ -412,7 +472,7 @@ public class ModelsTest {
         foreach (var b in bodies)
             foreach (string k in (string[])["model", "messages", "stream", "stream_options"]) b.Remove(k);
         const string Low = """{"reasoning_effort": "low"}""", High = """{"reasoning_effort": "high"}""";
-        Assert.AreEqual(string.Join('\n', [Low, Low, High, Low, Low, High, Low, Low, High, .. Enumerable.Repeat("{}", 9)]), string.Join('\n', bodies.Select(b => PyJson.Write(b))));
+        Assert.AreEqual(string.Join('\n', [Low, Low, High, Low, Low, High, Low, Low, High, Low, Low, High, .. Enumerable.Repeat("{}", 12)]), string.Join('\n', bodies.Select(b => PyJson.Write(b))));
     }
 
     [TestMethod] public void FailuresOfAChat() {

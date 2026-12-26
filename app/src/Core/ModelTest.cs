@@ -7,10 +7,11 @@ namespace SightPilot.Core;
 /// <summary>
 /// Whether a saved model answers, asked by the page of settings.
 ///   "settings.test" { quick }   sends one short request to the main or the quick model
-///                               -> { ms, sees?, tools? } ms until all of the answer was there
+///                               -> { ms, sees?, tools?, thinks? } ms until all of the answer was there
 /// A main model other than the usual one is also asked to click on something in a picture:
 ///   sees    "yes", "off" when it pointed elsewhere, "no" when it takes no pictures or did not point at all
 ///   tools   whether it used the tool it was given, and went on after that
+///   thinks  whether it thinks before every answer, though told not to where there is a word for that
 /// </summary>
 /// <param name="note">Hears of every request, see <see cref="ModelClient"/>.</param>
 public partial class ModelTest(Models models, Action<JsonObject> note) : IService {
@@ -48,10 +49,14 @@ public partial class ModelTest(Models models, Action<JsonObject> note) : IServic
         long ms = 0;
         var messages = new JsonArray(new JsonObject { ["role"] = "user", ["content"] = Language.Of("测试连接，只回复一个字：好", "Testing the connection. Reply with one word only: OK") });
         // An answer cut short is an answer too: some think first.
-        await ModelClient.Ask(model, new("test", messages) { MaxTokens = 20, Limit = ModelClient.Patience(model, TimeSpan.FromSeconds(20)) },
+        var answer = await ModelClient.Ask(model, new("test", messages) { MaxTokens = 20, Limit = ModelClient.Patience(model, TimeSpan.FromSeconds(20)) },
             record => { ms = (long)record["ms"]!; note(record); }, null, CancellationToken.None);
         var result = new JsonObject { ["ms"] = ms };
-        if (!quick && (model.Url, model.Name) != (Models.Url, Models.MainName)) (result["sees"], result["tools"]) = await Look(model, note);
+        if (!quick && (model.Url, model.Name) != (Models.Url, Models.MainName)) {
+            (result["sees"], result["tools"]) = await Look(model, note);
+            // Not all tell of their thoughts, or have any about a question this short.
+            result["thinks"] = answer.Thought || OwnThoughts.Effort(model.Address.Host, model.Name, hard: false) is not null;
+        }
         return result;
     }
 

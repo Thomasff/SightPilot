@@ -40,6 +40,8 @@ public record ToolCall(string Id, string Name, string Arguments) {
 public record ModelAnswer(string Text, string Reasoning, IReadOnlyList<ToolCall> Calls, bool Full) {
     /// <summary>Tokens of the request, if the service told.</summary>
     public long? Input { get; init; }
+    /// <summary>The model thought first, also where its thoughts are not in Reasoning.</summary>
+    public bool Thought { get; init; }
 
     /// <summary>As a message of the conversation, for requests that follow.</summary>
     /// <param name="from">The model that gave it.</param>
@@ -131,9 +133,13 @@ public static class ModelClient {
     /// <param name="note">Hears of every request, those that failed or were stopped included.</param>
     /// <param name="say">Gets the text while it comes: all of it so far.</param>
     public static async Task<ModelAnswer> Ask(ModelAt model, ModelRequest request, Action<JsonObject> note, Action<string>? say, CancellationToken stop) {
+        bool learned = false;
         for (int attempt = 1; ; attempt++) {
             try {
                 return await Once(model, request, note, say, stop);
+            } catch (ModelError e) when (e.Code == "400" && !learned) {
+                if (!OwnThoughts.Learn(model.Address.Host, model.Name, e.Message)) throw;
+                learned = true;
             } catch (ModelError e) when (e.Passing && attempt < Attempts) {
                 await Task.Delay(Pause, stop);
             }
@@ -232,17 +238,18 @@ public static class ModelClient {
             ["model"] = model.Name, ["messages"] = messages, ["stream"] = true,
             ["stream_options"] = new JsonObject { ["include_usage"] = true },
         };
+        if (host.EndsWith("mistral.ai")) body.Remove("stream_options");   // may refuse it, and tells the usage anyway
         if (request.Tools is { } tools)
             body["tools"] = new JsonArray([.. tools.Select(t => (JsonNode)new JsonObject { ["type"] = "function", ["function"] = t!.DeepClone() })]);
         // Every service has its own word for thinking, and others may refuse one they do not know.
         if (deepSeek) {
             body["thinking"] = new JsonObject { ["type"] = request.Think ? "enabled" : "disabled" };
             if (request.Think) body["reasoning_effort"] = "low";
-        } else if (qwen) body["enable_thinking"] = request.Think;
+        } else if (OwnThoughts.Switch(host, model.Name)) body["enable_thinking"] = request.Think;
         else if (OwnThoughts.Effort(host, model.Name, hard: false) is { } effort) body["reasoning_effort"] = effort;
         if (deepSeek || qwen) {
             body["max_tokens"] = request.MaxTokens;
-            if (!request.Think) body["temperature"] = 0;
+            if (!request.Think && !OwnThoughts.Always(host, model.Name)) body["temperature"] = 0;
         }
         return body;
     }
@@ -261,6 +268,7 @@ public static class ModelClient {
         readonly SortedDictionary<int, Piece> calls = [];
         string? finish;
         JsonObject? usage;
+        bool listed;
 
         /// <summary>True if there was something of the answer in it.</summary>
         public bool Take(string data) {
@@ -275,9 +283,11 @@ public static class ModelClient {
                 foreach (var choice in chunk["choices"] as JsonArray ?? []) {
                     finish = (string?)choice!["finish_reason"] ?? finish;
                     if (choice["delta"] is not JsonObject delta) continue;
-                    string said = (string?)delta["content"] ?? "";
+                    string said = (string?)Thoughts.Told(delta["content"]) ?? "";
                     Text.Append(thoughts.Take(said));
-                    any |= said.Length > 0 | Add(reasoning, delta["reasoning_content"]);
+                    bool thought = Thoughts.In(delta["content"]);
+                    listed |= thought;
+                    any |= thought | said.Length > 0 | Add(reasoning, delta["reasoning_content"]);
                     foreach (var part in delta["tool_calls"] as JsonArray ?? []) {
                         string id = (string?)part!["id"] ?? "";
                         // Some leave the index out; then an id tells that another one begins.
@@ -305,12 +315,20 @@ public static class ModelClient {
 
         public ModelAnswer Answer() => finish switch {
             // Such as the sign-in page of a network, or a line that was cut.
-            null => throw (Text.Length + reasoning.Length + calls.Count == 0 ? new ModelError("format", NotAnAnswer) : new("incomplete", Texts.ModelCut)),
+            null => throw (Text.Length + reasoning.Length + calls.Count == 0 && !listed ? new ModelError("format", NotAnAnswer) : new("incomplete", Texts.ModelCut)),
             "content_filter" => throw new ModelError(finish, Texts.ModelBlocked),
             "insufficient_system_resource" => throw new ModelError(finish, Texts.ModelOverloaded),
-            _ => new(Thoughts.After(Text.Append(thoughts.Rest()).ToString()), reasoning.ToString(),
-                [.. calls.Select(c => new ToolCall(c.Value.Id != "" ? c.Value.Id : $"call_{c.Key}", c.Value.Name, c.Value.Arguments.ToString()) { Extra = c.Value.Extra })], finish != "length") { Input = Count("prompt_tokens") },
+            _ => Made(Text.Append(thoughts.Rest()).ToString()),
         };
+
+        ModelAnswer Made(string text) {
+            string said = Thoughts.After(text);
+            return new(said, reasoning.ToString(),
+                [.. calls.Select(c => new ToolCall(c.Value.Id != "" ? c.Value.Id : $"call_{c.Key}", c.Value.Name, c.Value.Arguments.ToString()) { Extra = c.Value.Extra })], finish != "length") {
+                Input = Count("prompt_tokens"),
+                Thought = listed || thoughts.Any || reasoning.Length > 0 || said.Length < text.Length || Count("completion_tokens_details", "reasoning_tokens") > 0,
+            };
+        }
 
         /// <summary>null for what the service did not tell.</summary>
         public long? Count(string name, string? part = null) =>

@@ -807,7 +807,8 @@
       "noTools": "它调用工具有问题，后台处理文件和记忆助手可能用不了。",
       "but": "能连上，{{seconds}} 秒答完。但是{{problems}}",
       "fine": "连接正常，{{seconds}} 秒答完。",
-      "fineAll": "连接正常，{{seconds}} 秒答完，看图和调用工具也没问题。"
+      "fineAll": "连接正常，{{seconds}} 秒答完，看图和调用工具也没问题。",
+      "thinks": "这个模型每次都会先思考，操作会慢一些。"
     },
     "deleted": "“{{name}}”已删除。",
     "deletedQuick": "“{{name}}”已删除。小事改由主模型做。",

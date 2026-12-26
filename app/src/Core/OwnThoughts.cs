@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Text.Json.Nodes;
 
 namespace SightPilot;
@@ -24,9 +25,31 @@ static class OwnThoughts {
         }
     }
 
+    /// <summary>Models of Aliyun that refused the switch for thinking, since the program was started; true for those that cannot but think.</summary>
+    static readonly ConcurrentDictionary<string, bool> refused = new();
+
+    static bool Aliyun(string host) => host.EndsWith("aliyuncs.com", StringComparison.Ordinal);
+
+    /// <summary>Whether a model of Aliyun thinks whatever it is told.</summary>
+    public static bool Always(string host, string model) => Aliyun(host) && (refused.TryGetValue(Of(host, model), out bool thinks) ? thinks
+        : model.StartsWith("MiniMax/MiniMax-M4", StringComparison.OrdinalIgnoreCase) || model.StartsWith("MiniMax/MiniMax-M3.1", StringComparison.OrdinalIgnoreCase));   // these do not refuse
+
+    /// <summary>Whether to tell a model with enable_thinking to think or not.</summary>
+    public static bool Switch(string host, string model) => Aliyun(host) && !refused.ContainsKey(Of(host, model)) && !Always(host, model);
+
+    /// <summary>After a request was refused: true if it is worth asking again, now without the switch.</summary>
+    /// <param name="said">Why, in the words of the service.</param>
+    public static bool Learn(string host, string model, string? said) {
+        if (!Aliyun(host) || said?.Contains("enable_thinking", StringComparison.Ordinal) != true) return false;
+        refused[Of(host, model)] = said.Contains("restricted to True", StringComparison.OrdinalIgnoreCase);
+        return true;
+    }
+
     /// <summary>The word for how hard to think where it cannot be turned off, null for all others: they may not know it.</summary>
     public static string? Effort(string host, string model, bool hard) =>
         host.EndsWith("googleapis.com", StringComparison.Ordinal) && model.Contains("gemini", StringComparison.OrdinalIgnoreCase)
         || (host.EndsWith("moonshot.ai", StringComparison.Ordinal) || host.EndsWith("moonshot.cn", StringComparison.Ordinal)) && model.StartsWith("kimi-k3", StringComparison.OrdinalIgnoreCase)
-            ? hard ? "high" : "low" : null;
+        || host.EndsWith("mistral.ai", StringComparison.Ordinal) && model.StartsWith("mistral-large", StringComparison.OrdinalIgnoreCase) && !model.StartsWith("mistral-large-2", StringComparison.OrdinalIgnoreCase)   // with a date: an older one
+            ? hard ? "high" : "low"
+        : !hard && Always(host, model) && !model.StartsWith("kimi/", StringComparison.OrdinalIgnoreCase) ? "low" : null;   // those only take "max"
 }

@@ -375,6 +375,7 @@ describe("settings", { concurrency: true }, () => {
     assert.equal(await test(v1, 400, { error: { message: "bad  field for secret-key" } }), "模型服务不接受这次请求（400）。服务商的说明：bad field for ***");
     assert.equal(await test(v1, 400, { error: { message: "Not in good standing", code: "Arrearage" } }), "模型账户的余额或额度用完了。服务商的说明：Not in good standing");
     assert.equal(await test(v1, 403, { error: { message: "Exhausted", code: "AllocationQuota.FreeTierOnly" } }), "模型账户的余额或额度用完了。服务商的说明：Exhausted");
+    assert.equal(await test(v1, 400, 'data: {"error":{"message":"As a line"}}\n\n'), "模型服务不接受这次请求（400）。服务商的说明：As a line");
     assert.equal(await test(v1, 401, { error: { message: "wrong: secr***" } }), "模型不接受这个密钥，请检查有没有填错");
     assert.equal(await test(v1, 404, { error: "model 'm' not found" }), "没有找到这个模型，请检查接口地址和模型名称。服务商的说明：model 'm' not found");
     assert.equal(await test(at, 404, "<html>"), "没有找到这个模型，请检查接口地址和模型名称。接口地址通常以 /v1 结尾");
@@ -433,16 +434,22 @@ describe("settings", { concurrency: true }, () => {
   });
 
   test("what a model thought before its answer is no part of it", async (t) => {
-    let said;
+    let delta;
     const service = createServer((_, answer) => answer.writeHead(200, { "Content-Type": "text/event-stream" })
-      .end(`data: ${JSON.stringify({ choices: [{ delta: { content: said }, finish_reason: "stop" }] })}\n\n`));
+      .end(`data: ${JSON.stringify({ choices: [{ delta, finish_reason: "stop" }] })}\n\n`));
     await new Promise((done) => service.listen(0, "127.0.0.1", done));
     t.after(() => service.close());
     const c = await core(t, newHome(t));
     await c.ask({ type: "settings.key", name: "m", url: `http://127.0.0.1:${service.address().port}/v1`, key: "k" });
-    for (const [text, sees] of [["<think>1, 2</think>\n760, 420", "yes"], ["<think>maybe 760, 420", "no"]]) {
-      said = text;
-      assert.equal((await c.ask({ type: "settings.test", quick: false })).data.sees, sees);
+    const thought = { type: "thinking", thinking: [{ type: "text", text: "1, 2" }] };   // as Mistral writes it
+    for (const [content, sees, thinks, reasoning_content] of [
+      ["<think>1, 2</think>\n760, 420", "yes", true], ["<think>maybe 760, 420", "no", true],
+      [[thought, { type: "text", text: "760, 420" }], "yes", true], [[thought], "no", true],
+      ["760, 420", "yes", true, "1, 2"], ["760, 420", "yes", false],
+    ]) {
+      delta = { content, reasoning_content };
+      const { data } = await c.ask({ type: "settings.test", quick: false });
+      assert.deepEqual([data.sees, data.thinks], [sees, thinks], JSON.stringify(delta));
     }
   });
 });
