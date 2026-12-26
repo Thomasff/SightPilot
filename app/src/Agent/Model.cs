@@ -4,7 +4,7 @@ namespace SightPilot.Agent;
 
 /// <summary>What came of one request for text. A failure is one too: Finish is "http-503" or "network:ReadTimeout" then, without
 /// Raw, After is how many seconds the service asks to wait, and Said why, in its words. "http-quota" is an account with nothing
-/// left, whatever the status was.</summary>
+/// left, whatever the status was, "http-few" one that may only send a few requests in a minute.</summary>
 public sealed record Reply(string? Raw = null, string? Finish = null, long? Ms = null, JsonObject? Usage = null, int? After = null, string? Said = null);
 
 /// <summary>What came of one turn of a worker. Message goes back as it is; Broken has the ids of calls whose arguments were no

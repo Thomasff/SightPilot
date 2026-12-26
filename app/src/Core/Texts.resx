@@ -80,6 +80,7 @@
   <data name="ModelSays" xml:space="preserve"><value>{0}。服务商的说明：{1}</value></data>
   <data name="ModelSilent" xml:space="preserve"><value>模型服务一直没有回应，请检查网络后再试</value></data>
   <data name="ModelSpent" xml:space="preserve"><value>模型账户的余额或额度用完了</value></data>
+  <data name="ModelTooFew" xml:space="preserve"><value>这个模型账户能发的请求太少，操作电脑不够用。通常充值后会放宽，也可以换一家模型</value></data>
   <data name="ModelTooMany" xml:space="preserve"><value>请求太频繁，或额度用完了，请稍后再试</value></data>
   <data name="ModelUnreached" xml:space="preserve"><value>连不上模型服务，请检查网络或代理后再试</value></data>
   <data name="NewChat" xml:space="preserve"><value>新对话</value></data>

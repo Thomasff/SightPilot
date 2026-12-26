@@ -80,6 +80,7 @@
   <data name="ModelSays" xml:space="preserve"><value>{0}. The provider says: {1}</value></data>
   <data name="ModelSilent" xml:space="preserve"><value>The model service didn't respond. Check your network and try again</value></data>
   <data name="ModelSpent" xml:space="preserve"><value>The credit or quota of the model account is used up</value></data>
+  <data name="ModelTooFew" xml:space="preserve"><value>This model account is allowed too few requests to operate a computer. Adding credit usually raises the limit, or you can use another provider</value></data>
   <data name="ModelTooMany" xml:space="preserve"><value>Too many requests, or the quota is used up. Try again later</value></data>
   <data name="ModelUnreached" xml:space="preserve"><value>Can't reach the model service. Check your network or proxy and try again</value></data>
   <data name="NewChat" xml:space="preserve"><value>New chat</value></data>

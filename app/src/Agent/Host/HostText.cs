@@ -19,6 +19,8 @@ public static class HostText {
         ["http-401"] = ("key", "模型不接受这个密钥，请在设置里检查", "The model doesn't accept this key. Check it in Settings"), ["http-403"] = ("key", "这个密钥没有使用该模型的权限", "This key isn't allowed to use the model"),
         ["http-402"] = ("quota", "模型账户余额不足", "The model account is out of credit"), ["http-429"] = ("quota", "请求太频繁，或额度用完了", "Too many requests, or the quota is used up"),
         ["http-quota"] = ("quota", "模型账户的余额或额度用完了", "The credit or quota of the model account is used up"),
+        ["http-few"] = ("quota", "这个模型账户能发的请求太少，操作电脑不够用。通常充值后会放宽，也可以换一家模型",
+            "This model account is allowed too few requests to operate a computer. Adding credit usually raises the limit, or you can use another provider"),
         ["network:incomplete"] = ("network", "模型的回答传到一半断了，请检查网络", "The model's answer broke off halfway. Check your network"), ["network:stream"] = ("other", "模型服务答到一半出错了", "The model service failed halfway through its answer"),
         ["network:ProxyError"] = ("network", "通过系统代理连不上模型，请检查代理软件", "Can't reach the model through the system proxy. Check your proxy app"),
         ["invalid"] = ("other", "模型连续几次的回答都看不懂", "The model's answers made no sense several times in a row"),

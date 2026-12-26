@@ -612,6 +612,14 @@ public class CrewTest {
         Assert.AreEqual(1, d.Model.Asked.Count);
     });
 
+    [TestMethod] public void AnAccountWithTooFewRequestsIsNotTriedAgain() => With(async d => {
+        var c = d.Crew(new ChatReply(null, "http-few", 1, Said: "limit: 3"));
+        var w = c.Dispatch("改", [], null, []);
+        await State(w, "failed");
+        Has(w.Result!, "能发的请求太少", "服务商的说明：limit: 3");
+        Assert.AreEqual(1, d.Model.Asked.Count);
+    });
+
     [TestMethod] public void OddReplies() => With(async d => {
         var cut = Said("", [Write], "length");
         var call = cut.Message!["tool_calls"]![0]!;

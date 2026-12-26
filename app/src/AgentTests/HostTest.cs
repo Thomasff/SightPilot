@@ -191,6 +191,11 @@ namespace SightPilot.AgentTests;
         Same(["A"], desk.Ex[0].Clicks);
     }
 
+    [TestMethod] public void AnAccountWithTooFewRequestsIsToldWhatToDo() {
+        var error = HostText.ErrorOf("http-few", null, "limit: 3");
+        Assert.AreEqual(("quota", "这个模型账户能发的请求太少，操作电脑不够用。通常充值后会放宽，也可以换一家模型。服务商的说明：limit: 3"), (S(error["kind"]), S(error["text"])));
+    }
+
     [TestMethod] public void TheServiceAsksToWait() {
         foreach (var (after, told) in ((int, string)[])[(1, "模型服务要求等 1 秒，到时自动重试"), (300, "请求太频繁，或额度用完了。模型服务要求等 5 分钟再试")]) {
             Play(new Refusing(after, Slow(Click("A")), DONE), after > 1 ? [At(0, SAY), At(0.5, Msg("retry"))] : [At(0, SAY)]);

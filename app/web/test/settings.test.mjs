@@ -377,6 +377,9 @@ describe("settings", { concurrency: true }, () => {
     assert.equal(await test(v1, 403, { error: { message: "Exhausted", code: "AllocationQuota.FreeTierOnly" } }), "模型账户的余额或额度用完了。服务商的说明：Exhausted");
     assert.equal(await test(v1, 400, 'data: {"error":{"message":"As a line"}}\n\n'), "模型服务不接受这次请求（400）。服务商的说明：As a line");
     assert.equal(await test(v1, 401, { error: { message: "wrong: secr***" } }), "模型不接受这个密钥，请检查有没有填错");
+    const few = (limit) => ({ error: { message: `Your account org-1a / proj-2b <ak-3c> request reached organization (m) RPM rate limit, limit: ${limit}, see`, type: "rate_limit_reached_error" } });
+    assert.equal(await test(v1, 429, few(3)), "这个模型账户能发的请求太少，操作电脑不够用。通常充值后会放宽，也可以换一家模型。服务商的说明：Your account request reached organization (m) RPM rate limit, limit: 3, see");
+    assert.equal(await test(v1, 429, few(100)), "请求太频繁，或额度用完了，请稍后再试。服务商的说明：Your account request reached organization (m) RPM rate limit, limit: 100, see");
     assert.equal(await test(v1, 404, { error: "model 'm' not found" }), "没有找到这个模型，请检查接口地址和模型名称。服务商的说明：model 'm' not found");
     assert.equal(await test(at, 404, "<html>"), "没有找到这个模型，请检查接口地址和模型名称。接口地址通常以 /v1 结尾");
     assert.equal(await test(at, 200, "<html>"), "收到的不是模型的回答，请检查接口地址和网络。接口地址通常以 /v1 结尾");

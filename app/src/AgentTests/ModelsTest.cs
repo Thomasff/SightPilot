@@ -246,6 +246,12 @@ public class ModelsTest {
             ("400 X", """{"type":"error","error":{"type":"invalid_request_error","message":"You have reached your specified API usage limits."}}""", spent, "You have reached your specified API usage limits."),
             ("400 X", """{"error":{"type":"invalid_request_error","message":"Your credit balance is too low."}}""", spent, "Your credit balance is too low."),
             ("429 X", """{"error":{"type":"rate_limit_error","message":"Slow down"}}""", "http-429", "Slow down"),
+            ("429 X", Limited("Your account org-121e / proj-bad8 <ak-feqs> request reached organization (kimi-k3) RPM rate limit, limit: 3, see https://x.cn/limits"), "http-few", "Your account request reached organization (kimi-k3) RPM rate limit, limit: 3, see https://x.cn/limits"),
+            ("429 X", Limited("Your account org-121e <ak-feqs> request reached organization (kimi-k3) Concurrency rate limit, limit: 1, see"), "http-few", "Your account request reached organization (kimi-k3) Concurrency rate limit, limit: 1, see"),
+            ("429 X", Limited("Rate limit reached for m on requests per min (RPM): Limit 3, Used 3, Requested 1."), "http-few", "Rate limit reached for m on requests per min (RPM): Limit 3, Used 3, Requested 1."),
+            ("429 X", Limited("request reached organization (kimi-k3) RPM rate limit, limit: 100"), "http-429", "request reached organization (kimi-k3) RPM rate limit, limit: 100"),   // enough, this was only a burst
+            ("429 X", Limited("request reached organization (kimi-k3) Concurrency rate limit, limit: 15"), "http-429", "request reached organization (kimi-k3) Concurrency rate limit, limit: 15"),
+            ("429 X", Limited("request reached organization (kimi-k3) TPM rate limit, limit: 3"), "http-429", "request reached organization (kimi-k3) TPM rate limit, limit: 3"),
         ]) {
             using var service = new Service(Http(body, status));
             using var client = Model.Client(30, 55);
@@ -265,6 +271,10 @@ public class ModelsTest {
         Assert.AreEqual((spent, "Insufficient balance"), (Ask(halfway).Item1.Finish, Ask(halfway).Item1.Said));
         using var broken = new Service(Http("""data: {"error":{"message":"Oops"}}""" + "\n\n"));
         Assert.AreEqual(("network:stream", "Oops"), (Ask(broken).Item1.Finish, Ask(broken).Item1.Said));
+        using var few = new Service(Http(Limited("RPM rate limit, limit: 3"), "429 X", "Retry-After: 5\r\n"));
+        Assert.AreEqual(("http-few", null), (Ask(few).Item1.Finish, Ask(few).Item1.After));   // waiting does not help
+
+        static string Limited(string said) => PyJson.Write(new JsonObject { ["error"] = new JsonObject { ["message"] = said, ["type"] = "rate_limit_reached_error" } });
     }
 
     /// <summary>One that refuses and then never ends its answer does not hold up the task.</summary>

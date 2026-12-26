@@ -244,7 +244,7 @@ public sealed class Model(HttpClient client, string url, string key, string name
     }
 
     /// <summary>Sends body and hands on every piece of the answer. How it finished: as the service says, null if it did not, "http-503"
-    /// if it refused, "http-quota" if the account has nothing left, "network:stream" if it broke off.</summary>
+    /// if it refused, "http-quota" if the account has nothing left, "http-few" if it may only send too few, "network:stream" if it broke off.</summary>
     /// <param name="tools">Whether a tool call counts as the first of the answer.</param>
     async Task<JsonNode?> Send(JsonObject body, Call call, bool tools, Action<JsonObject> take, CancellationToken cancel) {
         using var request = Request(Sent(body));
@@ -255,6 +255,10 @@ public sealed class Model(HttpClient client, string url, string key, string name
             (call.Refused, call.Result, call.Error, call.After) = (true, "error", $"{(int)r.StatusCode}", After(r.Headers));
             var refusal = await Refusal.Read(r, HostOf(Url) ?? "", key, cancel);
             call.Said = refusal.Said;
+            if (refusal is { Few: true, Spent: false } && r.StatusCode == HttpStatusCode.TooManyRequests) {
+                call.After = null;   // it says a few seconds, which is not true
+                return "http-few";
+            }
             return refusal.Spent && r.StatusCode != HttpStatusCode.PaymentRequired ? "http-quota" : $"http-{(int)r.StatusCode}";
         }
         JsonNode? finish = null;

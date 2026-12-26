@@ -219,9 +219,9 @@ public static class ModelClient {
         402 => Texts.ModelNoMoney,
         403 => Texts.ModelNotAllowed,
         404 => Whole(Texts.ModelNotFound, model),
-        429 => Texts.ModelTooMany,
+        429 => why.Few ? Texts.ModelTooFew : Texts.ModelTooMany,
         _ => string.Format(Texts.ModelError, status),
-    }, why), passing: !why.Spent && status is 429 or 500 or 502 or 503 or 504);
+    }, why), passing: !why.Spent && !(why.Few && status == 429) && status is 429 or 500 or 502 or 503 or 504);
 
     static string Says(string text, Refusal why) => why.Said is null ? text : string.Format(Texts.ModelSays, text, why.Said);
 
