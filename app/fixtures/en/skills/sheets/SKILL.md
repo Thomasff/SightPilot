@@ -25,7 +25,6 @@ $a=New-Object 'object[,]' 50,3   # 50 rows, 3 columns, indexes start at 0; an ar
 $ws.Range('A2:C51').Value2=$a
 $ws.Range('D2:D51').Formula='=B2*C2'   # write the whole column at once, row numbers adjust by themselves
 ```
-- run needs cwd, a folder that can be written to; without it nothing is run.
 - The first command only reads: print the FullName of the workbook, all sheet names, UsedRange.Address, the headers and the first few rows, and check that it is the file in the window. The second writes all the content you put together in one go; do not write cell by cell.
 - Every command that changes something begins with `if($wb.FullName -ne 'what was read before'){throw 'a different file'}`, later corrections too: the user may switch to another file at any time.
 - Put formulas and text that contains curly quotes in single quotes. Within double quotes $A$1 is taken as a variable and vanishes, and a “ or ” cuts the string off.

@@ -493,6 +493,20 @@ namespace SightPilot.AgentTests;
         Same(((string[])[ini, other]).Order(), Results().SelectMany(r => Paths(r)).Distinct().Order());
     }
 
+    /// <summary>With no folder chosen a command that names none does not end up in the memory, where the user is always asked.</summary>
+    [TestMethod] public void ACommandOfTheMainOneWithoutAFolder() {
+
+        Tools? main = null;
+        var m = Go(new([Slow(Do("run", ("command", "$PWD.Path"))), DONE], []), trusted: false, make: ui => {
+            main = ui.Tools();
+            return new SimEx(new(), ui, main, Path.Join(home, "memory"), new() { ["主题"] = "浅色", ["端口"] = "80", ["版本号"] = "", ["状态"] = "" });
+        });
+        string at = Path.Join(Path.GetDirectoryName(home), "temp", "SightPilot", "k1");
+        Assert.AreEqual(at, main!.Temp, ignoreCase: true);
+        Has($"没有写 cwd，在临时文件夹 {at} 里运行。退出码 0\n{at}", Content(m.Asked[1][^2]));
+        Same([], Confirms().SelectMany(c => c));
+    }
+
     [TestMethod] public void AConversationAboutToBeDeleted() {
         Go(new([Hand(("task", "改端口"))], Read().After(5)), [At(0.6, Msg("job.close", ("conversation", "k1"), ("req", 7))), At(0.9, Nothing)]);
         Assert.IsNull(Answered(7));

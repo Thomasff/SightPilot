@@ -1,5 +1,5 @@
 - Hardly any text of the interface can be read; look at screenshots and click by coordinates.
-- Enter in the input box sends at once (the user may have changed it to ctrl+enter). The key for a new line differs between versions: unless a memory says which one works on this computer, paste several lines from the clipboard.
+- Enter in the input box sends at once (the user may have changed it to ctrl+enter); shift+enter starts a new line.
 - ctrl+f goes to the search box. The results also contain Chat History (聊天记录) and web search results (搜索网络结果), and pressing enter may open WeChat's web search (搜一搜). A result that says it includes a name (包含：某某) is a group with that person in it, not the person.
 - The title of the main window is always “WeChat” (微信) and does not show who the chat is with. If you will send several messages or wait for an answer, right-click the chat on the left and, if the menu has an item for a separate window (独立窗口), click it: the title of that window is the other person's name, which you can check directly with windows.
 - One click on an item in the emoji panel sends it at once. To have an emoji within a text, just type the emoji.

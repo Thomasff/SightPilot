@@ -1048,7 +1048,7 @@ class LiveApps(Windows windows) : Apps(windows) {
     [TestMethod] public void AsInPython() {
         var words = typeof(LiveText).GetProperties().ToDictionary(
             f => string.Concat(f.Name.Select((c, i) => (i > 0 && char.IsUpper(c) ? "_" : "") + char.ToUpperInvariant(c))), f => (string)f.GetValue(null)!);
-        words["RUN_DOC"] = CommandRunner.RunDoc;
+        words["RUN_DOC"] = ToolsGoldenTest.RunDoc;
         words["SEND_ALSO"] = "同意，不再问";   // see AsBefore()
         words["AGENT_DOC"] = words["AGENT_DOC"].Replace("用户的偏好和规则由程序附给它；流程和软件记忆它看不到，里面和这件事有关的要求也写进 task。", "");   // that came after the port
         var e = Ex();

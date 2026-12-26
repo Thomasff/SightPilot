@@ -16,7 +16,6 @@ $d=$w.ActiveDocument
 $w.UndoRecord.StartCustomRecord('name')
 try { all changes } finally { $w.UndoRecord.EndCustomRecord() }
 ```
-- run needs cwd: give a folder that can be written to. Without it the command is not run.
 - Wrapped like this, everything one command did is undone when the user presses ctrl+z once. Tell them when you are done: they have to press it as many times as there were commands.
 - First read `$d.FullName` once and check that it is the document in the window. Every command that changes anything must begin with `if($d.FullName -ne 'what you just read'){throw 'different file'}`, and so must the ones for later corrections: the user may switch to another file at any time. Don't open another instance with New-Object; don't write Save, Close or Quit, whether to save is up to the user. Error 0x800401E3 means it could not connect: switch to another window with use, switch back and try once more. If that fails too, use the interface.
 - Get styles by number, which works in every language version: `$d.Styles.Item(-2)` is Heading 1, -3 is Heading 2, -1 is Normal.

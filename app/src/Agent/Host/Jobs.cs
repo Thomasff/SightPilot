@@ -186,6 +186,7 @@ public sealed partial class Jobs(Host host) {
             Protected = memory is null ? [] : [PyPath.Join(memory, "rules")],
             Readable = [.. folder is null ? [] : (string[])[PyPath.Join(folder, "outputs")], .. Skills()?.Folders() ?? []],
             Closed = Home() is { } home ? [home] : [], Ask = ui.Allow, Granted = allowed, Backup = Backup(conversation), Lock = writing, Unsaved = mine,
+            Temp = who == "" && folder is not null ? Scratch(conversation!) : null,
             ReadChars = who == "" ? MainRead : new ToolsOptions().ReadChars,
         }) { By = who, Restored = ident => host.Loop.Soon(() => Refile(conversation, ident)) };
     }
@@ -207,7 +208,7 @@ public sealed partial class Jobs(Host host) {
 
     public Shell Shell(string? conversation, Tools tools) {
         var asks = host.Reviewers(r => host.Note(HostText.With(r, ("task", null), ("conversation", conversation)), null));
-        return new(host.Commands, new(host.Parser.Parse, tools.Ok, tools.ShownRoots, Home() is { } home ? [home] : [], asks), conversation,
+        return new(host.Commands, new(host.Parser.Parse, tools.Ok, [.. tools.ShownRoots, .. tools.Temp is { } temp ? (string[])[temp] : []], Home() is { } home ? [home] : [], asks), conversation,
             host.Reviewing, Folder(conversation) is { } folder ? PyPath.Join(folder, "outputs") : null);
     }
 

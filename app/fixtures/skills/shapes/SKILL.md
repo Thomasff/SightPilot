@@ -25,7 +25,6 @@ $ErrorActionPreference='Stop'   # 不写这句，中间出错也会接着往下�
 $pp=[Runtime.InteropServices.Marshal]::GetActiveObject('PowerPoint.Application')   # WPS 演示是 KWPP.Application
 $p=$pp.ActivePresentation; $s=$p.Slides.Item(2)   # 编号都从 1 开始
 ```
-- run 要写 cwd，填一个能写的文件夹，漏了不会执行。
 - 第一条只读：输出 FullName、页面宽高、这一页每个图形的 Name、Left、Top、Width、Height 和文字，核对就是窗口里这份。第二条把算好的位置写成数组，循环一次画完。
 - 凡是会改动的命令，开头都先写 `if($p.FullName -ne '刚才读到的'){throw '换了文件'}`，后来补改的那几条也一样：用户随时可能切到别的文件。
 - 每个新图形都设 Name，写明是什么、第几个。用户接着说“第三个改成红色”，按名字找就行。

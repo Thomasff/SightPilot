@@ -18,14 +18,14 @@ public class CommandRunner(string who, int most, Tools? tools, Shell? shell, IAs
     public const int MainChars = 4000, JobChars = FileText.OutChars;   // of a command's output: the main agent has less room
     public static string RunDoc => Lang.Of(RunDocZh, RunDocEn);
     const string RunDocZh = """
-        {"do":"run","command":"PowerShell 语句","cwd":"工作目录"} 执行命令。系统会自动检查，只有危险或拿不准的才弹窗问用户，所以命令比操作界面更直接可靠时就用它。command 本身就在 Windows PowerShell 5.1 里执行：不要再套一层 powershell -Command，也没有 && 和 ||。只写任务需要的事，不要顺手多做；用户没同意的，不要换个写法再试。名称像密钥或值里带密码的环境变量不会传给命令
+        {"do":"run","command":"PowerShell 语句","cwd":"工作目录"} 执行命令。系统会自动检查，只有危险或拿不准的才弹窗问用户，所以命令比操作界面更直接可靠时就用它。command 本身就在 Windows PowerShell 5.1 里执行：不要再套一层 powershell -Command，也没有 && 和 ||。只写任务需要的事，不要顺手多做；用户没同意的，不要换个写法再试。不涉及某个文件夹的命令不用写 cwd，会在这个对话的临时文件夹里运行，中间文件也放在那里，路径是 $PWD；不要拿记忆目录当 cwd。名称像密钥或值里带密码的环境变量不会传给命令
         命令会改已有的文件时，加 "changes":["完整路径", ...] 写明是哪些，好先存一份原文，用户才能撤回。能用 write、edit 改的就用它们
         60 秒没跑完会转到后台接着跑，结果里写明编号和已有的输出。预计很久、不用等结果的（如启动服务），加 "bg":true 直接放到后台。后台的命令跑完会告诉你
         {"do":"wait","run":"r1"} 等后台的命令跑完，最多 10 分钟，用户说话会提前返回；要单独用
         {"do":"end_run","run":"r1"} 结束后台的命令。只在用户要求，或输出表明它卡住时用；用户补充信息不是结束它的理由
         """;
     const string RunDocEn = """
-        {"do":"run","command":"PowerShell statements","cwd":"working directory"} runs a command. The system checks it automatically, and a popup asks the user only if it is dangerous or in doubt, so use a command whenever it is more direct and reliable than operating the interface. command itself already runs in Windows PowerShell 5.1: do not wrap it in another powershell -Command, and there is no && or ||. Write only what the task needs, and do not do extra things along the way; what the user did not allow must not be tried again in another form. Environment variables whose name looks like a key or whose value contains a password are not passed to the command
+        {"do":"run","command":"PowerShell statements","cwd":"working directory"} runs a command. The system checks it automatically, and a popup asks the user only if it is dangerous or in doubt, so use a command whenever it is more direct and reliable than operating the interface. command itself already runs in Windows PowerShell 5.1: do not wrap it in another powershell -Command, and there is no && or ||. Write only what the task needs, and do not do extra things along the way; what the user did not allow must not be tried again in another form. A command that is not about some folder needs no cwd: it runs in the temporary folder of this chat, which is also the place for intermediate files; its path is $PWD. Do not use the memory folder as cwd. Environment variables whose name looks like a key or whose value contains a password are not passed to the command
         If the command will change existing files, add "changes":["full path", ...] to say which ones, so that the originals are saved first and the user can revert. If write or edit can make the change, use them
         If it has not finished after 60 seconds, it goes on in the background, and the result gives its id and the output so far. If it is expected to take long and you need not wait for the result (such as starting a service), add "bg":true to put it in the background right away. You are told when a background command finishes
         {"do":"wait","run":"r1"} waits for a background command to finish, 10 minutes at most, and returns early if the user speaks; use it on its own
@@ -50,15 +50,19 @@ public class CommandRunner(string who, int most, Tools? tools, Shell? shell, IAs
     public async Task<(bool Ok, string Note, JsonObject Info)> Run(JsonObject a, IReadOnlyList<string> words, Func<bool, Task<bool>> mayStart, Func<bool> stopped, Func<bool>? leave = null) {
         var s = shell!;
         var changes = Replies.Truthy(a["changes"]) ? a["changes"] : new JsonArray();
-        if (!Replies.Truthy(a["cwd"]))   // models leave it out, and do so again unless told
+        bool loose = !Replies.Truthy(a["cwd"]);   // models leave it out, and do so again unless told
+        if (loose && tools!.Temp is null)
             return (false, Lang.Of("没有执行：缺 cwd，写明在哪个文件夹里运行，要在能写的位置里", "Not done: cwd is missing. Say in which folder to run it; it must be in a place you can write to"), []);
-        if (Text(a["command"]) is not { Length: > 0 } command || Text(a["cwd"]) is not { } folder || !Flag(a["bg"]) || changes is not JsonArray list || list.Any(n => Text(n) is null))
+        if (Text(a["command"]) is not { Length: > 0 } command || (loose ? tools!.Temp : Text(a["cwd"])) is not { } folder || !Flag(a["bg"]) || changes is not JsonArray list || list.Any(n => Text(n) is null))
             return (false, Lang.Of("动作格式不对", "The action is malformed"), []);
         string[] names = [.. list.Select(n => Text(n)!)];
         string place;
         try {   // off the loop: the user may have to be asked to trust the folder
-            place = await Task.Run(() => tools!.Place(command, folder));
-        } catch (ToolError e) {
+            place = await Task.Run(() => {
+                if (loose) Directory.CreateDirectory(folder);
+                return tools!.Place(command, folder);
+            });
+        } catch (Exception e) when (e is ToolError || FileErrors.Any(e)) {
             return (false, e.Message, []);
         }
         if (s.Runs.Live().Count >= Runs.Most) return (false, Lang.Of($"已经有 {Runs.Most} 条命令在跑，等一条跑完或结束一条再试",
@@ -96,7 +100,7 @@ public class CommandRunner(string who, int most, Tools? tools, Shell? shell, IAs
             if (run.Noted is { } noted) await noted;
             if (string.IsNullOrEmpty(run.EndedBy)) info["code"] = run.Code is { } code ? (long)code : null;
         }
-        return (true, Result(run), info);
+        return (true, (loose ? Lang.Of($"没有写 cwd，在临时文件夹 {place} 里运行。", $"No cwd was given, so it ran in the temporary folder {place}. ") : "") + Result(run), info);
     }
 
     static string? Text(JsonNode? o) => o?.GetValueKind() == JsonValueKind.String ? o.GetValue<string>() : null;

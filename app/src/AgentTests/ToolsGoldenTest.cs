@@ -67,8 +67,11 @@ public class ToolsGoldenTest {
         return new JsonArray(Ranges(fits), Convert.ToHexStringLower(sum.GetHashAndReset()));
     });
 
+    /// <summary>As Python has it, where every command needs a cwd.</summary>
+    internal static string RunDoc => CommandRunner.RunDoc.Replace("不涉及某个文件夹的命令不用写 cwd，会在这个对话的临时文件夹里运行，中间文件也放在那里，路径是 $PWD；不要拿记忆目录当 cwd。", "");
+
     [TestMethod]
-    public void Texts() => Golden.Check("toolkit", q => S(q) == "run_doc" ? CommandRunner.RunDoc : new Toolkit("", null!, null!, null!, [], () => "").Schemas);
+    public void Texts() => Golden.Check("toolkit", q => S(q) == "run_doc" ? RunDoc : new Toolkit("", null!, null!, null!, [], () => "").Schemas);
 
     [TestMethod]
     public void Steps() {

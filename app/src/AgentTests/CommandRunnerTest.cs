@@ -295,6 +295,24 @@ public class CommandRunnerTest {
         Assert.AreEqual(0, b.Runs.Live().Count);
     });
 
+    /// <summary>In the folder for what only the work needs, without a question about the place. A cwd that is wrong stays wrong.</summary>
+    [TestMethod] public void ACommandWithoutAFolder() => Go(async b => {
+        string temp = b.Dir.At("temp/k1");
+        var tools = new Tools([b.At("")], new() { Backup = b.Backup, Temp = temp }) { Turn = "7.0" };
+        var shell = new Shell(b.Runs, new(parse.Parse, tools.Ok, tools.Roots, [], b.Shell.Reviewer.Asks), "k1", () => true);
+        var c = new CommandRunner("", CommandRunner.MainChars, tools, shell, b, [], () => "");
+        b.Replies("""{"why":"好","ok":true}""");
+        foreach (Action<JsonObject> none in (Action<JsonObject>[])[a => a.Remove("cwd"), a => a["cwd"] = "", a => a["cwd"] = null]) {
+            var (ok, note, _) = await b.Run("Set-Content made.txt 1; $PWD.Path", none, c: c);
+            Assert.IsTrue(ok, note);
+            Has($"没有写 cwd，在临时文件夹 {temp} 里运行。退出码 0\n{temp}", note);
+        }
+        Assert.IsTrue(File.Exists(Path.Join(temp, "made.txt")));
+        Assert.AreEqual(0, b.Cards.Count);
+        Assert.IsFalse(tools.ShownRoots.Contains(temp));
+        Assert.AreEqual("动作格式不对", (await b.Run("dir", a => a["cwd"] = 3, c: c)).Note);
+    });
+
     [TestMethod] public void RefusedBeforeAnything() => Go(async b => {
         var (ok, note, info) = await b.Run("gc a |");
         Assert.IsFalse(ok);

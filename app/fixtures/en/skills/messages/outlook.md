@@ -1,6 +1,6 @@
 - This is the classic Outlook and can be operated by commands; the new one (process olk) cannot.
 - ctrl+f is forward, not find. Search mail with ctrl+e; find text in an open mail with f4.
-- To write several mails, do not click through the interface one by one. Create all the drafts with one command; run needs cwd:
+- To write several mails, do not click through the interface one by one. Create all the drafts with one command:
 ```
 $ErrorActionPreference='Stop'
 $o=New-Object -ComObject Outlook.Application

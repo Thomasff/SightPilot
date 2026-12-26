@@ -1,6 +1,6 @@
 - 这是经典版，能用命令操作；新版（进程 olk）不能。
 - ctrl+f 是转发，不是查找。搜邮件用 ctrl+e，在打开的邮件里找字用 f4。
-- 要写好几封时，不要逐封点界面，用命令一次建好草稿，run 要写 cwd：
+- 要写好几封时，不要逐封点界面，用命令一次建好草稿：
 ```
 $ErrorActionPreference='Stop'
 $o=New-Object -ComObject Outlook.Application

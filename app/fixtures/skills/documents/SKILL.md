@@ -16,7 +16,6 @@ $d=$w.ActiveDocument
 $w.UndoRecord.StartCustomRecord('名称')
 try { 所有改动 } finally { $w.UndoRecord.EndCustomRecord() }
 ```
-- run 要写 cwd，填一个能写的文件夹，漏了不会执行。
 - 这样包起来，这条命令做的，用户按一次 ctrl+z 就能全部撤回。做完告诉他，分了几条命令就要按几次。
 - 先读一次 `$d.FullName`，核对就是窗口里这份。凡是会改动的命令，开头都先写 `if($d.FullName -ne '刚才读到的'){throw '换了文件'}`，后来补改的那几条也一样：用户随时可能切到别的文件。不要 New-Object 另开；不写 Save、Close、Quit，存不存由用户定。报 0x800401E3 是没连上，用 use 切到别的窗口再切回来重试一次，还不行就点界面。
 - 样式按编号取，中英文版都对：`$d.Styles.Item(-2)` 是标题 1，-3 是标题 2，-1 是正文。

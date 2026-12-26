@@ -45,6 +45,8 @@ public sealed class ToolsOptions {
     public Backup? Backup { get; init; }
     /// <summary>Folders the backup is not used for.</summary>
     public IEnumerable<string> Unsaved { get; init; } = [];
+    /// <summary>One more root, for commands that name no folder: made when needed, not backed up, and not in ShownRoots.</summary>
+    public string? Temp { get; init; }
     /// <summary>Shared by all who may write the same files; taken with Monitor, and it may be taken again by who has it.</summary>
     public object? Lock { get; init; }
     public int ReadChars { get; init; } = 50000;
@@ -68,14 +70,16 @@ public partial class Tools {
     public Tools(IEnumerable<string> roots, ToolsOptions? options = null) {
         options ??= new();
         string[] given = [.. roots], shut = [.. options.Protected], more = [.. options.Readable];
-        Roots = [.. given.Select(Real)];
+        Temp = options.Temp;
+        string[] temp = Temp is null ? [] : [Real(Temp)];
+        Roots = [.. given.Select(Real), .. temp];
         ShownRoots = [.. given.Select(PyPath.AbsPath)];
         guarded = [.. shut.Select(Real)];
         ShownProtected = [.. shut.Select(PyPath.AbsPath)];
         readable = [.. more.Select(Real)];
         readableNames = [.. readable, .. more.Select(r => PyPath.NormCase(PyPath.AbsPath(r)))];
         closed = [.. options.Closed.Select(Real)];
-        unsaved = [.. options.Unsaved.Select(Real)];
+        unsaved = [.. options.Unsaved.Select(Real), .. temp];
         (Ask, granted, backup, alone, ReadChars) = (options.Ask, options.Granted ?? new(), options.Backup, options.Lock ?? new(), options.ReadChars);
         Wide = IsWide;
     }
@@ -93,6 +97,8 @@ public partial class Tools {
     /// <summary>As given, for telling the model.</summary>
     public List<string> ShownRoots { get; }
     public List<string> ShownProtected { get; }
+    /// <summary>See ToolsOptions.</summary>
+    public string? Temp { get; }
     /// <summary>What was read, by real path in lower case: when it was last written, its size, and the lines read without a gap
     /// (double.PositiveInfinity for all). A job's next Tools take it over, while a call that was given up may still go on.</summary>
     public ConcurrentDictionary<string, (long Time, long Size, double Lines)> Seen { get; set; } = [];

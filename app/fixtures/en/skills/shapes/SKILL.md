@@ -25,7 +25,6 @@ $ErrorActionPreference='Stop'   # without this line it goes on after an error in
 $pp=[Runtime.InteropServices.Marshal]::GetActiveObject('PowerPoint.Application')   # WPS Presentation is KWPP.Application
 $p=$pp.ActivePresentation; $s=$p.Slides.Item(2)   # all numbering starts at 1
 ```
-- run needs cwd, a folder that can be written to; without it nothing is run.
 - The first command only reads: print FullName, the page width and height, and Name, Left, Top, Width, Height and text of every shape on this page, and check that it is the file in the window. The second has the positions you worked out in an array and draws everything in one loop.
 - Every command that changes something begins with `if($p.FullName -ne 'what was read before'){throw 'a different file'}`, later corrections too: the user may switch to another file at any time.
 - Set Name on every new shape, saying what it is and which number. If the user then says “make the third one red”, you find it by name.
