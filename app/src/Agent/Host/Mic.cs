@@ -23,7 +23,7 @@ public class Mic : Link, IListener {
     internal double RetryS = 5;        // before it tries to listen again after it broke down
     internal double SoundS = 2.5;      // that long it has to work then: without any sound it breaks down again after 2 s
     const double OnsetS = 0.25;        // by when someone has been talking as the process tells of it
-    const double JudgeS = 8;           // for one model to say whether words were meant for the assistant
+    const double JudgeS = 8, MainJudgeS = 15;   // for the quick model to say whether words were meant for the assistant, and for the main one
 
     readonly Host host;
     string[] ears;
@@ -445,7 +445,7 @@ public class Mic : Link, IListener {
         string? task = host.Busy() ? String(host.Status["task"]) : null;
         var calls = new List<AskShort>();
         foreach (string which in (string[])["quick", "model"])
-            if (host.Asker(which, "wake", JudgeS, r => host.Send(new() { ["type"] = "usage.record", ["record"] = r.DeepClone() })) is { } call) calls.Add(call);
+            if (host.Asker(which, "wake", which == "quick" ? JudgeS : MainJudgeS, r => host.Send(new() { ["type"] = "usage.record", ["record"] = r.DeepClone() })) is { } call) calls.Add(call);
         var said = host.Items.Where(i => String(i["kind"]) is "user" or "reply" or "question").ToList();
         int n = said.FindLastIndex(i => String(i["kind"]) == "user");
         (string, string)? last = n < 0 ? null : (Text(said[n]), n < said.Count - 1 ? Text(said[^1]) : "");

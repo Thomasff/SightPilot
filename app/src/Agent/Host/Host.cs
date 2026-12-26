@@ -28,7 +28,7 @@ public sealed partial class Host {
     internal double ArmS = 0.6;   // a question must have been there this long before an answer counts, as ARM_MS in app/web/src/ui/armed.ts
     internal double StayS = 5;    // our windows stay away this long after a hover, unless the next click comes sooner
     /// <summary>REVIEW_S: which model reviews a command, in this order, and how long it may take.</summary>
-    internal OrderedDictionary<string, double> ReviewS = new() { ["quick"] = 3, ["model"] = 5 };
+    internal OrderedDictionary<string, double> ReviewS = new() { ["quick"] = 3, ["model"] = 15 };
     /// <summary>Of the sessions it starts.</summary>
     internal Pace? Pace;
 
