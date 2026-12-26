@@ -177,6 +177,7 @@ public partial class DeskEx {
     /// the lines wait until all of it is there and the rules were asked.</summary>
     async Task<Acted> TypeAlong(JsonObject a, Writing w) {
         const double GapS = 0.015, MostS = 2;   // for what had to wait: it shows as if it was being written
+        const int AtOnce = 20;   // characters, before looking whether to go on: the model may be far ahead
         int done = 0;
         bool named = a.ContainsKey("newline"), waits = false;
         string all = "";
@@ -185,7 +186,7 @@ public partial class DeskEx {
         try {
             if (LineOf(a) is { } line) {
                 var (may, wary) = await On(() => MayBegin(line, named));
-                while (may && !waits) {
+                while (may && !waits && w.Why is null) {
                     all = Ends(w.Text);
                     if (all.Length == done) {
                         if (await w.More()) continue;
@@ -194,6 +195,10 @@ public partial class DeskEx {
                     int end = wary ? all.IndexOf('\n', done) : -1;
                     waits = end >= 0;
                     if (waits) all = all[..end];
+                    if (all.Length - done > AtOnce) {
+                        all = all[..(done + AtOnce - (char.IsHighSurrogate(all[done + AtOnce - 1]) ? 1 : 0))];
+                        waits = false;
+                    }
                     if (Unfit(all[done..])) break;   // told once the rest is there
                     if (all.Length == done) break;
                     await On(() => {

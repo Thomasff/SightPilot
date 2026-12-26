@@ -155,6 +155,24 @@ namespace SightPilot.AgentTests;
         Assert.IsFalse(halt.Typing);
     }
 
+    [TestMethod] public void WhatCameButIsNotTypedYetIsLeftOut() {
+        var e = Make();
+        string text = string.Concat(Enumerable.Repeat("一二三四五六七八九😀", 20));
+        e.Desk.Pressing = () => {
+            if (e.Desk.Typed.Count == 3) e.Writing!.Close("用户说话了");
+        };
+        var (_, done) = Along(e, null, $$"""{"do":"type","text":"{{text}}""");
+        Assert.AreEqual(3, e.Desk.Typed.Count);
+        string typed = string.Concat(e.Desk.Typed);
+        StringAssert.StartsWith(text, typed);
+        Assert.IsTrue(typed.Length is > 50 and <= 60 && !char.IsHighSurrogate(typed[^1]));
+        Has("用户说话了", done.Note);
+        e = Make();
+        (_, done) = Along(e, null, $$"""{"do":"type","text":"{{text}}"}""");
+        Assert.IsTrue(done.Ok);
+        Assert.AreEqual(text, string.Concat(e.Desk.Typed));
+    }
+
     [TestMethod] public void NothingAheadInAPasswordFieldOrOnAButton() {
         var e = Make();
         e.Desk.Button = ("确定", false);

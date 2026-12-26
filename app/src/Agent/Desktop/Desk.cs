@@ -67,6 +67,7 @@ public partial class Desk(Connection? shared, Halt halt, nint hwnd) : WindowRead
     const double DragPause = 0.02;   // seconds after each move, for the app to follow
     const double DragHold = 0.05;    // seconds still after the press and before the release
     const double LineRest = 0.03;    // seconds after the end of a line
+    const double FirstRest = 0.05;   // seconds after the first character: an app just started may take a while for that, and reads it as the next one if that comes too soon
 
     protected Halt Halt => halt;
 
@@ -348,6 +349,10 @@ public partial class Desk(Connection? shared, Halt halt, nint hwnd) : WindowRead
                 throw new ToolError(Lang.Of($"输入了前 {i} 个字后，焦点到了“{View.OneLine(on.Name)}”按钮上，没有按回车，余下的没有输入", $"After {Lang.Count(i, "character")} the focus moved to the button “{View.OneLine(on.Name)}”; Enter was not pressed and the rest was not typed"));
             Send(text[at] == '\n' ? Input.Keys([.. line.Split('+').Select(k => Input.Vk[k])]) : Input.Char(text.AsSpan(at, units)));
             if (gap > 0) Rest(gap);
+            if (at == 0 && text[0] != '\n') {
+                Rest(FirstRest);
+                if (Taker() is { } now && now.Window == taker?.Window) taker = now;   // a cell of a table begins to be edited in a box of its own
+            }
         }
     }
 

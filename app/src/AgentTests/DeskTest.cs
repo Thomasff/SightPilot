@@ -113,6 +113,29 @@ class ListedDesk(Halt halt, Connection? shared = null) : Desk(shared, halt, 1) {
         Assert.AreEqual(3, f.D.Sent.Count);
     }
 
+    static Func<IUIAutomationElement?> Control(int type, string name) {
+        var el = Fake.Of<IUIAutomationElement>((m, _) => m switch { "CurrentIsPassword" => false, "CurrentName" => name, "CurrentControlType" => type, "GetRuntimeId" => new[] { 42, type }, _ => null });
+        return () => el;
+    }
+
+    /// <summary>In Excel the cell has the focus at first, and a pane without a name once something is typed.</summary>
+    [TestMethod] public void ACellMayBeEditedInABoxOfItsOwn() {
+        var f = new Focus { On = Control(50029, "B2") };
+        f.D.Then = () => f.On = f.D.Sent[^1][0].Vk == 0x0D && f.D.Sent.Count == 2 ? Control(50029, "B3") : Control(50033, "");
+        f.D.Type("a\nb\nc", "alt+enter");
+        Assert.AreEqual(5, f.D.Sent.Count);
+    }
+
+    [TestMethod] public void TheEndOfALineMayLeadToWhatTakesNoText() {
+        var f = new Focus { On = Field(false, "用户名") };
+        f.D.Then = () => {
+            if (f.D.Sent.Count == 3) f.On = Control(50019, "第二页");
+        };
+        string said = Assert.ThrowsException<ToolError>(() => f.D.Type("ab\ncd")).Message;
+        foreach (string part in (string[])["前 3 个字", "到了“第二页”上", "不要从头打"]) StringAssert.Contains(said, part);
+        Assert.AreEqual(3, f.D.Sent.Count);
+    }
+
     [TestMethod] public void ATabMayLeadIntoOne() {
         var f = new Focus { On = Field(false, "用户名") };
         f.D.Then = () => {
