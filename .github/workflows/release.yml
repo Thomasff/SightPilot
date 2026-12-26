@@ -35,12 +35,16 @@ jobs:
       - run: npm --prefix app/web ci
       - name: Tests of the pages and the core
         shell: pwsh
+        env:   # the usual folder is written as RUNNER~1, which the program tells of in full
+          TEMP: ${{ runner.temp }}
+          TMP: ${{ runner.temp }}
         run: |
           foreach ($p in 'Serve', 'Agent', 'AgentCheck') {
             dotnet build app/src/$p -v q -nologo
             if ($LASTEXITCODE) { exit 1 }
           }
-          npm --prefix app/web test
+          cd app/web
+          node --test --test-timeout 60000 --test-concurrency 1 test/*.test.mjs   # one by one: some look at the time, and the computer is slow
       - name: Installer
         shell: powershell
         run: app\pack.ps1
