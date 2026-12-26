@@ -35,16 +35,17 @@ docx, pptx, xlsx
   https://github.com/deepseek-ai/deepseek-harness
   Copyright (c) 2026 DeepSeek
   License: MIT
-  Changed: translated into Chinese, split by file type, its own tools taken
-  out, reading files and working with open files added.
+  Changed: translated into Chinese and reworded in English, split by file
+  type, its own tools taken out, reading files and working with open files
+  added.
 
 pdf
   Based on the pdf skill of Anthropic, commit 719bc4d
   https://github.com/anthropics/skills
   License: Apache License 2.0
-  Changed: translated into Chinese, reduced to pypdf and pdfplumber; scripts,
-  forms, creating files and command line tools taken out; scanned pages are
-  looked at as pictures.
+  Changed: translated into Chinese and reworded in English, reduced to pypdf
+  and pdfplumber; scripts, forms, creating files and command line tools taken
+  out; scanned pages are looked at as pictures.
 
 Text: LICENSE.txt in the folder of each skill.
 
