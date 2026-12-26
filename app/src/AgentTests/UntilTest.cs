@@ -137,10 +137,13 @@ namespace SightPilot.AgentTests;
     [TestMethod] public void WhatLightsUpUnderThePassingPointerIsNoChange() {
         Pointed();
         Rect next = new(100, 300, 240, 340);
+        var seen = new List<bool>();
+        e.Noticed = seen.Add;
         Assert.AreEqual("timeout", Wait(Short, (0.05, Point(150, 120, Lit(true))), (0.2, Point(150, 320, () => {
             Lit(false)();
             Lit(true, next)();
-        })), (0.4, Point(600, 500, Lit(false, next)))).End);
+        })), (0.35, Point(600, 500, Lit(false, next)))).End);
+        Same([], seen);
     }
 
     [TestMethod] public void WhereThePointerStaysIsToldOnce() {

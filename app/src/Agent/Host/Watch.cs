@@ -203,6 +203,8 @@ public sealed class Watch {
         bool seen = m is not null, slight = seen && Slight(m!);
         if (slight && now - moved >= still && await ex.On(ex.SameView)) (Base, seen, slight) = (g, false, false);
         var (under, rest) = Weigh(seen ? m : null, now);
+        if (under is not null && !under.Exists(r => lit.Exists(l => l.Left < r.Right && r.Left < l.Right && l.Top < r.Bottom && r.Top < l.Bottom))) since = came = now;   // the next control
+        lit = under ?? [];
         bool tell = seen && !slight && now - came >= (rest > still ? pace.NoticeS : still);
         if (tell != shown) {
             shown = tell;
@@ -216,8 +218,6 @@ public sealed class Watch {
             if (under is not null) ex.Passing.Know(under, Base, g);
             return "met";
         }
-        if (under is not null && !under.Exists(r => lit.Exists(l => l.Left < r.Right && r.Left < l.Right && l.Top < r.Bottom && r.Top < l.Bottom))) since = now;   // the next control
-        lit = under ?? [];
         since ??= now;
         return now - since >= Math.Max(pace.RestlessS, 2 * still) ? "moving" : null;
     }
