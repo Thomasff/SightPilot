@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="2230" height="558" viewBox="0 0 2230 558" role="img" aria-label="SightPilot">
+  <g transform="translate(88 88) scale(3.81)">
+    <rect x=".35" y=".35" width="99.3" height="99.3" rx="22" fill="#191b20" stroke="#80808040" stroke-width=".7"/>
+    <g transform="translate(17.4 31.65) scale(.68) rotate(7.270218038890064 50 38)">
+      <path fill="#f7f8fa" fill-rule="evenodd" d="M0 0 L100 11.8 14.1,65 28,41.3Z M17.4,11.1 L82,17.7 41.016380570968074,35.90570518247058 Q32.7,39.6 28.395760694145327,31.58229933223149Z"/>
+    </g>
+  </g>
+  <g fill="none" stroke="#0d1017" stroke-width="42" stroke-linejoin="miter">
+    <path transform="translate(580 176)" d="M167 62 V42 Q167 0 125 0 H42 Q0 0 0 42 V62 Q0 104 42 104 H125 Q167 104 167 146 V167 Q167 209 125 209 H42 Q0 209 0 167 V150"/>
+    <path transform="translate(823 176)" d="M0 20 V230 M0 -36 V6"/>
+    <path transform="translate(899 176)" d="M129 209 H42 Q0 209 0 167 V83 Q0 41 42 41 H87 Q129 41 129 83 V250 Q129 292 87 292 H12"/>
+    <path transform="translate(1104 176)" d="M0 -36 V230 M0 41 H87 Q129 41 129 83 V230"/>
+    <path transform="translate(1309 176)" d="M0 -14 V167 Q0 209 42 209 H90 M0 41 H90"/>
+    <path transform="translate(1459 176)" d="M0 230 V0 H125 Q167 0 167 42 V80 Q167 122 125 122 H0"/>
+    <path transform="translate(1702 176)" d="M0 20 V230 M0 -36 V6"/>
+    <path transform="translate(1778 176)" d="M0 -36 V230"/>
+    <path transform="translate(1854 176)" d="M42 41 H87 Q129 41 129 83 V167 Q129 209 87 209 H42 Q0 209 0 167 V83 Q0 41 42 41 Z"/>
+    <path transform="translate(2059 176)" d="M0 -14 V167 Q0 209 42 209 H90 M0 41 H90"/>
+  </g>
+</svg>

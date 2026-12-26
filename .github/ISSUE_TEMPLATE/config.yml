@@ -1,0 +1,2 @@
+# The feedback button on the About page opens a blank issue with some lines filled in.
+blank_issues_enabled: true

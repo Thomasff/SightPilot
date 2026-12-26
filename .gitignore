@@ -8,6 +8,13 @@
 !/app/
 !/experiments/
 
+# The logo at the top of the README. Its films and screenshots are on the branch "assets"
+!/asset/
+/asset/*
+!/asset/github/
+/asset/github/*
+!/asset/github/readme-header-*.svg
+
 # The app, with the texts and samples it comes with
 /app/*
 !/app/Directory.Build.props
@@ -70,6 +77,9 @@
 
 # Never, wherever it is
 *.md
+!/README.md
+!/README.zh-CN.md
+!/SECURITY.md
 !/app/fixtures/**/*.md
 .env*
 *.key

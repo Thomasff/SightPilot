@@ -1,0 +1,15 @@
+name: Feature request / 功能建议
+description: Suggest an idea / 提出想法
+labels: [enhancement]
+body:
+  - type: textarea
+    id: need
+    attributes:
+      label: What do you want to do / 想做什么
+      description: The task and the app, and where it falls short today / 具体的任务和软件，以及现在哪里不够用
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: How it could work / 希望怎样实现

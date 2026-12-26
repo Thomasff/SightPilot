@@ -1,0 +1,52 @@
+name: Bug report / 报告问题
+description: Something doesn't work as it should / 功能不正常
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Please remove API keys, chats and other personal data from text and screenshots. For security problems, see the security policy instead.
+        文字和截图中的密钥、聊天内容等个人信息请先删掉。安全问题请按安全说明私下报告。
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened / 发生了什么
+      description: What you asked for, what SightPilot did, and what you expected / 当时的要求、实际的结果、期望的结果
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce / 重现步骤
+      description: Does it happen every time? / 是否每次都会出现
+  - type: input
+    id: version
+    attributes:
+      label: SightPilot version / SightPilot 版本
+      description: "Settings → About / 设置 → 关于"
+      placeholder: 0.1.0
+    validations:
+      required: true
+  - type: input
+    id: system
+    attributes:
+      label: Windows version / Windows 版本
+      placeholder: Windows 11 25H2
+    validations:
+      required: true
+  - type: input
+    id: app
+    attributes:
+      label: App being used / 当时操作的软件
+      placeholder: Excel, Chrome …
+  - type: input
+    id: model
+    attributes:
+      label: Model / 模型
+      placeholder: deepseek-flash
+  - type: textarea
+    id: log
+    attributes:
+      label: Log / 日志
+      description: "The last lines of %USERPROFILE%\\.SightPilot\\shell.log, if there is an error / 有报错时，附上这个文件的最后几行"
+      render: text
