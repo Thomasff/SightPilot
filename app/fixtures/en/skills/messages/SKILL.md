@@ -19,8 +19,9 @@ What to write
 
 Fill it in
 - Text already in the input box is the user's draft. Ask first; do not add to it or clear it.
-- A "\n" in type is the enter key and would send half a message, so the program blocks it. For several lines, put them on the clipboard with the command Set-Clipboard -Value 'first line','second line', then click the input box and press ctrl+v. One single-quoted string per line, no double quotes; write every ' ‘ ’ inside a line twice.
-- Paste files and pictures the same way, without the file dialog: Set-Clipboard -Path 'path1','path2'. For a picture on a web page, right-click it and choose “Copy image” (复制图片); do not take a screenshot and crop it.
+- Type a message of several lines directly, with this app's key for a new line in "newline"; without it enter is pressed, which would usually send half the message. Take the key from the notes on this app or the hint next to the input box. In the body of a mail enter starts a new line, so leave it out there.
+- If neither gives the key, do not try one out in the chat: a wrong one sends the first line. Paste instead: run the command Set-Clipboard -Value 'first line','second line', then click the input box and press ctrl+v. One single-quoted string per line, no double quotes; write every ' ‘ ’ inside a line twice. This replaces what the user has copied.
+- Paste files and pictures, without the file dialog: Set-Clipboard -Path 'path1','path2', then click the input box and press ctrl+v. For a picture on a web page, right-click it and choose “Copy image” (复制图片); do not take a screenshot and crop it.
 - To @ someone, click them in the list that pops up; typing the name alone does not notify them. Use “@All” (@所有人) only if the user explicitly says so.
 
 Send it

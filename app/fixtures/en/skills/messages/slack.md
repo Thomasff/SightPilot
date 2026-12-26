@@ -1,4 +1,4 @@
-- Whether enter sends or starts a new line depends on the user's settings. Click the send button.
+- Whether enter sends or starts a new line depends on the user's settings; shift+enter always starts a new line. To send, click the send button.
 - Find people and channels with ctrl+k.
 - There are two input boxes: the one in the middle sends to the channel, the one in the thread on the right answers only that message. When the user says “reply to that message”, use the thread. Below its box is a checkbox that also sends the reply to the channel; do not tick it unless the user says so.
 - When the focus is on a message and not in the input box, single keys are commands: delete deletes, e edits, f forwards, p pins. Click the input box before you type.

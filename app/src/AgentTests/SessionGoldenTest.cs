@@ -63,6 +63,7 @@ public sealed partial class SessionGoldenTest {
                 Hook = Hook, Listen = Is(o, "listen"), Patient = Is(o, "patient"), Voice = Is(o, "voice"), Views = (string)o["views"]!, SlowThink = (string)o["slow_think"]!,
                 IdleS = (double)o["idle_s"]!, Past = Texts("past"), Opening = (string?)o["opening"] ?? "", Words = Texts("words"), Touched = Is(o, "touched") ? time.Now : null,
             }, Paces()) { Room = (int?)sc["room"], Reviews = Is(sc, "review", true) };
+            s.Trunk[0]["content"] = ((string)s.Trunk[0]["content"]!).Replace("（type 已经打出的字除外，会写明打到哪里）", "").Replace("，type 已经打出的字会留着。", "。");   // came after the port
             User();
             await s.Run();
             return new JsonObject {

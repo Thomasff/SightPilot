@@ -322,6 +322,7 @@ public sealed partial class Host {
     public void Stop() {
         Jobs.Stop();
         if (Session is not null) {
+            desktop.Halt();   // also what is being typed
             Session.Stop();   // told through On()
         } else if (Early is not null) {
             Early = null;

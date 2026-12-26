@@ -3,3 +3,4 @@
 - Write functions that return several rows (FILTER, UNIQUE, SORT and so on) with .Formula2. With .Formula an @ is added and only one value comes out.
 - Get the last row with `$ws.Cells.Item($ws.Rows.Count,1).End(-4162).Row`; UsedRange also counts empty rows that only have formats.
 - To change only the rows a filter shows: in a command, set values or formats on `$range.SpecialCells(12)`; when clicking, select the range and press alt+; before you fill it.
+- For several lines within one cell, type with "newline":"alt+enter". Without it each line goes into the next cell down and overwrites what is there.

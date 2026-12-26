@@ -37,13 +37,25 @@ public partial class DeskEx {
             if (doing is not ("type" or "key") && (doing == "drag" || Truthy(a["right"]) || lines.GetValueOrDefault(D.Hwnd).Text is { Length: > 0 }))
                 lines[D.Hwnd] = ("", true);
         }
-        if (ok && Truthy(check)) {   // the picture is taken once the screen settles, see Picture()
-            WantShot = Str(check) ?? "mid";
-            string said = Str(a["say"]) is { } say && PyText.Strip(say) != "" ? $"“{say}”" : Lang.Of("这一步想要的效果", "the effect this step was meant to have");
-            note = Lang.Of($"{note}。附图 {Pics.Count + 1}（窗口，{WantShot}）。核对：图上是否已经是{said}？不是就先改正",
-                $"{note}. Attached: picture {Pics.Count + 1} (window, {WantShot}). Check: does the picture already show {said}? If not, correct that first");
-        }
-        return new(ok, note, terminal);
+        return ok && Truthy(check) ? new(ok, WantCheck(a, note), terminal) : new(ok, note, terminal);
+    }
+
+    public override async Task<Acted> Checked(JsonObject a, Acted done) {
+        if (!Vision || !done.Ok || !Truthy(a["check"])) return done;
+        if (!Flag(a["check"]) && !(Str(a["check"]) is { } given && S.Detail.ContainsKey(given))) return done with { Note = done.Note + Lang.Of("。check 只能是 true 或 \"low\"、\"mid\"、\"high\"，没有附图", ". check can only be true, \"low\", \"mid\" or \"high\", no picture attached") };
+        if (Watch is null)
+            try {
+                await Do(() => WatchNow(false));
+            } catch (ToolError) { }   // the window is just closing
+        return done with { Note = WantCheck(a, done.Note) };
+    }
+
+    /// <summary>Has a picture taken once the screen settles, see Picture(). The note with that added.</summary>
+    string WantCheck(JsonObject a, string note) {
+        WantShot = Str(a["check"]) ?? "mid";
+        string said = Str(a["say"]) is { } say && PyText.Strip(say) != "" ? $"“{say}”" : Lang.Of("这一步想要的效果", "the effect this step was meant to have");
+        return Lang.Of($"{note}。附图 {Pics.Count + 1}（窗口，{WantShot}）。核对：图上是否已经是{said}？不是就先改正",
+            $"{note}. Attached: picture {Pics.Count + 1} (window, {WantShot}). Check: does the picture already show {said}? If not, correct that first");
     }
 
     protected internal virtual async Task<Acted> Ui(JsonObject a, IReadOnlyList<string> words) {
@@ -58,8 +70,10 @@ public partial class DeskEx {
             if (!ValidRule(a)) return new(false, Lang.Of("动作格式不对：rule 要写 what，以及 names 或 keys（都是文字列表）；删除写 drop", "Wrong action format: rule needs what, and names or keys (both lists of texts); to delete one, write drop"));
             return Done(await On(() => Rule(a)));
         }
-        if (!Valid(a)) return new(false, Lang.Of("动作格式不对", "Wrong action format"));
+        bool along = doing == "type" && Writing is { } w && w.Step == a;
+        if (!along && !Valid(a)) return new(false, Lang.Of("动作格式不对", "Wrong action format"));
         try {
+            if (along) return await TypeAlong(a, Writing!);
             return await Held(() => ActNow(a, string.Join(' ', words)));
         } catch (Exception e) when (e is not OperationCanceledException) {   // COM / UIA failures
             return new(false, Lang.Of("执行失败：", "Failed: ") + (Uia.Failed(e) ? "COMError" : TypeName(e)));
@@ -92,27 +106,7 @@ public partial class DeskEx {
             D.Select(n, part, Nth(a));
             return (true, Lang.Of("已选中", "Selected"));
         }
-        if (verb == "type") {
-            string text = Ends(Str(a["text"])!);
-            if (text.Any(c => Input.Control(c) && c is not ('\t' or '\n'))) return (false, Lang.Of("text 里有控制字符，没有输入；要按键用 key", "There are control characters in text, nothing was typed; to press keys use key"));
-            bool submits = text.Contains('\n'), runs = submits && InShell();   // Enter in a shell runs the command
-            var (into, press) = submits ? OnButton() : default;
-            if (submits && !runs && InChat()) {
-                if (into is { } b) return (false, Lang.Of($"焦点在“{V.OneLine(b.Name)}”按钮上，不在输入框，没有输入。先点输入框", $"The focus is on the button “{V.OneLine(b.Name)}”, not in the input box, nothing was typed. Click the input box first"));   // the app may pass the text on to its input, which shows nothing yet to ask about
-                if (Judge is not null) return TypeLines(text);
-            }
-            var (before, gap) = lines.GetValueOrDefault(D.Hwnd);
-            string stands = before + text;
-            int had = Asks.Count;
-            string start = PyText.Slice(text, 0, 30);
-            if (Gate((runs ? Lang.Of($"在终端里运行“{start}”", $"Run “{start}” in the terminal") : Lang.Of($"输入“{start}”", $"Type “{start}”")) + press, Touched(runs, into), submits ? ["enter"] : [], on: into, command: runs ? (stands, gap) : null) is { } refused)
-                return (false, refused);
-            if (submits && Asks.Count > had && D.Pressed() != into) return (false, Lang.Of("用户同意了，但之后焦点变了，没有输入。先看清现在的焦点在哪", "The user allowed it, but then the focus changed, nothing was typed. First see where the focus is now"));
-            lines[D.Hwnd] = ("", true);   // it may be cut off halfway
-            D.Type(text);
-            lines[D.Hwnd] = (stands[(stands.LastIndexOf('\n') + 1)..], !runs && (gap || submits));
-            return (true, Lang.Of("已输入", "Typed"));
-        }
+        if (verb == "type") return TypeNow(a);
         string combo = Input.Canon(Str(a["keys"])!);
         // In a shell Enter works with other keys held as well, and has two more names.
         bool enters = combo.Split('+')[^1] == "enter" || combo is "ctrl+m" or "ctrl+j", shell = enters && InShell(), presses = enters || combo.Split('+')[^1] == "space";
@@ -147,6 +141,97 @@ public partial class DeskEx {
         return (true, Lang.Of("已按键", "Pressed"));
     }
 
+    /// <summary>Types a text, or what is left of it.</summary>
+    /// <param name="done">How much of it was typed as it was written, see TypeAlong().</param>
+    /// <param name="gap">Seconds from one character to the next.</param>
+    (bool Ok, string Note) TypeNow(JsonObject a, int done = 0, double gap = 0) {
+        string text = Ends(Str(a["text"])!);
+        string so = done > 0 ? Lang.Of($"。前面的已经输入{Desk.UpTo(text[..done])}，余下的没有输入", $". What comes before is typed{Desk.UpTo(text[..done])}, the rest is not") : Lang.Of("，没有输入", ", nothing was typed");
+        if (done > 0 && done == text.Length) return (true, Lang.Of("已输入", "Typed"));
+        if (Unfit(text)) return (false, Lang.Of($"text 里有控制字符{so}；要按键用 key", $"There are control characters in text{so}; to press keys use key"));
+        if (LineOf(a) is not { } line) return (false, Lang.Of($"newline 只能是 enter，或按住 ctrl、shift、alt 的 enter{so}", $"newline can only be enter, or enter with ctrl, shift or alt held{so}"));
+        bool submits = text.IndexOf('\n', done) >= 0, runs = submits && InShell();   // Enter in a shell runs the command, also with other keys held
+        var (into, press) = submits ? OnButton() : default;
+        if (submits && !runs && InChat()) {
+            if (into is { } b) return (false, Lang.Of($"焦点在“{V.OneLine(b.Name)}”按钮上，不在输入框{so}。先点输入框", $"The focus is on the button “{V.OneLine(b.Name)}”, not in the input box{so}. Click the input box first"));   // the app may pass the text on to its input, which shows nothing yet to ask about
+            if (Judge is not null) return TypeLines(text, line, done, gap);
+        }
+        var (before, gone) = lines.GetValueOrDefault(D.Hwnd);
+        string stands = before + text[done..];
+        int had = Asks.Count;
+        string start = PyText.Slice(text, 0, 30);
+        if (Gate((runs ? Lang.Of($"在终端里运行“{start}”", $"Run “{start}” in the terminal") : Lang.Of($"输入“{start}”", $"Type “{start}”")) + press, Touched(runs, into),
+                !submits ? [] : runs ? [line, "enter"] : [line], on: into, command: runs ? (stands, gone) : null) is { } refused)
+            return (false, refused + (done > 0 ? so : ""));
+        if (submits && Asks.Count > had && D.Pressed() != into) return (false, Lang.Of($"用户同意了，但之后焦点变了{so}。先看清现在的焦点在哪", $"The user allowed it, but then the focus changed{so}. First see where the focus is now"));
+        lines[D.Hwnd] = ("", true);   // it may be cut off halfway
+        D.Type(text, line, done, gap);
+        lines[D.Hwnd] = (stands[(stands.LastIndexOf('\n') + 1)..], !runs && (gone || submits));
+        return (true, Lang.Of("已输入", "Typed"));
+    }
+
+    /// <summary>Whether it holds what no text should.</summary>
+    static bool Unfit(string text) => text.Any(c => Input.Control(c) && c is not ('\t' or '\n'));
+
+    /// <summary>Types a text while the model writes it, as fast as it comes. Where the end of a line may send a message or run a command,
+    /// the lines wait until all of it is there and the rules were asked.</summary>
+    async Task<Acted> TypeAlong(JsonObject a, Writing w) {
+        const double GapS = 0.015, MostS = 2;   // for what had to wait: it shows as if it was being written
+        int done = 0;
+        bool named = a.ContainsKey("newline"), waits = false;
+        string all = "";
+        Overlay?.Send("hold");
+        Halt.Typing = true;
+        try {
+            if (LineOf(a) is { } line) {
+                var (may, wary) = await On(() => MayBegin(line, named));
+                while (may && !waits) {
+                    all = Ends(w.Text);
+                    if (all.Length == done) {
+                        if (await w.More()) continue;
+                        break;
+                    }
+                    int end = wary ? all.IndexOf('\n', done) : -1;
+                    waits = end >= 0;
+                    if (waits) all = all[..end];
+                    if (Unfit(all[done..])) break;   // told once the rest is there
+                    if (all.Length == done) break;
+                    await On(() => {
+                        var (before, gone) = lines.GetValueOrDefault(D.Hwnd);
+                        D.Type(all, line, done);
+                        string stands = before + all[done..];
+                        lines[D.Hwnd] = (stands[(stands.LastIndexOf('\n') + 1)..], gone || all.IndexOf('\n', done) >= 0);
+                        return true;
+                    });
+                    done = all.Length;
+                }
+            }
+            if (!await w.Rest() && !(w.Ended && !waits && done == Ends(w.Text).Length))
+                return done == 0 ? new(false, Lang.Of($"还没有输入：{w.Why}", $"Nothing was typed yet: {w.Why}"))
+                    : new(true, Lang.Of($"只输入到这里{Desk.UpTo(all[..done])}，后面的没有输入：{w.Why}。已经输入的还在，不要从头打", $"Typed only up to here{Desk.UpTo(all[..done])}, and nothing after it: {w.Why}. What was typed is still there, do not type it again"));
+            int left = Ends(Str(a["text"])!).Length - done;
+            var (ok, note) = await On(() => TypeNow(a, done, waits ? Math.Min(GapS, MostS / left) : 0));
+            if (!named && a.ContainsKey("newline") && Ends(Str(a["text"])!).Contains('\n'))
+                note += Lang.Of("。newline 写在了 text 后面，" + (waits ? "所以换行等整段写完才输入" : "换行在看到它之前就按了 enter") + "。下次写在 text 前面",
+                    ". newline came after text, so " + (waits ? "the lines waited until all of it was written" : "the lines were ended with enter before it was seen") + ". Next time put it before text");
+            return new(ok, note);
+        } catch (ToolError e) {
+            return new(false, e.Message);
+        } catch (Exception e) when (done > 0 && e is not OperationCanceledException) {   // COM / UIA failures
+            return new(false, Lang.Of("执行失败：", "Failed: ") + (Uia.Failed(e) ? "COMError" : TypeName(e)) + Lang.Of($"。前面的已经输入{Desk.UpTo(all[..done])}，不要从头打", $". What comes before is typed{Desk.UpTo(all[..done])}, do not type it again"));
+        } finally {
+            Halt.Typing = false;
+            Overlay?.Send("rebase");
+        }
+    }
+
+    /// <summary>Whether a text may be typed before all of it is there: not if the user is to be asked first. Wary: but for its lines.</summary>
+    (bool May, bool Wary) MayBegin(string line, bool named) {
+        string doing = Lang.Of("输入", "Type");
+        if (D.Pressed() is not null || D.InPassword() is true || Weigh(doing) is not null) return (false, false);
+        return (true, InShell() || !named && InChat() || Weigh(doing, keys: [line]) is not null);
+    }
+
     /// <summary>What Enter or Space would press, as on a button they are a click on it, and the words for it.</summary>
     ((string Name, bool Dialog)? On, string? Said) OnButton() => D.Pressed() is { } on ? (on, Lang.Of($"，按下“{V.OneLine(on.Name)}”", $", which presses “{V.OneLine(on.Name)}”")) : (null, null);
 
@@ -178,27 +263,31 @@ public partial class DeskEx {
     }
 
     /// <summary>Types into a chat or a mail, where the first line end may send what stands there by then.</summary>
-    (bool Ok, string Note) TypeLines(string text) {
-        string start = PyText.Slice(text, 0, 30), enter = Lang.Of("按 enter", "Press enter");
-        var about = Weigh(Lang.Of($"输入“{start}”", $"Type “{start}”"), keys: ["enter"]);
+    /// <param name="line">See Desk.Type(), as for done and gap.</param>
+    (bool Ok, string Note) TypeLines(string text, string line, int done, double gap) {
+        string start = PyText.Slice(text, 0, 30), enter = Lang.Of($"按 {line}", $"Press {line}");
+        var about = Weigh(Lang.Of($"输入“{start}”", $"Type “{start}”"), keys: [line]);
         if (about?.Refusal is { } no) return (false, no);
         if (about is null) {
-            D.Type(text);
+            D.Type(text, line, done, gap);
             return (true, Lang.Of("已输入", "Typed"));
         }
-        int end = text.IndexOf('\n');
+        int end = text.IndexOf('\n', done);
         string first = text[..end], rest = text[(end + 1)..];
-        D.Type(first);
+        if (end > done || done == 0) D.Type(first, line, done);
         Typed = first;
         Sleep(Pace.DrawnS);
         var img = Snap(true).Image;
         var m = Message(enter, img);
-        if (rest != "" && (m is null || Truthy(m["sends"]))) return (false, Lang.Of("没有输完：第一行已经在输入框里，这里再按回车就会发出去。先清掉它，多行的内容放进剪贴板粘贴", "Not all of it was typed: the first line is in the input box, and pressing Enter here would send it. Clear it first, then put text of several lines on the clipboard and paste it"));
+        if (rest != "" && (m is null || Truthy(m["sends"]))) return (false, Lang.Of($"没有输完：第一行已经在输入框里，在这里按 {line} 可能会把它发出去，所以没有按。先清掉它，再重新 type，在 text 前面用 newline 写这里换行的键；不知道是哪个，就放进剪贴板粘贴",
+            $"Not all of it was typed: the first line is in the input box, and pressing {line} here may send it, so it was not pressed. Clear it first, then type again with the key that starts a new line here in newline, before text; if you do not know which key that is, put the text on the clipboard and paste it"));
         if (Put(enter + Lang.Of("（发送）", " (send)"), enter, about.Sure, (img, m)) is { } refusal) return (false, refusal + Lang.Of("。文字已经在输入框里", ". The text is already in the input box"));
-        if (D.Pressed() is { } on) return (false, Lang.Of($"第一行已经输入，但焦点到了“{V.OneLine(on.Name)}”按钮上，没有按回车，余下的没有输入", $"The first line was typed, but the focus moved to the button “{V.OneLine(on.Name)}”; Enter was not pressed and the rest was not typed"));   // a tab in the first line may have led there
-        D.Type("\n" + rest);
+        if (D.Pressed() is { } on) return (false, Lang.Of($"第一行已经输入，但焦点到了“{V.OneLine(on.Name)}”按钮上，没有按{Named(line)}，余下的没有输入", $"The first line was typed, but the focus moved to the button “{V.OneLine(on.Name)}”; {Named(line)} was not pressed and the rest was not typed"));   // a tab in the first line may have led there
+        D.Type(text, line, end, gap);
         return (true, Lang.Of("已输入", "Typed"));
     }
+
+    static string Named(string line) => line == "enter" ? Lang.Of("回车", "Enter") : Lang.Of(" " + line, line);
 
     static void Sleep(double seconds) => Thread.Sleep(TimeSpan.FromSeconds(seconds));
 

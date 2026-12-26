@@ -221,11 +221,11 @@ namespace SightPilot.AgentTests;
             Front();
             w.Note("select", n.Name, text, nth);
         }
-        public override void Type(string text) {
+        public override void Type(string text, string line = "enter", int from = 0, double gap = 0) {
             Front();
             Halt.Check();
             if (InPassword() == true) throw new ToolError("密码框");
-            w.Note("type", text);
+            w.Note("type", text[from..]);
         }
         public override void Keys(string combo) {
             Front();
@@ -386,7 +386,7 @@ namespace SightPilot.AgentTests;
                     StillS = 0.03, AskStillS = 0.03, PollS = 0.01, IdleS = 0.01, StallS = 0.15, TreeS = 1000, AppearS = 0, AskGapS = 0.02, AskMovingS = 0.1,
                 },
             }) { WayS = 0.05 };
-            outs.Add(PyText.Slice(e.ActionsDoc.Replace(LiveEx.OwnDoc, "").Replace(Stage.SkipDoc, ""), -1500));   // those came after the port
+            outs.Add(PyText.Slice(Stage.Ported(e.ActionsDoc.Replace(LiveEx.OwnDoc, "")), -1500));   // those came after the port
             foreach (var step in s["steps"]!.AsArray()) {
                 try {
                     outs.Add(await Step(e, w, S(step![0])!, Fill(step[1], home)));
@@ -413,8 +413,11 @@ namespace SightPilot.AgentTests;
         outs.Add(files);
         string all = PyJson.Write(outs, ascii: true, sorted: true), shown = PyJson.Write(home, ascii: true)[1..^1];
         all = Regex.Replace(all, @"(\\u7528\\u65f6|\\u7b49\\u6ee1\\u4e86|\\u7b49\\u4e86) \d+ (?=\\u79d2)", "$1 ");   // how many seconds a wait took
+        all = all.Replace(Ascii("在这里按 enter 可能会把它发出去，所以没有按。先清掉它，再重新 type，在 text 前面用 newline 写这里换行的键；不知道是哪个，就放进剪贴板粘贴"), Ascii("这里再按回车就会发出去。先清掉它，多行的内容放进剪贴板粘贴"));   // newline came after the port
         return PyJson.Parse(all.Replace(shown.Replace(@"\", @"\\"), "{home}").Replace(shown, "{home}"))!;
     }
+
+    static string Ascii(string text) => PyJson.Write(text, ascii: true)[1..^1];
 
     [TestMethod] public void WholeTasksGoAsInPython() => Golden.Check("live", Play, 8, tries: 3);   // it waits by the real clock: on a busy computer a short one may be over too soon
 

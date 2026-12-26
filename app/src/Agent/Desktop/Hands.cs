@@ -12,7 +12,7 @@ public readonly record struct Touch(string? Key = null, Spot? At = null);
 /// drops our input not yet sent, then the session hears of it. Moving the mouse does so once it went further than FarPx: less
 /// may be a knock on the table. Until it rests, it is told again every MoreS that it goes on. Leaving what they clicked in the
 /// assistant's own window is none: it would cut short the very step they agreed to. During a drag of ours, which it would steer,
-/// any move does. Esc twice within StopS stops the task.</summary>
+/// any move does; while a text of ours is typed as the model writes it, none does. Esc twice within StopS stops the task.</summary>
 /// <param name="touch">kind "key" with what it was as text (null for a bare modifier), or the name of a button with the point, or
 /// for the wheel, or Moved.</param>
 /// <param name="go">F9 then stands for the button to go on, and never reaches the app. null: it is a key like any other.</param>
@@ -148,7 +148,7 @@ public sealed partial class Hands(Loop loop, Halt halt, Action<string, Touch> to
         else if (wheel) Touched(Lang.Of("滚轮", "scroll"), default);
         else if (message == Move && halt.Dragging) {
             if (!halt.On) Touched(Lang.Of("拖动时移动鼠标", "move the mouse during the drag"), default);
-        } else if (message == Move && Far(at)) Touched(Moved, default);
+        } else if (message == Move && !halt.Typing && Far(at)) Touched(Moved, default);
     }
 
     /// <summary>Whether the mouse has now gone far enough to count, and is not at the assistant itself. From there it is measured

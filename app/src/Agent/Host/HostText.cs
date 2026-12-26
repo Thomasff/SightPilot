@@ -85,7 +85,7 @@ public static class HostText {
             "hover" => $"指向{at}",
             "drag" => $"{held}拖动：{Of("name")}",
             "select" => $"选中“{Of("text")}”",
-            "type" => $"输入“{Of("text")}”",
+            "type" => Of("text") is { Length: > 0 } text ? $"输入“{text}”" : "输入文字",   // not written yet, see Writing
             "key" => $"按 {Left.Str(a["keys"])}" + (Replies.Truthy(a["times"]) ? $" {Left.Str(a["times"])} 次" : ""),
             "look" => "看截图",
             "windows" => "看打开了哪些窗口",
@@ -132,7 +132,7 @@ public static class HostText {
             "hover" => named ? $"Point to {at}" : "Point to a place in the picture",
             "drag" => Held($"Drag: {Of("name")}"),
             "select" => $"Select “{Of("text")}”",
-            "type" => $"Type “{Of("text")}”",
+            "type" => Of("text") is { Length: > 0 } text ? $"Type “{text}”" : "Type text",
             "key" => $"Press {Left.Str(a["keys"])}" + (!Replies.Truthy(a["times"]) ? "" : Left.Str(a["times"]) is "1" ? " once" : $" {Left.Str(a["times"])} times"),
             "look" => "Look at a screenshot",
             "windows" => "See which windows are open",

@@ -264,6 +264,7 @@ public partial class DeskEx : TaskExecutor {
     /// <summary>What differs by window stands last: the prefix before it is cached from task to task.</summary>
     public override string ActionsDoc => Doc + toldDoc;
     public override IReadOnlySet<string>? BatchVerbs => Batched;
+    public override bool TypesAlong => true;
     /// <summary>DeskEx itself: the title.</summary>
     public override string Name(nint h) => TitleOf(h);
     public override string App(nint h) => Windows.ExeOf(h);

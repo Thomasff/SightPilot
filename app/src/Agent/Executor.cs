@@ -25,6 +25,12 @@ public abstract class Executor {
     /// <summary>What the window shows, as text.</summary>
     public abstract Task<string> View();
     public abstract Task<Acted> Act(JsonObject a, IReadOnlyList<string> words);
+    /// <summary>Whether Act() can begin a type action whose text is still being written, see Writing.</summary>
+    public virtual bool TypesAlong => false;
+    /// <summary>What the action in it is taken from while it is done; null when all of it was there before.</summary>
+    public Writing? Writing { get; set; }
+    /// <summary>After such an action, whose fields after the text came too late for Act(): the picture its check asks for.</summary>
+    public virtual Task<Acted> Checked(JsonObject a, Acted done) => Task.FromResult(done);
     /// <summary>Says something to the user. Why it could not be circled, or null.</summary>
     public abstract Task<string?> Mark(JsonObject m);
     /// <summary>The window the task is in.</summary>

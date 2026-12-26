@@ -9,7 +9,7 @@ public sealed class Halted(string message) : ToolError(message);
 /// touches a key, a button or the wheel (see Hands), and what we have not sent by then is dropped until the session carries on
 /// and clears it.</summary>
 public sealed class Halt {
-    volatile bool on, dragging;
+    volatile bool on, dragging, typing;
 
     public bool On => on;
     public void Set() => on = true;
@@ -17,6 +17,8 @@ public sealed class Halt {
 
     /// <summary>A drag of ours is under way: the user's mouse then stops it just by moving, as it would steer it.</summary>
     public bool Dragging { get => dragging; set => dragging = value; }
+    /// <summary>A text is being typed over some seconds: moving the mouse is not in its way and stops nothing.</summary>
+    public bool Typing { get => typing; set => typing = value; }
 
     /// <summary>check_halt(note)</summary>
     public void Check(string? note = null) {

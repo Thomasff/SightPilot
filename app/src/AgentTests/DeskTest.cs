@@ -1,5 +1,6 @@
 using System.Runtime.InteropServices;
 using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
 using SightPilot.Agent;
 using SightPilot.Agent.Desktop;
 using SightPilot.Agent.Work;
@@ -428,7 +429,7 @@ class ListedDesk(Halt halt, Connection? shared = null) : Desk(shared, halt, 1) {
                 case "drag": d.Drag(I(1), I(2), I(3), I(4), Mods(5)); break;
             }
         } catch (ToolError e) {
-            error = new JsonArray(e is Halted, e.Message);
+            error = new JsonArray(e is Halted, Regex.Replace(e.Message, "（到“.*?”为止）", ""));   // that came after the port
         }
         return new(new JsonArray([.. d.Sent.Select(call => (JsonNode)new JsonArray([.. call.Select(told)]))]), error);
     }

@@ -222,7 +222,7 @@ public sealed partial class Host {
     internal void On(Session s, string kind, JsonObject e) {
         if (s != Session) return;
         if (kind is not ("held" or "onset" or "misheard" or "covered" or "uncovered") && !True(e["moved"])) Flush(question: kind == "idle" && Text(e["status"]) == "waiting");
-        if (kind is "call" or "stale" or "preempted" or "kept" or "held" or "idle") Undraft();
+        if (kind is "call" or "stale" or "preempted" or "kept" or "held" or "idle" or "severed") Undraft();
         if (kind is "understood" or "ignored") {
             Understood();
         } else if (kind == "misheard") {   // a noise, though there may be words before it that are not understood yet
@@ -242,6 +242,9 @@ public sealed partial class Host {
                 break;
             case "act":
                 Look();
+                Patch(("action", HostText.Wording(e["act"]!.AsObject())));
+                break;
+            case "written":
                 Patch(("action", HostText.Wording(e["act"]!.AsObject())));
                 break;
             case "watching":

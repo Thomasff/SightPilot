@@ -66,6 +66,7 @@ public partial class Desk(Connection? shared, Halt halt, nint hwnd) : WindowRead
     const int DragSteps = 8;         // moves between press and release: some apps take a single jump for no drag at all
     const double DragPause = 0.02;   // seconds after each move, for the app to follow
     const double DragHold = 0.05;    // seconds still after the press and before the release
+    const double LineRest = 0.03;    // seconds after the end of a line
 
     protected Halt Halt => halt;
 
@@ -294,17 +295,59 @@ public partial class Desk(Connection? shared, Halt halt, nint hwnd) : WindowRead
         throw new ToolError(Lang.Of("选中没有生效", "The selection did not take effect"));
     }
 
-    public virtual void Type(string text) {
+    /// <summary>What gets the keys: the window, and the kind of control in it, 0 where that cannot be read. null: another app does.</summary>
+    protected (nint Window, int Control, string Name)? Taker() {
+        nint h = Foreground();
+        if (!Ahead(h)) return null;
+        try {
+            return shared?.Uia?.GetFocusedElement() is { } el ? (h, el.CurrentControlType(), el.CurrentName() ?? "") : (h, 0, "");
+        } catch (Exception e) when (Uia.Failed(e)) {
+            return (h, 0, "");
+        }
+    }
+
+    (nint Window, int Control, string Name)? taker;   // when the text under way began
+
+    /// <summary>A ToolError once the keys go elsewhere than when the text began: a window came up, or the end of a line led to something
+    /// that takes no text. From one field or cell to the next is fine.</summary>
+    void Stay(string typed, int i) {
+        if (taker is not { } was) return;
+        var now = Taker();
+        if (now is { } on && on.Window == was.Window && (on.Control == was.Control || on.Control == 0 || was.Control == 0 || on.Control is Controls.Edit or Controls.DataItem)) return;
+        string where = now is { Name: { } name } && PyText.Strip(name) != "" ? Lang.Of($"到了“{PyText.Slice(View.OneLine(name), 0, 40)}”上", $"moved to “{PyText.Slice(View.OneLine(name), 0, 40)}”") : Lang.Of("不在原来的输入框了", "left the input box");
+        throw new ToolError(Lang.Of($"输入了前 {i} 个字{UpTo(typed)}后，焦点{where}，余下的没有输入。先看清现在的焦点在哪，再接着打余下的，不要从头打",
+            $"After {Lang.Count(i, "character")}{UpTo(typed)} the focus {where}, and the rest was not typed. First see where the focus is now, then type only the rest, not all of it again"));
+    }
+
+    /// <summary>The last of what was typed, for the model, which cannot count characters.</summary>
+    internal static string UpTo(string typed) {
+        int at = Math.Max(0, typed.Length - 20);
+        if (at > 0 && char.IsLowSurrogate(typed[at])) at++;
+        string tail = View.OneLine(typed[at..]);
+        return Lang.Of($"（到“{tail}”为止）", $" (up to “{tail}”)");
+    }
+
+    /// <param name="line">What is pressed where a line ends, spelled as Input.Canon gives it.</param>
+    /// <param name="from">What stands before this was typed by the calls before this one.</param>
+    /// <param name="gap">Seconds from one character to the next.</param>
+    public virtual void Type(string text, string line = "enter", int from = 0, double gap = 0) {
+        int i = from - text.Take(from).Count(char.IsLowSurrogate);   // characters so far
+        if (from > 0) Stay(text[..from], i);   // before the window is brought to the front, or it could not be told
         Front();
-        int i = 0;   // characters so far
-        for (int at = 0, units; at < text.Length; at += units, i++) {
+        if (from == 0) taker = Taker();
+        for (int at = from, units; at < text.Length; at += units, i++) {
             units = char.IsHighSurrogate(text[at]) && at + 1 < text.Length && char.IsLowSurrogate(text[at + 1]) ? 2 : 1;
-            halt.Check(i > 0 ? Lang.Of($"输入了前 {i} 个字时用户开始自己操作，余下的没有输入", $"The user took over after {Lang.Count(i, "character")}, the rest was not typed") : null);
-            if ((i == 0 || text[at - 1] is '\n' or '\t') && InPassword() is true) throw new ToolError(PasswordRefused + (i > 0 ? Lang.Of($"（前 {i} 个字已经输入在别处）", $" (the {Lang.Count(i, "character")} before that went in elsewhere)") : ""));
+            halt.Check(i > 0 ? Lang.Of($"输入了前 {i} 个字{UpTo(text[..at])}时用户开始自己操作，余下的没有输入", $"The user took over after {Lang.Count(i, "character")}{UpTo(text[..at])}, the rest was not typed") : null);
+            if ((at == from || text[at - 1] is '\n' or '\t') && InPassword() is true) throw new ToolError(PasswordRefused + (i > 0 ? Lang.Of($"（前 {i} 个字已经输入在别处）", $" (the {Lang.Count(i, "character")} before that went in elsewhere)") : ""));
+            if (at > from && text[at - 1] == '\n' && taker is { Control: not 0 }) {
+                Rest(LineRest);   // for the app to move the focus, if it does
+                Stay(text[..at], i);
+            }
             // The first was asked about before typing; what went before may have led to another button since.
             if (text[at] == '\n' && text.AsSpan(0, at).IndexOfAny('\n', '\t') >= 0 && Pressed() is { } on)
                 throw new ToolError(Lang.Of($"输入了前 {i} 个字后，焦点到了“{View.OneLine(on.Name)}”按钮上，没有按回车，余下的没有输入", $"After {Lang.Count(i, "character")} the focus moved to the button “{View.OneLine(on.Name)}”; Enter was not pressed and the rest was not typed"));
-            Send(text[at] == '\n' ? Input.Keys(Input.Vk["enter"]) : Input.Char(text.AsSpan(at, units)));
+            Send(text[at] == '\n' ? Input.Keys([.. line.Split('+').Select(k => Input.Vk[k])]) : Input.Char(text.AsSpan(at, units)));
+            if (gap > 0) Rest(gap);
         }
     }
 

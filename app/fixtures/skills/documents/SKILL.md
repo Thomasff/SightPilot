@@ -26,4 +26,4 @@ try { 所有改动 } finally { $w.UndoRecord.EndCustomRecord() }
 - 在最前面加目录：`$d.Range(0,0).InsertBefore("目录`r`r"); $d.Paragraphs.Item(1).Style=-1; $d.Paragraphs.Item(2).Style=-1; $d.Paragraphs.Item(3).Format.PageBreakBefore=-1; $r=$d.Paragraphs.Item(2).Range; [void]$r.MoveEnd(1,-1); [void]$d.TablesOfContents.Add($r,$true,1,3)`。正文从新的一页开始，用的是段前分页，不要插分页符，会多出空段。目录后面自带一个空段，删不掉，也不用管。先套好标题样式再加。
 - 按段落编号增删时从后往前做，不然后面的编号会错位。
 - 修订开着就让它开着，告诉用户改动都留了痕迹。开着时读出来的文字新旧连在一起（38,00036,000），是正常的。
-- 网页版要放大段文字：命令 Set-Clipboard 放进剪贴板，再 ctrl+v。飞书文档里输入“# ”“- ”会变成标题和列表。
+- 网页版写大段文字直接 type，"\n" 就是分段。搬已有的长文、带格式的内容或表格才用剪贴板，那会换掉用户复制的内容。飞书文档里输入“# ”“- ”会变成标题和列表。

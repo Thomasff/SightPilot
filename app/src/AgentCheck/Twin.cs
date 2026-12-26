@@ -384,11 +384,11 @@ sealed class TwinDesk(World w, nint h) : Desk(null, w.Halt, h) {
         w.Note("select", n.Name, text, nth);
     }
 
-    public override void Type(string text) {
+    public override void Type(string text, string line = "enter", int from = 0, double gap = 0) {
         Front();
         Halt.Check();
         if (InPassword() is true) throw new ToolError("密码框");
-        w.Note("type", text);
+        w.Note("type", text[from..]);
     }
 
     public override void Keys(string combo) {

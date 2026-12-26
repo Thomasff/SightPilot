@@ -71,6 +71,15 @@ public partial class DeskEx {
         return parts.All(ModKeys.Contains) && parts.Length == keys.Split('+').Length ? parts : null;
     }
 
+    /// <summary>The key a type action ends its lines with: Enter, perhaps with others held. null if it names anything else.</summary>
+    internal static string? LineOf(JsonObject a) {
+        if (a["newline"] is not { } newline) return "enter";
+        if (Str(newline) is not { } keys) return null;
+        string line = Input.Canon(keys);
+        string[] parts = line.Split('+');
+        return parts[^1] == "enter" && parts[..^1].All(ModKeys.Contains) ? line : null;
+    }
+
     /// <summary>right and with, on any click; a right double-click is not a thing.</summary>
     static bool ValidButton(JsonObject a, string? verb) =>
         Flag(a["right"]) && ModsOf(a) is not null && !(Truthy(a["right"]) && (verb == "double" || Truthy(a["double"])));

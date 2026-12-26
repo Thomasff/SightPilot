@@ -60,6 +60,12 @@ public sealed partial class Session {
             }
             string layer = string.IsNullOrEmpty(NeedSlow) ? "fast" : "slow";
             if (await Ask(layer) is not { } got) continue;
+            if (ahead is { } begun) {   // some of it was done as it was written, so the rest follows and none of it is held back
+                await begun.Run;
+                await Handle(layer, got.Reply, got.V);
+                await Land();
+                continue;
+            }
             if (StepsIn(got.Reply) is { } said && HandsFree(said)) Unpause();   // to a question or a mark the mouse may be on its way already
             if (Paused) {   // the user took over during the call
                 Held = (layer, got.Reply, got.V);
@@ -369,20 +375,27 @@ public sealed partial class Session {
         List<JsonObject> messages = [.. Trunk, Message("user", tail + Remind() + Speech(Words))];
         var sink = new List<string>();   // listen mode: the streamed text so far, in case the words arrive before the reply
         var cancel = new CancellationTokenSource();
+        var draft = Ex.TypesAlong ? new Writing() : null;
+        var severed = new Signal();
         var call = Call();
-        await First(null, call, Wake.Wait());
+        await (draft is null ? First(null, call, Wake.Wait()) : First(null, call, Wake.Wait(), severed.Wait()));
+        if (ahead is { } begun && !(call.IsCompleted && Version == v && draft!.Whole && !Failed((await call).Finish))) {   // not to be asked for or done again
+            if (!call.IsCompleted) Drop(cancel);
+            await Sever(begun, layer, v, Interrupted(v) ?? Lang.Of("回复到这里就断了", "the reply broke off here"));
+            return null;
+        }
         (string, JsonNode?)[] About(Reply r) => [("layer", layer), ("v", v), ("raw", r.Raw), ("ms", r.Ms), ("usage", r.Usage?.DeepClone()), ("finish", r.Finish)];
         if (call.IsCompleted && Version == v) {
             var reply = await call;
-            if (string.IsNullOrEmpty(reply.Raw) && reply.Finish is { } f && (f.StartsWith("http-", StringComparison.Ordinal) || f.StartsWith("network", StringComparison.Ordinal))) {
+            if (string.IsNullOrEmpty(reply.Raw) && Failed(reply.Finish)) {
                 Calls--;
-                (Broken, BusyFor, BrokenSaid, Overthought) = (f, reply.After, reply.Said, overthought);
+                (Broken, BusyFor, BrokenSaid, Overthought) = (reply.Finish, reply.After, reply.Said, overthought);
                 return null;
             }
             Troubles = 0;
             Spent += Used(reply.Usage);
             if (Count(reply.Usage, "prompt_tokens") is not 0 and var prompt) Sized = (prompt, written);
-            if (Speaking) {   // listen mode: done before the words
+            if (Speaking && ahead is null) {   // listen mode: done before the words
                 (Kept, Held) = (Replies.OwnWords(reply.Raw), (layer, reply, v));
                 Emit("kept", About(reply));
                 return null;
@@ -403,8 +416,22 @@ public sealed partial class Session {
 
         async Task<Reply> Call() {
             await Task.Yield();   // after a summary begun just before, whose messages are taken then
-            return await model(messages, think, options.Listen ? sink.Add : null, cancel.Token);
+            return await model(messages, think, draft is not null ? Hear : options.Listen ? sink.Add : null, cancel.Token);
         }
+
+        void Hear(string piece) {
+            if (cancel.IsCancellationRequested) return;
+            if (options.Listen) sink.Add(piece);
+            bool begins = draft!.So is null;
+            draft.Take(piece);
+            if (begins && draft.So is not null && MayBegin(layer, draft, v)) Begin(draft, v, severed);
+            if (ahead is not null && Interrupted(v) is { } why) {
+                draft.Close(why);
+                severed.Set();
+            }
+        }
+
+        static bool Failed(string? finish) => finish is not null && (finish.StartsWith("http-", StringComparison.Ordinal) || finish.StartsWith("network", StringComparison.Ordinal));
     }
 
     /// <summary>The last model call failed, with nothing lost: the loop makes it again after a pause, or once the user says to retry.
@@ -526,10 +553,11 @@ public sealed partial class Session {
                 ?? (Replies.Truthy(obj["agent"]) && !Replies.Awaits(obj) ? Lang.Of("要给后台派活或传话", "there is work or a message for the background") : null);
             if (report is not null) {
                 string why = Replies.Said(report) ?? "";
-                bool drafted = steps is { Count: > 0 } || obj!.ContainsKey("do") && Verb(obj) is not ("report" or "stop");
+                bool drafted = steps is { Count: > 0 } || obj!.ContainsKey("do") && Verb(obj) is not ("report" or "stop"), some = drafted && ahead is not null;
                 Invalid = 0;
                 Emit("report", ("why", why), ("act", drafted ? obj!.DeepClone() : null));
-                NeedSlow = Reported + Bare(why) + (drafted ? Lang.Of("（它写下的动作没有执行）", " (the action it wrote was not carried out)") : "") + ThinkHint;
+                NeedSlow = Reported + Bare(why) + (some ? Lang.Of("（它写下的动作只做了上面结果里的）", " (of what it wrote, only what the result above says was carried out)")
+                    : drafted ? Lang.Of("（它写下的动作没有执行）", " (the action it wrote was not carried out)") : "") + ThinkHint;
                 return;
             }
             if (hired is not null && steps is not { Count: > 0 } && !obj!.ContainsKey("do")) {

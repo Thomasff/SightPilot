@@ -143,7 +143,7 @@ public sealed class Left {
                         step = PyJson.Write(o!["step"]);
                     }
                     break;
-                case "act" or "watching":
+                case "act" or "written" or "watching":
                     act = Need(e, "act");
                     if (Replies.Truthy(e["window"])) window = Str(e["window"]);
                     break;

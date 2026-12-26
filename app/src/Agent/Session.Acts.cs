@@ -53,6 +53,10 @@ public sealed partial class Session {
         Emit("act", ("act", a.DeepClone()), ("v", v));
         Doing = a;
         var done = await Ex.Act(a, Words);
+        if (Ex.Writing is { } w && w.Step == a) {
+            w.Close(done.Note);   // whatever else comes is not typed any more
+            Emit("written", ("act", a.DeepClone()));
+        }
         (Doing, Cut) = (null, Paused);
         bool reads = In(Replies.Reading, a["do"]);
         if (!reads) Lately = (a, pace.Now());
@@ -112,6 +116,13 @@ public sealed partial class Session {
     static string Result(bool ok, string act, string note) => $"{Outcome(ok)} {act}{Lang.Of("：", ": ")}{note}";
 
     async Task Execute(JsonObject a, int v) {
+        if (ahead is { } begun) {
+            var r = begun.Round;
+            r.Last = await Ex.Checked(a, r.Last);
+            ahead = null;
+            await Conclude(r, false, 1, v);
+            return;
+        }
         if (!await HandsOff(a, v) || Outdated(a, v)) return;
         var (ok, note, terminal) = await Do(a, v);
         await Tell(Result(ok, PyJson.Write(a), note));
@@ -122,8 +133,7 @@ public sealed partial class Session {
     /// not hold, or a step fails, the rest is left undone and the slow layer looks again.</summary>
     async Task ExecuteList(List<JsonObject> steps, int v) {
         var all = Listed(steps);
-        if (!await HandsOff(all, v) || Outdated(all, v)) return;
-        var verbs = new HashSet<string>(Ex.BatchVerbs ?? new HashSet<string>()) { "wait" };
+        if (ahead is null && (!await HandsOff(all, v) || Outdated(all, v))) return;
         steps = steps.ConvertAll(a => (JsonObject)a.DeepClone());
         if (steps.Count > 1 && Verb(steps[^1]) == "look" && !steps[^1].ContainsKey("box") && !steps[^1].ContainsKey("screen")) {
             var look = steps[^1];
@@ -135,15 +145,42 @@ public sealed partial class Session {
             if (Take(step, "check") is { } c && Replies.Truthy(c)) check = c;
         if (check is not null) steps[^1]["check"] = check;
         // Only what may run: judging a step that will be cut anyway costs a call.
+        var verbs = Chained();
         int fit = steps.FindIndex(s => !In(verbs, s["do"]));
-        await Ex.Begin(steps[..Math.Min(fit < 0 ? steps.Count : fit, MaxBatch)]);
-        var lines = new List<string>();
-        string? cut = null;
-        var (ok, note, terminal) = (true, "", false);
-        var a = steps[0];
-        int i = 0;
-        for (; i < steps.Count; i++) {
-            a = steps[i];
+        fit = Math.Min(fit < 0 ? steps.Count : fit, MaxBatch);
+        var r = ahead?.Round ?? new Round();
+        bool rest = ahead is null || r.At < fit && !r.Over;
+        if (ahead is not null && r.At == steps.Count) {   // its check may stand after the text
+            r.Last = await Ex.Checked(steps[^1], r.Last);
+            r.Lines[^1] = Line(r.At, r.Last, steps[^1]);
+        }
+        ahead = null;
+        if (rest) await Ex.Begin(steps[r.At..fit]);
+        await Proceed(r, steps, v);
+        if (rest) Ex.Finish();
+        await Conclude(r, true, steps.Count, v);
+    }
+
+    /// <summary>Several steps under way. At: how many are done or tried. Over: the rest will not be.</summary>
+    sealed class Round {
+        public readonly List<string> Lines = [];
+        public int At;
+        public bool Over;
+        public string? Cut;
+        public Acted Last = new(true, "");
+        public JsonObject A = [];
+    }
+
+    HashSet<string> Chained() => [.. Ex.BatchVerbs ?? new HashSet<string>(), "wait"];
+
+    static string Line(int n, Acted done, JsonObject a) => Lang.Of($"第 {n} 步", $"Step {n}: ") + Result(done.Ok, PyJson.Write(a), done.Note);
+
+    async Task Proceed(Round r, List<JsonObject> steps, int v) {
+        var verbs = Chained();
+        while (r.At < steps.Count && !r.Over) {
+            int i = r.At;
+            var a = r.A = steps[i];
+            string? cut = null;
             if (i > 0) {
                 await pace.Sleep(pace.StepGapS);
                 cut = Interrupted(v) ?? Overdue() ?? await Ex.Intruder();
@@ -155,20 +192,29 @@ public sealed partial class Session {
                 else if (Conditional(a)) cut = Lang.Of("带 until、run 或 agent 的 wait 不能放在列表里，要单独做", "a wait with until, run or agent cannot go in a list, do it on its own");
                 else if (Verb(a) != "wait" && Actions >= MaxActions) cut = Lang.Of("动作数到了上限", "the limit on the number of actions was reached");
             }
-            if (cut is not null) break;
-            (ok, note, terminal) = Verb(a) == "wait" ? await Wait(a, v) : await Do(a, v);
-            lines.Add(Lang.Of($"第 {i + 1} 步", $"Step {i + 1}: ") + Result(ok, PyJson.Write(a), note));
-            if (!ok || terminal) {
-                i++;
-                break;
+            if (cut is not null) {
+                (r.Cut, r.Over) = (cut, true);
+                return;
             }
+            r.Last = Verb(a) == "wait" ? await Wait(a, v) : await Do(a, v);
+            r.At++;
+            r.Lines.Add(Line(r.At, r.Last, a));
+            r.Over = !r.Last.Ok || r.Last.Terminal;
         }
-        Ex.Finish();
-        if (i < steps.Count) {
-            string rest = i + 1 == steps.Count ? Lang.Of($"第 {i + 1} 步", $"Step {i + 1}") : Lang.Of($"第 {i + 1}–{steps.Count} 步", $"Steps {i + 1}-{steps.Count}");
+    }
+
+    /// <summary>Tells the result of what was done.</summary>
+    /// <param name="listed">Whether it was written as a list.</param>
+    /// <param name="count">How many steps there were.</param>
+    async Task Conclude(Round r, bool listed, int count, int v) {
+        var (ok, note, terminal) = r.Last;
+        var (lines, cut, a, i) = (r.Lines, r.Cut, r.A, r.At);
+        if (!listed) lines = [Result(ok, PyJson.Write(a), note)];
+        else if (i < count) {
+            string rest = i + 1 == count ? Lang.Of($"第 {i + 1} 步", $"Step {i + 1}") : Lang.Of($"第 {i + 1}–{count} 步", $"Steps {i + 1}-{count}");
             string why = cut ?? (!ok ? Lang.Of($"第 {i} 步没做成", $"step {i} did not work") : Lang.Of("任务已提交", "the task has been handed in"));
             lines.Add(Lang.Of($"{rest}未执行：{why}", $"{rest} not done: {why}"));
-            Emit("cut", ("at", i + 1), ("steps", steps.Count), ("why", why));
+            Emit("cut", ("at", i + 1), ("steps", count), ("why", why));
         }
         await Tell(string.Join('\n', lines));
         if (cut is not null && Interrupted(v) is null) {

@@ -63,8 +63,8 @@ namespace SightPilot.AgentTests;
     }
 
     /// <summary>What is told when the mouse goes through these points, null for a rest.</summary>
-    static string Moves(Spot?[] way, double scale = 1, Func<Spot, bool>? mine = null, bool dragging = false, int oursAt = -1) {
-        var halt = new Halt { Dragging = dragging };
+    static string Moves(Spot?[] way, double scale = 1, Func<Spot, bool>? mine = null, bool dragging = false, int oursAt = -1, bool typing = false) {
+        var halt = new Halt { Dragging = dragging, Typing = typing };
         List<string> told = [];
         Loop.Run(async () => {
             var h = new Hands(Loop.Here, halt, (kind, info) => told.Add($"{kind}{info.At}"), () => { }, null, p => p is { } at && mine?.Invoke(at) is true) { Scale = _ => scale };
@@ -164,6 +164,8 @@ namespace SightPilot.AgentTests;
         });
         Assert.AreEqual("单击 移动鼠标", string.Join(' ', told));
     }
+
+    [TestMethod] public void WhileATextIsTypedNoMoveIs() => Assert.AreEqual("", Moves(Line(0, 45, 90, 200), typing: true));
 
     [TestMethod] public void DuringADragOfOursAnyMoveIs() =>
         Assert.AreEqual("拖动时移动鼠标", Moves(Line(0, 1, 2), dragging: true));   // once: it is stopped

@@ -74,7 +74,7 @@ class LiveDesk(Halt halt, nint h) : Desk(null, halt, h) {
     public bool Closed;
 
     public override void Front() { }
-    public override void Type(string text) { }
+    public override void Type(string text, string line = "enter", int from = 0, double gap = 0) { }
     public override List<Node> Read() => Shows();
     public override Rect FrameRect() => new(0, 0, 10, 10);
     internal override Rect FrameRect(nint h) => new(0, 0, 10, 10);

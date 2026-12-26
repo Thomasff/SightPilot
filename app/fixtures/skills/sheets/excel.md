@@ -3,3 +3,4 @@
 - 会返回多行的函数（FILTER、UNIQUE、SORT 等）用 .Formula2 写。用 .Formula 写会被加上 @，只出一个值。
 - 最后一行用 `$ws.Cells.Item($ws.Rows.Count,1).End(-4162).Row` 取，UsedRange 会把只设过格式的空行也算进去。
 - 只改筛选后看得见的行：命令里对 `$区域.SpecialCells(12)` 设值或格式；点界面就选中区域，按 alt+; 再填。
+- 一格里要分几行：type 写 "newline":"alt+enter"。不写会跳到下一格，盖掉下面的内容。
