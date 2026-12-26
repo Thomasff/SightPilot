@@ -242,7 +242,7 @@ class HostTest(unittest.TestCase):
 
     def test_the_keys_as_the_user_has_set_them(self):
         for hotkey, hold, wanted in (
-                (dict(kind="double", key="Ctrl"), dict(kind="key"), ("唤出键是双击 Ctrl，", "说话键是右 Ctrl，")),
+                (dict(kind="double", key="Ctrl"), dict(kind="key"), ("唤出键是双击 Ctrl，", "说话键是右 Ctrl，也可以双击 Ctrl、第二下按住，")),
                 (dict(kind="combo", keys="Ctrl+Alt+Space"), dict(kind="combo", keys="Alt+T"), ("唤出键是 Ctrl+Alt+Space，", "说话键是 Alt+T，")),
                 (dict(kind="double", key="Shift"), dict(kind="off"), ("唤出键是双击 Shift，", "说话键没有设，"))):
             told = H.keys(dict(hotkey=hotkey, hold=hold))

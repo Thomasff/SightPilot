@@ -103,7 +103,35 @@ static class SelfTest {
         }).Where(c => c != "None"));
     }
 
+    // Both together, as in Hotkeys: the second press of a double tap may be held to talk as well.
+    static string Second(string keys) {
+        var t = new DoubleTap(Keys.LControlKey, Keys.RControlKey);
+        var h = new HeldKey(Keys.RControlKey);
+        var all = new List<string>();
+        foreach (string k in keys.Split(' ')) {
+            if (k == "T") {
+                if (h.Due()) all.Add("Start");
+                continue;
+            }
+            if (k[0] == 'M') t.Reset();
+            var key = k[0] switch { 'L' => Keys.LControlKey, 'R' => Keys.RControlKey, _ => Keys.C };
+            if (k[0] != 'M' && t.Key(key, k[1] == '+', true, uint.Parse(k[2..]))) all.Add("Call");
+            var change = k[0] == 'M' ? h.Spoil() : h.Key(key, k[1] == '+', true, t.Second);
+            if (change != HeldKey.Change.None) all.Add(change.ToString());
+        }
+        return string.Join(" ", all);
+    }
+
     static void Holding() {
+        Is("a tap, then held to talk", Second("L+0 L-80 L+200 T L+700 L-900"), "Wait Start End");
+        Is("a double tap does not talk", Second("L+0 L-80 L+200 L-280 T"), "Wait Call Forget");
+        Is("the first press held", Second("L+0 T L-600"), "");
+        Is("held too long after the tap", Second("L+0 L-80 L+700 T L-1200"), "");
+        Is("a tap, then Ctrl+C", Second("L+0 L-80 L+200 X+250 T X-290 L-320"), "Wait Forget");
+        Is("a tap, then Ctrl+click", Second("L+0 L-80 L+200 M+250 T L+700 L-900"), "Wait Forget");
+        Is("another key while talking after a tap", Second("L+0 L-80 L+200 T X+700 X-750 L-900"), "Wait Start Cancel");
+        Is("the right key after a tap", Second("L+0 L-80 R+200 T R-900"), "Wait Start End");
+        Is("no call after talking", Second("L+0 L-80 L+200 T L-900 L+1000 L-1080"), "Wait Start End");
         Is("held and let go", Hold("R+ T R-"), "Wait Start End");
         Is("held and repeating", Hold("R+ R+ T R+ R+ R-"), "Wait Start End");
         Is("a tap", Hold("R+ R- T"), "Wait Forget");

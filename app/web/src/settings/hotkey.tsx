@@ -93,7 +93,7 @@ function HoldGroup() {
       </Group>
       {holdProblem.value && <p class="warn" role="alert">{holdProblem.value}</p>}
       {hold.kind === "key" ? (
-        <Aside more={<p>{t("hotkey.hold.more")}</p>}>{t("hotkey.hold.after")}</Aside>
+        <Aside more={<p>{t("hotkey.hold.more")}</p>}>{t("hotkey.hold.after")}{hotkey.kind === "double" && <><br />{t("hotkey.hold.second", { key: hotkey.key })}</>}</Aside>
       ) : <p class="aside">{t("hotkey.hold.onBar")}</p>}
     </>
   );

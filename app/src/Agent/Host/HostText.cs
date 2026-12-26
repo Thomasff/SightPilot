@@ -220,13 +220,14 @@ public static class HostText {
     public static string Keys(JsonObject setup) {
         if (!Replies.Truthy(setup["hotkey"]) || !Replies.Truthy(setup["hold"])) return "";
         JsonNode call = setup["hotkey"]!, hold = setup["hold"]!;
+        string? twice = String(call["kind"]) == "double" ? Left.Str(call["key"]) : null;
         if (Lang.En) {
-            string talk = String(hold["kind"]) switch { "key" => "Right Ctrl", "off" => "not set (holding the input box or the microphone icon works too)", _ => Left.Str(hold["keys"]) };
-            string open = String(call["kind"]) == "double" ? "double-tap " + Left.Str(call["key"]) : Left.Str(call["keys"]);
+            string talk = String(hold["kind"]) switch { "key" => "Right Ctrl" + (twice is null ? "" : $" (or double-tap {twice} and hold the second tap)"), "off" => "not set (holding the input box or the microphone icon works too)", _ => Left.Str(hold["keys"]) };
+            string open = twice is not null ? "double-tap " + twice : Left.Str(call["keys"]);
             return $"The current shortcuts: the summon key is {open}, the talk key (hold it to talk) is {talk}, and double-tapping Esc stops.";
         }
-        string held = String(hold["kind"]) switch { "key" => "是右 Ctrl", "off" => "没有设，按住输入框或麦克风图标也能说", _ => $"是 {Left.Str(hold["keys"])}" };
-        return $"现在的快捷键：唤出键是{(String(call["kind"]) == "double" ? "双击 " + Left.Str(call["key"]) : " " + Left.Str(call["keys"]))}，按住说话的说话键{held}，双击 Esc 停止。";
+        string held = String(hold["kind"]) switch { "key" => "是右 Ctrl" + (twice is null ? "" : $"，也可以双击 {twice}、第二下按住"), "off" => "没有设，按住输入框或麦克风图标也能说", _ => $"是 {Left.Str(hold["keys"])}" };
+        return $"现在的快捷键：唤出键是{(twice is not null ? "双击 " + twice : " " + Left.Str(call["keys"]))}，按住说话的说话键{held}，双击 Esc 停止。";
     }
 
     /// <summary>Which models are in use, for when the user asks.</summary>

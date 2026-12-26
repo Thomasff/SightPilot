@@ -279,7 +279,7 @@ export interface Update {
   until?: number;
 }
 
-/** "key" is the right Ctrl key by itself. */
+/** "key" is the right Ctrl key by itself, or the second press where a double tap calls the bar. */
 export type HoldKey = { kind: "key" } | { kind: "combo"; keys: string } | { kind: "off" };
 
 export type BarField = "step" | "action" | "target" | "tps" | "elapsed" | "tokens" | "say";

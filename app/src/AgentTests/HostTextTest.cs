@@ -8,7 +8,8 @@ namespace SightPilot.AgentTests;
 [TestClass] public class HostTextTest : HostPlay {
     [TestMethod] public void TheKeysAsTheUserHasSetThem() {
         foreach (var (hotkey, hold, wanted) in ((JsonObject, JsonObject, string[])[])[
-            (Obj(("kind", "double"), ("key", "Ctrl")), Obj(("kind", "key")), ["唤出键是双击 Ctrl，", "说话键是右 Ctrl，"]),
+            (Obj(("kind", "double"), ("key", "Ctrl")), Obj(("kind", "key")), ["唤出键是双击 Ctrl，", "说话键是右 Ctrl，也可以双击 Ctrl、第二下按住，"]),
+            (Obj(("kind", "combo"), ("keys", "Ctrl+Alt+Space")), Obj(("kind", "key")), ["说话键是右 Ctrl，双击 Esc"]),
             (Obj(("kind", "combo"), ("keys", "Ctrl+Alt+Space")), Obj(("kind", "combo"), ("keys", "Alt+T")), ["唤出键是 Ctrl+Alt+Space，", "说话键是 Alt+T，"]),
             (Obj(("kind", "double"), ("key", "Shift")), Obj(("kind", "off")), ["唤出键是双击 Shift，", "说话键没有设，"])]) {
             string told = HostText.Keys(Obj(("hotkey", hotkey), ("hold", hold)));

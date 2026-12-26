@@ -195,7 +195,8 @@ def keys(setup):
     call, hold = setup.get("hotkey"), setup.get("hold")
     if not call or not hold:
         return ""
-    held = {"key": "是右 Ctrl", "off": "没有设，按住输入框或麦克风图标也能说"}.get(hold["kind"]) or f"是 {hold['keys']}"
+    twice = f"，也可以双击 {call['key']}、第二下按住" if call["kind"] == "double" else ""
+    held = {"key": "是右 Ctrl"+twice, "off": "没有设，按住输入框或麦克风图标也能说"}.get(hold["kind"]) or f"是 {hold['keys']}"
     return f"现在的快捷键：唤出键是{'双击 '+call['key'] if call['kind'] == 'double' else ' '+call['keys']}，按住说话的说话键{held}，双击 Esc 停止。"
 
 

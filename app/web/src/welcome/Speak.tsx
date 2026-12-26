@@ -71,7 +71,8 @@ const Denied = ({ next }: { next: () => void }) => (
 
 /** Holding a key to talk. */
 export function Hold() {
-  const key = holdText(settings.value!.mic.hold);
+  const { hotkey, mic: { hold } } = settings.value!;
+  const key = holdText(hold);
   const said = useSaid(true);
   const { state } = mic.value, denied = mic.value.denied && said === "nothing";
   const text = typeof said === "object" ? said.text : undefined;
@@ -86,6 +87,7 @@ export function Hold() {
     <div class={`words hold ${state === "talking" ? "down" : ""} ${text ? "called" : ""}`} key="hold">
       {text ? <h1 class={`quote ${text.length > 24 ? "long" : ""}`} key={text}>“{text}”</h1> : denied ? <h1 key="denied">{t("welcome.denied.title")}</h1> : <h1 key="how">{rich("welcome.hold.title", { key: key ? <Keys text={key} /> : t("welcome.hold.mic") })}</h1>}
       <p class="sub" role="status"><span key={how}>{how}</span></p>
+      {hold.kind === "key" && hotkey.kind === "double" && !text && !denied && <p class="note">{t("welcome.hold.second", { key: hotkey.key })}</p>}
       {denied ? <Denied next={() => void go("listen")} /> : <Button look={text ? "primary" : "quiet"} class="next" onClick={() => void go("listen")}>{t("welcome.next")}</Button>}
     </div>
   );

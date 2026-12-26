@@ -1012,6 +1012,7 @@
       "off": "Off",
       "more": "Pressing another key meanwhile cancels it, so combinations like Right Ctrl + C still work. You can also hold the text box or the microphone icon on the bar to talk.",
       "after": "Starts after you hold Right Ctrl for about 0.4 seconds.",
+      "second": "No Right Ctrl on your keyboard? Double-tap {{key}} and hold the second tap to talk.",
       "onBar": "You can also hold the text box or the microphone icon on the bar to talk."
     },
     "combo": "Combination",
@@ -1106,6 +1107,7 @@
       "short": "Hold it longer, and let go after you've spoken.",
       "nothing": "No sound heard. Check the microphone, then hold and try again.",
       "any": "Say anything, then let go.",
+      "second": "No Right Ctrl? Double-tap {{key}} and hold the second tap to talk.",
       "onBar": "Hold the microphone at the left end of the bar, say anything, then let go."
     },
     "say": {

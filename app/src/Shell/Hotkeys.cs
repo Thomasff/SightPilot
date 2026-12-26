@@ -32,6 +32,7 @@ public sealed class Hotkeys : NativeWindow, IDisposable {
     DoubleEsc? esc;
     HeldKey? held;
     System.Windows.Forms.Timer? due;   // for held
+    bool quiet;                        // TalkNear is still to come
     bool presses;
 
     // On the window thread: Windows tells when a combination is pressed, but not when it is let go.
@@ -42,6 +43,10 @@ public sealed class Hotkeys : NativeWindow, IDisposable {
 
     /// <summary>The user called for the bar.</summary>
     public event Action? Called;
+
+    /// <summary>How long the second press of a double tap lasts before it may be about talking. It is mostly for calling
+    /// the bar, and the microphone is not to open each time.</summary>
+    const int NearAfter = 200;   // milliseconds
 
     /// <summary>The key to talk went down, but does not count as held yet; false when nothing comes of it.</summary>
     public event Action<bool>? TalkNear;
@@ -81,7 +86,7 @@ public sealed class Hotkeys : NativeWindow, IDisposable {
 
     /// <summary>Replaces the keys. Also puts the hook in again, which Windows may have dropped.</summary>
     /// <param name="modifier">"Ctrl", "Alt" or "Shift" for a double tap; null for none.</param>
-    /// <param name="hold">Whether holding the right Ctrl key is for talking.</param>
+    /// <param name="hold">Whether holding the right Ctrl key is for talking, and so the second press of the double tap.</param>
     /// <param name="task">Whether a task is going on: double Esc stops it, and the user's input is told from ours.</param>
     public void Watch(string? modifier, bool hold, bool task) {
         if (task) Presence.Begin(Presence.System);
@@ -179,23 +184,34 @@ public sealed class Hotkeys : NativeWindow, IDisposable {
         bool ours = tap?.IsMine(key) == true || held is not null && key == Keys.RControlKey;
         bool alone = !down || !ours || OthersUp(key);
         if (tap?.Key(key, down, alone, time) == true) ui.Post(_ => Called?.Invoke(), null);
-        if (held is not null) Tell(held.Key(key, down, alone));
+        bool second = tap?.Second == true;
+        if (held is not null) Tell(held.Key(key, down, alone, second), second && key != Keys.RControlKey);
         KeepMouse();
     }
 
-    void Tell(HeldKey.Change change) {
+    /// <param name="later">Not to tell of it at once, see <see cref="NearAfter"/>.</param>
+    void Tell(HeldKey.Change change, bool later = false) {
         if (change == HeldKey.Change.None) return;
         due?.Stop();
-        if (change is HeldKey.Change.Wait or HeldKey.Change.Forget) ui.Post(_ => TalkNear?.Invoke(change == HeldKey.Change.Wait), null);
+        if (change == HeldKey.Change.Forget || change == HeldKey.Change.Wait && !later) ui.Post(_ => TalkNear?.Invoke(change == HeldKey.Change.Wait), null);
         if (change == HeldKey.Change.Wait) {
+            quiet = later;
             if (due is null) {
-                due = new() { Interval = HeldKey.After };
+                due = new();
                 due.Tick += (_, _) => {
                     due.Stop();
+                    if (quiet) {
+                        quiet = false;
+                        ui.Post(_ => TalkNear?.Invoke(true), null);
+                        due.Interval = HeldKey.After - NearAfter;
+                        due.Start();
+                        return;
+                    }
                     if (held?.Due() == true) ui.Post(_ => TalkStarted?.Invoke(true), null);
                     KeepMouse();
                 };
             }
+            due.Interval = later ? NearAfter : HeldKey.After;
             due.Start();
         } else if (change is HeldKey.Change.End or HeldKey.Change.Cancel) {
             ui.Post(_ => TalkEnded?.Invoke(change == HeldKey.Change.Cancel), null);

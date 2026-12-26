@@ -13,6 +13,9 @@ public class DoubleTap(Keys left, Keys right) {
     /// <summary>Between the first press and the end, when a mouse button would mean it is no double tap.</summary>
     public bool Watching => tapping != Keys.None || first is not null;
 
+    /// <summary>Pressed for the second time, and still down.</summary>
+    public bool Second => tapping != Keys.None && first is not null;
+
     public bool IsMine(Keys key) => key == left || key == right;
 
     /// <param name="alone">No other key was down at that moment.</param>
@@ -51,14 +54,14 @@ public class DoubleTap(Keys left, Keys right) {
     }
 }
 
-/// <summary>Tells one key held by itself from the same key used with others. Like DoubleTap, it knows nothing about
-/// Windows; the caller sees to the time.</summary>
+/// <summary>Tells one key held by itself from the same key used with others. The second press of a double tap can be held
+/// just as well. Like DoubleTap, it knows nothing about Windows; the caller sees to the time.</summary>
 public class HeldKey(Keys mine) {
     public const int After = 400;   // milliseconds
 
     public enum Change { None, Wait, Forget, End, Cancel }
 
-    bool down;
+    Keys down;   // the one of those that is down, whether or not it counts
 
     /// <summary>Pressed alone, and nothing else came in between so far.</summary>
     public bool Waiting { get; private set; }
@@ -67,16 +70,18 @@ public class HeldKey(Keys mine) {
     public bool Held { get; private set; }
 
     /// <param name="alone">No other key was down at that moment.</param>
+    /// <param name="second">It is the second press of a double tap.</param>
     /// <returns>Wait: call <see cref="Due"/> after that time. Forget: no need any more. End and Cancel: it was held, and
     /// was let go or another key was pressed.</returns>
-    public Change Key(Keys key, bool isDown, bool alone) {
-        if (key != mine) return isDown ? Spoil() : Change.None;
-        if (isDown == down) return Change.None;   // repeating
-        down = isDown;
-        if (isDown) {
+    public Change Key(Keys key, bool isDown, bool alone, bool second = false) {
+        if (isDown && key == down) return Change.None;   // repeating
+        if (isDown && down == Keys.None && (key == mine || second)) {
+            down = key;
             Waiting = alone;
             return alone ? Change.Wait : Change.None;
         }
+        if (key != down) return isDown ? Spoil() : Change.None;
+        down = Keys.None;
         var was = Held ? Change.End : Waiting ? Change.Forget : Change.None;
         Waiting = Held = false;
         return was;
