@@ -124,8 +124,9 @@ public partial class DeskEx {
                 var again = woken.Window == D.Hwnd && woken.Worked == Worked ? parts.FindAll(p => woken.Parts.Exists(q => Same(p, q))) : [];
                 woken = (D.Hwnd, Worked, parts);
                 if (again.Count > 0) {
-                    string places = string.Join(Lang.Of("；", "; "), again.Take(Pixels.Regions).Select(p => Place(p, at, n)));
-                    note += Lang.Of($"\n连着两次都有这里的变化：{places}。和要等的事无关，下次等待就用 skip 跳过它", $"\nThis changed both this time and the last: {places}. If it has nothing to do with what you wait for, leave it out with skip in the next wait");
+                    int on = w.Whole ? n : (int)Int(a["img"]);   // where box was measured, so that both can be written again
+                    string places = string.Join(',', again.Take(Pixels.Regions).Select(p => Place(p, at, on)).Select(s => s[s.IndexOf('[')..]));
+                    note += Lang.Of($"\n图 {on} 上 {places} 连着两次都变了。和要等的事无关，下次等待就加上 \"img\":{on},\"skip\":[{places}]", $"\nOn picture {on}, {places} changed both this time and the last. If that has nothing to do with what you wait for, add \"img\":{on},\"skip\":[{places}] to the next wait");
                 }
                 return note;
             }

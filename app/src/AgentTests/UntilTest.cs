@@ -368,19 +368,30 @@ namespace SightPilot.AgentTests;
     }
 
     [TestMethod] public void TheSamePlaceTwiceIsPointedOut() {
-        const string Hint = "连着两次都有这里的变化";
+        const string Hint = "连着两次都变了";
         string Next(int x, Ink color, int y = 100) => Wait("""{"until":"change","max":0.6}""", (0.03, Dot(x, y, color))).Note;
         e.Look();
         Assert.IsFalse(Next(100, Ink.Blue).Contains(Hint));
         string note = Next(100, Ink.Red);
         Has(Hint, note);
-        Has("图 3 上 [", note[note.IndexOf(Hint)..]);
+        string add = note[note.IndexOf("\"img\":3,\"skip\"")..];
+        Assert.AreEqual("timeout", Wait($$"""{"until":"change","max":0.4,{{add}}}""", (0.03, Dot(color: Ink.Blue))).End);   // as it stands
+        Assert.AreEqual("met", Wait("""{"until":"change","max":0.6}""", (0.03, Dot(color: Ink.Red))).End);
         Assert.IsFalse(Next(500, Ink.Blue).Contains(Hint));    // elsewhere
         e.Do("""{"do":"key","keys":"down"}""");
         e.Look();
         Assert.IsFalse(Next(500, Ink.Red).Contains(Hint));     // we did something in between: it may well be the answer
         e.Handled = () => true;
         Assert.IsFalse(Next(500, Ink.Blue).Contains(Hint));    // the user's click
+    }
+
+    [TestMethod] public void ThePlacesPointedOutFitTheBox() {
+        e.Look();
+        string box = $"\"box\":{On1(80, 80, 500, 400)}", a = $$"""{"until":"change","max":0.6,"img":1,{{box}}}""";
+        Wait(a, (0.03, Dot()));
+        string note = Wait(a, (0.03, Dot(color: Ink.Red))).Note, add = note[note.IndexOf("\"img\":1,\"skip\"")..];
+        foreach (var (x, end) in ((int, string)[])[(100, "timeout"), (300, "met")])
+            Assert.AreEqual(end, Wait($$"""{"until":"change","max":0.4,{{box}},{{add}}}""", (0.03, Dot(x, color: Ink.Blue))).End);
     }
 
     [TestMethod] public void ABarThatStaysDoesNotHideTheChangeAfterIt() {
