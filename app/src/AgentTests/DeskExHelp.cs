@@ -223,6 +223,9 @@ static class Stage {
     /// <summary>No waiting for an app to answer.</summary>
     public static DeskPace Pace() => new() { AimWaitS = 0, HoverS = 0, DrawnS = 0 };
 
+    /// <summary>What the prompt says of skip, which came after the port.</summary>
+    public const string SkipDoc = """change 和 ask 还可以加 "skip":[[x1,y1,x2,y2],...]，写一块或几块不用看的，也能和 box 一起写，坐标都按 img 那张图；被无关的变化反复叫醒时才加，框得比它稍大，只对这一次等待有效。""";
+
     public static void Has(string part, string text) => Assert.IsTrue(text.Contains(part, StringComparison.Ordinal), $"no “{part}” in: {text}");
     public static void Lacks(string part, string text) => Assert.IsFalse(text.Contains(part, StringComparison.Ordinal), $"“{part}” in: {text}");
     public static void Starts(string part, string text) => Assert.IsTrue(text.StartsWith(part, StringComparison.Ordinal), $"“{part}” is not how it starts: {text}");

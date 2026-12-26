@@ -246,6 +246,10 @@ public partial class DeskEx : TaskExecutor {
     internal Passing Passing { get; } = new();
     /// <summary>The box the last wait watched, see Drifted().</summary>
     protected internal Rect? Guard { get; set; }
+    /// <summary>What that wait was told to leave out, in the window's own pixels.</summary>
+    protected internal IReadOnlyList<Rect> Skipped { get; set; } = [];
+    /// <summary>What woke the model last, and Worked then: the same again without anything done in between may be of no use to it.</summary>
+    (nint Window, int Worked, List<Rect> Parts) woken = (0, 0, []);
     /// <summary>Frames of the action in progress, while pixels stand in for the view (see Motion).</summary>
     protected internal Watched? Watch { get; set; }
     /// <summary>The window during a takeover.</summary>

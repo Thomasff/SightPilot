@@ -146,6 +146,15 @@ namespace SightPilot.AgentTests;
         Same([], seen);
     }
 
+    [TestMethod] public void ItPassesWhileSomethingSmallHadChangedAlready() {
+        Pointed();
+        e.Pace.SmallS = 0.6;
+        Assert.AreEqual("timeout", Wait(Short, (0.05, Lit(true, Cursor)), (0.15, Point(150, 120, Lit(true))), (0.35, Point(600, 500, () => {
+            Lit(false)();
+            Lit(false, Cursor)();
+        }))).End);
+    }
+
     [TestMethod] public void WhereThePointerStaysIsToldOnce() {
         Pointed();
         Assert.AreEqual("met", Wait(Short, (0.05, Point(150, 120, Lit(true)))).End);
@@ -295,6 +304,83 @@ namespace SightPilot.AgentTests;
         Assert.AreEqual("timeout", Wait("""{"until":"ask","ask":"好了吗","max":1.2}""",
             [.. Blinks(0.15, 7), (0.32, Point(150, 120, Lit(true))), (0.5, Point(600, 500, Lit(false)))]).End);
         Assert.AreEqual(1, asked.Count);
+    }
+
+    // ---------- what the model leaves out ----------
+
+    /// <summary>A part of the window as picture 1 has it, which is 1.28 times as large.</summary>
+    static string On1(int l, int t, int r, int b) => $"[{string.Join(',', new[] { l, t, r, b }.Select(v => (int)Math.Round(v * 1.28)))}]";
+    static readonly string Skip = $$"""{"until":"change","max":0.6,"img":1,"skip":[{{On1(90, 90, 210, 210)}},{{On1(290, 90, 350, 150)}}]}""";
+    (double, Action)[] Clock2(int until) => [.. Flips(until).Concat(Enumerable.Range(1, until - 1).Select(i => (0.02 * i, Dot(300, color: i % 2 == 0 ? Ink.Red : Ink.Blue))))];
+
+    [TestMethod] public void SeveralPlacesAreLeftOut() {
+        e.Look();
+        var (_, note, end) = Wait(Skip, Clock2(25));
+        Assert.AreEqual("timeout", end);
+        Has("skip 跳过的地方有变化", note);
+        Assert.IsFalse(Drifted());
+        Dot(300, color: Ink.Red)();
+        Assert.IsFalse(Drifted());   // there
+        Dot(500)();
+        Assert.IsTrue(Drifted());
+        Fresh();
+        e.Look();
+        (_, note, end) = Wait(Skip, [.. Clock2(25), (0.1, Dot(500, 400))]);
+        Assert.AreEqual("met", end);
+        Has("1 处", note);   // no word of the others
+    }
+
+    /// <summary>A video in the middle: most of the box is left out, and what surrounds it is watched.</summary>
+    [TestMethod] public void AHoleInABox() {
+        foreach (var (name, x, y, end) in ((string, int, int, string)[])[("in the hole", 300, 250, "timeout"), ("around it", 104, 104, "met"), ("outside", 700, 500, "timeout")]) {
+            Fresh();
+            e.Look();
+            Assert.AreEqual(end, Wait($$"""{"until":"change","max":0.4,"img":1,"box":{{On1(100, 100, 600, 500)}},"skip":[{{On1(150, 150, 550, 450)}}]}""", (0.05, Dot(x, y))).End, name);
+        }
+    }
+
+    [TestMethod] public void WhatIsLeftOutHoldsForOneWait() {
+        e.Look();
+        Assert.AreEqual("timeout", Wait(Skip, (0.05, Dot())).End);
+        Assert.AreEqual("met", Wait("""{"until":"change","max":0.6}""", (0.05, Dot(color: Ink.Red))).End);
+    }
+
+    [TestMethod] public void AskLeavesOutToo() {
+        e.Look();
+        Replies();
+        Assert.AreEqual("timeout", Wait($$"""{"until":"ask","ask":"好了吗","max":0.5,"img":1,"skip":{{On1(90, 90, 210, 210)}}}""", Flips(20)).End);   // one alone needs no list around it
+        Assert.AreEqual(1, asked.Count);
+    }
+
+    [TestMethod] public void WrongSkips() {
+        e.Look();
+        foreach (var (a, said) in ((string, string)[])[
+                     ("""{"until":"change","skip":[[1,2,3,4]]}""", "img"),
+                     ("""{"until":"change","img":1,"skip":[[1,2,3]]}""", "skip 写"),
+                     ("""{"until":"change","img":1,"skip":"时钟"}""", "skip 写"),
+                     ("""{"until":"change","img":1,"skip":[[0,0,9000,10]]}""", "skip 超出图"),
+                     ("""{"until":"text","text":"完成","img":1,"skip":[[1,2,30,40]]}""", "skip 只能"),
+                     ("""{"until":"change","img":1,"box":[100,100,200,200],"skip":[[90,90,150,210],[150,90,210,210]]}""", "至少留一块")]) {
+            var (ok, note, _) = Wait(a);
+            Assert.IsFalse(ok, a);
+            Has(said, note);
+        }
+    }
+
+    [TestMethod] public void TheSamePlaceTwiceIsPointedOut() {
+        const string Hint = "连着两次都有这里的变化";
+        string Next(int x, Ink color, int y = 100) => Wait("""{"until":"change","max":0.6}""", (0.03, Dot(x, y, color))).Note;
+        e.Look();
+        Assert.IsFalse(Next(100, Ink.Blue).Contains(Hint));
+        string note = Next(100, Ink.Red);
+        Has(Hint, note);
+        Has("图 3 上 [", note[note.IndexOf(Hint)..]);
+        Assert.IsFalse(Next(500, Ink.Blue).Contains(Hint));    // elsewhere
+        e.Do("""{"do":"key","keys":"down"}""");
+        e.Look();
+        Assert.IsFalse(Next(500, Ink.Red).Contains(Hint));     // we did something in between: it may well be the answer
+        e.Handled = () => true;
+        Assert.IsFalse(Next(500, Ink.Blue).Contains(Hint));    // the user's click
     }
 
     [TestMethod] public void ABarThatStaysDoesNotHideTheChangeAfterIt() {

@@ -35,6 +35,7 @@ public static class Until {
         string? kind = Left.Text(a["until"]);
         if (kind is not ("change" or "text" or "gone" or "ask" or "password")) return Lang.Of("until 只能是 \"change\"、\"text\"、\"gone\"、\"ask\" 或 \"password\"", "until can only be \"change\", \"text\", \"gone\", \"ask\" or \"password\"");
         if (kind is "text" or "gone" && Words(a).Count == 0) return Lang.Of($"until 是 \"{kind}\" 时要写 \"text\"", $"when until is \"{kind}\", \"text\" is needed");
+        if (kind is not ("change" or "ask") && a["skip"] is not null) return Lang.Of("skip 只能和 \"change\"、\"ask\" 一起用", "skip goes only with \"change\" and \"ask\"");
         if (kind == "ask" && PyText.Strip(Left.Text(a["ask"]) ?? "") == "") return Lang.Of("until 是 \"ask\" 时要写 \"ask\"", "when until is \"ask\", \"ask\" is needed");
         if (a["max"] is not null && !Number(a["max"], MaxS)) return Lang.Of($"max 要写大于 0、不超过 {MaxS} 的秒数", $"max must be a number of seconds above 0 and at most {MaxS}");
         if (a["still"] is not null && !Number(a["still"], MaxStillS)) return Lang.Of($"still 要写大于 0、不超过 {MaxStillS} 的秒数", $"still must be a number of seconds above 0 and at most {MaxStillS}");
@@ -48,6 +49,16 @@ public static class Until {
     }
 
     public static bool Differ(GrayPicture a, GrayPicture b) => Pixels.Mask(a, b) is not { } m || Pixels.Count(m) > Pixels.StillPx;
+
+    /// <summary>The same picture with these parts of it black, so that nothing is seen to change there.</summary>
+    /// <param name="x">Where the picture begins in what the parts are measured in; y the same.</param>
+    public static GrayPicture Blank(GrayPicture g, IReadOnlyList<Rect> parts, int x = 0, int y = 0) {
+        foreach (var (l, t, r, b) in parts) {
+            int from = Math.Max(0, l - x), to = Math.Min(g.Width, r - x);
+            for (int i = Math.Max(0, t - y); i < Math.Min(g.Height, b - y) && from < to; i++) g.Row(i)[from..to].Clear();
+        }
+        return g;
+    }
 
     /// <summary>Text as compared: recognition is unsure of spaces and case.</summary>
     public static string Plain(string text) => PyText.CaseFold(PyText.NoSpaces(text));
@@ -87,7 +98,7 @@ public sealed class Watch {
     List<Rect> lit = [];                     // what the pointer was on at the last look
     double? came;                            // when the change under way was first seen
     bool acted;                              // whether the user just clicked or typed
-    bool stirred;                            // whether the pointer had moved then
+    bool stirred;                            // whether the pointer had moved as it came, or as more of it did
     double start, moved;                     // moved: when the pixels last changed
     GrayPicture last;
     double? since;
@@ -106,7 +117,8 @@ public sealed class Watch {
     /// <param name="stopped">Tells that the user spoke or stopped the task.</param>
     /// <param name="title">The height of a title bar in the area. That changes its colors whenever the focus comes or goes, which
     /// is no change of what is watched.</param>
-    public Watch(DeskEx ex, JsonObject a, (Picture Image, Rect At) before, Rect area, bool whole, Func<bool> stopped, int title = 0) {
+    public Watch(DeskEx ex, JsonObject a, (Picture Image, Rect At) before, Rect area, bool whole, Func<bool> stopped, int title = 0, IReadOnlyList<Rect>? skip = null) {
+        Skip = skip ?? [];
         (this.ex, this.a, pace, Area, Whole, this.stopped, Title) = (ex, a, ex.Pace, area, whole, stopped, title);
         size = (before.Image.Width, before.Image.Height);
         Before = Crop(before.Image);
@@ -120,6 +132,8 @@ public sealed class Watch {
     internal Rect Area { get; }
     internal bool Whole { get; }
     internal int Title { get; }
+    /// <summary>What to leave out, in the window's own pixels.</summary>
+    internal IReadOnlyList<Rect> Skip { get; }
     /// <summary>The area as the model last saw it, and the same as it is compared.</summary>
     internal Picture Before { get; }
     internal GrayPicture Base { get; private set; }
@@ -139,7 +153,7 @@ public sealed class Watch {
     static GrayPicture Gray(Picture img) => Pixels.Gray(img.Data, img.Width, img.Height);
 
     /// <summary>A picture of the area as it is compared.</summary>
-    internal GrayPicture Body(Picture img) => Gray(img).Crop(0, Title, img.Width, img.Height);
+    internal GrayPicture Body(Picture img) => Until.Blank(Gray(img).Crop(0, Title, img.Width, img.Height), Skip, Area.Left, Area.Top + Title);
 
     /// <summary>One look at the window, on the desktop thread: an ending, or null with Frame renewed (kept as it was while the
     /// window is minimised: nothing can be seen then).</summary>
@@ -231,7 +245,10 @@ public sealed class Watch {
             came = null;
             return (null, still);
         }
-        if (came is null) (came, stirred) = (now, trail.Exists(a => trail.Exists(b => Math.Max(Math.Abs(a.At.X - b.At.X), Math.Abs(a.At.Y - b.At.Y)) >= Stir)));
+        if (came is null) stirred = false;
+        // Again at each change of the pixels: a cursor may have blinked before the pointer came.
+        if (came is null || moved == now) stirred |= trail.Exists(a => trail.Exists(b => Math.Max(Math.Abs(a.At.X - b.At.X), Math.Abs(a.At.Y - b.At.Y)) >= Stir));
+        came ??= now;
         if (acted) return (null, still);
         List<Rect> parts = [.. Pixels.FindRegions(m).Select(f => new Rect(f.Box[0], f.Box[1], f.Box[2], f.Box[3]))];
         int x = Frame!.Value.At.Left + Area.Left, y = Frame.Value.At.Top + Area.Top + Title;

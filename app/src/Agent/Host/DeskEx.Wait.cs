@@ -11,38 +11,54 @@ namespace SightPilot.Agent.Host;
 public partial class DeskEx {
     public override bool HasWaits => true;
 
-    /// <summary>The frame to compare against, the box watched in the window's own pixels, and whether that is all of it.</summary>
-    protected internal ((Picture Image, Rect At) Frame, Rect Area, bool Whole) BeginWait(JsonObject a) {
+    /// <summary>The frame to compare against, the box watched in the window's own pixels, whether that is all of it, and what to leave
+    /// out of it.</summary>
+    protected internal ((Picture Image, Rect At) Frame, Rect Area, bool Whole, IReadOnlyList<Rect> Skip) BeginWait(JsonObject a) {
         var now = Snap();
         int w = now.Image.Width, h = now.Image.Height;
         if (Eyed is not { } e || e.Hwnd != D.Hwnd || (e.Frame.Image.Width, e.Frame.Image.Height) != (w, h)) Eyed = e = new(D.Hwnd, now);
-        if (a["box"] is null) return (e.Frame, new(0, 0, w, h), true);
-        var (at, size) = Pic(Int(a["img"]));
-        var box = BoxOf(a["box"]);
-        if (!Inside(size, box)) throw new ToolError(Lang.Of($"box 超出图 {PyJson.Write(a["img"])}（宽 {size.Width} 高 {size.Height} 像素）", $"box is outside picture {PyJson.Write(a["img"])} ({size.Width} pixels wide, {size.Height} high)"));
-        var (l, t, r, b) = S.ToScreen(at, size, box);
-        var area = new Rect(Math.Max(0, l - now.At.Left), Math.Max(0, t - now.At.Top), Math.Min(w, r - now.At.Left), Math.Min(h, b - now.At.Top));
+        var skip = SkipsOf(a).Select(x => Own(x, "skip")).Where(r => r.Right > r.Left && r.Bottom > r.Top).ToList();
+        var area = a["box"] is { } box ? Own(box, "box") : new(0, 0, w, h);
         if (area.Right <= area.Left || area.Bottom <= area.Top) throw new ToolError(Lang.Of("这块区域不在窗口里", "This area is not in the window"));
-        return (e.Frame, area, false);
+        if (skip.Count > 0) {
+            var left = new GrayPicture(w, h, new byte[w * h]);
+            left.Data.AsSpan().Fill(1);
+            if (!Until.Blank(left, skip).Crop(area.Left, area.Top, area.Right, area.Bottom).Data.Contains((byte)1))
+                throw new ToolError(Lang.Of("skip 把要盯的地方全跳过了，至少留一块", "skip leaves nothing to watch, keep at least some of it"));
+        }
+        return (e.Frame, area, a["box"] is null, skip);
+
+        Rect Own(JsonNode? x, string name) {
+            var (at, size) = Pic(Int(a["img"]));
+            var box = BoxOf(x);
+            if (!Inside(size, box)) throw new ToolError(Lang.Of($"{name} 超出图 {PyJson.Write(a["img"])}（宽 {size.Width} 高 {size.Height} 像素）", $"{name} is outside picture {PyJson.Write(a["img"])} ({size.Width} pixels wide, {size.Height} high)"));
+            var (l, t, r, b) = S.ToScreen(at, size, box);
+            return new(Math.Max(0, l - now.At.Left), Math.Max(0, t - now.At.Top), Math.Min(w, r - now.At.Left), Math.Min(h, b - now.At.Top));
+        }
     }
+
+    /// <summary>The boxes of a wait's skip; one alone may stand without the list around it.</summary>
+    static IReadOnlyList<JsonNode?> SkipsOf(JsonObject a) => a["skip"] is not { } s ? [] : s is JsonArray many && !ValidBox(s) ? [.. many] : [s];
 
     /// <summary>The wait action with a condition.</summary>
     /// <param name="stopped">Tells that the user cut in.</param>
     public override async Task<Waited> WaitUntil(JsonObject a, Func<bool> stopped) {
         string? wrong = !Vision ? Lang.Of("这里看不了画面，等不了条件", "the screen cannot be seen here, so no condition can be waited for") : Until.Problem(a);
         if (wrong is null && a["box"] is not null && !(ValidBox(a["box"]) && IsInt(a["img"]))) wrong = Lang.Of("box 写 [x1,y1,x2,y2]，并用 img 写明是哪张图", "write box as [x1,y1,x2,y2], and say with img which picture it is on");
+        if (wrong is null && SkipsOf(a) is { Count: > 0 } skips && !(skips.All(ValidBox) && IsInt(a["img"]))) wrong = Lang.Of("skip 写 [[x1,y1,x2,y2],...]，并用 img 写明是哪张图", "write skip as [[x1,y1,x2,y2],...], and say with img which picture they are on");
         if (wrong is null && Str(a["until"]) == "ask" && Judge is null) wrong = Lang.Of("没有核对模型，换成别的条件", "there is no model to check with, use another condition");
         if (wrong is not null) return new(false, Lang.Of("动作格式不对：", "Wrong action format: ") + wrong, null);
         (Picture, Rect) before;
         Rect area;
         bool whole;
+        IReadOnlyList<Rect> skip;
         try {
-            (before, area, whole) = await On(() => BeginWait(a));
+            (before, area, whole, skip) = await On(() => BeginWait(a));
         } catch (ToolError e) {
             return new(false, e.Message, null);
         }
         int title = whole ? await On(D.TitleHeight) : 0;
-        var w = new Waiting(this, a, before, area, whole, stopped, Math.Min(Math.Max(0, title), area.Bottom - 1));
+        var w = new Waiting(this, a, before, area, whole, stopped, Math.Min(Math.Max(0, title), area.Bottom - 1), skip);
         string end = await w.Run();
         string note = await Woke(a, w, end);
         if (Handled?.Invoke() == true) Passing.Forget();   // they clicked after the last look
@@ -63,7 +79,7 @@ public partial class DeskEx {
         note = end switch {
             "met" => Lang.Of($"等到了，{took}：{note}", $"It happened, {took}: {note}"),
             "already" => Lang.Of($"不用等，现在就是：{(kind == "gone" ? $"没有“{text}”" : note)}", $"No need to wait, it is so already: {(kind == "gone" ? $"there is no “{text}”" : note)}"),
-            "moving" => Lang.Of($"画面变了，但一直没停住（可能是动画），{took}：缩小 box 避开它，或换个条件", $"The screen changed but never came to rest (perhaps an animation), {took}: make box smaller to keep clear of it, or use another condition"),
+            "moving" => Lang.Of($"画面变了，但一直没停住（可能是动画），{took}：用 skip 跳过它、缩小 box，或换个条件", $"The screen changed but never came to rest (perhaps an animation), {took}: leave it out with skip, make box smaller, or use another condition"),
             "stalled" => Lang.Of($"没等到，{took}：画面动过，但已经停住 {still} 秒，“{text}”还没出现或消失，可能是别的结局", $"It did not happen, {took}: the screen moved but has been at rest for {still} s, and “{text}” has not appeared or gone; it may have ended another way"),
             "window" => Lang.Of($"没等到，{took}：这个软件弹出了新窗口", $"It did not happen, {took}: the app opened a new window"),
             "closed" => Lang.Of($"没等到，{took}：窗口关了", $"It did not happen, {took}: the window was closed"),
@@ -81,13 +97,14 @@ public partial class DeskEx {
         }
         if (w.Frame is not var (img, at)) return note + Lang.Of("，窗口一直是最小化的，看不到", "; the window was minimized all along, so nothing could be seen");
         var area = w.Area;
-        Guard = area with { Top = area.Top + w.Title };
+        (Guard, Skipped) = (area with { Top = area.Top + w.Title }, w.Skip);
         var spot = new Rect(at.Left + area.Left, at.Top + area.Top, at.Left + area.Right, at.Top + area.Bottom);
         string where = Lang.Of(w.Whole ? "窗口" : "盯的区域", w.Whole ? "window" : "the area watched");
         var old = Eyed!.Frame.Image;
         int? shown = Eyed.Shown.Where(p => p.Key is var (x0, y0, x1, y1) && x0 <= area.Left && y0 <= area.Top && area.Right <= x1 && area.Bottom <= y1
             && !Folded.Contains(p.Value)).Select(p => (int?)p.Value).FirstOrDefault();
         var now = Part(img, default, area);
+        if (end == "timeout" && w.Skip.Any(s => Until.Differ(Cut(old, s), Cut(img, s)))) note += Lang.Of("，不过 skip 跳过的地方有变化", ", but something did change in what skip leaves out");
         bool compare = kind is "change" or "ask" && Until.Differ(w.Base, w.Body(now));
         if (compare && shown is null) {
             shown = (await On(() => Keep(w.Before, spot))).Number;
@@ -100,10 +117,27 @@ public partial class DeskEx {
         Eyed = new(D.Hwnd, (merged, at), new() { [area] = n }, w.At);
         if (compare) {
             // The view tells the text where there is one, and the picture comes along: starting the reader takes 1.5 s.
-            var told = new Watched { Hwnd = D.Hwnd, Tell = true, Before = Gray(old), Last = Gray(merged), Frame = (merged, at), On = n, Read = Sparse };
+            var told = new Watched { Hwnd = D.Hwnd, Tell = true, Before = Until.Blank(Gray(old), w.Skip), Last = Until.Blank(Gray(merged), w.Skip), Frame = (merged, at), On = n, Read = Sparse };
             note += await Task.Run(() => ChangesNow(told));
+            if (kind == "change" && end is "met" or "moving" && Handled?.Invoke() != true && Pixels.Mask(told.Before, told.Last) is { } m) {
+                List<Rect> parts = [.. Pixels.FindRegions(m).Select(f => new Rect(f.Box[0], f.Box[1], f.Box[2], f.Box[3]))];
+                var again = woken.Window == D.Hwnd && woken.Worked == Worked ? parts.FindAll(p => woken.Parts.Exists(q => Same(p, q))) : [];
+                woken = (D.Hwnd, Worked, parts);
+                if (again.Count > 0) {
+                    string places = string.Join(Lang.Of("；", "; "), again.Take(Pixels.Regions).Select(p => Place(p, at, n)));
+                    note += Lang.Of($"\n连着两次都有这里的变化：{places}。和要等的事无关，下次等待就用 skip 跳过它", $"\nThis changed both this time and the last: {places}. If it has nothing to do with what you wait for, leave it out with skip in the next wait");
+                }
+                return note;
+            }
         }
+        woken = (0, 0, []);
         return note;
+
+        static GrayPicture Cut(Picture p, Rect r) => Gray(Part(p, default, r));
+        static bool Same(Rect a, Rect b) {
+            static long Size(Rect r) => (long)Math.Max(0, r.Right - r.Left) * Math.Max(0, r.Bottom - r.Top);
+            return 2 * Size(new(Math.Max(a.Left, b.Left), Math.Max(a.Top, b.Top), Math.Min(a.Right, b.Right), Math.Min(a.Bottom, b.Bottom))) >= Math.Max(Size(a), Size(b));
+        }
     }
 
     /// <summary>Whether what the last wait watched no longer looks as it was reported; the result then carries a picture.</summary>
@@ -117,7 +151,9 @@ public partial class DeskEx {
                 return true;
             }
             var was = e.Frame.Image;
-            return (img.Width, img.Height) != (was.Width, was.Height) || Passing.Changed(Gray(Part(was, default, box)), Gray(Part(img, default, box)), null) is not null;
+            return (img.Width, img.Height) != (was.Width, was.Height) || Passing.Changed(Seen(was), Seen(img), null) is not null;
+
+            GrayPicture Seen(Picture p) => Until.Blank(Gray(p), Skipped).Crop(box.Left, box.Top, box.Right, box.Bottom);
         });
         if (moved) WantShot = "mid";
         return moved;
