@@ -96,6 +96,8 @@ public sealed class Look {
     public string? Cwd;
     /// <summary>What it runs, for finding its scripts.</summary>
     public List<Command> Commands = [];
+    /// <summary>What its words do not show, for the reviewer: where links lead, and what git would run.</summary>
+    public List<string> Notes = [];
 }
 
 /// <param name="Name">Without its alias, folder and .exe.</param>

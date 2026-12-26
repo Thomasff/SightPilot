@@ -117,7 +117,7 @@ public partial class Tools {
     }
 
     /// <summary>fnmatch.fnmatch() with [ as a plain character.</summary>
-    static bool Fits(string name, string pattern) {
+    internal static bool Fits(string name, string pattern) {
         int[] s = PyText.Chars(PyPath.NormCase(name)), p = PyText.Chars(PyPath.NormCase(pattern));
         int i = 0, j = 0, star = -1, from = 0;
         while (i < s.Length) {

@@ -112,6 +112,7 @@ public static class Commands {
     static bool ReadsInside(Command c, Func<string, bool> ok) {
         // What comes through the pipeline is searched itself by these two; for others paths may come from anywhere.
         if (c.Name is not ("select-string" or "findstr") && !c.Before.All(x => Lists.Contains(x.Low()))) return false;
+        if (c.Name == "findstr" && c.Words.Any(w => FindFlags(w).AsSpan().ContainsAny('f', 'g', 'd'))) return false;   // names from a file, words from a file, folders
         bool skip = false;
         foreach (var a in c.Args) {
             if (a.P is not null) {
@@ -126,14 +127,38 @@ public static class Commands {
             }
             if (a.Values is null) return false;
             foreach (string v in a.Values) {
-                if (c.Name == "findstr" && v.StartsWith('/')) {
-                    if (v.Length > 1 && v[1] is 'f' or 'g' or 'd' or 'F' or 'G' or 'D') return false;   // names from a file, words from a file, folders
-                } else if (!ok(v)) {
-                    return false;
-                }
+                if (!(c.Name == "findstr" && v.StartsWith('/')) && !ok(v)) return false;
             }
         }
         return true;
+    }
+
+    /// <summary>The letters of an option of findstr, which may stand together and after a dash as well; "" for anything else.</summary>
+    static string FindFlags(string? word) => word is ['/' or '-', ..] ? word.Low().Split(':')[0] : "";
+
+    /// <summary>Whether what findstr goes through holds no link that leads out. It goes into linked folders too.</summary>
+    static bool FindStays(Command c, string cwd, Links links) {
+        bool deep = c.Words.Any(w => FindFlags(w).Contains('s')), given = c.Words.Any(w => FindFlags(w).Contains('c'));
+        var files = c.Args.Where(a => a.P is null).SelectMany(a => a.Values ?? []).Where(v => !v.StartsWith('/')).Skip(given ? 0 : 1);   // the first is what to look for
+        return files.All(f => PyPath.Join(cwd, f) is var full && deep ? links.Walk(FileText.Wild(full) ? FileText.FixedPart(full) : PyPath.DirName(full), [], Links.All, false)
+            : !FileText.Wild(full) || links.Stays(full, false));
+    }
+
+    // Parameters with which Get-ChildItem neither goes into subfolders nor shows what is hidden, and those with which it only does the first.
+    static readonly HashSet<string> Here = Set("path literalpath filter include exclude file directory name erroraction ea"), Below = Set("recurse r s depth");
+
+    /// <summary>Whether what a list of files passes on to a command that opens them holds no link that leads out.</summary>
+    /// <param name="levels">How many commands after it open what they get.</param>
+    static bool ListStays(Command c, string cwd, int levels, Links links) {
+        var names = c.Args.Where(a => a.P is not null).Select(a => a.P!.Low()).ToList();
+        bool deep = names.Any(p => !Here.Contains(p) && p != "force"), visible = c.Name == "get-childitem" && names.All(p => Here.Contains(p) || Below.Contains(p));
+        var places = c.Args.Where((a, i) => a.P is null ? i == 0 || c.Args[i - 1] is not { P: { } p, Kind: "" } || !NoPath.Contains(p.Low()) : !NoPath.Contains(a.P.Low()))
+            .SelectMany(a => a.Values ?? []).DefaultIfEmpty(".");
+        return places.All(p => {
+            string full = PyPath.Join(cwd, p);
+            if (deep) return links.Walk(FileText.Wild(full) ? FileText.FixedPart(full) : PyPath.IsDir(full) ? full : PyPath.DirName(full), [], Links.All, visible);
+            return FileText.Wild(full) ? links.Stays(full, true, levels) : links.Walk(full, [], levels, visible);
+        });
     }
 
     // ---------- always for the user to decide ----------
@@ -433,16 +458,18 @@ public static class Commands {
             got.Cwd = moved.Count == 1 && c.Part("first").True() && !string.IsNullOrEmpty(to) ? PyPath.NormPath(PyPath.Join(cwd, to)) : null;
         }
 
+        var links = new Links(trusted);
         bool Ok(string path) {
             if (Registry.IsMatch(path)) return RegistryMachine.IsMatch(path);
             if (NamedDrive(path) || path.StartsWith('~') || got.Cwd is null) return false;
             string full = PyPath.Join(got.Cwd, path);
-            return trusted(FileText.Wild(full) ? FileText.FixedPart(full) : full);
+            return FileText.Wild(full) ? trusted(FileText.FixedPart(full)) && links.Stays(full) : trusted(full);
         }
         List<string?> kinds = [.. r.Texts("calls").Select(m => Calls.GetValueOrDefault(m.Low()) ?? (m == "" ? "opaque" : null))];
         got.Reads = !(r.Part("files").True() || r.Part("odd").True()) && r.Texts("calls").All(m => Methods.Contains(m.Low())) && r.Texts("types").All(KindOk)
             && r.All("sets").All(s => s.Holds("var") && s.Part("var").Text().Low().Split(':')[^1] != Defaults || OutputEncoding.IsMatch(s.Part("raw").Text()));
         got.Inside = (got.Cwd == cwd || got.Cwd is not null && trusted(got.Cwd)) && r.Texts("drives").All(Ok) && r.Texts("strings").Where(s => Drive.IsMatch(s) || Dots.IsMatch(s)).All(Ok);
+        int levels = all.Count(c => c?.Before.Count > 0 && Files.Contains(c.Name));
         for (int i = 0, first = all.Count; i < first; i++) {   // not those added on the way, which were looked at
             if (all[i] is not { } c) {   // its name is only known when it runs
                 kinds.Add("opaque");
@@ -452,7 +479,17 @@ public static class Commands {
             kinds.Add(Danger(c));
             // An object made up on the way may name any file to the command it is passed to.
             bool reads = OnlyReads(c), inside = !Files.Contains(c.Name) || ReadsInside(c, Ok) && !(r.Part("hash").True() && c.Before.Count > 0);
-            if (c.Name == "git") inside = c.Words.All(w => string.IsNullOrEmpty(w) || w[0] is not ('\\' or '/') || Ok(w));   // it compares any two files too
+            if (got.Cwd is { } at) {
+                if (c.Name == "git") {
+                    inside = c.Words.All(w => string.IsNullOrEmpty(w) || w[0] is not ('\\' or '/') && !(reads && PyPath.Exists(PyPath.Join(at, w))) || Ok(w));   // it compares any two files too
+                    if (reads) got.Notes.AddRange(Repos.Notes(at));
+                    inside &= got.Notes.Count == 0;
+                } else if (inside && c.Name == "findstr") {
+                    inside = FindStays(c, at, links);
+                } else if (inside && levels > 0 && c.Name is "get-childitem" or "get-item" or "resolve-path") {
+                    inside = ListStays(c, at, levels, links);
+                }
+            }
             if (ShellText(c) is { } inner) {
                 kinds.Add(TextDanger(string.Join(' ', inner)));
             } else if (c.Name == "start-process") {
@@ -466,6 +503,7 @@ public static class Commands {
                     kinds.Add(x.Danger);
                     (reads, inside) = (c.Plain && x.Reads, inside && x.Inside && got.Cwd is not null);
                     all.AddRange(x.Commands);
+                    got.Notes.AddRange(x.Notes);
                 }
             }
             got.Reads &= reads;
@@ -474,6 +512,10 @@ public static class Commands {
         got.Commands = [.. all.OfType<Command>()];
         if (!got.Reads && TouchesOwn(text, got.Commands, known.Values, cwd, own)) kinds.Add("own");
         got.Danger = Why.Keys.FirstOrDefault(kinds.Contains);
+        if (got.Danger is null && !(got.Reads && got.Inside)) {
+            links.Look(got.Cwd ?? cwd, [".", .. got.Commands.SelectMany(c => c.Args).SelectMany(a => a.Values ?? []), .. (r.Get("strings") as JsonArray ?? []).Select(s => s.Text())]);
+            got.Notes = [.. got.Notes.Concat(links.Notes()).Distinct()];
+        }
         return got;
     }
 

@@ -4,6 +4,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
 using SightPilot.Agent;
 using SightPilot.Agent.Work;
 
@@ -233,6 +234,8 @@ public class ReviewTest {
         Golden.Check("review_imports", q => new JsonArray([.. Reviewer.Imports(tmp.At(S(q![0])), S(q[1])).Select(p => (JsonNode)p.Replace(tmp.Path, "."))]));
     }
 
+    static readonly Regex NotesOf = new(@"\n\n程序查出、命令里看不出来的情况：(\n[^\n]+)+");
+
     /// <summary>Steps in small folders, one after the other with the same Reviewer: see golden_review.py. In parts, each with folders
     /// of its own, as it takes a minute in one.</summary>
     [TestMethod, DataRow(0), DataRow(1), DataRow(2), DataRow(3), DataRow(4), DataRow(5)] public void GoesOnAsInPython(int part) {
@@ -255,7 +258,7 @@ public class ReviewTest {
             var r = new Reviewer(own.Parse, Trusted, [.. q["roots"]!.AsArray().Select(Fill)], [.. q["own"]!.AsArray().Select(Fill)], [.. q["models"]!.AsArray().Select(m => (S(m), (Func<JsonArray, Task<string?>>)(messages => {
                 Assert.AreEqual(Reviewer.Sys, S(messages[0]!["content"]));
                 Assert.AreEqual("system user", string.Join(' ', messages.Select(x => S(x!["role"]))));
-                string text = S(Hide(S(messages[1]!["content"])));
+                string text = S(Hide(NotesOf.Replace(S(messages[1]!["content"]), "")));   // Python has no notes on links and git
                 asked.Add(new JsonArray(S(m), PyText.Len(text) < 2000 ? text : Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(text)))));
                 var reply = replies.Count > 0 ? replies.Dequeue() : null;
                 return reply?.GetValueKind() == JsonValueKind.Number

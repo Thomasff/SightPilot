@@ -122,7 +122,8 @@ public sealed class Reviewer(Func<string, JsonObject> parse, Func<string, bool> 
             return new Verdict { Why = e.Message, Reads = got.Reads };
         }
         string key = PyJson.Write(new JsonArray(command, cwd, rules, new JsonArray([.. words.Select(w => JsonValue.Create(w))]),
-            new JsonArray([.. files.Select(f => new JsonArray(f.Key, f.Value?.Time, f.Value?.Size))])));
+            new JsonArray([.. files.Select(f => new JsonArray(f.Key, f.Value?.Time, f.Value?.Size))]),
+            new JsonArray([.. got.Notes.Select(n => JsonValue.Create(n))])));
         if (passed.TryGetValue(key, out var before)) return before;
         cancel.ThrowIfCancellationRequested();
         asking?.Invoke();
@@ -130,7 +131,8 @@ public sealed class Reviewer(Func<string, JsonObject> parse, Func<string, bool> 
         string text = Lang.Of($"用户说过的话（按时间）：\n{said}\n\n", $"What the user has said (in order of time):\n{said}\n\n") + (rules != "" ? Lang.Of($"用户定的规则：\n{rules}\n\n",
             $"Rules the user has set:\n{rules}\n\n") : "")
             + Lang.Of($"工作目录：{cwd}\n信任目录：{string.Join('、', roots)}\n\n命令：\n{command}",
-                $"Working directory: {cwd}\nTrusted folders: {string.Join(", ", roots)}\n\nCommand:\n{command}") + (shown != "" ? Lang.Of($"\n\n命令会运行的脚本内容：\n{shown}",
+                $"Working directory: {cwd}\nTrusted folders: {string.Join(", ", roots)}\n\nCommand:\n{command}")
+            + (got.Notes.Count > 0 ? Lang.Of("\n\n程序查出、命令里看不出来的情况：\n", "\n\nWhat the program found out and the command does not show:\n") + string.Join('\n', got.Notes) : "") + (shown != "" ? Lang.Of($"\n\n命令会运行的脚本内容：\n{shown}",
                     $"\n\nContent of the scripts the command will run:\n{shown}") : "");
         foreach (var (by, ask) in Asks) {
             string? raw;
