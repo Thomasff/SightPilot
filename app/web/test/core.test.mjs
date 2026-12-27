@@ -102,7 +102,7 @@ describe("the stand-in core", { concurrency: 4 }, () => {
   test("the first steps have an example of their own, which stops where the user says", async (t) => {
     const c = await core(t);
     await c.ask({ type: "settings.set", patch: { tour: "do" } });
-    c.send({ type: "say", text: "用计算器从 1 加到 30，点按钮一个一个加" });
+    c.send({ type: "say", text: "用计算器从 1 加到 30，点按钮连着加，最后再按等于" });
     await c.until("some of it done", (s) => s.items.some((i) => i.text === "点击“加”"));
     c.send({ type: "say", text: "加到 15 就行" });
     await c.phase("done");
