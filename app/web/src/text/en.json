@@ -188,7 +188,7 @@
       "screen": "During a task, the assistant sends screenshots, the text in windows and what you say to the main model you set up ({{to}}), so it knows what to do. Anything visible on screen may be included, such as messages, emails or customer data. The current chat and any related memories are sent too.",
       "quick": "You also set up a quick model. To name chats, tell whether something it heard was meant for the assistant, and review commands, the text involved is sent to {{to}} ({{url}}). Screenshots are not.",
       "sent": "What is sent to the cloud",
-      "idle": "No screenshots are taken when there's no task. If “Always listening” is off and nothing is running in the background, nothing is sent.",
+      "idle": "No screenshots are taken when there's no task. If “Always listening” is off and nothing is running in the background, only one thing is sent: some time after a task, the assistant may send the text record of it to the model once more, to note tips from it.",
       "files": "When the assistant works with files in the background, it sends what it reads to the model. This goes on after the main work is done, until the background job ends or you stop it.",
       "listening": "With “Always listening” on, it listens even when there's no task. Speech is first turned into text on this computer, and recordings are not uploaded. The text is sent to the cloud to tell whether it was meant for the assistant. What other people or videos say may be sent this way too. While another app is recording, such as voice typing or a meeting, it doesn't listen. If you don't want to be heard, click the microphone on the bar to turn “Always listening” off.",
       "commands": "With “Auto review” on, before the assistant runs a command, what you said in this task, your rules, the command and any script it runs are sent to the model for checking. With “Auto review” on for messages, what you said, your rules, the recipients and the content are sent to the main model for checking. The command's output is sent to the assistant's model.",
@@ -699,7 +699,13 @@
     "tips": {
       "empty": "Nothing yet. What the assistant works out while using {{app}} is kept here. You can also write your own.",
       "title": "Tips",
-      "add": "Add tip"
+      "add": "Add tip",
+      "many": "There are {{count}} memories for this app. You can delete those you do not need. If there are {{limit}} and you have not, the assistant will put some away by itself; nothing is deleted."
+    },
+    "shelf": {
+      "title": "Put away ({{count}})",
+      "about": "The assistant only knows that these are there and looks them up when it needs them.",
+      "back": "Put back"
     },
     "names": {
       "empty": "Nothing yet. Add how you like to use {{app}}, or which file or contact you mean when you say a name.",

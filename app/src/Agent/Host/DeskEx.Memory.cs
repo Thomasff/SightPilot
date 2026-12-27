@@ -7,20 +7,23 @@ using SightPilot.Agent.Work;
 
 namespace SightPilot.Agent.Host;
 
-/// <summary>The memory folder: what is told of it, and what is written to it after a task.</summary>
+/// <summary>The memory folder: what is told of it.</summary>
 public partial class DeskEx {
-    const int IndexMax = 50;
-    const int NotesMax = 30;             // of one file, the latest
+    // A little past where an app has so many that some are put away, see Lessons.Many.
+    const int IndexMax = Lessons.Many + 5;
+    const int NotesMax = Lessons.Many;   // of one file, the latest
+    const int TitleChars = 80;
+    internal const string Shelf = "收起";   // in the folder of an app: what is put away is only named by its number
     const string Prefs = "偏好.md";      // global preferences under the memory folder, told in full
     const int PrefsChars = 1500;
     const string Proposals = "提案";     // under the memory folder: proposals wait here for the user; the client files them
-    const string Own = "-自记";          // what the model learns about a memory that came with the app goes to a file beside it, named so
+    internal const string Own = "-自记";          // what the model learns about a memory that came with the app goes to a file beside it, named so
     /// <summary>As the model may write them, and as they stand in the files.</summary>
-    static readonly Dictionary<string, string> Kinds = new(StringComparer.OrdinalIgnoreCase) {
+    internal static readonly Dictionary<string, string> Kinds = new(StringComparer.OrdinalIgnoreCase) {
         ["经验"] = "经验", ["偏好"] = "偏好", ["流程"] = "流程", ["软件"] = "软件", ["tip"] = "经验", ["preference"] = "偏好", ["workflow"] = "流程", ["app"] = "软件",
     };
-    /// <summary>Ends each note of the model's own, in either language, as in the front-end's Entries.cs.</summary>
-    static readonly Regex Signed = PyRegex.Make(@"\s*(?:（模型自记[^）]*）|\(noted by the model[^)]*\))[ \t]*(?:\r?\n|$)");
+    /// <summary>Ends each note of the model's own, or what was one until the user changed it, in either language, as in the front-end's Entries.cs.</summary>
+    internal static readonly Regex Signed = PyRegex.Make(@"\s*(?:（(?:模型自记[^）]*|用户改过，\d{4}-\d\d-\d\d)）|\((?:noted by the model[^)]*|changed by the user, \d{4}-\d\d-\d\d)\))[ \t]*(?:\r?\n|$)");
 
     // ---------- paths as pathlib has them ----------
 
@@ -48,12 +51,12 @@ public partial class DeskEx {
 
     /// <summary>path.read_text("utf-8-sig"), with \n line ends.</summary>
     /// <param name="strict">DecoderFallbackException for what is no UTF-8, instead of a sign in its place.</param>
-    static string ReadText(string path, bool strict = false) {
+    internal static string ReadText(string path, bool strict = false) {
         string text = new UTF8Encoding(false, strict).GetString(FileText.Bytes(path));
         return (text.StartsWith('\ufeff') ? text[1..] : text).Replace("\r\n", "\n").Replace('\r', '\n');
     }
 
-    static void WriteText(string path, string text) => File.WriteAllBytes(path, new UTF8Encoding(false, true).GetBytes(text));
+    internal static void WriteText(string path, string text) => File.WriteAllBytes(path, new UTF8Encoding(false, true).GetBytes(text));
 
     // ---------- what is told of it ----------
 
@@ -107,6 +110,7 @@ public partial class DeskEx {
             .Select(p => (Path: p, Order: Parts(PyText.Lower(NotedOn(p))), Added: PyText.Lower(p) != PyText.Lower(NotedOn(p))))
             .OrderBy(f => f.Order, Comparer<string[]>.Create(ComparePaths)).ThenBy(f => f.Added).Select(f => f.Path).ToList();
         if (sub == "") files = [.. files.Where(p => PartsUnder(root, p)![0] is not ("rules" or "apps" or Proposals or Prefs))];
+        int away = files.RemoveAll(p => PartsUnder(Under(home, ""), p) is ["apps", _, Shelf, ..]);
         var rows = new List<string>();
         string? folder = null, last = null;
         string colon = Lang.Of("：", ":"), space = Lang.Of("", " ");
@@ -117,11 +121,13 @@ public partial class DeskEx {
             }
             var notes = NotesIn(p);
             bool adds = last is not null && PyText.Lower(last) == PyText.Lower(NotedOn(p));
-            rows.Add($"- {PyPath.BaseName(p)}{(adds ? Lang.Of("（补充上一个文件）", " (adds to the file before)") : "")}{colon}{space}{PyText.Slice(notes[0], 0, 60)}");
-            rows.AddRange(notes.Skip(1).TakeLast(NotesMax).Select(x => $"  - {PyText.Slice(x, 0, 60)}"));
+            rows.Add($"- {PyPath.BaseName(p)}{(adds ? Lang.Of("（补充上一个文件）", " (adds to the file before)") : "")}{colon}{space}{PyText.Slice(notes[0], 0, TitleChars)}");
+            rows.AddRange(notes.Skip(1).TakeLast(NotesMax).Select(x => $"  - {PyText.Slice(x, 0, TitleChars)}"));
             last = p;
         }
         if (files.Count > IndexMax) rows.Add(Lang.Of($"…（共 {files.Count} 个，其余用 list 查看）", $"... ({files.Count} in all; use list to see the rest)"));
+        string shelf = $"M\\{sub.Replace('/', '\\')}\\{Shelf}\\";
+        if (away > 0) rows.Add(Lang.Of($"另有 {away} 条收起的，在 {shelf}，需要时用 list 查看", $"{away} more are put away in {shelf}; use list when you need them"));
         return string.Join('\n', rows);
     }
 
@@ -223,66 +229,25 @@ public partial class DeskEx {
         return PyPath.Join(home, parts);
     }
 
-    // ---------- after the task ----------
+    public override IEnumerable<string> Apps => Recalled.Keys;
 
-    /// <summary>What the review is asked, with the memory of the apps used as it is now; null without a memory folder.</summary>
-    public override string? ReviewDoc => Home is null ? null
-        : OfficeText.ReviewDoc + (Recalled.Count > 0 ? string.Join('\n', Recalled.Keys.Select(app => AppMemory(Home, app))) : Lang.Of("（没有）", "(none)"));
+    static string Theirs(string text) => text.Replace("（模型自记，", "（用户改过，").Replace("(noted by the model, ", "(changed by the user, ");
 
-    /// <summary>The review's answer: experience is appended where the model said, marked as its own; anything else goes to the
-    /// proposals folder for the user to confirm. A note per item.</summary>
-    public override IReadOnlyList<string> Remember(JsonObject answer) {
-        if (answer["items"] is not JsonArray items) return [Lang.Of("复盘输出格式不对", "The output of the review is not in the right format")];
-        var notes = new List<string>();
-        string home = PyPath.RealPath(Home!);
-        var stamp = DateTime.Now;
-        string Stamp(string format) => stamp.ToString(format, CultureInfo.InvariantCulture);
-        for (int i = 1; i <= items.Count; i++) {
-            var it = items[i - 1] as JsonObject;
-            string? kind = Str(it?["kind"]) is { } word ? Kinds.GetValueOrDefault(word) : null, path = Str(it?["path"]), text = Str(it?["text"]);
-            string[] parts = [];
-            string target = "";
-            if (kind is not null && path is not null && PyText.Strip(path) != "" && text is not null && PyText.Strip(text) != "") {
-                path = PyText.Strip(path);
-                if (path.StartsWith("M\\", StringComparison.Ordinal) || path.StartsWith("M/", StringComparison.Ordinal)) path = path[2..];   // also as M\apps\...
-                target = PyPath.RealPath(PyPath.Join(home, path));
-                parts = PartsUnder(home, target) ?? [];
-            }
-            if (parts.Length > 2 && parts[0] == "apps") {   // filed by process name, whatever the model calls the app
-                parts[1] = ProcessOf(parts[1]);
-                target = PyPath.Join(home, parts);
-            }
-            if (parts.Length == 0 || parts[0] is "rules" or Proposals || kind == "经验" && parts[0] != "apps") {
-                notes.Add(Lang.Of($"第 {i} 条不合要求，未写入", $"Item {i} is not as required, not written"));
-                continue;
-            }
-            if (kind == "经验") {
-                if (Shipped(home).Contains(PyText.Lower(string.Join('/', parts)))) {   // updates replace these, so nothing is added to them
-                    var (stem, suffix) = StemOf(target);
-                    target = WithName(target, parts[^1] = stem + Own + suffix);
-                }
-                Directory.CreateDirectory(PyPath.DirName(target));
-                string old = PyPath.Exists(target) ? ReadText(target, true) : "";
-                string note = PyText.Strip(Signed.Replace(text!, "\n")) + Lang.Of($"\n（模型自记，{Stamp("yyyy-MM-dd")}）\n", $"\n(noted by the model, {Stamp("yyyy-MM-dd")})\n");
-                WriteText(target, old + (old != "" && !old.EndsWith('\n') ? "\n" : "") + note);
-                notes.Add(Lang.Of("经验写入 ", "Tip written to ") + string.Join('/', parts));
-            } else {
-                string name = $"{Stamp("yyyyMMdd-HHmmss")}-{i}.md";
-                Directory.CreateDirectory(PyPath.Join(home, Proposals));
-                string why = PyText.Strip(Text(it!["why"]));
-                // The front-end finds the parts by these words, whatever the language.
-                WriteText(PyPath.Join(home, Proposals, name), $"类别：{kind}\n位置：{string.Join('/', parts)}\n来源：{why}\n内容：\n{PyText.Strip(text!)}\n");
-                notes.Add(Lang.Of($"提案 {name}（{kind} → {string.Join('/', parts)}）", $"Proposal {name} ({Str(it["kind"])} -> {string.Join('/', parts)})"));
-            }
-            var kept = (JsonObject)it!.DeepClone();
-            kept["note"] = notes[^1];
-            Remembered.Add(kept);
-        }
-        return notes;
+    /// <summary>What the user has written in the memory folder is theirs, also where a note of the model's stood: it must not replace it by
+    /// itself later. Done before the edit, so that restore still takes back the edit.</summary>
+    JsonObject AsTheirs(JsonObject a) {
+        if (Str(a["do"]) == "write") return HostText.With(a, ("content", Theirs(Str(a["content"])!)));
+        bool changed = false;
+        foreach (string signed in (string[])["（模型自记，", "(noted by the model, "])
+            try {
+                Tools!.Edit(Str(a["path"])!, signed, Theirs(signed), true);
+                changed = true;
+            } catch (ToolError) { }   // none there, or not read yet: then the edit itself will not do either
+        return changed ? HostText.With(a, ("old", Theirs(Str(a["old"])!)), ("new", Theirs(Str(a["new"])!))) : a;
     }
 
-    /// <summary>What the popup says when a write or edit lands in the memory folder during the task, else null. The review after
-    /// the task writes through Remember(), not here.</summary>
+    /// <summary>What the popup says when a write or edit lands in the memory folder during the task, else null. What is
+    /// learned from it is written by Lessons, not here.</summary>
     public string? MemoryWrite(JsonObject a) {
         string? verb = Str(a["do"]);
         if (Home is null || verb is not ("write" or "edit")) return null;

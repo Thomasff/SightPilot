@@ -106,8 +106,4 @@ public abstract class Executor {
     public virtual string Lost() => "";
     /// <summary>A summary took the place of what was read: files must be read again before they are written.</summary>
     public virtual void Compacted() { }
-    /// <summary>What to ask once the task is over; null to ask nothing.</summary>
-    public virtual string? ReviewDoc => null;
-    /// <summary>Takes the answer to that. Notes on what was kept.</summary>
-    public virtual IReadOnlyList<string> Remember(JsonObject answer) => [];
 }

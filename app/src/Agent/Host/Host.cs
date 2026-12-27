@@ -132,6 +132,7 @@ public sealed partial class Host {
                 Jobs.Distrust(gone);
                 if (True(m["mic"])) Mic.Setup(m["mic"]!.AsObject());
                 Jobs.Sweep();
+                CatchUp();
                 break;
             case "mic.anyway" or "mic.near" or "mic.talk" or "mic.restart":
                 Mic.Handle(m);
@@ -144,6 +145,10 @@ public sealed partial class Host {
                 else if (Early is not null && other) Early = null;
                 if (Busy()) break;
                 Jobs.Hold(false);
+                if (other && Conversation is not null) {
+                    resting?.Cancel();
+                    _ = LearnOnce(Over, Conversation);
+                }
                 Items = [.. (m["items"] as JsonArray ?? []).Select(i => i!.DeepClone().AsObject())];
                 Workspace = Text(m["workspace"]);
                 Conversation = Text(m["id"]);

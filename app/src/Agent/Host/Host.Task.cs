@@ -137,6 +137,7 @@ public sealed partial class Host {
         bool tour = opening is null && True(Setup["tour"]);
         if (tour) past.Add(HostText.Tour);
         (Over, Early) = (over, []);
+        resting?.Cancel();
         (Plan, Pending) = ([], null);
         speeds.Clear();
         Changed = ident;
@@ -175,17 +176,23 @@ public sealed partial class Host {
                     start["opening"] = opening;
                     start["words"] = new JsonArray([.. words.Select(w => JsonValue.Create(w))]);
                 }
+                if (tour) start["tour"] = true;
                 trace.Write(start);
             }
             bool closing = false;
+            int used = 0;
             void Heard(string kind, JsonObject e) {
                 if (kind == "act" && ex.Hwnd != 0) e = HostText.With(e, ("window", ex.Name(ex.Hwnd)));
                 else if (kind == "stop" && Jobs.Closed) {   // not the user's stop: it can be gone on with
                     closing = true;
                     e = HostText.With(e, ("closing", true));
                 }
+                if (kind is "acted" or "end" && ex.Apps.ToList() is var apps && apps.Count > used) {
+                    used = apps.Count;
+                    trace.Write(new() { ["kind"] = "used", ["apps"] = new JsonArray([.. apps.Select(a => JsonValue.Create(a))]) });
+                }
                 trace.Write(e);
-                if (kind == "end") over.Set();   // the review that may follow needs no desktop
+                if (kind == "end") over.Set();   // what may follow needs no desktop
                 On(s!, kind, e);
             }
             async Task<Reply> Ask(IReadOnlyList<JsonObject> messages, string think, Action<string>? sink, CancellationToken cancel) {
@@ -205,11 +212,12 @@ public sealed partial class Host {
             s = new Session(text, ex, Ask, new() {
                 Hook = Heard, IdleS = IdleS, Listen = true, Voice = voice, Past = Record(), Patient = true, Opening = opening, Words = words,
                 Touched = opening != "" ? desktop.Touched() : null,
+                Noting = !tour && !string.IsNullOrEmpty(Jobs.Memory), Interjected = tour ? null : Interjection,
                 SumPast = async cancel => {
                     await SumPast(notes, earlier, s!.Trunk[0], model, Most(), 4, cancel);
                     return Record();   // shorter too if one begun after the task before was finished during this one
                 },
-            }, Pace) { Accepted = accepted, Reviews = !tour, Room = Room() };
+            }, Pace) { Accepted = accepted, Room = Room() };
             if (left is not null)   // the user wants it, as if they had just asked for it
                 (s.Shared, s.NeedSlow, s.Said) = (null, Lang.Of("程序中断过，接着做", "The program was interrupted, go on with the task"), [.. left.Said.Select(line => new Said(null, line.Text))]);
             if (ex.Tools is { } tools) tools.Turn = $"{task}.0";
@@ -226,6 +234,7 @@ public sealed partial class Host {
             desktop.Watch(s, ex, Asking);
             if (Typing || !string.IsNullOrEmpty(Mic.Held)) Hold();
             await s.Run();
+            if (!closing && Over == over && Conversation == conversation) Rest(conversation);
             if (Conversation == conversation && s.Status != "ignored" && !closing) Later(SumPast(notes, [.. Items], s.Trunk[0], model, Most(), 1, default), last: false);
         } catch (Exception e) {
             Console.Error.WriteLine(e);
@@ -392,7 +401,7 @@ public sealed partial class Host {
         }
     }
 
-    /// <summary>The task is over for the user; the review of what to remember may still follow.</summary>
+    /// <summary>The task is over for the user.</summary>
     void Finish(string? outcome) {
         Flush();
         Settle();

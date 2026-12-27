@@ -31,8 +31,8 @@ public interface IMemoryAi {
         各类内容放在哪、怎么起作用：
         - 规则：不能出错的事，比如发送、删除。由程序执行，碰到写明的按钮或按键就先问用户或拦下，不靠助手自觉。可以管所有软件，也可以只管一个。
         - 通用偏好（prefs）：在哪个软件里都适用的习惯、称呼、联系人。每次任务都给助手看全文，但只看前 1500 字，所以要短。助手会照着做，但不像规则那样一定拦得住。
-        - 任务流程（flows）：经常做、步骤比较固定的事，一个流程一条，可以跨软件。助手平时只看到首行的前 60 字，用户说出它的名字或要做同类的事时，才读全文照着做。
-        - 软件的页（app:进程名）：只和这个软件有关的规则、经验、称呼与偏好、常用词。经验是操作方法和要避开的坑，多半是助手自己记的。用到这个软件时，助手先看到每条首行的前 60 字。
+        - 任务流程（flows）：经常做、步骤比较固定的事，一个流程一条，可以跨软件。助手平时只看到首行的前 80 字，用户说出它的名字或要做同类的事时，才读全文照着做。
+        - 软件的页（app:进程名）：只和这个软件有关的规则、经验、称呼与偏好、常用词。经验是操作方法和要避开的坑，多半是助手自己记的。用到这个软件时，助手先看到每条首行的前 80 字。
         - 常用词：只给电脑上的语音识别用，帮它把人名、群名、产品名写对。只写正确写法，一个词一项，不写说明。用户说某个词老是听错，就用 words 加到对应软件的页；在哪里都会说的加到 prefs。
         - 待确认（proposals）：助手做完任务后提议记下的内容，用户同意了才会记到上面这些地方。
 
@@ -90,8 +90,8 @@ public interface IMemoryAi {
         Where each kind of content goes, and how it works:
         - Rules: for what must not go wrong, such as sending or deleting. The program enforces them: at a button or key named in the rule it asks the user first or blocks the action. It does not rely on the assistant to remember. A rule can cover all apps or just one.
         - General preferences (prefs): habits, names and contacts that apply in every app. The assistant is given the full text for every task but only sees the first 1500 characters, so keep it short. The assistant follows them, but unlike a rule they are not certain to stop anything.
-        - Workflows (flows): things done often, in fairly fixed steps. One entry for each workflow, which may span several apps. Normally the assistant sees only the first 60 characters of the first line. It reads the full text and follows it when the user says its name or wants something of the same kind done.
-        - An app's page (app:process name): rules, tips, names & preferences and vocabulary that concern only this app. Tips are ways to operate it and pitfalls to avoid, mostly noted by the assistant itself. When it uses the app, the assistant first sees the first 60 characters of the first line of each entry.
+        - Workflows (flows): things done often, in fairly fixed steps. One entry for each workflow, which may span several apps. Normally the assistant sees only the first 80 characters of the first line. It reads the full text and follows it when the user says its name or wants something of the same kind done.
+        - An app's page (app:process name): rules, tips, names & preferences and vocabulary that concern only this app. Tips are ways to operate it and pitfalls to avoid, mostly noted by the assistant itself. When it uses the app, the assistant first sees the first 80 characters of the first line of each entry.
         - Vocabulary: only for the speech recognition on this computer, to help it spell the names of people, groups and products. Write only the correct spelling, one word or name per item, without explanations. When the user says some word keeps being misheard, add it with words to the page of the app it belongs to. Add what they say everywhere to prefs.
         - To review (proposals): what the assistant suggests remembering after a task. It is saved to one of the places above only if the user agrees.
 

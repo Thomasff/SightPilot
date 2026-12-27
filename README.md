@@ -42,7 +42,7 @@ You can cut in while it works, or take over the mouse and keyboard yourself. It 
 - **Stays out of the way** — Pauses when you use the mouse or keyboard, and doesn't steal focus after you switch to another window.
 - **Voice and text** — Type, hold to talk, or keep it always listening. Switch whenever you like.
 - **Safeguards and custom rules** — Asks before sending, deleting or installing. For messages, it shows the recipient and the full text. You can add rules for specific buttons or shortcuts. They are checked by local code before every click and key press, not left to the model.
-- **Learns as it goes** — Notes what worked after each task and uses it next time. Preferences and routine workflows are saved once you approve them.
+- **Learns as it goes** — Notes what worked and uses it next time. Preferences and routine workflows are saved once you approve them.
 - **On-screen marks** — Circles things on the screen and adds a note, to explain an app or show where to click.
 - **File work in the background** — Reads and writes Word, PDF and other files without using the mouse or keyboard.
 - **Edits open Office files** — Applies bulk changes directly to the Excel or PowerPoint file you have open, with no cell-by-cell clicking.
@@ -86,7 +86,7 @@ Usage is billed by your model provider. A simple Office task costs about CN¥0.0
 
 ## Privacy and safety
 
-- **Sent to the model provider**: screenshots, text from windows, transcribed speech, the content of files it reads, and command output. This happens only during a task, during background work, or while always listening is on.
+- **Sent to the model provider**: screenshots, text from windows, transcribed speech, the content of files it reads, and command output. This happens only during a task, during background work, or while always listening is on. Some time after a task, its text record may be sent once more, to note what is worth remembering.
 - **Password fields**: never read, and blacked out in screenshots. You enter passwords yourself.
 - **Stored on your PC**: chats, memory, settings, action logs and your encrypted key. Recordings are not uploaded, and screenshots are not saved.
 - **Needs your OK**: sending, deleting, installing, shutting down, high-risk commands, and access to files outside trusted folders.

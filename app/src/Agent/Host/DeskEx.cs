@@ -209,8 +209,6 @@ public partial class DeskEx : TaskExecutor {
     protected internal List<JsonObject> Listed { get; set; } = [];
     protected internal JsonFile? RuleFile { get; }
     protected internal JsonFile? OffFile { get; }
-    /// <summary>What the review wrote, for the record.</summary>
-    protected internal List<JsonObject> Remembered { get; } = [];
     /// <summary>Every picture sent gets a number; coordinates name the picture they were read off, so a newer picture never
     /// silently changes what they mean (the model kept using a zoom's coordinates after a new picture).</summary>
     protected internal Dictionary<int, Shot> Pics { get; } = [];

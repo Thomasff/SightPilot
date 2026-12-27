@@ -83,7 +83,6 @@ public sealed partial class Session {
             Summary = null;
         }
         Emit("end", ("status", Status));
-        if (Reviews && !string.IsNullOrEmpty(Ex.ReviewDoc) && Status != "ignored") await Review();
         return Status!;
     }
 
@@ -105,21 +104,6 @@ public sealed partial class Session {
             } catch (Exception) { }   // whose task it is will see
             first.TrySetResult(inTime);
         }
-    }
-
-    /// <summary>After the task, off the user's time: one more call on the same trunk, so its prefix is cached, asking what is worth
-    /// remembering. The executor decides what to do with the answer.</summary>
-    async Task Review() {
-        long start = Ms();
-        Reply reply;
-        try {
-            reply = await model([.. Trunk, Message("user", Ex.ReviewDoc!)], options.SlowThink);
-        } catch (Exception e) {   // the task itself is over; a failed review only loses the notes
-            Emit("review", ("error", e.GetType().Name));
-            return;
-        }
-        var notes = Replies.Parse(reply.Raw) is { } answer ? Ex.Remember(answer) : [Lang.Of("复盘输出格式不对", "The review was not in the right format")];
-        Emit("review", ("ms", Ms() - start), ("notes", new JsonArray([.. notes])), ("raw", reply.Raw), ("usage", reply.Usage?.DeepClone()), ("finish", reply.Finish));
     }
 
     /// <summary>The user took over. Each time their hands rest for QuietS, look: a view as it was means a touch by accident, and the
@@ -370,6 +354,7 @@ public sealed partial class Session {
         if (Ex.RuleNews() is { Length: > 0 } rules) Add("user", rules);
         int v = Version;
         string tail = layer == "slow" ? Lang.Of($"【慢层】{NeedSlow}。按慢层格式输出。", $"[SLOW LAYER] {Bare(NeedSlow)}. Output in the format of the slow layer.") : FastTail;
+        if (layer == "slow" && hint && options.Noting) tail += NoteHint;
         bool overthought = Overthought;
         Overthought = false;
         string think = layer == "slow" && !overthought ? options.SlowThink : "off";
@@ -404,6 +389,7 @@ public sealed partial class Session {
                 return null;
             }
             Troubles = 0;
+            if (layer == "slow") hint = false;   // until then it may have been cut off, with nothing noted
             Spent += Used(reply.Usage);
             if (Count(reply.Usage, "prompt_tokens") is not 0 and var prompt) Sized = (prompt, written);
             if (Speaking && ahead is null) {   // listen mode: done before the words
@@ -472,6 +458,9 @@ public sealed partial class Session {
             foreach (var o in (List<JsonObject>)[obj, .. Replies.StepsOf(obj["act"]) ?? []]) {
                 StageOver = Take(o, "compact") is JsonValue c && c.GetValueKind() == JsonValueKind.True || StageOver;
                 think = Take(o, "think") is JsonValue t && t.GetValueKind() == JsonValueKind.True && layer == "slow" || think;
+                if (Take(o, "note") is JsonValue n && layer == "slow" && PyText.Strip(Replies.Said(n) ?? "") is { Length: > 0 } note) {
+                    Emit("note", ("text", note));
+                }
             }
         }
         bool ignored = obj?["ignored"]?.GetValueKind() == JsonValueKind.True;
@@ -567,6 +556,7 @@ public sealed partial class Session {
                 bool drafted = steps is { Count: > 0 } || obj!.ContainsKey("do") && Verb(obj) is not ("report" or "stop"), some = drafted && ahead is not null;
                 Invalid = 0;
                 Emit("report", ("why", why), ("act", drafted ? obj!.DeepClone() : null));
+                Trouble("report");
                 NeedSlow = Reported + Bare(why) + (some ? Lang.Of("（它写下的动作只做了上面结果里的）", " (of what it wrote, only what the result above says was carried out)")
                     : drafted ? Lang.Of("（它写下的动作没有执行）", " (the action it wrote was not carried out)") : "") + ThinkHint;
                 return;
@@ -584,6 +574,7 @@ public sealed partial class Session {
             if (steps is not { Count: > 0 }) steps = [obj];
             var a = steps[0];
             if (steps.Count == 1 && Verb(a) is "report" or "stop") {   // the older form
+                Trouble("report");
                 NeedSlow = Reported + Bare(Replies.Truthy(a["why"]) ? Str(a["why"]) : Replies.Truthy(a["reason"]) ? Str(a["reason"]) : "") + ThinkHint;
                 return;
             }
@@ -594,6 +585,12 @@ public sealed partial class Session {
             Emit("think");
             NeedSlow = Lang.Of("上一步的结果由你来看。看明白了就把后面交给快层", "The result of the last step is for you to judge. Once you understand it, leave the rest to the fast layer");
         }
+    }
+
+    /// <summary>The fast layer called for help, or an action failed because of the app: there may be something to learn, see Lessons.</summary>
+    void Trouble(string of) {
+        hint = true;
+        Emit("trouble", ("of", of));
     }
 
     /// <summary>o.pop(key, None)</summary>

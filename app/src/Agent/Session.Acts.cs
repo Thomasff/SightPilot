@@ -391,6 +391,7 @@ public sealed partial class Session {
             int times = Failed(a);
             NeedSlow = Lang.Of("动作未执行：", "The action was not done: ") + Bare(note);
             bool blocked = IsBlocked(note), saidNo = blocked && SaidNo(note);
+            if (!blocked && !IsMalformed(note)) Trouble("act");
             if (saidNo) Refused++;
             if (saidNo && Refused > 1)   // so that it does not try one way after another
                 Halt(NeedSlow, Lang.Of("说明哪些做了、哪些没有做，问用户接下来怎么办", "explain what was done and what was not, and ask the user what to do next"));

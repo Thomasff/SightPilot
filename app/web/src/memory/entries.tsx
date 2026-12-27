@@ -12,7 +12,9 @@ type EntryDraft = Extract<Draft, { kind: "entry" }>;
 
 const opened = signal<ReadonlySet<string>>(new Set());
 // The model is told this much of each at first: the first line of an entry, the whole of the preferences.
-const LINE_CHARS = 60;
+const LINE_CHARS = 80;
+// As Lessons.cs: with MANY the model puts some away; the user is asked to look through them before that.
+const ENOUGH = 100, MANY = 120;
 const PREFS_CHARS = 1500;
 
 const split = (text: string) => {
@@ -42,17 +44,22 @@ export async function restore(page: string, path?: string) {
 /** A list of entries of one kind, with the editors of those being worked on. */
 export function Entries(p: { data: PageData; group: Entry["kind"]; title: string; add: string; empty: string }) {
   const { page, entries, canAdd } = p.data;
-  const shown = entries.filter((e) => page === "flows" || e.kind === p.group);
+  const all = entries.filter((e) => page === "flows" || e.kind === p.group);
+  const count = entries.filter((e) => !e.shelved).length;
   const mine = draftsOn(page).filter((x): x is [string, EntryDraft] => x[1].kind === "entry" && x[1].group === p.group);
   const placed = mine.map(([key, d]) => ({ key, d, entry: entryOf(d, entries) }));
   const loose = placed.filter((x) => !x.entry);
   const adding = drafts.value[keyOf(page, p.group)];
   const wanted = changes.value.filter((c) => c.kind === "entry" && c.page === page);
+  // What is about to change is shown among the others, or it would be saved unseen.
+  const away = (e: Entry) => e.shelved && !wanted.some((c) => c.key === e.id);
+  const shown = all.filter((e) => !away(e)), shelved = all.filter(away);
   const added = wanted.filter((c) => !c.key && (page === "flows" || c.group === p.group));
   return (
     <Section title={p.title} action={canAdd && (
       <Button look="quiet" icon={<Plus size={14} />} disabled={!!adding} onClick={() => edit(page, p.group)}>{p.add}</Button>
     )}>
+      {p.group === "experience" && count >= ENOUGH && <p class="m-hint warn">{t("memory.tips.many", { count, limit: MANY })}</p>}
       {shown.length + loose.length + added.length === 0
         ? <Empty>{canAdd ? p.empty : t("memory.notYet")}</Empty>
         : (
@@ -69,6 +76,13 @@ export function Entries(p: { data: PageData; group: Entry["kind"]; title: string
             })}
           </ul>
         )}
+      {shelved.length > 0 && (
+        <details class="m-shelf">
+          <summary>{t("memory.shelf.title", { count: shelved.length })}</summary>
+          <p class="m-meta">{t("memory.shelf.about")}</p>
+          <ul class="m-list">{shelved.map((e) => <EntryRow key={e.id} page={page} entry={e} group={p.group} />)}</ul>
+        </details>
+      )}
     </Section>
   );
 }
@@ -112,7 +126,9 @@ function EntryRow({ page, entry: e, group }: { page: string; entry: Entry; group
         ? <Sure text={e.from === "preinstalled" ? t("memory.entry.deleteOwn") : t("memory.entry.delete")} yes={t("common.delete")} no={t("common.keep")} onYes={() => void remove()} onNo={() => (sure.value = false)} />
         : (
           <div class="m-actions">
-            <Button icon={<Pencil size={14} />} onClick={() => edit(page, group, e)}>{t("common.edit")}</Button>
+            {e.shelved
+              ? <Button onClick={() => void change("memory.unshelve", { path: e.path, mark: e.mark })}>{t("memory.shelf.back")}</Button>
+              : <Button icon={<Pencil size={14} />} onClick={() => edit(page, group, e)}>{t("common.edit")}</Button>}
             {e.changed && <Button onClick={() => void restore(page, e.path)}>{t("memory.entry.restore")}</Button>}
             <Button look="danger" icon={<Trash2 size={14} />} onClick={() => (sure.value = true)}>{t("common.delete")}</Button>
           </div>

@@ -44,7 +44,7 @@ public class OfficeGoldenTest {
         "WHERE_DOC" => "只能用于这些目录：{roots}",
         "TOOLS_DOC" => Stage.Ported(OfficeText.ToolsDoc.Replace("（须是可以直接用的目录）", "（须是上面能写的目录）") + OfficeText.IndexDoc[1..]),
         var name => Stage.Ported(((string)typeof(OfficeText).GetProperty(string.Concat(name.Split('_').Select(x => x[0] + x[1..].ToLowerInvariant())))!.GetValue(null)!).Replace("text 和 why 用用户说的语言。", "")),   // those came after the port
-    });
+    }, except: [6]);   // the review of each task
 
     [TestMethod] public void ActionsAsInPython() => Golden.Check("office_actions", q => {
         var a = q![0]!.AsObject();
@@ -164,21 +164,13 @@ public class OfficeGoldenTest {
             w["path"] = Text(w["path"]).Replace("{home}", home);
             return (JsonNode?)ex.MemoryWrite(w);
         })]);
-        try {
-            a["review"] = List(ex.Remember(q["review"]!.AsObject()).Select(Dated));
-        } catch (Exception e) when (FileErrors.Any(e)) {
-            a["review"] = null;
-        }
-        a["remembered"] = List(ex.Remembered.Select(x => Dated(PyJson.Write(x, ascii: true))));
-        var after = new JsonObject();
-        foreach (string name in Directory.EnumerateFiles(home, "*", SearchOption.AllDirectories).Select(x => Path.GetRelativePath(home, x).Replace('\\', '/'))
-            .Order(Comparer<string>.Create(PyText.Compare))) {
-            string text = Encoding.UTF8.GetString(File.ReadAllBytes(Path.Join(home, name)));
-            if (!files.ContainsKey(name) || Text(files[name]) != text) after[Dated(name)] = Dated(text);
-        }
-        a["after"] = after;
         return a;
-    }, 4);
+    }, 4, drop: a => {   // what is learned from a task is written another way
+        foreach (string key in (string[])["review", "remembered", "after"]) a.AsObject().Remove(key);
+    }, skip: q => {   // more is shown than there was: 50 files, 30 notes of each, 60 characters of a title. See LessonsTest for what is now
+        var files = q!["files"]!.AsObject();
+        return files.Count > 50 || files.Any(f => DeskEx.Signed.Count(Text(f.Value)) > 30 || PyText.Lines(Text(f.Value)).Any(x => PyText.Len(x) > 60));
+    });
 
     [TestMethod] public void PlainAsInPython() => Golden.Check("office_plain", q => {
         int from = q!.GetValue<int>();

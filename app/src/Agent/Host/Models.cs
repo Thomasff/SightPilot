@@ -34,7 +34,7 @@ public sealed class Model(HttpClient client, string url, string key, string name
     internal static long Pictures(IReadOnlyList<JsonObject> messages) =>
         messages.Sum(m => m["content"] is JsonArray parts ? parts.LongCount(p => Is(Dict(p)["type"], "image_url")) : 0);
 
-    /// <summary>slow, fast, compact or review: what the main loop asks a call for, from its last message (see Session.Ask and Review).</summary>
+    /// <summary>slow, fast, compact or review: what a call is asked for, from its last message (see Session.Ask and Lessons).</summary>
     public static string PurposeOf(IReadOnlyList<JsonObject> messages) {
         string last = messages[^1]["content"] is JsonValue v && v.GetValueKind() == JsonValueKind.String ? v.GetValue<string>() : "";
         bool Begins(string with, string english) => last.StartsWith(with, StringComparison.Ordinal) || last.StartsWith(english, StringComparison.Ordinal);

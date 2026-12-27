@@ -1112,43 +1112,6 @@ public abstract class VisionBase {
         Has("暂无，要记时写在 M\\apps\\excel\\ 下", Make().ActionsDoc);
     }
 
-    [TestMethod] public void ReviewWritesExperienceAndProposesTheRest() {
-        var e = Make();
-        var notes = e.Remember(A("""
-            {"items":[
-            {"kind":"经验","path":"M\\apps\\excel\\经验.md","text":"筛选在“数据”选项卡","why":"找了两次"},
-            {"kind":"偏好","path":"偏好.md","text":"合计一律写成“总计”","why":"用户改口两次"},
-            {"kind":"经验","path":"偏好.md","text":"经验只能放在 apps 下"},
-            {"kind":"偏好","path":"rules/rules.json","text":"x"},
-            {"kind":"偏好","path":"../外面.md","text":"x"},
-            {"kind":"流程","path":"flows/a.md"}]}
-            """));
-        Assert.AreEqual("经验写入 apps/excel/经验.md", notes[0]);
-        Starts("提案 ", notes[1]);
-        Assert.AreEqual(6, notes.Count);
-        foreach (string note in notes.Skip(2)) Has("未写入", note);
-        Starts("表头在第 2 行\n筛选在“数据”选项卡\n（模型自记，", File.ReadAllText(home.At("apps/excel/经验.md")));
-        Assert.AreEqual("称呼我老王", File.ReadAllText(home.At("偏好.md")));   // proposals wait for the user
-        Has("位置：偏好.md\n来源：用户改口两次\n内容：\n合计一律写成“总计”", File.ReadAllText(Directory.GetFiles(home.At("提案"))[0]));
-        Lacks("总计", Make().ActionsDoc);   // nor are they listed
-        Same(["复盘输出格式不对"], e.Remember(A("""{"items":"x"}""")));
-    }
-
-    [TestMethod] public void SessionReviewsOnceTheTaskEnds() {
-        var e = Make();
-        e.Shows = "界面";
-        var replies = new Queue<string>(["""{"intent":"x","plan":[],"act":null,"mark":null}""", """{"items":[{"kind":"经验","path":"apps/excel/经验.md","text":"新经验"}]}"""]);
-        string seen = "";
-        var s = new Session("看看", e, (messages, think, sink, cancel) => {
-            seen = messages[^1].Str("content");
-            return Task.FromResult(new Reply(replies.Dequeue()));
-        }, new() { IdleS = 0.01 });
-        Run(s.Run);
-        Starts("【复盘】", seen);
-        Has("新经验", File.ReadAllText(home.At("apps/excel/经验.md")));
-        SameJson("""[["经验写入 apps/excel/经验.md"]]""", [s.Log[^1]["notes"]]);
-    }
-
     [TestMethod] public void NoMemoryWithoutTools() {
         var e = Ex(new DeskExOptions { Reader = new StageReader(), Home = home.Path });
         Lacks("它的记忆", e.ActionsDoc);

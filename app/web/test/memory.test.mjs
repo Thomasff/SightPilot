@@ -145,13 +145,26 @@ describe("the memory folder", { concurrency: 4 }, () => {
       ["self", "第二条", "2026-12-02"], ["self", "第一条\n细节", "2026-12-01"], ["user", "用户补的一句，没有换行结尾", null],
     ]);
     await c.ask("save", { ...pick(await c.entry("app:excel", "第一条")), text: "第一条改过\n细节\n再一行\n" });
-    assert.equal(c.read("apps/excel/混合.md"), BOM + "第一条改过\r\n细节\r\n再一行\r\n（模型自记，2026-12-01）\r\n第二条\r\n（模型自记，2026-12-02）\r\n用户补的一句，没有换行结尾");
+    assert.equal(c.read("apps/excel/混合.md"), BOM + "第一条改过\r\n细节\r\n再一行\r\n（用户改过，2026-12-01）\r\n第二条\r\n（模型自记，2026-12-02）\r\n用户补的一句，没有换行结尾");
     await c.ask("delete", pick(await c.entry("app:excel", "第二条")));
-    assert.equal(c.read("apps/excel/混合.md"), BOM + "第一条改过\r\n细节\r\n再一行\r\n（模型自记，2026-12-01）\r\n用户补的一句，没有换行结尾");
+    assert.equal(c.read("apps/excel/混合.md"), BOM + "第一条改过\r\n细节\r\n再一行\r\n（用户改过，2026-12-01）\r\n用户补的一句，没有换行结尾");
     await c.ask("save", { ...pick(await c.entry("app:excel", "写在同一行里")), text: "改了" });
-    assert.equal(c.read("apps/excel/行尾.md"), "改了（模型自记，2026-12-03）\n");
+    assert.equal(c.read("apps/excel/行尾.md"), "改了（用户改过，2026-12-03）\n");
+    assert.deepEqual((await c.open("app:excel")).entries.filter((e) => e.path.includes("行尾") || e.text.startsWith("第一条")).map((e) => [e.from, e.kind]), [["user", "experience"], ["user", "experience"]]);
     await c.ask("delete", pick(await c.entry("app:excel", "改了")));
     assert.ok(!existsSync(c.at("apps/excel/行尾.md")), "a file with nothing left is deleted");
+  });
+
+  test("what the model put away is told apart and can be put back", async (t) => {
+    const c = await core(t, { "apps/excel/收起/a-自记.md": "收起的\n（模型自记，2026-12-01）\n", "apps/excel/a-自记.md": "别的\n（模型自记，2026-12-02）\n" });
+    const e = await c.entry("app:excel", "收起的");
+    assert.equal(e.fresh, false);
+    assert.deepEqual([e.shelved, (await c.entry("app:excel", "别的")).shelved ?? false], [true, false]);
+    assert.deepEqual(await c.ask("unshelve", { path: e.path, mark: "x" }), { conflict: true });
+    await c.ask("unshelve", pick(e));
+    assert.ok(!existsSync(c.at(e.path)));
+    const back = await c.entry("app:excel", "收起的");
+    assert.deepEqual([back.shelved ?? false, back.from, back.fresh, back.path], [false, "self", false, "apps/excel/a 2-自记.md"]);
   });
 
   test("a file that is not text is shown as such and left alone", async (t) => {

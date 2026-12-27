@@ -83,19 +83,6 @@ namespace SightPilot.AgentTests;
         Assert.IsFalse(Items().Contains(("notice", "已停止")));
     }
 
-    sealed class Remembering(IUi ui) : Ex(ui) {
-        public override string? ReviewDoc => "有什么要记住";
-        public override IReadOnlyList<string> Remember(JsonObject answer) => [];
-    }
-
-    [TestMethod] public void ATaskOfTheFirstStepsIsToldSoAndLeavesNothingToRemember() {
-        desk.Make = ui => new Remembering(ui);
-        foreach (var (tour, asked) in ((bool, int)[])[(false, 3), (true, 2)]) {
-            Play(new(Slow(Click("A")), DONE, """{"notes":[]}"""), [At(0, SAY)], setup: Obj(("tour", tour)));
-            Assert.AreEqual((asked, tour), (model.Asked.Count, Str(model.Asked[0]).Contains(HostText.Tour)));
-        }
-    }
-
     [TestMethod] public void NothingOfTheOldTaskShowsInAnotherConversation() {
         var late = Obj(("input", 1), ("output", 1), ("cached", 1), ("ms", 5), ("firstMs", 1));   // a request of the review that follows a task
         Play(new(Slow(Click("A")), DONE), [At(0, SAY), At("done", () => {

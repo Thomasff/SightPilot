@@ -33,7 +33,6 @@ class StandInEx(IUi ui) : TaskExecutor {
     public bool Gone, Previews, Spots, Closed;
     public Func<JsonObject, IReadOnlyList<Rect>?> Place = m => m.ContainsKey("target") ? [new(1, 2, 3, 4)] : [];
     public Func<StandInEx, JsonObject, Task<Waited>>? Waiting;
-    public string? Review;
 
     public override string ActionsDoc => "";
     public override nint Hwnd => 7;
@@ -41,7 +40,6 @@ class StandInEx(IUi ui) : TaskExecutor {
     public override string App(nint h) => "excel";
     public override Task<string> View() => Task.FromResult($"界面 {string.Join(",", Clicks)} {Extra}");
     public override Task<bool> Away() => Task.FromResult(Gone);
-    public override string? ReviewDoc => Review;
     public override bool HasWaits => Waiting is not null;
     public override Task<Waited> WaitUntil(JsonObject a, Func<bool> stopped) => Waiting!(this, a);
     public override bool HasPreview => Previews;
@@ -265,10 +263,9 @@ sealed class ScriptModel(params (string Raw, double Delay)[] replies) : IModel {
     }
 
     [TestMethod] public void TheTour() {
-        made = ex => ex.Review = "有什么要记住";
         foreach (bool tour in (bool[])[false, true]) {
-            Play([Slow(Click("A")), Fast(Done), Fast("""{"notes":[]}""")], [(0, say)], setup: new() { ["tour"] = tour });
-            Assert.AreEqual((tour ? 2 : 3, tour), (model.Asked.Count, model.Asked[0].Exists(m => S(m["content"]).Contains(HostText.Tour))));
+            Play([Slow(Click("A")), Fast(Done)], [(0, say)], setup: new() { ["tour"] = tour });
+            Assert.AreEqual((2, tour), (model.Asked.Count, model.Asked[0].Exists(m => S(m["content"]).Contains(HostText.Tour))));
         }
     }
 

@@ -12,20 +12,25 @@ namespace SightPilot.AgentTests;
 [TestClass]
 public sealed partial class SessionGoldenTest {
     [TestMethod]
-    public void Sessions_go_as_in_python() => Golden.Check("session", sc => Stand.Play((JsonObject)sc!), 4);
+    public void Sessions_go_as_in_python() => Golden.Check("session", sc => Stand.Play((JsonObject)sc!), 4,
+        except: [81, 100],   // there the user had to say go on after acting while a mark or a wait was held
+        drop: a => {   // each task was followed by a review
+            a.AsObject().Remove("reviews");
+            foreach (var x in a["log"]!.AsArray().Where(x => (string?)x!["kind"] == "review").ToList()) a["log"]!.AsArray().Remove(x);
+            foreach (var x in a["did"]!.AsArray().Where(x => PyJson.Write(x).Contains("\"remember\"")).ToList()) a["did"]!.AsArray().Remove(x);
+        });
 
     /// <summary>A model that raises. The log has the name of the type.</summary>
     sealed class Broken : Exception;
 
     /// <summary>The model, the desktop and the user of one scenario: Stand of golden_session.py, under the same names.</summary>
     sealed partial class Stand(JsonObject sc) {
-        const string Review = "【复盘】有什么值得记住的？";
         static readonly JsonArray StopNow = [new JsonObject { ["do"] = "stop" }];
 
         readonly FakeTime time = new();
         Session s = null!;
         readonly Dictionary<string, int> taken = [];
-        readonly JsonArray log = [], did = [], main = [], sums = [], reviews = [];
+        readonly JsonArray log = [], did = [], main = [], sums = [];
         List<string> last = [];
         int v, ended, freed, stir;
         readonly Signal gate = new();
@@ -40,6 +45,8 @@ public sealed partial class SessionGoldenTest {
 
         [GeneratedRegex(@"现在是 \d{4}-\d\d-\d\d 周. \d\d:\d\d。")]
         private static partial Regex Told();
+        [GeneratedRegex(@"- 发现以后还用得上的做法[^\n]*\n")]
+        private static partial Regex NoteLine();
         [GeneratedRegex(@"等了 \d+\.\d 秒")]
         private static partial Regex Waited();
 
@@ -66,13 +73,14 @@ public sealed partial class SessionGoldenTest {
             s = new((string)sc["goal"]!, new Able(this), Model, new() {
                 Hook = Hook, Listen = Is(o, "listen"), Patient = Is(o, "patient"), Voice = Is(o, "voice"), Views = (string)o["views"]!, SlowThink = (string)o["slow_think"]!,
                 IdleS = (double)o["idle_s"]!, Past = Texts("past"), Opening = (string?)o["opening"] ?? "", Words = Texts("words"), Touched = Is(o, "touched") ? time.Now : null,
-            }, Paces()) { Room = (int?)sc["room"], Reviews = Is(sc, "review", true) };
+            }, Paces()) { Room = (int?)sc["room"] };
             s.Trunk[0]["content"] = ((string)s.Trunk[0]["content"]!).Replace("（type 已经打出的字除外，会写明打到哪里）", "").Replace("，type 已经打出的字会留着。", "。")
-                .Replace("0.5 秒；打开链接、加载、上传说不准要多久，能用 until 等就不要猜秒数；", "0.5 秒，打开链接、加载、上传可能要几秒；");   // came after the port
+                .Replace("0.5 秒；打开链接、加载、上传说不准要多久，能用 until 等就不要猜秒数；", "0.5 秒，打开链接、加载、上传可能要几秒；")
+                .Replace(NoteLine().Match(Session.System).Value, "").Replace("note 只由慢层写，快层不用写。", "");   // came after the port
             User();
             await s.Run();
             return new JsonObject {
-                ["status"] = s.Status, ["log"] = log, ["main"] = main, ["sums"] = sums, ["reviews"] = reviews,
+                ["status"] = s.Status, ["log"] = log, ["main"] = main, ["sums"] = sums,
                 ["trunk"] = new JsonArray([.. Request(s.Trunk, "").Asked.Skip(1).Select(x => x!.DeepClone())]), ["did"] = did,
                 ["end"] = new JsonArray(s.Calls, s.Actions, s.Spent, s.Fails, s.NeedSlow is { } why ? Timeless(why) : null, List(s.Words), List(s.Latest), List(s.Said.Select(x => x.Text))),
             };
@@ -106,6 +114,7 @@ public sealed partial class SessionGoldenTest {
         // ---------- the user ----------
 
         void Hook(string kind, JsonObject entry) {
+            if (kind is "trouble" or "note") return;   // came after the port
             stir++;
             if (kind == "call") v = (int)entry["v"]!;
             entry = (JsonObject)entry.DeepClone();
@@ -215,7 +224,6 @@ public sealed partial class SessionGoldenTest {
             var tail = messages[^1]["content"];
             var (texts, asked) = Request(messages, think);
             if (IsText(tail, Session.SummaryTail)) return await Aside("sums", sums, asked);
-            if (IsText(tail, Review)) return await Aside("reviews", reviews, asked);
             main.Add(asked);
             last = texts;
             var got = Take("calls");
@@ -448,12 +456,6 @@ public sealed partial class SessionGoldenTest {
             OrderedDictionary<string, string> Told(string key) => can.Contains("told") && p.Sc[key] is JsonObject all ? new(all.Select(x => KeyValuePair.Create(x.Key, (string)x.Value!))) : [];
             public override OrderedDictionary<string, string> Recalled => Told("recalled");
             public override OrderedDictionary<string, string> Guided => Told("guided");
-            public override string? ReviewDoc => can.Contains("review") ? Review : null;
-
-            public override IReadOnlyList<string> Remember(JsonObject answer) {
-                Note("remember", answer);
-                return ["记住了", answer.Count.ToString()];
-            }
         }
 
         JsonObject Sc => sc;

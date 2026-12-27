@@ -27,6 +27,8 @@ public abstract class TaskExecutor : Executor {
     public virtual IReadOnlyList<Rect>? Spot(JsonObject m) => null;
 
     public virtual Tools? Tools => null;
+    /// <summary>Process names of the apps that came up in this task and may have memories.</summary>
+    public virtual IEnumerable<string> Apps => [];
     public virtual Crew? Crew { get => null; set { } }
     /// <summary>The user's rules as told to the reviewer of commands.</summary>
     public virtual string RulesTold() => "";

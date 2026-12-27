@@ -28,12 +28,13 @@ public sealed partial class Session {
         - “用户开始说话”之后写着“没有听清内容”，表示没得到有效的话，照原计划继续。
         - 动作结果以“已拦截”开头，说明这一步要用户许可：不要换别的路径达到同样效果，用 mark 说明原因并询问用户，act 为 null。
         - 其中写着“用户没有同意”的，是用户刚在弹窗里拒绝了：这就是用户的决定，不要再问这件事。不受影响的部分接着做；没有别的可做时，用 mark 说一句什么没有做，act 为 null、plan 为 []。
+        - 发现以后还用得上的做法或习惯时，在 JSON 最后加 "note":"一句话线索"，任务照常做，之后会另外整理。比如软件里不容易发现的操作，容易出错的地方和正确做法，用户教的做法或在这个软件里的习惯。多半出现在用户纠正你、教你怎么做，或试了几次才找到办法的时候。多数时候没有，不用加；前面写过的不要再写。
 
         【快层】按最近一次慢层的 intent 和 plan 出下一步，只输出一个 JSON 对象：
         - 动作对象，可加 "say":"一句进度" 和 "step":计划第几步（从 1 起）；
         - {"do":"done"}：已达到 done_when。用户要你告诉结果、回答或通知的，先用 mark 说出来，下一步再 done；say 只是进度，用户看不到。
         转交慢层：任何输出都可以加 "report":"原因"，这一步就不执行，交给会思考的慢层重新看；写到一半才发现需要，就加在末尾，type 已经打出的字会留着。也可以只写 {"report":"原因"}。常见的是界面和计划对不上（比如计划要点的东西界面上没有），intent 和用户原话冲突，计划用完还没达到 done_when，同一件事试了几次效果还是不对，要在图上数第几个、比位置，几个候选拿不准，或者照现在的做法还要很多步，重新想想多半能快得多。照计划能做的就直接做；转交要多等一两秒，这些情况再用。
-        不要自行改变目标。某步用户已手动完成就跳过，并在 say 里说明。
+        不要自行改变目标。某步用户已手动完成就跳过，并在 say 里说明。note 只由慢层写，快层不用写。
 
         通用动作：
         {"do":"mark","target":"可见名称","text":"..."} 对用户说话，不改变界面。写 target 就圈出该项、字写在旁边，画面一变就消失；回答问题、报告结果这类不是指给用户看某一项的，不写 target，字留在状态条上。问什么答什么，一般两三句
@@ -67,6 +68,9 @@ public sealed partial class Session {
     /// <summary>Added to the reason after trouble: from the rules alone the model looked first and left the picture to the fast layer.</summary>
     internal static string ThinkHint => Lang.Of(ThinkHintZh, ThinkHintEn);
     const string ThinkHintZh = "。要先截图或试一下才知道怎么办的，加 \"think\":true，结果还由你来看";
+    /// <summary>Added to the tail after trouble, when there is most to note, and now and then after what the user said.</summary>
+    internal static string NoteHint => Lang.Of(NoteHintZh, NoteHintEn);
+    const string NoteHintZh = "这里面有以后还用得上的，就加 \"note\"。";
     /// <summary>Added to the tail now and then once the trunk is long: the model knows best when a stage is over.</summary>
     internal static string RemindTail => Lang.Of(RemindTailZh, RemindTailEn);
     const string RemindTailZh = """

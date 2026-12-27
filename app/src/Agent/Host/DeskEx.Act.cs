@@ -406,8 +406,11 @@ public partial class DeskEx {
         if (!Valid(a, ToolVerbs)) return new(false, Lang.Of("动作格式不对", "Wrong action format"));
         if (Str(a["path"]) is { } path) (a = (JsonObject)a.DeepClone())["path"] = Filed(path);
         // The prompt alone did not keep unasked memories out of the task. The user may take their time.
-        if (MemoryWrite(a) is { Length: > 0 } what && await Task.Run(() => Ask(what)) is { } refusal)
-            return new(false, refusal + Lang.Of("，这条不要再写，接着做任务", ". Do not write this one again, go on with the task"));
+        if (MemoryWrite(a) is { Length: > 0 } what) {
+            if (await Task.Run(() => Ask(what)) is { } refusal)
+                return new(false, refusal + Lang.Of("，这条不要再写，接着做任务", ". Do not write this one again, go on with the task"));
+            a = await Task.Run(() => AsTheirs(a));
+        }
         string Of(string key) => Str(a[key])!;
         bool On(string key) => a[key]?.GetValueKind() == System.Text.Json.JsonValueKind.True;
         int? Line(string key) => a[key] is { } n ? Small(n) : null;

@@ -70,6 +70,13 @@ public sealed partial class Jobs(Host host) {
 
     internal string? PastFile(string? conversation) => Folder(conversation) is { } folder ? PyPath.Join(folder, "past.json") : null;
 
+    /// <summary>What was done in a conversation, null if that is not there.</summary>
+    internal string? TraceFile(string? conversation) => Folder(conversation) is { } folder && PyPath.Join(folder, "trace.jsonl") is var file && PyPath.IsFile(file) ? file : null;
+
+    /// <summary>The conversations that have one.</summary>
+    internal List<string> Traced() => Home() is { } home && PyPath.Join(home, "history") is var all && PyPath.IsDir(all)
+        ? [.. Directory.GetDirectories(all).Select(PyPath.BaseName).Where(c => TraceFile(c) is not null)] : [];
+
     /// <summary>tempfile.gettempdir()</summary>
     static string TempDir() =>
         ((string[])["TMPDIR", "TEMP", "TMP"]).Select(Environment.GetEnvironmentVariable).FirstOrDefault(d => !string.IsNullOrEmpty(d) && PyPath.IsDir(d)) ?? Path.GetTempPath();

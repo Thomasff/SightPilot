@@ -244,7 +244,7 @@ static partial class Stage {
 
     /// <summary>What the prompt says of the actions as it was when ported: skip, waiting for what loads, waits in a list, typing along and newline
     /// came after that.</summary>
-    public static string Ported(string doc) => TypeDoc().Replace(LoadDoc().Replace(doc.Replace(SkipDoc, "").Replace("- change 和 password 要单独用，", "- 要单独用，").Replace("- 单独用的，等到以后", "- 等到以后"), ""), _ => """{"do":"type","text":"..."} 在当前焦点处输入文字；选中单元格后输入会替换原内容，"\n" 表示回车""");
+    public static string Ported(string doc) => TypeDoc().Replace(LoadDoc().Replace(doc.Replace("任务之后整理时你提议", "任务结束复盘时你提议").Replace("任务之后会另外整理，到时再提。", "任务结束后会让你复盘，到时再提。").Replace(SkipDoc, "").Replace("- change 和 password 要单独用，", "- 要单独用，").Replace("- 单独用的，等到以后", "- 等到以后"), ""), _ => """{"do":"type","text":"..."} 在当前焦点处输入文字；选中单元格后输入会替换原内容，"\n" 表示回车""");
 
     /// <summary>The same with what changes back in its old places, among what does not.</summary>
     public static string Ported(DeskEx e) {

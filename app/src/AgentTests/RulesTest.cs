@@ -76,7 +76,7 @@ public abstract class RulesBase : IDisposable {
         }
         string before = Doc("叫我老王", Send);
         Assert.AreEqual(before, Doc("金额留两位小数", Save));
-        Has("任务结束后会让你复盘", before);
+        Has("任务之后会另外整理", before);
         foreach (string part in (string[])["老王", "不许保存", "{roots}", "{index}"]) Lacks(part, before);
     }
 
@@ -310,10 +310,6 @@ public abstract class RulesBase : IDisposable {
 
 /// <summary>Memory of test_rules.py</summary>
 [TestClass] public class RulesMemoryTest : RulesBase {
-    static IReadOnlyList<string> Review(DeskEx e, string path = Shipped, string text = "新经验") => e.Remember(new() {
-        ["items"] = new JsonArray(new JsonObject { ["kind"] = "经验", ["path"] = path, ["text"] = text }),
-    });
-
     string Read(string name) => File.ReadAllText(home.At(name));
 
     [TestMethod] public void ByteOrderMarks() {
@@ -327,28 +323,6 @@ public abstract class RulesBase : IDisposable {
         Has("- a.md：表头在第 2 行", e.ActionsDoc);
         Has("不许保存", Named(e, "保存")!);
         Assert.IsNull(Named(e, "发送"));
-    }
-
-    [TestMethod] public void NotesOnAShippedFileGoBesideIt() {
-        home.Put(Shipped, "点空单元格\n");
-        home.Put("apps/excel/空单元格.md", "别的\n");
-        home.Put(DeskEx.StatePath, $$"""{"installed":{"{{Shipped}}":"ab"},"edited":{},"seen":[]}""");
-        var e = Make(tools: true);
-        const string own = "apps/excel/空单元格(Excel)必读-自记.md";
-        Same(["经验写入 " + own], Review(e));
-        Review(e, "M\\" + Shipped.Replace('/', '\\').Replace("excel", "Excel"), "又一条");
-        Review(e, own, "第三条");
-        Assert.AreEqual("点空单元格\n", Read(Shipped));
-        Starts("新经验\n（模型自记，", Read(own));
-        Assert.AreEqual(4, Read(own).Split("（模型自记，").Length);
-        Same(["经验写入 apps/excel/空单元格.md"], Review(e, "apps/excel/空单元格.md"));
-        Has("- 空单元格(Excel)必读.md：点空单元格\n- 空单元格(Excel)必读-自记.md（补充上一个文件）：新经验", DeskEx.AppMemory(home.Path, "excel"));
-    }
-
-    [TestMethod] public void HalfACharacterDoesNotEmptyTheFile() {
-        home.Put("apps/excel/a.md", "表头在第 2 行\n");
-        Assert.ThrowsException<EncoderFallbackException>(() => Review(Make(tools: true), "apps/excel/a.md", "新经验\ud83d"));
-        Assert.AreEqual("表头在第 2 行\n", Read("apps/excel/a.md"));
     }
 
     [TestMethod] public void GuidesComeWithTheWindowAndOnlyOnce() {
@@ -369,7 +343,6 @@ public abstract class RulesBase : IDisposable {
         Assert.AreEqual("shapes 的做法\n\nwps 的特点", Switch("b.ppt - WPS Office", "wps"));
         Assert.AreEqual("", Switch("b.ppt - WPS Office", "wps"));
         Lacks("做法", Switch("c.txt", "notepad"));
-        Lacks("shapes 的做法", e.ReviewDoc!);   // what is reviewed are the notes on the apps
     }
 
     [TestMethod] public async Task InstructionsReadAreNamedOnceTheyAreSummedUp() {
@@ -385,28 +358,19 @@ public abstract class RulesBase : IDisposable {
         Has("周报.md", e.Lost());   // also with the next summary
     }
 
+    [TestMethod] public async Task WhatTheUserHadChangedInANoteIsTheirs() {
+        string path = home.Put("apps/excel/a-自记.md", "旧的\n（模型自记，2026-12-20）\n");
+        var e = Make(tools: true);
+        await e.Tool(new() { ["do"] = "read", ["path"] = path });
+        var done = await e.Tool(new() { ["do"] = "edit", ["path"] = path, ["old"] = "旧的\n（模型自记，2026-12-20）", ["new"] = "新的\n（模型自记，2026-12-20）" });
+        Assert.IsTrue(done.Ok, done.Note);
+        Assert.AreEqual("新的\n（用户改过，2026-12-20）\n", File.ReadAllText(path));
+        await e.Tool(new() { ["do"] = "write", ["path"] = path, ["content"] = "写的\n（模型自记，2026-12-20）\n" });
+        Assert.AreEqual("写的\n（用户改过，2026-12-20）\n", File.ReadAllText(path));
+    }
+
     [TestMethod] public void NoGuidesWithoutTheToolsTheyNeed() => Lacks("做法", Make(guides: (_, _) => [new("sheets", "做法")]).ActionsDoc);
 
-    [TestMethod] public void NotesAreFiledByProcessNameAndListedOneByOne() {
-        var e = Make(tools: true);
-        Same(["经验写入 apps/powerpnt/经验.md"], Review(e, "apps/PowerPoint/经验.md", "# 移动形状：填坐标\n- 细节\n（模型自记，2026-12-30 画图时）"));
-        Review(e, "apps/powerpnt/经验.md", "换图片：用右键菜单\n- 细节");
-        Same(["powerpnt"], Directory.GetDirectories(home.At("apps")).Select(Path.GetFileName)!);
-        Assert.AreEqual(3, Read("apps/powerpnt/经验.md").Split("（模型自记").Length);
-        Has("- 经验.md：移动形状：填坐标\n  - 换图片：用右键菜单", DeskEx.AppMemory(home.Path, "powerpnt"));
-        Lacks("动手前", e.ReviewDoc!);   // nothing is done any more
-        Lacks("换图片", e.ReviewDoc!);   // PowerPoint has not come up in this task
-        e.Recalled["powerpnt"] = "";
-        Has("换图片", e.ReviewDoc!);   // as it is now, not as told earlier
-    }
-
-    [TestMethod] public void WithoutAReadableStateNotesAreAppended() {
-        foreach (string? state in (string?[])[null, "{", "[]", """{"installed": 1}"""]) {
-            home.Put(Shipped, "点空单元格\n");
-            if (state is not null) home.Put(DeskEx.StatePath, state);
-            Same(["经验写入 " + Shipped], Review(Make(tools: true)));
-        }
-    }
 }
 
 /// <summary>Reading and StoreApps of test_rules.py: what is about desk.py there.</summary>

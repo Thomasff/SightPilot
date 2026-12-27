@@ -19,6 +19,8 @@ public class ChangedError() : Exception("changed");
 /// it may come from a page or a model.</summary>
 public partial class MemoryFiles(string root) {
     public const string Prefs = "偏好.md", Flows = "flows", Apps = "apps", Proposals = "提案";
+    /// <summary>In the folder of an app: notes the model put away, as there were too many. It is only told how many there are.</summary>
+    public const string Shelf = "收起";
     public const string Rules = "rules/rules.json", Defaults = "rules/defaults.json", State = "rules/state.json", Words = "rules/words.json";
 
     static readonly UTF8Encoding Strict = new(false, throwOnInvalidBytes: true);

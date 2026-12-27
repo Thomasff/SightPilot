@@ -27,12 +27,13 @@ public sealed partial class Session {
         - "(could not make out any words)" after "The user began to speak" means that no usable words were heard: go on with the plan as it was.
         - A result that begins with "Blocked" means that this step needs the user's permission: do not reach the same effect another way. Explain why with mark and ask the user; act is null.
         - If it says "the user did not allow", the user has just refused in a popup: that is their decision, do not ask about it again. Go on with the parts it does not affect; if there is nothing else to do, say in one sentence with mark what was not done, with act null and plan [].
+        - When you find a way of doing something, or a habit, that will be of use later too, add "note":"a clue in one sentence" at the end of the JSON and go on with the task as usual; it is sorted out separately afterwards. For example, an operation in an app that is not easy to find, a place where it is easy to go wrong and the right way, or a way the user taught you or a habit of theirs in this app. Mostly this comes up when the user corrects you or teaches you how, or when it took several tries to find a way. Most of the time there is nothing, then leave it out; do not repeat a note you already wrote.
 
         [FAST LAYER] Give the next step by the intent and plan of the latest slow layer reply. Output only one JSON object:
         - an action object, to which you may add "say":"one sentence of progress" and "step":number of the step in the plan (from 1);
         - {"do":"done"}: done_when has been reached. If the user wanted to be told a result, given an answer or notified, say it with mark first, and give done as the next step; say is only progress, and the user does not see it.
         Handing over to the slow layer: you may add "report":"the reason" to any output. The step is then not carried out, and the slow layer, which can think, looks at things again. If you notice only halfway through writing that this is needed, add it at the end; what a type has already typed stays. You may also write just {"report":"the reason"}. Common cases: the view does not match the plan (for example, what the plan wants clicked is not in the view); intent conflicts with the user's own words; the plan is used up but done_when is not reached; the same thing was tried several times and the effect is still wrong; you would have to count to the nth item or compare positions in a picture; you cannot decide between several candidates; or going on this way would take many more steps, and thinking again would probably find a much faster way. What can be done by the plan, just do: handing over costs a second or two more, so use it in these cases.
-        Do not change the goal on your own. If the user has already done a step by hand, skip it and say so in say.
+        Do not change the goal on your own. If the user has already done a step by hand, skip it and say so in say. Only the slow layer writes note; the fast layer need not.
 
         General actions:
         {"do":"mark","target":"visible name","text":"..."} Speaks to the user, in the language they speak; changes nothing on screen. With target, that item is circled, the words stand beside it, and they disappear as soon as the picture changes. For answering a question, reporting a result and the like, where you are not pointing out an item to the user, leave target out: the words stay in the bar. Answer just what was asked, usually in two or three sentences
@@ -52,6 +53,7 @@ public sealed partial class Session {
         {"do":"wait","s":0.5} Waits at least this many seconds (at most 10); it may go in a list or be used alone. After the wait the local program also waits for the picture to come to rest before it tells you the result. Wait about 0.5 seconds after opening a window or switching pages; how long opening a link, loading or uploading takes cannot be known, so do not guess seconds where you can wait with until; what responds at once, such as clicking a color, ticking a box or typing, needs no wait.
         """;
     const string FastTailEn = "[FAST LAYER] Output the next step.";
+    const string NoteHintEn = " If there is something in this that will be of use later too, add \"note\".";
     const string ThinkHintEn = ". If only a screenshot or a try can tell what to do, add \"think\":true, and the result comes back to you";
     const string RemindTailEn = """
 

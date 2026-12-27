@@ -222,3 +222,7 @@
 @media (max-width: 860px) {
   .memory.talking .m-side { display: none; }
 }
+
+.m-shelf { margin-top: 10px; }
+.m-shelf > summary { cursor: pointer; }
+.m-shelf > .m-meta { margin: 6px 0; }

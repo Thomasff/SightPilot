@@ -37,14 +37,18 @@ public sealed class TempFolder(string deep = "") : IDisposable {
 public static class Golden {
     /// <summary>Has C# answer what the Python core was asked. Each line of golden\[name].jsonl is [question, answer].</summary>
     /// <param name="threads">More than one if the answers do not depend on each other.</param>
+    /// <param name="except">Lines, from 1 on, where it is meant to go another way since.</param>
+    /// <param name="drop">Takes out of an answer what there is no more.</param>
+    /// <param name="skip">Questions that are answered another way since.</param>
     /// <param name="part">Only every so many-th line from this one on, and the first, which may prepare the rest.</param>
-    public static void Check(string name, Func<JsonNode?, JsonNode?> ask, int threads = 1, int tries = 1, int part = 0, int parts = 1) {
+    public static void Check(string name, Func<JsonNode?, JsonNode?> ask, int threads = 1, int tries = 1, int part = 0, int parts = 1, int[]? except = null, Action<JsonNode>? drop = null, Func<JsonNode?, bool>? skip = null) {
         string file = Path.Combine(AppContext.BaseDirectory, "golden", name + ".jsonl");
         if (!File.Exists(file)) Assert.Inconclusive($"no {name}.jsonl: what the Python core answered is not in the repository");
         int all = 0, off = 0;
         var shown = new List<string>();
         (JsonNode? Asked, string Wanted, string Got) Answer(string line) {
             var pair = PyJson.Parse(line)!.AsArray();
+            if (pair[1] is { } answer) drop?.Invoke(answer);
             string wanted = PyJson.Write(pair[1], ascii: true);
             string got = "";
             for (int i = 0; i < tries && got != wanted; i++)
@@ -55,7 +59,8 @@ public static class Golden {
                 }
             return (pair[0], wanted, got);
         }
-        var lines = File.ReadLines(file).Where((_, i) => i == 0 || i % parts == part);
+        var lines = File.ReadLines(file).Where((_, i) => (i == 0 || i % parts == part) && except?.Contains(i + 1) is not true)
+            .Where(line => skip?.Invoke(PyJson.Parse(line)![0]) is not true);
         foreach (var (asked, wanted, got) in threads == 1 ? lines.Select(Answer) : lines.AsParallel().AsOrdered().WithDegreeOfParallelism(threads).Select(Answer)) {
             all++;
             if (got == wanted || off++ >= 5) continue;

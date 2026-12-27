@@ -5,9 +5,10 @@ using System.Text.RegularExpressions;
 namespace SightPilot.Core;
 
 /// <summary>One thing remembered: a file, or a part of one. A file holds what came with the app or what the user wrote,
-/// then each note the model added, ending with 「（模型自记，2026-12-20）」 or "(noted by the model, 2026-12-20)", whichever language it had then.</summary>
+/// then each note the model added, ending with 「（模型自记，2026-12-20）」 or "(noted by the model, 2026-12-20)", whichever language it had then. Once the user
+/// changed one it is theirs, and says so in that place: the model may replace its own.</summary>
 /// <param name="Text">Without the model's signature.</param>
-/// <param name="Date">Of the model's note.</param>
+/// <param name="Date">Of the model's note, also once the user changed it.</param>
 /// <param name="Start">Where the text starts in the file; it ends at TextEnd, and the entry with its signature at End.</param>
 public record Entry(string Id, string Path, string From, string Text, string? Date, int Start, int TextEnd, int End) {
     public const string Shipped = "preinstalled", Self = "self", User = "user";
@@ -20,8 +21,10 @@ public record Entry(string Id, string Path, string From, string Text, string? Da
 }
 
 public static partial class EntryText {
-    [GeneratedRegex(@"[ \t]*(\r?\n)?[ \t]*(?:（模型自记|\(noted by the model)[，,] ?(\d{4}-\d{2}-\d{2})[）)][ \t]*(\r?\n|\z)")]
+    [GeneratedRegex(@"[ \t]*(\r?\n)?[ \t]*(?:（(?:模型自记|用户改过)|\((?:noted by the model|changed by the user))[，,] ?(\d{4}-\d{2}-\d{2})[）)][ \t]*(\r?\n|\z)")]
     private static partial Regex Signature();
+
+    static readonly (string From, string To)[] Changed = [("模型自记", "用户改过"), ("noted by the model", "changed by the user")];
 
     /// <summary>The parts of a file.</summary>
     /// <param name="shipped">The original, if the file came with the app.</param>
@@ -45,7 +48,8 @@ public static partial class EntryText {
         int at = shipped is null ? 0 : BaseEnd(text, shipped, known);
         Add(Entry.Shipped, 0, at, at);
         foreach (Match m in Signature().Matches(text, at)) {
-            Add(Entry.Self, at, m.Index, m.Index + m.Length, m.Groups[2].Value);
+            bool theirs = Changed.Any(x => m.Value.Contains(x.To, StringComparison.Ordinal));
+            Add(theirs ? Entry.User : Entry.Self, at, m.Index, m.Index + m.Length, m.Groups[2].Value);
             at = m.Index + m.Length;
         }
         Add(Entry.User, at, text.Length, text.Length);
@@ -99,7 +103,8 @@ public static partial class EntryText {
     public static string? With(Source file, params IEnumerable<(Entry Entry, string? Text)> edits) {
         string text = file.Text;
         foreach (var (e, to) in edits.OrderByDescending(x => x.Entry.Start))
-            text = to is null ? text.Remove(e.Start, e.End - e.Start) : text[..e.Start] + MemoryFiles.Fit(to.Trim(), file.Text) + text[e.TextEnd..];
+            text = to is null ? text.Remove(e.Start, e.End - e.Start) : text[..e.Start] + MemoryFiles.Fit(to.Trim(), file.Text)
+                + (e.From == Entry.Self && to.Trim() != e.Text ? Changed.Aggregate(text[e.TextEnd..e.End], (s, x) => s.Replace(x.From, x.To)) : text[e.TextEnd..e.End]) + text[e.End..];
         return string.IsNullOrWhiteSpace(text) ? null : text;
     }
 

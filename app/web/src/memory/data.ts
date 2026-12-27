@@ -49,6 +49,8 @@ export interface Entry {
   fresh: boolean;
   /** Of a preinstalled one: edited by the user; outdated: and there is a newer original. */
   changed?: "edited" | "outdated";
+  /** Put away by the model, as there were too many: it only knows how many there are. */
+  shelved?: boolean;
 }
 
 export interface RuleForm { what: string; names: string[]; keys: string[]; app?: string; then: "block" | "ask" }

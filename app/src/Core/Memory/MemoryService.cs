@@ -106,6 +106,7 @@ public partial class MemoryService : IService, IDisposable {
                 case "memory.delete": Edit(m, null); break;
                 case "memory.apply": if (!Apply(Str(m, "id"))) done["gone"] = true; break;
                 case "memory.commit": Commit(); break;
+                case "memory.unshelve": Unshelve(m); break;
                 case "memory.keep": preinstalled.Keep(files.Allowed(Str(m, "path"))); break;
                 case "memory.seen": See(Str(m, "page"), (string?)m["id"]); break;
                 case "memory.decide": done["path"] = Decide(m); break;
@@ -166,7 +167,7 @@ public partial class MemoryService : IService, IDisposable {
     }
 
     JsonObject Overview() {
-        int Fresh(string page) => Load(page).Files.Sum(f => f.Entries.Count(preinstalled.IsNew));
+        int Fresh(string page) => Load(page).Files.Sum(f => f.Entries.Count(IsNew));
         var ids = files.AppFolders().Select(a => a.ToLowerInvariant())
             .Where(a => files.List($"{MemoryFiles.Apps}/{a}").Count > 0).ToHashSet();
         try {
@@ -199,7 +200,8 @@ public partial class MemoryService : IService, IDisposable {
                 .Select(x => (JsonNode)new JsonObject {
                     ["id"] = x.Entry.Id, ["path"] = x.Entry.Path, ["mark"] = x.Mark, ["from"] = x.Entry.From, ["kind"] = Kind(x.Entry),
                     ["title"] = x.Entry.Title, ["text"] = x.Entry.Text, ["date"] = x.Entry.Date,
-                    ["fresh"] = preinstalled.IsNew(x.Entry), ["changed"] = preinstalled.Changed(x.Entry),
+                    ["fresh"] = IsNew(x.Entry), ["changed"] = preinstalled.Changed(x.Entry),
+                    ["shelved"] = Shelved(x.Entry.Path) ? true : null,
                 })]),
             ["bad"] = bad,
             // Memories are filed by process name, which only a task or this list can tell.
@@ -229,7 +231,7 @@ public partial class MemoryService : IService, IDisposable {
 
     /// <summary>What the model noted and what came with the app is about operating it; the rest are the user's ways,
     /// unless the file says otherwise by its name.</summary>
-    static string Kind(Entry e) => e.From != Entry.User || Path.GetFileName(e.Path).StartsWith("经验") ? "experience" : "preference";
+    static string Kind(Entry e) => e.From != Entry.User || e.Date is not null || Path.GetFileName(e.Path).StartsWith("经验") ? "experience" : "preference";
 
     /// <summary>The place in the user's words.</summary>
     static string Where(string path) {
@@ -296,6 +298,23 @@ public partial class MemoryService : IService, IDisposable {
         if (app is not null) files.Allowed(folder + "/x");
         string prefix = app is not null && (string?)m["kind"] == "experience" ? "经验-" : "";
         files.Commit([new(files.NewName(folder, Entry.TitleOf(text), prefix), "", text + "\n")]);
+    }
+
+    static bool Shelved(string path) => path.Split('/') is [MemoryFiles.Apps, _, MemoryFiles.Shelf, _, ..];
+
+    // One put away is known by its new place, but it is not new.
+    bool IsNew(Entry e) => !Shelved(e.Path) && preinstalled.IsNew(e);
+
+    /// <summary>Puts a file the model put away back among the others.</summary>
+    void Unshelve(JsonObject m) {
+        var file = files.Read(files.Allowed(Str(m, "path")));
+        if (file.Mark == "" || file.Mark != Str(m, "mark") || !Shelved(file.Path)) throw new ChangedError();
+        const string own = "-自记";   // names a file that is all the model's
+        string folder = string.Join('/', file.Path.Split('/')[..2]), name = Path.GetFileNameWithoutExtension(file.Path), end = name.EndsWith(own) ? own : "";
+        string To(int n) => $"{folder}/{name[..^end.Length]}{(n > 1 ? $" {n}" : "")}{end}.md";
+        string to = To(Enumerable.Range(1, 1000).First(n => files.Read(To(n)).Mark == ""));
+        files.Commit([new(to, "", file.Text), new(file.Path, file.Mark, null)]);
+        See(preinstalled.Of(files.Read(to)));
     }
 
     /// <summary>Replaces or, with a null text, deletes one entry.</summary>

@@ -1003,8 +1003,6 @@ class LiveApps(Windows windows) : Apps(windows) {
         home.Put("apps/微信/a.md", "旧的");
         Assert.AreEqual(@"写入 M\apps\微信\a.md", Asked(@"apps\微信\a.md"));   // what is there is meant
         Assert.AreEqual(@"写入 M\flows\微信\a.md", Asked(@"flows\微信\a.md"));
-        var kept = new JsonObject { ["items"] = new JsonArray(new JsonObject { ["kind"] = "经验", ["path"] = "apps/QQ音乐/经验.md", ["text"] = "x" }) };
-        CollectionAssert.AreEqual(new[] { "经验写入 apps/qqmusic/经验.md" }, e.Remember(kept).ToArray());
     }
 
     [TestMethod] public void MemoryConfirmShowsTheText() {

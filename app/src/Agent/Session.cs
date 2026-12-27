@@ -31,6 +31,10 @@ public sealed class SessionOptions {
     public double? Touched { get; init; }
     /// <summary>Sums up the record of the conversation too, when the task is: Past from then on. With it Past is taken whole, and holds the memory of apps.</summary>
     public Func<CancellationToken, Task<IReadOnlyList<string>>>? SumPast { get; init; }
+    /// <summary>After trouble the slow layer is reminded of its notes, see NoteHint.</summary>
+    public bool Noting { get; init; }
+    /// <summary>Asked each time the user says something during the task: whether the slow layer is to be reminded then too.</summary>
+    public Func<bool>? Interjected { get; init; }
 }
 
 /// <summary>The module constants of core.py that its tests change. Everything else there is a const.</summary>
@@ -130,6 +134,9 @@ public sealed partial class Session : IListener {
     /// <summary>Executors start a refusal note like this: the step needs the user's permission. SaidNo, in such a note: the user
     /// was asked and has decided.</summary>
     static bool IsBlocked(string note) => note.StartsWith("已拦截", StringComparison.Ordinal) || note.StartsWith("Blocked", StringComparison.Ordinal);
+    /// <summary>What the model only wrote wrong: it says nothing about the app.</summary>
+    static bool IsMalformed(string note) => ((string[])["动作格式不对", "Wrong action format", "The action is malformed", "没有执行：缺 cwd", "Not done: cwd is missing"])
+        .Any(x => note.StartsWith(x, StringComparison.Ordinal));
     static bool SaidNo(string note) => note.Contains("用户没有同意", StringComparison.Ordinal) || note.Contains("the user did not allow", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>NeedSlow as the task begins.</summary>
@@ -161,8 +168,8 @@ public sealed partial class Session : IListener {
     public long Spent { get; set; }
     /// <summary>Tokens the model takes, if the user told, see Sums().</summary>
     public int? Room { get; set; }
-    /// <summary>What to remember of the task is asked once it is over.</summary>
-    public bool Reviews { get; set; } = true;
+    /// <summary>The next slow call comes with NoteHint: after trouble, and now and then after what the user said.</summary>
+    bool hint;
     /// <summary>From a wait on a condition or for a command until the next action starts the computer is the user's too: touching
     /// it is no takeover (see Watch(), Command()). Set to what shows whether they changed something meanwhile, "pixels" or
     /// "view", or "agent" after a wait for the background: that may have been long, so the user is asked first if they are at
@@ -350,6 +357,7 @@ public sealed partial class Session : IListener {
         Version++;
         Words.Add(text);
         Inbox.Add((text, voice));
+        if (options.Interjected?.Invoke() == true) hint = true;
         Emit("user", [("text", text), ("v", Version), .. voice ? [("voice", true)] : Array.Empty<(string, JsonNode?)>()]);
         Wake.Set();
     }
