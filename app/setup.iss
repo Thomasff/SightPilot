@@ -33,8 +33,8 @@ Name: "zh"; MessagesFile: "compiler:Languages\ChineseSimplified.isl"
 Name: "en"; MessagesFile: "compiler:Default.isl"
 
 [CustomMessages]
-zh.DeleteModel=要一起删除语音识别模型吗？它约占 1 GB，以后要用可以重新下载。%n%n设置、记忆和对话会保留在 %1。
-en.DeleteModel=Delete the speech model too? It takes about 1 GB and can be downloaded again.%n%nSettings, memories and conversations are kept in %1.
+zh.DeleteModel=要一起删除语音识别模型吗？它占 0.7 到 1 GB，以后要用可以重新下载。%n%n设置、记忆和对话会保留在 %1。
+en.DeleteModel=Delete the speech model too? It takes 0.7 to 1 GB and can be downloaded again.%n%nSettings, memories and conversations are kept in %1.
 
 [Tasks]
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"
@@ -96,7 +96,9 @@ begin
   Models := ExpandConstant('{localappdata}\SightPilot\models');
   if not DirExists(Models) then Exit;
   if SuppressibleMsgBox(FmtMessage(CustomMessage('DeleteModel'), [GetEnv('USERPROFILE') + '\.SightPilot']), mbConfirmation, MB_YESNO, IDNO) <> IDYES then Exit;
-  DelTree(Models + '\ggml-org\Qwen3-ASR-0.6B-GGUF', True, True, True);
+  DelTree(Models + '\lightstudio\Qwen3-ASR-0.6B-Q4_K_M-GGUF', True, True, True);
+  RemoveDir(Models + '\lightstudio');
+  DelTree(Models + '\ggml-org\Qwen3-ASR-0.6B-GGUF', True, True, True);   // of versions up to 0.1.1
   RemoveDir(Models + '\ggml-org');
   RemoveDir(Models);
   RemoveDir(ExpandConstant('{localappdata}\SightPilot'));

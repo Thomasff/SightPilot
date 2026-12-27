@@ -13,6 +13,8 @@ import { freePort, serve } from "./port.mjs";
 const STUB = [process.execPath, join(dirname(fileURLToPath(import.meta.url)), "stub-core.mjs")];
 const files = { "a.gguf": randomBytes(300_000), "b.gguf": randomBytes(900_000) };
 const total = 1_200_000;
+const old = { "old-a.gguf": randomBytes(200_000), "old-b.gguf": randomBytes(1_500_000) };   // what versions before this one downloaded
+const oldTotal = 1_700_000;
 
 /** Sends the files, or what `site.how(name, from, response)` does instead if that returns true. */
 async function site(t, how = () => false) {
@@ -35,12 +37,13 @@ async function site(t, how = () => false) {
 
 async function core(t, sites, { folder = mkdtempSync(join(tmpdir(), "sightpilot-")), home = mkdtempSync(join(tmpdir(), "sightpilot-")), settings = {}, hash = (d) => createHash("sha256").update(d).digest("hex") } = {}) {
   writeFileSync(join(home, "settings.json"), JSON.stringify(settings));
-  const model = { Folder: "org\\model", Parts: Object.entries(files).map(([Name, d]) => ({ Name, Size: d.length, Hash: hash(d) })), Sources: sites.map((s) => s.url) };
+  const parts = (of) => Object.entries(of).map(([Name, d]) => ({ Name, Size: d.length, Hash: hash(d) })), Sources = sites.map((s) => s.url);
+  const model = { Folder: "org\\model", Parts: parts(files), Sources, Before: { Folder: "org\\old", Parts: parts(old), Sources } };
   const { child, port, log } = await serve(["--home", home, "--core", ...STUB, "--voice", folder, "--model", JSON.stringify(model)]);
   const socket = new WebSocket(`ws://localhost:${port}/ws`, { headers: { Origin: "http://localhost" } });
   await new Promise((done, fail) => ((socket.onopen = done), (socket.onerror = fail)));
   const replies = new Map();
-  const c = { folder, home, told: [], log, at: join(folder, "org", "model") };
+  const c = { folder, home, told: [], log, at: join(folder, "org", "model"), before: join(folder, "org", "old") };
   socket.onmessage = (e) => {
     const m = JSON.parse(e.data);
     if (m.type === "reply") replies.get(m.req)?.(m);
@@ -67,7 +70,14 @@ async function core(t, sites, { folder = mkdtempSync(join(tmpdir(), "sightpilot-
   return c;
 }
 
-const whole = (c, at = c.at) => Object.entries(files).every(([name, d]) => existsSync(join(at, name)) && readFileSync(join(at, name)).equals(d));
+const whole = (c, at = c.at, of = files) => Object.entries(of).every(([name, d]) => existsSync(join(at, name)) && readFileSync(join(at, name)).equals(d));
+/** Where models are kept, with these files of the old one in it. */
+function kept(put) {
+  const folder = mkdtempSync(join(tmpdir(), "sightpilot-")), at = join(folder, "org", "old");
+  mkdirSync(at, { recursive: true });
+  for (const [name, d] of Object.entries(put)) writeFileSync(join(at, name), d);
+  return folder;
+}
 /** Another folder, with something of the user's in it. */
 function another(t, put = {}) {
   const at = mkdtempSync(join(tmpdir(), "sightpilot 新 位置-"));
@@ -297,5 +307,77 @@ describe("the voice model", { concurrency: 4 }, () => {
     writeFileSync(join(home, "voice.json"), JSON.stringify({ folder: at, going: true, moving: null }));
     const c = await core(t, [s], { home });
     assert.deepEqual([c.now.state, c.now.problem, c.now.folder, s.asked.length], ["missing", `在 ${at} 没有找到语音识别模型。`, at, 0]);
+  });
+
+  test("the old one is used where it is, and makes room for the new one when it is deleted", async (t) => {
+    const s = await site(t), c = await core(t, [s], { folder: kept(old) });
+    assert.deepEqual([c.now.state, c.now.got, c.now.total, c.now.folder], ["ready", oldTotal, oldTotal, c.before]);
+    await c.ask("voiceModel.download");
+    assert.deepEqual([c.now.state, s.asked.length, whole(c, c.before, old), existsSync(c.at)], ["ready", 0, true, false]);
+    assert.equal((await c.ask("voiceModel.delete")).error, undefined);
+    assert.deepEqual([c.now.state, c.now.got, c.now.total, c.now.folder, readdirSync(c.before)], ["missing", 0, total, c.at, []]);
+    await c.ask("voiceModel.download");
+    await c.is("ready");
+    assert.ok(whole(c));
+    await c.quit();
+    const again = await core(t, [s], { folder: c.folder, home: c.home });
+    assert.deepEqual([again.now.state, again.now.folder], ["ready", c.at]);
+  });
+
+  test("the old one half downloaded gives way to the new one", async (t) => {
+    const half = { "old-a.gguf": old["old-a.gguf"], "old-b.gguf.part": old["old-b.gguf"].subarray(0, 900_000) };
+    const s = await site(t), home = mkdtempSync(join(tmpdir(), "sightpilot-"));
+    const paused = await core(t, [s], { folder: kept(half) });
+    assert.deepEqual([paused.now.state, paused.now.got, paused.now.total, existsSync(paused.before), s.asked.length], ["missing", 0, total, false, 0]);
+    writeFileSync(join(home, "voice.json"), JSON.stringify({ folder: null, going: true, moving: null }));
+    const c = await core(t, [s], { folder: kept(half), home });
+    await c.is("ready");
+    assert.deepEqual([whole(c), existsSync(c.before), s.got().map((a) => a.name)], [true, false, ["a.gguf", "b.gguf"]]);
+  });
+
+  test("the old one half in a folder of the user's stays there", async (t) => {
+    const home = mkdtempSync(join(tmpdir(), "sightpilot-")), theirs = another(t, { "old-a.gguf": old["old-a.gguf"] });
+    writeFileSync(join(home, "voice.json"), JSON.stringify({ folder: theirs, going: false, moving: null }));
+    const c = await core(t, [await site(t)], { home });
+    assert.deepEqual([c.now.state, c.now.folder, readdirSync(theirs).sort()], ["missing", theirs, ["old-a.gguf", "own.txt"]]);
+  });
+
+  test("the old one moves like the new one, and is found again", async (t) => {
+    const s = await site(t), c = await core(t, [s], { folder: kept(old) }), to = another(t), own = join(to, "SightPilot-voice");
+    assert.equal((await c.ask("voiceModel.place", { folder: to })).error, undefined);
+    assert.deepEqual([c.now.state, c.now.folder, whole(c, own, old), existsSync(c.before)], ["ready", own, true, false]);
+    await c.quit();
+    const again = await core(t, [s], { folder: c.folder, home: c.home });
+    assert.deepEqual([again.now.state, again.now.folder, again.now.total], ["ready", own, oldTotal]);
+    mkdirSync(again.at, { recursive: true });
+    assert.equal((await again.ask("voiceModel.place", { folder: again.at })).error, undefined);   // back to where it usually is
+    assert.deepEqual([again.now.state, again.now.folder, whole(again, again.before, old), s.asked.length], ["ready", again.before, true, 0]);
+    await again.quit();
+    assert.equal((await core(t, [s], { folder: c.folder, home: c.home })).now.state, "ready");
+  });
+
+  test("the old one is taken from a folder of the user's, and when it comes back", async (t) => {
+    const s = await site(t), c = await core(t, [s]), theirs = another(t, old);
+    assert.equal((await c.ask("voiceModel.place", { folder: theirs })).error, undefined);
+    assert.deepEqual([c.now.state, c.now.folder, c.now.total, s.asked.length], ["ready", theirs, oldTotal, 0]);
+    const home = mkdtempSync(join(tmpdir(), "sightpilot-")), away = join(another(t), "SightPilot-voice");   // on a disk that is not there yet
+    writeFileSync(join(home, "voice.json"), JSON.stringify({ folder: away, going: false, moving: null }));
+    const back = await core(t, [s], { home });
+    assert.deepEqual([back.now.state, /没有找到/.test(back.now.problem)], ["missing", true]);
+    mkdirSync(away);
+    for (const [name, d] of Object.entries(old)) writeFileSync(join(away, name), d);
+    await back.is("ready");
+    assert.deepEqual([back.now.folder, back.now.total, back.now.problem], [away, oldTotal, undefined]);
+  });
+
+  test("something else in place of the old one makes room for the new one", async (t) => {
+    const s = await site(t), c = await core(t, [s]);
+    mkdirSync(c.before, { recursive: true });
+    for (const [name, d] of Object.entries(old)) writeFileSync(join(c.before, name), randomBytes(d.length));
+    await c.is("failed");
+    assert.match(c.now.problem, /不一样/);
+    await c.ask("voiceModel.download");
+    await c.is("ready");
+    assert.deepEqual([whole(c), c.now.folder, readdirSync(c.before)], [true, c.at, []]);
   });
 });

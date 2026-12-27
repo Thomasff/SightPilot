@@ -51,7 +51,7 @@ SightPilot 能看懂屏幕，也能操作鼠标和键盘。双击 `Ctrl`，说�
 
 1. 准备 Windows 11 电脑和模型密钥，推荐使用 [DeepSeek](https://platform.deepseek.com/api_keys)。
 2. 从 [Releases](https://github.com/Thomasff/SightPilot/releases) 下载安装包（约 80 MB），首次启动时填入密钥。
-3. 按引导下载语音识别模型（约 1 GB，只打字可跳过），再用计算器完成一次示例任务。
+3. 按引导下载语音识别模型（约 700 MB，只打字可跳过），再用计算器完成一次示例任务。
 
 安装包没有代码签名。Windows 提示“已保护你的电脑”时，选择“更多信息”，再点“仍要运行”。开启“智能应用控制”的电脑会直接拦截，暂不支持。
 

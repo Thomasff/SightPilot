@@ -206,6 +206,35 @@ public class QwenTest {
     }
 
     [TestMethod]
+    public void Takes_whichever_of_the_two_is_there() {
+        using var dir = new TempFolder();
+        string Asked() {
+            string[] got = [];
+            var one = new Qwen(dir.Path, ".", 4) { Launch = args => throw new IOException(string.Join('|', got = args)) };
+            Assert.ThrowsException<IOException>(() => one.Text(sound, []));
+            return $"{Path.GetRelativePath(dir.Path, got[2])} {Path.GetRelativePath(dir.Path, got[4])}";
+        }
+        const string old = "Qwen3-ASR-0.6B-Q8_0.gguf mmproj-Qwen3-ASR-0.6B-Q8_0.gguf", now = "Qwen3-ASR-0.6B.Q4_K_M.gguf Qwen3-ASR-0.6B.mmproj-Q8_0.gguf";
+        foreach (string name in old.Split(' ')) dir.Put(name, "");
+        Assert.AreEqual(old, Asked());
+        dir.Put(now.Split(' ')[0], "");   // half of it
+        Assert.AreEqual(old, Asked());
+        dir.Put(now.Split(' ')[1], "");
+        Assert.AreEqual(now, Asked());
+    }
+
+    [TestMethod]
+    [DataRow("language Chinese<asr_text>停。", "停。")]
+    [DataRow("language None<asr_text>", "")]
+    [DataRow("language Chinese,English<asr_text> 打开 README。 ", "打开 README。")]
+    [DataRow("language Chinese 是什么意思", "language Chinese 是什么意思")]
+    [DataRow("他说 language Chinese<asr_text>", "他说 language Chinese<asr_text>")]
+    public void The_language_told_ahead_is_left_out(string said, string text) {
+        By(s => s.Write(FakeServer.Ok($$$"""{"choices": [{"message": {"content": "{{{said}}}"}}]}""")));
+        Assert.AreEqual(text, q.Text(sound, []));
+    }
+
+    [TestMethod]
     public void The_program_is_ended_for_good() {
         var server = Qwen.Open(["ping", "-n", "60", "127.0.0.1"]);
         Assert.IsFalse(server.Ended());

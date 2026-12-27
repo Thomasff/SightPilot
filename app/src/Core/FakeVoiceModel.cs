@@ -7,7 +7,7 @@ namespace SightPilot.Core;
 ///   "dev.voice" { state, got?, offline?, full?, problem? }   has it be like that, however it was; `got` is from 0 to 1
 /// </summary>
 public sealed class FakeVoiceModel(Hub hub, SettingsStore settings) : IService {
-    const long Total = 1019142080, Speed = 8_000_000;   // bytes, and those a second
+    const long Total = 698608896, Speed = 8_000_000;   // bytes, and those a second
     const int TickMs = 500, CheckMs = 1500;
     const double Full = 0.6;   // how much of it fits when the disk is full
 

@@ -28,6 +28,7 @@ public sealed class Download(string folder, Download.Part[] parts, string[] sour
         return http;
     }
 
+    public Part[] Parts => parts;
     public long Total => parts.Sum(p => p.Size);
     public long Got => Interlocked.Read(ref got) is >= 0 and var n ? n : There();
     public bool Complete => parts.All(Has);

@@ -51,7 +51,7 @@ You can cut in while it works, or take over the mouse and keyboard yourself. It 
 
 1. You need a Windows 11 PC and a model API key. [DeepSeek](https://platform.deepseek.com/api_keys) is recommended.
 2. Download the installer (about 80 MB) from [Releases](https://github.com/Thomasff/SightPilot/releases), and enter your key when the app first starts.
-3. Follow the quick tour to download the speech model (about 1 GB, skip it if you only type) and complete a sample task in Calculator.
+3. Follow the quick tour to download the speech model (about 700 MB, skip it if you only type) and complete a sample task in Calculator.
 
 The installer is not code-signed. If Windows says it protected your PC, choose **More info**, then **Run anyway**. PCs with Smart App Control turned on block it outright and are not supported yet.
 

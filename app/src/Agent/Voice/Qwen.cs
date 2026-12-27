@@ -3,6 +3,7 @@ using System.Net.Sockets;
 using System.Runtime.InteropServices;
 using System.Text;
 using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
 using SightPilot.Agent.Work;
 
 namespace SightPilot.Agent.Voice;
@@ -14,15 +15,14 @@ namespace SightPilot.Agent.Voice;
 /// Threads: Text() and Warm() from any. Text() blocks its caller; Warm() leaves the work to one thread of its own. One of
 /// them at a time uses the server, and Text() goes before Warm().
 /// </summary>
-/// <param name="models">Folder of the models, or the one with the two files of this one.</param>
+/// <param name="models">Folder of the models, or the one with the two files of this one: those of now, or those that versions up to 0.1.1 downloaded.</param>
 /// <param name="llama">Folder of llama-server.exe.</param>
-public sealed class Qwen(string models, string llama, int threads) {
+public sealed partial class Qwen(string models, string llama, int threads) {
     const int Slots = 4;
 
     /// <summary>The program that was started: whether it ended by itself, and how to end it and wait for that.</summary>
     internal sealed record Server(Func<bool> Ended, Action Kill);
 
-    readonly string[] command = Command(models, llama, threads);
     Server? server;
     int port;
     List<(int Slot, string Names)> lists = [];   // the names in each slot, the least recently used first
@@ -68,8 +68,12 @@ public sealed class Qwen(string models, string llama, int threads) {
 
     static string[] Command(string models, string llama, int threads) {
         string At(string folder, string name) => PyPath.Join(folder, name).Replace('/', '\\');
-        string model = File.Exists(At(models, "Qwen3-ASR-0.6B-Q8_0.gguf")) ? models : At(models, @"ggml-org\Qwen3-ASR-0.6B-GGUF");
-        return [At(llama, "llama-server.exe"), "-m", At(model, "Qwen3-ASR-0.6B-Q8_0.gguf"), "-mm", At(model, "mmproj-Qwen3-ASR-0.6B-Q8_0.gguf"),
+        (string Text, string Sound)[] kinds = [("Qwen3-ASR-0.6B.Q4_K_M.gguf", "Qwen3-ASR-0.6B.mmproj-Q8_0.gguf"), ("Qwen3-ASR-0.6B-Q8_0.gguf", "mmproj-Qwen3-ASR-0.6B-Q8_0.gguf")];
+        var there = from k in kinds
+                    from folder in (string[])[models, At(models, @"lightstudio\Qwen3-ASR-0.6B-Q4_K_M-GGUF"), At(models, @"ggml-org\Qwen3-ASR-0.6B-GGUF")]
+                    select (Text: At(folder, k.Text), Sound: At(folder, k.Sound));
+        var model = there.FirstOrDefault(m => File.Exists(m.Text) && File.Exists(m.Sound), there.Last());
+        return [At(llama, "llama-server.exe"), "-m", model.Text, "-mm", model.Sound,
                 "-dev", "none", "-ngl", "0", "-t", $"{threads}", "-np", $"{Slots}", "-c", $"{1024 * Slots}", "-cram", "0",
                 "--no-ui", "--host", "127.0.0.1", "--port"];
     }
@@ -142,7 +146,7 @@ public sealed class Qwen(string models, string llama, int threads) {
             s.Bind(new IPEndPoint(IPAddress.Loopback, 0));
             port = ((IPEndPoint)s.LocalEndPoint!).Port;
         }
-        server = Launch([.. command, $"{port}"]);
+        server = Launch([.. Command(models, llama, threads), $"{port}"]);
         lists = [.. Enumerable.Range(1, Slots - 1).Select(slot => (slot, ""))];
         long end = Environment.TickCount64 + StartMs;
         while (true)
@@ -181,6 +185,10 @@ public sealed class Qwen(string models, string llama, int threads) {
     /// <summary>len(os.path.commonprefix([a, b]))</summary>
     static int Same(string a, string b) => PyText.Chars(a).AsSpan().CommonPrefixLength(PyText.Chars(b));
 
+    /// <summary>What the files of now say ahead of the text. The old ones have llama-server leave it out.</summary>
+    [GeneratedRegex(@"^\s*language [^<]*<asr_text>")]
+    private static partial Regex Told();
+
     /// <summary>The text; without sound the names are only computed.</summary>
     string Ask(string names, float[]? sound = null) {
         var messages = new JsonArray(new JsonObject { ["role"] = "system", ["content"] = names });
@@ -194,7 +202,7 @@ public sealed class Qwen(string models, string llama, int threads) {
         Timings = said.TryGetPropertyValue("timings", out var timings) ? timings : new JsonObject();
         var first = At(r, "choices") is JsonArray { Count: > 0 } choices ? choices[0] : throw Odd();
         return At(At(first, "message"), "content") switch {
-            JsonValue v when v.TryGetValue(out string? text) => PyText.Strip(text),
+            JsonValue v when v.TryGetValue(out string? text) => PyText.Strip(Told().Replace(text, "")),
             null or JsonObject { Count: 0 } or JsonArray { Count: 0 } => "",
             JsonValue v when v.ToJsonString() is "false" or "0" or "0.0" => "",
             _ => throw Odd(),

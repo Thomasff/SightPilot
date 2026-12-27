@@ -256,7 +256,7 @@ export interface Updates {
   installs?: boolean;
 }
 
-/** The model that understands speech, a gigabyte the user may do without.
+/** The model that understands speech, 700 MB the user may do without.
  *  missing      not there, or only `got` of it where the user paused; `problem` where it was there once
  *  downloading  with a `problem` while the network is away: it goes on by itself
  *  moving       to another folder: `got` and `total` are of what is moved
