@@ -352,6 +352,44 @@ namespace SightPilot.AgentTests;
         Assert.AreEqual(1, asked.Count);
     }
 
+    /// <summary>Reads a line, given where it is in the window, unless the picture is black there.</summary>
+    /// <param name="left">Where the picture begins in the window; top the same.</param>
+    sealed class PaintedReader(int left, int top, params (string Text, Rect Box)[] lines) : StageReader(lines), ITextReader {
+        public new JsonArray Read(Picture picture) {
+            base.Read(picture);
+            return [.. Lines.Where(x => picture.Data[((x.Box.Top - top) * picture.Width + x.Box.Left - left) * 4] != 0)
+                .Select(x => new JsonObject { ["text"] = x.Text, ["box"] = new JsonArray(x.Box.Left - left, x.Box.Top - top, x.Box.Right - left, x.Box.Bottom - top) })];
+        }
+    }
+
+    [TestMethod] public void TextIsNotReadWhereItIsLeftOut() {
+        string skip = $$""" "text":"完成","img":1,"skip":[{{On1(90, 90, 210, 210)}}] """, box = $$""","box":{{On1(50, 50, 600, 500)}}""";
+        foreach (bool boxed in (bool[])[false, true]) {
+            Fresh();
+            var r = new PaintedReader(boxed ? 50 : 0, boxed ? 50 : 0, ("完成", new(110, 110, 150, 130)));
+            e.Reader = r;
+            e.Look();
+            string a = $$"""{"max":0.5,{{skip}}{{(boxed ? box : "")}},"until":""";
+            Assert.AreEqual("timeout", Wait(a + "\"text\"}", Flips(20)).End);
+            Assert.AreEqual(1, r.Sizes.Count);   // nor again as it changes there
+            Assert.AreEqual("already", Wait(a + "\"gone\"}").End);
+            Assert.AreEqual("met", Wait(a + "\"text\"}", (0.1, () => {
+                r.Lines = [.. r.Lines, ("完成", new(310, 310, 330, 330))];
+                Dot(300, 300, Ink.White)();
+                Dot(400, 300)();
+            })).End);
+        }
+    }
+
+    /// <summary>The view does not say where a text is.</summary>
+    [TestMethod] public void WhatIsLeftOutIsNotTakenFromTheTree() {
+        (e.Sparse, e.Tree) = (false, "按钮 完成");
+        e.Look();
+        Assert.AreEqual("timeout", Wait($$"""{"until":"text","text":"完成","max":0.3,"img":1,"skip":[{{On1(90, 90, 210, 210)}}]}""").End);
+        e.Text.Broken = "missing";
+        Assert.AreEqual("blind", Wait($$"""{"until":"text","text":"完成","max":0.3,"img":1,"skip":[{{On1(90, 90, 210, 210)}}]}""").End);
+    }
+
     [TestMethod] public void WrongSkips() {
         e.Look();
         foreach (var (a, said) in ((string, string)[])[
@@ -359,7 +397,7 @@ namespace SightPilot.AgentTests;
                      ("""{"until":"change","img":1,"skip":[[1,2,3]]}""", "skip 写"),
                      ("""{"until":"change","img":1,"skip":"时钟"}""", "skip 写"),
                      ("""{"until":"change","img":1,"skip":[[0,0,9000,10]]}""", "skip 超出图"),
-                     ("""{"until":"text","text":"完成","img":1,"skip":[[1,2,30,40]]}""", "skip 只能"),
+                     ("""{"until":"password","img":1,"skip":[[1,2,30,40]]}""", "skip 不能"),
                      ("""{"until":"change","img":1,"box":[100,100,200,200],"skip":[[90,90,150,210],[150,90,210,210]]}""", "至少留一块")]) {
             var (ok, note, _) = Wait(a);
             Assert.IsFalse(ok, a);
@@ -555,6 +593,25 @@ namespace SightPilot.AgentTests;
         e.Reader = r;
         Assert.AreEqual("stalled", Wait("""{"until":"gone","text":"安装OK"}""", (0.1, Dot())).End);
         Assert.AreEqual(3, r.Sizes.Count);
+    }
+
+    /// <summary>It takes its time, as on a whole window.</summary>
+    sealed class SlowReader() : StageReader(), ITextReader {
+        public readonly List<(double From, double To)> Times = [];
+        public new JsonArray Read(Picture picture) {
+            double start = Clock.Now;
+            Thread.Sleep(400);
+            Times.Add((start, Clock.Now));
+            return base.Read(picture);
+        }
+    }
+
+    [TestMethod] public void WhatIsNotThereIsReadAgainAtOnce() {
+        var r = new SlowReader();
+        e.Reader = r;
+        Assert.AreEqual("already", Wait("""{"until":"gone","text":"加载中"}""").End);
+        double rest = r.Times[1].From - r.Times[0].To, one = r.Times[0].To - r.Times[0].From;
+        Assert.IsTrue(rest < one, $"{rest} s after {one} s");   // else twice as long as it took
     }
 
     [TestMethod] public void AnyOfSeveralTexts() {

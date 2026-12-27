@@ -97,13 +97,105 @@ public sealed class SessionTestWaits : SessionTests {
         Assert.IsNull(s.Shared);
     }
 
+    static JsonObject Gone => Obj("""{"do":"wait","until":"gone","text":"加载中","max":30}""");
+
+    [TestMethod]
+    public void At_the_end_of_a_list_it_follows_at_once() {
+        var ex = new WaitEx(Time);
+        var m = Model((Slow(List(Click("A"), Click("B"), Gone)), 0), Done);
+        var s = New(ex, m, 0.01);
+        Assert.AreEqual("done", Run(s));
+        Same("A B", ex.Done);
+        Same("slow fast", m.Layers);   // no call before the wait, and none that has to think after it
+        Assert.AreEqual(1, ex.Ended);
+        Same("click click", ex.Begun[0].Split(' '));
+        Has("第 2 步已执行", Content(m.Requests[1][^3]));
+        Has("加载中", Content(m.Requests[1][^2]));
+        Assert.AreEqual((2, 2), (s.Calls, s.Actions));   // the fast layer could go on like that for ever
+    }
+
+    [TestMethod]
+    public void What_needs_a_thought_goes_to_the_slow_layer() {
+        foreach (string wait in (string[])["""{"do":"wait","until":"ask","ask":"轮到我了吗"}""", """{"do":"wait","until":"text","text":["完成","失败"]}"""]) {
+            var m = Model((Slow(List(Click("A"), Obj(wait))), 0), Done);
+            var s = New(new WaitEx(Time), m, 0.01);
+            Run(s);
+            Same("slow slow", m.Layers, wait);
+            Assert.AreEqual(60, (int)Of(s, "watching").Single()["act"]!["max"]!);   // an error on the page would go unseen for minutes
+        }
+    }
+
+    [TestMethod]
+    public void A_window_the_last_step_brought_up_is_looked_at_first() {
+        var m = Model((Slow(List(Click("A"), Gone)), 0), (Slow(), 0));
+        var s = New(new WaitEx(Time) { PopupAfter = 1 }, m, 0.01);
+        Run(s);
+        NotLogged("watching", s);
+        Has("弹出了新窗口“保存”", m.Tail(1));
+    }
+
+    [TestMethod]
+    public void A_noise_or_the_mouse_does_not_lose_it() {
+        foreach (var stir in (Action<Session>[])[s => s.Grab(moved: true), s => { s.Hear(); Time.Later(0.5, s.Misheard); }]) {
+            var ex = new WaitEx(Time);
+            var m = Model((Slow(List(Click("A"), Gone)), 0), Done);
+            var s = New(ex, m, 0.01, listen: true);
+            Drive(s, (0.1, () => stir(s)));
+            Logged("watched", s);
+            HasNot("未执行", All(m.Requests[1]));
+            Assert.AreEqual(2, m.Layers.Count);
+        }
+    }
+
+    [TestMethod]
+    public void What_was_so_at_once_may_be_the_old_screen() {
+        // The fast layer took it for the new one 4 times of 6 although it was told.
+        var m = Model((Slow(List(Click("A"), Gone)), 0), Done);
+        Run(New(new WaitEx(Time) { End = "already" }, m, 0.01));
+        Same("slow slow", m.Layers);
+        Has("可能还是旧画面", m.Tail(1));
+        m = Model((Slow(Gone), 0), Done);
+        Run(New(new WaitEx(Time) { End = "already" }, m, 0.01));
+        HasNot("可能还是旧画面", m.Tail(1));
+    }
+
+    [TestMethod]
+    public void What_did_not_come_in_a_list_is_for_the_slow_layer() {
+        foreach (string end in (string[])["timeout", "stalled", "window"]) {
+            var m = Model((Slow(List(Click("A"), Gone)), 0), (Slow(), 0));
+            Run(New(new WaitEx(Time) { End = end }, m, 0.01));
+            Same("slow slow", m.Layers, end);
+            Has("没等到", m.Tail(1));
+        }
+    }
+
+    [TestMethod]
+    public void It_does_not_begin_when_the_list_was_cut() {
+        var ex = new WaitEx(Time) { Fail = ["A"] };
+        var m = Model((Slow(List(Click("A"), Gone)), 0), (Slow(), 0));
+        var s = New(ex, m, 0.01);
+        Run(s);
+        NotLogged("watching", s);
+        Has("第 2 步未执行：第 1 步没做成", Content(m.Requests[1][^2]));
+        // The user speaks while the screen comes to rest after the click.
+        ex = new WaitEx(Time);
+        m = Model((Slow(List(Click("A"), Gone)), 0), (Slow(), 0));
+        s = New(ex, m, 0.01);
+        Run(s, (0.1, "算了"));
+        Same("A", ex.Done);
+        NotLogged("watching", s);
+        Has("未执行 {\"do\": \"wait\"", All(m.Requests[1]));
+    }
+
     [TestMethod]
     public void Not_in_a_list() {
-        var ex = new WaitEx(Time);
-        var m = Model((Slow(List(Click("A"), Wait)), 0), (Slow(), 0));
-        Run(New(ex, m, 0.01));
-        Same("A", ex.Done);
-        Has("要单独做", m.Tail(1));
+        foreach (var (steps, why) in new[] { (List(Click("A"), Wait), "要单独做"), (List(Click("A"), Obj("""{"do":"wait","agent":"a1"}""")), "要单独做"), (List(Click("A"), Obj("""{"do":"wait","until":"password"}""")), "要单独做"), (List(Click("A"), Gone, Click("B")), "放在列表的最后") }) {
+            var ex = new WaitEx(Time);
+            var m = Model((Slow(steps), 0), (Slow(), 0));
+            Run(New(ex, m, 0.01));
+            Same("A", ex.Done);
+            Has(why, m.Tail(1));
+        }
     }
 
     [TestMethod]

@@ -35,7 +35,7 @@ public static class Until {
         string? kind = Left.Text(a["until"]);
         if (kind is not ("change" or "text" or "gone" or "ask" or "password")) return Lang.Of("until 只能是 \"change\"、\"text\"、\"gone\"、\"ask\" 或 \"password\"", "until can only be \"change\", \"text\", \"gone\", \"ask\" or \"password\"");
         if (kind is "text" or "gone" && Words(a).Count == 0) return Lang.Of($"until 是 \"{kind}\" 时要写 \"text\"", $"when until is \"{kind}\", \"text\" is needed");
-        if (kind is not ("change" or "ask") && a["skip"] is not null) return Lang.Of("skip 只能和 \"change\"、\"ask\" 一起用", "skip goes only with \"change\" and \"ask\"");
+        if (kind == "password" && a["skip"] is not null) return Lang.Of("skip 不能和 \"password\" 一起用", "skip does not go with \"password\"");
         if (kind == "ask" && PyText.Strip(Left.Text(a["ask"]) ?? "") == "") return Lang.Of("until 是 \"ask\" 时要写 \"ask\"", "when until is \"ask\", \"ask\" is needed");
         if (a["max"] is not null && !Number(a["max"], MaxS)) return Lang.Of($"max 要写大于 0、不超过 {MaxS} 的秒数", $"max must be a number of seconds above 0 and at most {MaxS}");
         if (a["still"] is not null && !Number(a["still"], MaxStillS)) return Lang.Of($"still 要写大于 0、不超过 {MaxStillS} 的秒数", $"still must be a number of seconds above 0 and at most {MaxStillS}");
@@ -200,7 +200,7 @@ public sealed class Watch {
                 trail.RemoveAll(t => now - t.Time > pace.TrailS);
                 var at = ex.Windows.Pointer();
                 trail.Add((now, at, Over(at)));
-                if (kind is "text" or "gone") g = Gray(there);   // it may be in the title
+                if (kind is "text" or "gone") g = Until.Blank(Gray(there), Skip, Area.Left, Area.Top);   // it may be in the title
                 if (ex.Windows.Holding()) moved = now;   // something half dragged is not a finished move
                 end = await check(g, now);
             }
@@ -294,8 +294,8 @@ public sealed class Watch {
 
     async Task<string?> Text(GrayPicture g, double now) {
         List<string> found = [];
-        bool looked = false;
-        if (Whole && !ex.Sparse && now >= nextTree) {
+        bool looked = false, tree = Whole && Skip.Count == 0 && !ex.Sparse;   // the tree's text does not say where it is
+        if (tree && now >= nextTree) {
             found = Among(await ex.On(ex.TreeText));
             double done = Clock.Now;
             nextTree = done + Math.Max(pace.TreeS, TreeRest * (done - now));
@@ -303,10 +303,11 @@ public sealed class Watch {
         }
         var reader = ex.Reader;
         bool blind = reader is null || !string.IsNullOrEmpty(reader.Broken);
-        if (blind && (!Whole || ex.Sparse)) return "blind";
+        if (blind && !tree) return "blind";
         if (found.Count == 0 && !blind) {
             if (now >= nextRead && (read is null || misses > 0 || Until.Differ(read, g))) {
                 var part = Crop(Frame!.Value.Image);
+                foreach (var (l, t, r, b) in Skip) Shots.Paste(part, new(r - l, b - t, new byte[(r - l) * (b - t) * 4]), l - Area.Left, t - Area.Top);
                 var lines = await Task.Run(() => reader!.Read(part));
                 double took = Clock.Now - now;
                 (read, nextRead, looked) = (g, Clock.Now + ReadRest * took, true);
@@ -326,6 +327,7 @@ public sealed class Watch {
         // Gone: missed twice in a row, as one reading may fail.
         misses = found.Count > 0 ? 0 : misses + 1;
         was = was || found.Count > 0;
+        if (misses == 1) nextRead = Clock.Now;   // over a whole window the rest takes 3 s
         return misses < 2 ? null : was ? "met" : "already";
     }
 

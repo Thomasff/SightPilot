@@ -129,6 +129,9 @@ public partial class DeskEx {
     /// <summary>Whether the watched window's pixels moved since the last frame (see Session); false unwatched.</summary>
     public override async Task<bool> Motion() => Watch is not null && await On(MotionNow);
 
+    /// <summary>For a picture, and after use and open, which watch without telling.</summary>
+    public override bool LongSettle => WantShot is not null || Watch is { Tell: false };
+
     /// <summary>Where the picture changed over the last action, for the action result; "" when nobody needs to be told.</summary>
     public override async Task<string> Changes() {
         var w = Watch;
@@ -155,8 +158,11 @@ public partial class DeskEx {
             text = Lang.Of($"\n画面：变了约 {share}% 的像素，{found.Count} 处：", $"\nScreen: about {share}% of the pixels changed, in {Lang.Count(found.Count, "place")}: ") + string.Join(Lang.Of("；", "; "), parts) + more;
         }
         if (w.Moving is not null) {   // settle ran out of time with the picture still changing
-            var still = Pixels.FindRegions(w.Moving).Take(2).Select(f => Place(new(f.Box[0], f.Box[1], f.Box[2], f.Box[3]), w.Frame.At));
-            text += Lang.Of("。仍在变化：", ". Still changing: ") + string.Join(Lang.Of("；", "; "), still) + Lang.Of("，可能是动画或视频", ", perhaps an animation or a video");
+            List<string> still = [.. Pixels.FindRegions(w.Moving).Take(2).Select(f => Place(new(f.Box[0], f.Box[1], f.Box[2], f.Box[3]), w.Frame.At))];
+            text += Lang.Of("。仍在变化：", ". Still changing: ") + string.Join(Lang.Of("；", "; "), still) + Lang.Of("，可能是动画、视频，或还没加载完。和任务无关就接着做",
+                ", perhaps an animation, a video, or something still loading. If it has nothing to do with the task, go on");
+            if (still.TrueForAll(x => x.StartsWith(Lang.Of("图", "on picture"), StringComparison.Ordinal)))   // skip is measured on a picture
+                text += Lang.Of("；要等别处的变化，就用 skip 跳过这里", "; to wait for a change elsewhere, leave this out with skip");
         }
         return text;
     }

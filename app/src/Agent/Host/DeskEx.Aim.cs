@@ -86,7 +86,7 @@ public partial class DeskEx {
             if (stays?.Invoke() == false) throw new ToolError(changed);   // our own windows may have taken a while to step aside
         });
         string done = Clicked(a) + Landed(c.Node, c.Said) + c.Note;
-        return (true, Truthy(a["check"]) ? done : done + Lang.Of("。效果未核对", ". Effect not checked"));   // "已执行" only means the click was sent
+        return (true, Truthy(CheckOf(a)) ? done : done + Lang.Of("。效果未核对", ". Effect not checked"));   // "已执行" only means the click was sent
     }
 
     /// <summary>A click by picture without judging: for callers on the desktop thread.</summary>
@@ -338,7 +338,7 @@ public partial class DeskEx {
     public override async Task Begin(IReadOnlyList<JsonObject> steps) {
         Batch = true;
         Known = [.. await On(Windows.All)];
-        if (Vision && (Sparse || steps.Any(a => Truthy(a["check"])))) await Do(() => WatchNow(Sparse));
+        if (Vision && (Sparse || steps.Any(a => Truthy(CheckOf(a))))) await Do(() => WatchNow(Sparse));
         if (!Pace.Aim || Judge is null) return;
         foreach (var (a, c, shot) in await On(() => AimAll(steps)))
             ready[a] = new(c, shot, shot is { } marked ? Track(() => AskJudge(a, marked)) : null, a == steps[0]);

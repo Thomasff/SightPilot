@@ -112,6 +112,12 @@ public abstract class VisionBase {
         Assert.IsFalse(e.Do("""{"do":"click","target":"加粗","check":"ultra"}""", "加粗").Ok);
         e.Do("""{"do":"click","target":"加粗"}""", "加粗");
         Assert.IsNull(e.WantShot);
+        var quoted = e.Do("""{"do":"click","target":"加粗","check":"false"}""", "加粗");
+        Assert.IsTrue(quoted.Ok);
+        Assert.IsNull(e.WantShot);
+        Has("附图 3（窗口，mid）", e.Do("""{"do":"click","target":"加粗","check":"true"}""", "加粗").Note);
+        e.Pictured();
+        Has("附图 4（窗口，mid）", Run(() => e.Checked(A("""{"do":"click","target":"加粗","check":"true"}"""), new(true, "已点击"))).Note);   // of a list
     }
 
     [TestMethod] public void ClickChecksTheControlUnderIt() {
@@ -1235,7 +1241,26 @@ public abstract class VisionBase {
         Motion(e);
         string note = Changes(e);
         Has("仍在变化：窗口内 [0, 0, 112, 112]", note);   // no picture yet: the window's own pixels
-        Has("可能是动画或视频", note);
+        Has("可能是动画、视频，或还没加载完", note);
+        Lacks("skip", note);   // that is measured on a picture
+        e.Look();
+        e.Do("""{"do":"key","keys":"space"}""");
+        e.Desk.Paint[^1] = (Ink.Red, new(0, 0, 100, 100));
+        Motion(e);
+        Has("skip", Changes(e));
+    }
+
+    [TestMethod] public void APictureOrANewWindowGetsMoreTimeToSettle() {
+        var e = Changing();
+        e.Do("""{"do":"key","keys":"enter"}""");
+        Assert.IsFalse(e.LongSettle);
+        e.Do("""{"do":"key","keys":"enter","check":"low"}""");
+        Assert.IsTrue(e.LongSettle);
+        Run(e.Picture);
+        Changes(e);
+        Assert.IsFalse(e.LongSettle);
+        e.WatchNow(false);   // as after use and open
+        Assert.IsTrue(e.LongSettle);
     }
 
     [TestMethod] public void LargeChangeIsNotRead() {

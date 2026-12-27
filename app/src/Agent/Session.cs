@@ -34,13 +34,16 @@ public sealed class SessionOptions {
 /// <summary>The module constants of core.py that its tests change. Everything else there is a const.</summary>
 public sealed class Pace {
     // Settled: unchanged for SettleMs once anything changed; while nothing has, wait up to FirstMs for a change to start
-    // (an app that thinks before redrawing would otherwise look as if the action did nothing).
-    public int SettleMs = 150, FirstMs = 400, SettleCapMs = 3000, PollMs = 50;
+    // (an app that thinks before redrawing would otherwise look as if the action did nothing). What never rests, such as a
+    // video, is given up after SettleCapMs, or SettleLongMs where more depends on it, see Executor.LongSettle.
+    public int SettleMs = 150, FirstMs = 400, SettleCapMs = 1500, SettleLongMs = 3000, PollMs = 50;
     // QuietS: once the user's hands rest this long and the view is as it was, the task carries on unasked (an accidental
     // touch). MailS: if no call comes along for this long, the steps still to come are left and one is made for what the
     // background tells. ActiveS: who used the computer this recently is asked before a task that waited takes it from them.
     // StepGapS: between steps, for a dialog the last one opened to come up before the next goes into it.
     public double QuietS = 1.5, MailS = 10, ActiveS = 30, StepGapS = 0.05;
+    /// <summary>No question on the screen can be answered sooner than this (Host.ArmS): what took less asked the user nothing.</summary>
+    public double AskedS = 0.6;
     /// <summary>A model call that fails (no connection, busy server) is made again after these pauses, then the user is told.</summary>
     public double[] RetryS = [1, 4];
     public long MaxTokens = Session.MaxTokens;
@@ -101,6 +104,8 @@ public sealed partial class Session : IListener {
     public const long MaxTokens = 3_000_000;
     /// <summary>Steps in one list, seconds of a plain wait, as told in BatchDoc.</summary>
     internal const int MaxBatch = 10, MaxWaitS = 10;
+    /// <summary>How long a wait at the end of a list goes on if it does not say: the model has not seen what the steps before it did.</summary>
+    const int ListedMaxS = 60;
     /// <summary>A permission prompt this soon after an action is taken to come from it.</summary>
     const double CauseS = 15;
     internal const int MaxInvalid = 2;

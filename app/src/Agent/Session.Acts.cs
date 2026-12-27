@@ -124,8 +124,10 @@ public sealed partial class Session {
             return;
         }
         if (!await HandsOff(a, v) || Outdated(a, v)) return;
+        double start = pace.Now();
         var (ok, note, terminal) = await Do(a, v);
-        await Tell(Result(ok, PyJson.Write(a), note));
+        // Reading changes nothing on screen, unless the user was asked first: that took the focus from the window.
+        await Tell(Result(ok, PyJson.Write(a), note), still: ok && In(Replies.Reading, a["do"]) && pace.Now() - start < pace.AskedS);
         await After(ok, note, terminal, a);
     }
 
@@ -139,6 +141,13 @@ public sealed partial class Session {
             var look = steps[^1];
             steps.RemoveAt(steps.Count - 1);
             if (!steps[^1].ContainsKey("check")) steps[^1]["check"] = Take(look, "detail") is { } detail && Replies.Truthy(detail) ? detail : true;   // to look once done is what check is for
+        }
+        JsonObject? wait = null;   // what the steps bring about is waited for with no call in between
+        if (steps.Count > 1 && Follows(steps[^1])) {
+            wait = steps[^1];
+            steps.RemoveAt(steps.Count - 1);
+            Take(wait, "check");   // it brings a picture anyway
+            if (!wait.ContainsKey("max")) wait["max"] = ListedMaxS;
         }
         JsonNode? check = null;   // one result, so one picture, once all is done
         foreach (var step in steps)
@@ -158,8 +167,22 @@ public sealed partial class Session {
         if (rest) await Ex.Begin(steps[r.At..fit]);
         await Proceed(r, steps, v);
         if (rest) Ex.Finish();
-        await Conclude(r, true, steps.Count, v);
+        bool done = r.At == steps.Count && r.Last is { Ok: true, Terminal: false };
+        await Conclude(r, true, steps.Count + (wait is null || done ? 0 : 1), v);
+        if (wait is null || !done || Status is not null) return;
+        if (Version != v) {
+            Add("user", NotDone(wait, Interrupted(v)!));
+        } else if (await Ex.Intruder() is { Length: > 0 } window) {   // to the wait it would be one that was there all along
+            Add("user", NotDone(wait, window));
+            NeedSlow = window;
+        } else {
+            await Watch(wait, v, listed: true);
+        }
     }
+
+    /// <summary>Whether a wait may come last in a list. Not one for a change: the steps themselves change the screen, and an answer that
+    /// comes at once would be missed. Nor one for a password: the user is asked for it at the same time, and would type during the steps.</summary>
+    static bool Follows(JsonObject a) => Verb(a) == "wait" && Replies.Said(a["until"]) is "text" or "gone" or "ask";
 
     /// <summary>Several steps under way. At: how many are done or tried. Over: the rest will not be.</summary>
     sealed class Round {
@@ -189,14 +212,15 @@ public sealed partial class Session {
             if (cut is null) {
                 if (i >= MaxBatch) cut = Lang.Of($"超过一次最多 {MaxBatch} 步", $"more than the {MaxBatch} steps allowed at a time");
                 else if (!In(verbs, a["do"])) cut = Str(a["do"]) + Lang.Of(" 不能放在列表里，要单独做", " cannot go in a list, do it on its own");
-                else if (Conditional(a)) cut = Lang.Of("带 until、run 或 agent 的 wait 不能放在列表里，要单独做", "a wait with until, run or agent cannot go in a list, do it on its own");
+                else if (Follows(a)) cut = Lang.Of("带 until 的 wait 只能放在列表的最后", "a wait with until can only come last in a list");
+                else if (Conditional(a)) cut = Lang.Of("等密码、change、run、agent 的 wait 不能放在列表里，要单独做", "a wait for change, password, run or agent cannot go in a list, do it on its own");
                 else if (Verb(a) != "wait" && Actions >= MaxActions) cut = Lang.Of("动作数到了上限", "the limit on the number of actions was reached");
             }
             if (cut is not null) {
                 (r.Cut, r.Over) = (cut, true);
                 return;
             }
-            r.Last = Verb(a) == "wait" ? await Wait(a, v) : await Do(a, v);
+            r.Last = Verb(a) == "wait" ? await Ex.Checked(a, await Wait(a, v)) : await Do(a, v);
             r.At++;
             r.Lines.Add(Line(r.At, r.Last, a));
             r.Over = !r.Last.Ok || r.Last.Terminal;
@@ -248,7 +272,10 @@ public sealed partial class Session {
     /// <summary>The wait step with a condition: the executor watches for it, with no model call, while the user may use the computer. The
     /// user's words, a stop and a message from the background cut it short. Whatever ended it is news, so the slow layer goes on
     /// from there.</summary>
-    async Task Watch(JsonObject a, int v) {
+    /// <param name="listed">It is the last step of a list. Once it came the fast layer goes on, as after any list, unless there is something
+    /// to think about: an answer, which of several endings it was, or, where it was so from the start, whether this is still the old
+    /// screen, which that layer mostly did not see.</param>
+    async Task Watch(JsonObject a, int v, bool listed = false) {
         if (Outdated(a, v)) return;
         string said = PyJson.Write(a);
         double? seen = null;   // what they do from then on is not in the result
@@ -270,13 +297,16 @@ public sealed partial class Session {
         var touches = await Named(Touches);
         Touches = [];
         bool came = end is "met" or "already" or "moving";
-        if (end == "met") Calls = Actions = 0;
+        bool goes = listed && end == "met" && touches.Count == 0 && Replies.Said(a["until"]) != "ask" && a["text"] is not JsonArray;
+        if (end == "met" && !goes) Calls = Actions = 0;
         await Tell(Result(ok, said, note) + (touches.Count > 0 ? "\n" + Lang.Of("等的时候用户操作过", "During the wait the user did something") + Replies.TouchSummary(touches) : ""),
             still: end == "met" && Replies.Said(a["until"]) == "change");
         Told = seen ?? pace.Now();
         if (ok && end != "stopped") {
             (Fails, Looks) = (0, 0);
-            NeedSlow = came ? Lang.Of("等待结束（等到了）", "The wait ended (it came)") : Lang.Of("等待结束（没等到）", "The wait ended (it did not come)");
+            if (listed && end == "already") NeedSlow = Lang.Of("要等的一开始就是这样，可能还是旧画面：前面几步也许还没起作用。看得出是新画面就接着做；看不出就用 until change 短等一次（max 写 5），不要重复点",
+                "What you waited for was so from the start, so this may still be the old screen: the steps before may not have taken effect yet. If you can tell that it is the new one, go on; if not, wait once with until change for a short time (max 5), and do not click again");
+            else if (!goes) NeedSlow = came ? Lang.Of("等待结束（等到了）", "The wait ended (it came)") : Lang.Of("等待结束（没等到）", "The wait ended (it did not come)");
         } else if (!ok) {
             Shared = null;
             await After(ok, note, false, a);
@@ -323,6 +353,7 @@ public sealed partial class Session {
     async Task Tell(string said, bool still = false) {
         string view = await Settle(still);
         string text = $"{said}\n{Now(view)}";
+        if (restless) text += Lang.Of("\n（读的时候界面还在变，可能没加载完。和任务无关就接着做）", "\n(The view was still changing when it was read; it may not have finished loading. If that has nothing to do with the task, go on.)");
         // An executor that sees pixels may attach screenshots (data URIs) to the result; they stay in the trunk ...
         var pictures = await Ex.Picture() ?? [];
         // ... and say where the picture changed, for windows whose view tells little (after Picture(): it may refer to it).
@@ -394,6 +425,9 @@ public sealed partial class Session {
         }
     }
 
+    /// <summary>Whether the view was still changing when Settle() gave up. Pixels are told of by Changes().</summary>
+    bool restless;
+
     /// <summary>Wait until the view stays unchanged for SettleMs, or FirstMs while nothing changed (capped); an utterance cuts the wait
     /// short. An executor that sees pixels also tells whether they moved since its last look (Motion()), for windows the view
     /// says little of.</summary>
@@ -402,14 +436,21 @@ public sealed partial class Session {
         double start = pace.Now(), last = start;
         bool changed = false;
         string prev = await Ex.View();
-        if (still) return prev;
-        while (1000 * (pace.Now() - start) < pace.SettleCapMs && Inbox.Count == 0) {
+        restless = false;
+        if (still && !Ex.LongSettle) return prev;   // reading the view may find a window that just came up
+        bool reads = false;   // whether the latest change was in the view
+        for (int looks = 0; Inbox.Count == 0; looks++) {
+            // A view that is slow to read is still compared a few times.
+            if (1000 * (pace.Now() - start) >= (Ex.LongSettle || looks < 3 ? pace.SettleLongMs : pace.SettleCapMs)) {
+                restless = reads;
+                break;
+            }
             await Poll();
             if (await Clear()) start = last = pace.Now();
             string cur = await Ex.View();
             bool moved = await Ex.Motion();
             double now = pace.Now();
-            if (cur != prev || moved) (prev, last, changed) = (cur, now, true);
+            if (cur != prev || moved) (reads, prev, last, changed) = (cur != prev, cur, now, true);
             else if (1000 * (now - last) >= (changed ? pace.SettleMs : pace.FirstMs)) break;
         }
         return prev;

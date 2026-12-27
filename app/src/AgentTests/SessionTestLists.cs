@@ -55,6 +55,74 @@ public sealed class SessionTestLists : SessionTests {
         Assert.IsTrue(s.Stuck);
     }
 
+    /// <summary>Its actions take a while.</summary>
+    sealed class SlowEx(FakeTime time, double takes) : ListEx(time) {
+        public override async Task<Acted> Act(JsonObject a, IReadOnlyList<string> words) {
+            await Time.Sleep(takes);
+            return await base.Act(a, words);
+        }
+    }
+
+    [TestMethod]
+    public void Only_what_changes_the_screen_is_waited_for() {
+        long Waited(JsonNode act, double takes = 0, params string[] fail) {
+            var (s, _, _) = Go(new SlowEx(Time, takes) { Fail = [.. fail] }, act, Done, (Slow(), 0));
+            int acted = Kinds(s).IndexOf("acted");
+            return (long)s.Log[Kinds(s).IndexOf("call", acted)]["t"]! - (long)s.Log[acted]["t"]!;
+        }
+        foreach (string read in (string[])["look", "windows", "read", "list", "search"]) Assert.IsTrue(Waited(new JsonObject { ["do"] = read }) < 100, read);
+        Assert.IsTrue(Waited(Click("A")) >= Pace.FirstMs);
+        Assert.IsTrue(Waited(Obj("""{"do":"look"}"""), 1) >= Pace.FirstMs, "the user may have been asked");
+        Assert.IsTrue(Waited(Obj("""{"do":"look","target":"B"}"""), 0, "B") >= Pace.FirstMs, "a new window may have come up");
+        Assert.IsTrue(Waited(List(Click("A"), Obj("""{"do":"look","img":1,"box":[0,0,9,9]}"""))) >= Pace.FirstMs, "the click before the cut");
+    }
+
+    /// <summary>Its view changes at every look for a while, and takes some time to read.</summary>
+    sealed class RestlessEx(FakeTime time, double lasts, double takes = 0) : ListEx(time) {
+        double? since;
+        public int Views;
+        public bool Slow;
+        public override bool LongSettle => Slow;
+        public override async Task<Acted> Act(JsonObject a, IReadOnlyList<string> words) {
+            (since, Views) = (Time.Now, 0);
+            return await base.Act(a, words);
+        }
+        public override async Task<string> View() {
+            if (since is null) return "界面";
+            await Time.Sleep(takes);
+            Views++;
+            return Time.Now - since < lasts ? $"界面 {Views}" : "界面";
+        }
+    }
+
+    [TestMethod]
+    public void A_screen_that_does_not_rest_is_not_waited_for_long() {
+        (double Took, string Told, int Views) Go(RestlessEx ex) {
+            Pace.SettleMs = 150;
+            var (s, m, _) = this.Go(ex, Click("A"), Done);
+            int acted = Kinds(s).IndexOf("acted");
+            return ((long)s.Log[Kinds(s).IndexOf("call", acted)]["t"]! - (long)s.Log[acted]["t"]!, Content(m.Requests[1][^2]), ex.Views);
+        }
+        var (took, told, _) = Go(new(Time, 100));
+        Assert.IsTrue(took is >= 1500 and < 1800, $"{took}");
+        Has("界面还在变", told);
+        (took, told, _) = Go(new(Time, 100) { Slow = true });   // a window just opened, or a picture to be taken
+        Assert.IsTrue(took is >= 3000 and < 3300, $"{took}");
+        Has("界面还在变", told);
+        (took, _, int views) = Go(new(Time, 100, 0.7));   // slow to read: compared three times all the same
+        Assert.IsTrue(took < 3300 && views >= 4, $"{took}, {views}");
+        (took, told, _) = Go(new(Time, 0.8));
+        Assert.IsTrue(took < 1300, $"{took}");
+        HasNot("界面还在变", told);
+    }
+
+    [TestMethod]
+    public void A_window_that_comes_up_as_it_looks_may_draw_itself() {
+        var (s, _, _) = Go(new RestlessEx(Time, 0.8) { Slow = true }, Obj("""{"do":"look"}"""), Done);
+        int acted = Kinds(s).IndexOf("acted");
+        Assert.IsTrue((long)s.Log[Kinds(s).IndexOf("call", acted)]["t"]! - (long)s.Log[acted]["t"]! > 800);
+    }
+
     [TestMethod]
     public void Looking_again_and_again() {
         var look = Obj("""{"do":"look"}""");
@@ -146,6 +214,18 @@ public sealed class SessionTestLists : SessionTests {
         var ex = new ListEx(Time);
         Go(ex, List(Obj("""{"do":"click","target":"A","check":"low"}"""), Click("B")), Done);
         Same("- \"low\"", ex.Checks);
+    }
+
+    [TestMethod]
+    public void A_check_is_not_lost_when_a_wait_comes_last() {
+        foreach (var steps in new[] { List(Obj("""{"do":"click","target":"A","check":true}"""), Obj("""{"do":"wait","s":0.1}""")),
+            List(Click("A"), Obj("""{"do":"wait","s":0.1}"""), Obj("""{"do":"look"}""")) }) {
+            var ex = new SessionAheadTest.TypeEx(Time);
+            var (s, _, _) = Go(ex, steps, Done);
+            Same("A", ex.Done);
+            Assert.AreEqual(1, ex.Checks2);
+            Has("秒。附图", LastResult(s));   // the picture is of after the wait
+        }
     }
 
     [TestMethod]

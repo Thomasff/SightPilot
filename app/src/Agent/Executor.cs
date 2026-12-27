@@ -29,7 +29,8 @@ public abstract class Executor {
     public virtual bool TypesAlong => false;
     /// <summary>What the action in it is taken from while it is done; null when all of it was there before.</summary>
     public Writing? Writing { get; set; }
-    /// <summary>After such an action, whose fields after the text came too late for Act(): the picture its check asks for.</summary>
+    /// <summary>After such an action, whose fields after the text came too late for Act(), or after a wait, which does not go through
+    /// Act(): the picture its check asks for.</summary>
     public virtual Task<Acted> Checked(JsonObject a, Acted done) => Task.FromResult(done);
     /// <summary>Says something to the user. Why it could not be circled, or null.</summary>
     public abstract Task<string?> Mark(JsonObject m);
@@ -49,6 +50,9 @@ public abstract class Executor {
     public virtual Task<string> Changes() => Task.FromResult("");
     /// <summary>Whether the pixels moved since the last look.</summary>
     public virtual Task<bool> Motion() => Task.FromResult(false);
+    /// <summary>Whether what was just done is given longer to come to rest, see Settle(): a window that opens is still drawing itself, and a
+    /// picture taken too early shows half of it.</summary>
+    public virtual bool LongSettle => false;
     /// <summary>Whether what a wait watched changed since.</summary>
     public virtual Task<bool> Drifted() => throw new NotSupportedException();
     public virtual void Fold(int picture) { }
