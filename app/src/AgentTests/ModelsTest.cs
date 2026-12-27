@@ -448,6 +448,27 @@ public class ModelsTest {
         for (int i = 0; i < 2; i++) Assert.AreEqual(Off, Asked("https://c.example.com/v1", "deepseek-flash", "http-400"));
     }
 
+    /// <summary>Two asked at once are refused both, and both are asked again.</summary>
+    [TestMethod] public void TwoAtOnceLearnTheSame() {
+        int refused = 0;
+        var both = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var service = new Service(async (_, body, to) => {
+            bool told = PyJson.Parse(Encoding.UTF8.GetString(body))!.AsObject().ContainsKey("thinking");
+            if (told) {
+                if (Interlocked.Increment(ref refused) == 2) both.SetResult();
+                await both.Task;
+            }
+            await to.WriteAsync(Encoding.UTF8.GetBytes(told ? Http("""{"error":{"message":"Unknown parameter: 'thinking'."}}""", "400 X") : Http(Stop)));
+            return true;
+        });
+        using var client = Model.Client(30, 55, real => new Here(real, service.Port));
+        var model = new Model(client, "https://two.example.com/v1", "secret-key", "deepseek-flash");
+        Loop.Run(async () => {
+            var replies = await Task.WhenAll(model.Ask([User("【快层】")], "off"), model.Ask([User("【慢层】")], "off"));
+            Assert.AreEqual("stop stop", string.Join(' ', replies.Select(r => r.Finish)));
+        });
+    }
+
     /// <summary>Aliyun refuses to turn thinking off for some models, and the switch altogether for others. That is learned once.</summary>
     [TestMethod] public void OneThatCannotButThinkIsAskedAgain() {
         var bodies = new List<JsonObject>();
