@@ -137,7 +137,7 @@ public static class ModelClient {
         for (int attempt = 1; ; attempt++) {
             try {
                 return await Once(model, request, note, say, stop);
-            } catch (ModelError e) when (e.Code == "400" && !learned) {
+            } catch (ModelError e) when (e.Code is "400" or "422" && !learned) {
                 if (!OwnThoughts.Learn(model.Address.Host, model.Name, e.Message)) throw;
                 learned = true;
             } catch (ModelError e) when (e.Passing && attempt < Attempts) {
@@ -231,7 +231,7 @@ public static class ModelClient {
 
     static JsonObject Body(ModelAt model, ModelRequest request) {
         string host = model.Address.Host;
-        bool deepSeek = host.EndsWith("deepseek.com"), qwen = host.EndsWith("aliyuncs.com");
+        bool deepSeek = OwnThoughts.DeepSeek(host, model.Name), qwen = host.EndsWith("aliyuncs.com");
         var messages = request.Messages.DeepClone().AsArray();
         OwnThoughts.Keep(messages, host, model.Name);
         var body = new JsonObject {

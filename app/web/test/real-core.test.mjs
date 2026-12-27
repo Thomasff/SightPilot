@@ -160,6 +160,12 @@ describe("the real core", { concurrency: 4 }, () => {
     }
     assert.ok(seen.every((b) => !("thinking" in b) && !("enable_thinking" in b) && !("max_tokens" in b)), "it may not know these");
     assert.deepEqual((await c.echo("setup")).model, { url, name: "own", key: "sk-own", context: 64000 });
+    // an address that only passes requests on to DeepSeek
+    seen.length = 0;
+    answer = { delta: { content: "看不到图片" } };
+    await c.ask({ type: "settings.key", name: "deepseek-flash", url, context: 64000, key: "sk-own" });
+    await c.ask({ type: "settings.test", quick: false });
+    assert.ok(seen.length > 0 && seen.every((b) => b.thinking?.type === "disabled" && b.max_tokens > 0 && b.temperature === 0), JSON.stringify(seen.map((b) => b.thinking)));
   });
 
   test("a service of the user's is asked through the proxy of the system, one on this computer is not", async (t) => {

@@ -14,7 +14,7 @@ static class OwnThoughts {
 
     /// <summary>Leaves in the messages what the model they go to may have.</summary>
     public static void Keep(JsonArray messages, string host, string model) {
-        bool deepSeek = host.EndsWith("deepseek.com", StringComparison.Ordinal);   // takes anyone's, and has to have some
+        bool deepSeek = DeepSeek(host, model);   // takes anyone's, and has to have some
         foreach (var m in messages) {
             var message = m!.AsObject();
             bool own = message[By] is JsonValue by && by.TryGetValue(out string? from) && from == Of(host, model);
@@ -25,10 +25,18 @@ static class OwnThoughts {
         }
     }
 
-    /// <summary>Models of Aliyun that refused the switch for thinking, since the program was started; true for those that cannot but think.</summary>
+    /// <summary>Models that refused the switch for thinking, since the program was started; true for those that cannot but think.</summary>
     static readonly ConcurrentDictionary<string, bool> refused = new();
 
     static bool Aliyun(string host) => host.EndsWith("aliyuncs.com", StringComparison.Ordinal);
+
+    static bool Official(string host) => host.EndsWith("deepseek.com", StringComparison.Ordinal);
+
+    /// <summary>Whether a model is asked in the words of DeepSeek: at its own address, and at one that passes requests on, which is
+    /// told by the name the model has there. Those who host it themselves mostly name it another way ("deepseek-ai/..."), and one
+    /// that refuses these words is asked without them.</summary>
+    public static bool DeepSeek(string host, string model) => Official(host) || !Aliyun(host) && model.StartsWith("deepseek-", StringComparison.OrdinalIgnoreCase)
+        && !model.AsSpan().ContainsAny('/', ':') && !refused.ContainsKey(Of(host, model));
 
     /// <summary>Whether a model of Aliyun thinks whatever it is told.</summary>
     public static bool Always(string host, string model) => Aliyun(host) && (refused.TryGetValue(Of(host, model), out bool thinks) ? thinks
@@ -40,6 +48,13 @@ static class OwnThoughts {
     /// <summary>After a request was refused: true if it is worth asking again, now without the switch.</summary>
     /// <param name="said">Why, in the words of the service.</param>
     public static bool Learn(string host, string model, string? said) {
+        if (!Official(host) && DeepSeek(host, model)) {
+            bool Names(string word) => said.Contains(word, StringComparison.OrdinalIgnoreCase);
+            // Thoughts that are missing are another matter.
+            if (said is not null && (Names("reasoning_content") || !Names("thinking") && !Names("reasoning_effort"))) return false;
+            refused[Of(host, model)] = false;
+            return true;
+        }
         if (!Aliyun(host) || said?.Contains("enable_thinking", StringComparison.Ordinal) != true) return false;
         refused[Of(host, model)] = said.Contains("restricted to True", StringComparison.OrdinalIgnoreCase);
         return true;

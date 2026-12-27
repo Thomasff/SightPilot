@@ -406,6 +406,48 @@ public class ModelsTest {
         });
     }
 
+    /// <summary>An address that only passes requests on to DeepSeek is told by the name of the model.</summary>
+    [TestMethod] public void DeepSeekBehindAnotherAddress() {
+        var bodies = new List<JsonObject>();
+        string? status = null, why = null;
+        using var service = new Service(async (_, body, to) => {
+            var asked = PyJson.Parse(Encoding.UTF8.GetString(body))!.AsObject();
+            foreach (string k in (string[])["model", "stream", "stream_options"]) asked.Remove(k);
+            bodies.Add(asked);
+            await to.WriteAsync(Encoding.UTF8.GetBytes(status is not null && asked.ContainsKey("thinking") ? Http(why!, status) : Http(Stop)));
+            return true;
+        });
+        using var client = Model.Client(30, 55, real => new Here(real, service.Port));
+        const string Off = """{"thinking": {"type": "disabled"}, "max_tokens": 4000, "temperature": 0, "stop": ["\n用户"]}""";
+        string Asked(string url, string name, string finish = "stop") {
+            bodies.Clear();
+            Loop.Run(async () => Assert.AreEqual(finish, (await new Model(client, url, "secret-key", name).Ask([User("【快层】")], "off")).Finish));
+            return string.Join('\n', bodies.Select(b => { b.Remove("messages"); return PyJson.Write(b); }));
+        }
+        foreach (string url in (string[])["https://relay.example.com/v1", "http://127.0.0.1:8080"]) Assert.AreEqual(Off, Asked(url, "deepseek-flash"));
+        // named by those who host it themselves, or another model
+        foreach (string name in (string[])["deepseek/deepseek-flash", "deepseek-ai/DeepSeek-V3", "deepseek-r1:8b", "own"]) Assert.AreEqual("{}", Asked("https://relay.example.com/v1", name));
+        StringAssert.StartsWith(Asked("https://dashscope.aliyuncs.com/v1", "deepseek-flash"), """{"enable_thinking": false""");
+
+        // thoughts of another model are passed on as well, as DeepSeek refuses calls without
+        Loop.Run(async () => {
+            var call = new JsonObject { ["role"] = "assistant", ["content"] = "", ["reasoning_content"] = "想", ["tool_calls"] = new JsonArray() };
+            await new Model(client, "https://relay.example.com/v1", "k", "deepseek-flash").Chat([User("做"), call], null);
+        });
+        Assert.AreEqual("想", S(bodies[^1]["messages"]![1]!["reasoning_content"]));
+        Assert.AreEqual(("high", 16000), (S(bodies[^1]["reasoning_effort"]), bodies[^1]["max_tokens"]!.GetValue<int>()));
+
+        // one that does not know the words is asked without them from then on
+        foreach (var (host, code, text) in ((string, string, string)[])[("a", "400 X", "Unknown parameter: 'thinking'."), ("b", "422 X", "body.thinking: extra fields not permitted")]) {
+            (status, why) = (code, $$$"""{"error":{"message":"{{{text}}}"}}""");
+            Assert.AreEqual(Off + "\n{}", Asked($"https://{host}.example.com/v1", "deepseek-flash"));
+            Assert.AreEqual("{}", Asked($"https://{host}.example.com/v1", "deepseek-flash"));
+        }
+        // refused for something else
+        (status, why) = ("400 X", """{"error":{"message":"The reasoning_content in the thinking mode must be passed back."}}""");
+        for (int i = 0; i < 2; i++) Assert.AreEqual(Off, Asked("https://c.example.com/v1", "deepseek-flash", "http-400"));
+    }
+
     /// <summary>Aliyun refuses to turn thinking off for some models, and the switch altogether for others. That is learned once.</summary>
     [TestMethod] public void OneThatCannotButThinkIsAskedAgain() {
         var bodies = new List<JsonObject>();

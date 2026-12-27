@@ -45,7 +45,7 @@ public sealed class Model(HttpClient client, string url, string key, string name
     /// limit or a temperature under this name: one we do not know gets none of them. As app/src/Core/ModelClient.cs.</summary>
     internal static JsonObject Asked(string host, bool think, int maxTokens, string? effort = null, string model = "") {
         var more = new JsonObject();
-        bool deepSeek = host.EndsWith("deepseek.com", StringComparison.Ordinal);
+        bool deepSeek = OwnThoughts.DeepSeek(host, model);
         if (deepSeek) {
             more["thinking"] = new JsonObject { ["type"] = think ? "enabled" : "disabled" };
             if (think) more["reasoning_effort"] = effort;
@@ -81,7 +81,7 @@ public sealed class Model(HttpClient client, string url, string key, string name
         return Learned(reply.Finish, reply.Said) ? await AskOnce(messages, think, sink, purpose, cancel) : reply;
     }
 
-    bool Learned(string? finish, string? said) => finish == "http-400" && OwnThoughts.Learn(HostOf(Url) ?? "", name, said);
+    bool Learned(string? finish, string? said) => finish is "http-400" or "http-422" && OwnThoughts.Learn(HostOf(Url) ?? "", name, said);
 
     async Task<Reply> AskOnce(IReadOnlyList<JsonObject> messages, string think, Action<string>? sink, string? purpose, CancellationToken cancel) {
         cancel.ThrowIfCancellationRequested();
