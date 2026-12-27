@@ -262,6 +262,26 @@ public sealed class SessionTestTakeover : SessionTests {
         NotLogged("dropped", s);
     }
 
+    /// <summary>They click what is marked while the model is still about to say that it waits for that, or to mark it again.</summary>
+    [TestMethod]
+    public void Clicked_before_it_waits_for_it() {
+        foreach (string next in (string[])["{\"do\":\"wait\",\"until\":\"change\",\"max\":60}", "{\"do\":\"mark\",\"target\":\"A\",\"text\":\"点这里\"}"]) {
+            var ex = new UserEx(Time);
+            var m = Model((Slow(Obj("{\"do\":\"mark\",\"target\":\"A\",\"text\":\"先点这里\"}")), 0), (next, 0.4), (Slow(Obj("{\"do\":\"done\"}")), 0));
+            var s = New(ex, m);
+            Assert.AreEqual("done", Drive(s, (0.25, () => s.Grab(moved: true)), (0.3, () => {
+                s.Grab("单击“A”");
+                ex.Extra = "，菜单开了";
+            }), (5, s.GoOn)));
+            NotLogged("awaiting", s);
+            Assert.IsTrue(At(s, "resume") < 2000);
+            Assert.AreEqual("slow", m.Layers[2]);
+            string told = Content(m.Requests[2][^2]);
+            Has("用户自己操作了一段：单击“A”", told);
+            Has("菜单开了", told);
+        }
+    }
+
     /// <summary>What they do before they answer is not told as nothing.</summary>
     [TestMethod]
     public void Work_done_before_the_answer() {

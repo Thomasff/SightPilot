@@ -126,7 +126,8 @@ public sealed partial class Session {
     /// task carries on as if nothing happened, with the held reply if still current. A changed view waits for the user to say go
     /// on (or to speak); then the slow layer hears what they did, sees the view and, as in listen mode, the held reply marked as
     /// not done, so it can tell whether the user did that very step or went another way. If they only moved the mouse, the change
-    /// is not theirs and nobody has to say go on. In another window their hands need not rest: nothing is done there.</summary>
+    /// is not theirs and nobody has to say go on. Nor if it was their turn anyway. In another window their hands need not rest: nothing
+    /// is done there.</summary>
     async Task Hold() {
         double looked = 0;
         string? view = null;
@@ -138,7 +139,7 @@ public sealed partial class Session {
             looked = Stirred;
             view = await Ex.View();
             if (Stirred != looked) continue;   // they went on meanwhile
-            if (OnlyMoved || AsLast(view)) break;
+            if (OnlyMoved || AsLast(view) || TheirTurn) break;
             Emit("awaiting");
         }
         if (Go) Left = false;
@@ -190,6 +191,10 @@ public sealed partial class Session {
     /// leaves the computer to the user.</summary>
     bool HandsFree(List<JsonObject> steps) => Paused && OnlyMoved && !Typing
         && steps.TrueForAll(a => Verb(a) is "mark" or "wait" or "done" || In(Ex.FreeVerbs, a["do"]));
+
+    /// <summary>Whether the held reply only shows them something or waits: they did what was marked for them, a little before it was
+    /// waited for.</summary>
+    bool TheirTurn => Held is { } h && StepsIn(h.Reply) is { Count: > 0 } steps && steps.TrueForAll(a => Verb(a) is "mark" or "wait");
 
     /// <summary>The end of most messages: the view as it is now, see Screen().</summary>
     string Now(string view, bool full = false) => Lang.Of("当前界面：", "Current view: ") + Screen(view, full);
