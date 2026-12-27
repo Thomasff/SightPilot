@@ -390,7 +390,7 @@ namespace SightPilot.AgentTests;
                     StillS = 0.03, AskStillS = 0.03, PollS = 0.01, IdleS = 0.01, StallS = 0.15, TreeS = 1000, AppearS = 0, AskGapS = 0.02, AskMovingS = 0.1,
                 },
             }) { WayS = 0.05 };
-            outs.Add(PyText.Slice(Stage.Ported(e.ActionsDoc.Replace(LiveEx.OwnDoc, "")), -1500));   // those came after the port
+            outs.Add(PyText.Slice(Stage.Ported(e).Replace(LiveEx.OwnDoc, ""), -1500));   // those came after the port
             foreach (var step in s["steps"]!.AsArray()) {
                 try {
                     outs.Add(await Step(e, w, S(step![0])!, Fill(step[1], home)));

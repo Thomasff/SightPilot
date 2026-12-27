@@ -59,7 +59,7 @@ public sealed partial class Jobs(Host host) {
     [GeneratedRegex(@"^[0-9A-Za-z_-]{1,64}\z")] private static partial Regex Name();
 
     /// <summary>The memory folder.</summary>
-    string? Memory => Text(host.Setup["home"]) is { Length: > 0 } home ? PyPath.NormPath(home) : null;
+    internal string? Memory => Text(host.Setup["home"]) is { Length: > 0 } home ? PyPath.NormPath(home) : null;
 
     /// <summary>The folder of the app, null without a memory folder. That one is memory\ in it, but for tests.</summary>
     string? Home() => Memory is not { } home ? null : PyPath.BaseName(home) == "memory" ? PyPath.DirName(home) : home;
@@ -67,6 +67,8 @@ public sealed partial class Jobs(Host host) {
     /// <summary>What belongs to a conversation besides the conversation itself; null where nothing is kept.</summary>
     string? Folder(string? conversation) =>
         Home() is { } home && conversation is not null && Name().IsMatch(conversation) ? PyPath.Join(home, "history", conversation) : null;
+
+    internal string? PastFile(string? conversation) => Folder(conversation) is { } folder ? PyPath.Join(folder, "past.json") : null;
 
     /// <summary>tempfile.gettempdir()</summary>
     static string TempDir() =>
@@ -242,7 +244,15 @@ public sealed partial class Jobs(Host host) {
         });
     }
 
-    internal string About(string? conversation = null) {
+    internal string About() {
+        Warm();
+        var rows = new List<string> { python!.Task.Wait(2000) ? python.Task.Result : Lang.Of("还没找到 Python，用 where.exe 看看",
+            "Python has not been found yet; try where.exe") };   // holds up the loop, as in Python; nothing it waits for needs that
+        if (Skills()?.Index() is { Length: > 0 } index) rows.Add(index);
+        return string.Join('\n', rows);
+    }
+
+    internal string Here(string conversation) {
         string[] dirs = [.. Trusted()];
         var windows = Environment.OSVersion.Version;
         string today = DateTime.Now.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
@@ -252,12 +262,8 @@ public sealed partial class Jobs(Host host) {
             Lang.Of("可以读写的文件夹：", "Folders you can read and write: ") + (dirs.Length > 0 ? string.Join(Lang.Of("、", ", "), dirs)
                 : Lang.Of("还没有。要用的位置会弹窗问用户", "none yet. A popup asks the user about any place you need to use")),
         };
-        if (Folder(conversation) is not null) rows.Add(Lang.Of($"临时文件放在 {Scratch(conversation!)}，如转出来的图片、中间结果，不要放进用户的文件夹。用完不用删，程序会清理。",
-            $"Put temporary files in {Scratch(conversation!)}, such as converted pictures and intermediate results; do not put them in the user's folders. No need to delete them afterwards, the program cleans up."));
-        Warm();
-        rows.Add(python!.Task.Wait(2000) ? python.Task.Result : Lang.Of("还没找到 Python，用 where.exe 看看",
-            "Python has not been found yet; try where.exe"));   // holds up the loop, as in Python; nothing it waits for needs that
-        if (Skills()?.Index() is { Length: > 0 } index) rows.Add(index);
+        if (Folder(conversation) is not null) rows.Add(Lang.Of($"临时文件放在 {Scratch(conversation)}，如转出来的图片、中间结果，不要放进用户的文件夹。用完不用删，程序会清理。",
+            $"Put temporary files in {Scratch(conversation)}, such as converted pictures and intermediate results; do not put them in the user's folders. No need to delete them afterwards, the program cleans up."));
         foreach (string d in dirs) {
             string text;
             try {
@@ -647,6 +653,7 @@ public sealed partial class Jobs(Host host) {
         last.Remove(key);
         Mains.Remove(key);
         DropOffers(key);
+        host.Forget(key);
         host.Withdraw(job => job.Conversation == key);
         Publish();
     }

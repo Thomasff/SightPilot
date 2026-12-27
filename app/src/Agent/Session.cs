@@ -29,6 +29,8 @@ public sealed class SessionOptions {
     public IReadOnlyList<string> Words { get; init; } = [];
     /// <summary>When the user last used the computer (Clock.Now).</summary>
     public double? Touched { get; init; }
+    /// <summary>Sums up the record of the conversation too, when the task is: Past from then on. With it Past is taken whole, and holds the memory of apps.</summary>
+    public Func<CancellationToken, Task<IReadOnlyList<string>>>? SumPast { get; init; }
 }
 
 /// <summary>The module constants of core.py that its tests change. Everything else there is a const.</summary>
@@ -67,7 +69,12 @@ public sealed class Pace {
     // all within a few percent. From SumTokens on the model is asked every RemindEvery calls whether a stage is over, and a
     // wait for the user or the screen is taken as one; at SumHard it happens regardless. SumKeep: messages before the summary
     // that stay as they are, about three steps. SumRetry: after one that failed, this many more tokens before the next.
-    public int SumTokens = 60000, SumHard = 70000, RemindEvery = 5, SumKeep = 6, SumRetry = 8000;
+    // SumPast: the record of the conversation before the task, apart from that; a quarter of it is enough when the task is summed up.
+    // SlowAfterSum: the slow layer goes on from a summary, as the fast one does so without reading again what it has to follow.
+    public bool SlowAfterSum = true;
+    public int SumPast = 20000, SumTokens = 60000, SumHard = 70000, RemindEvery = 5, SumKeep = 6, SumRetry = 8000;
+    /// <summary>SumPast, or less with a model that takes less.</summary>
+    public int SumPastAt(int? room) => room is int most and not 0 ? Math.Min(SumPast, most / 6) : SumPast;
     /// <summary>What is left must be at most this share, or the price is not worth paying.</summary>
     public double SumGain = 0.6;
     /// <summary>What tells the model the time.</summary>
@@ -219,6 +226,8 @@ public sealed partial class Session : IListener {
     /// <summary>Summing up: the task under way with the trunk's length when it began.</summary>
     internal (Task<(Reply Reply, long Took)> Task, int N)? Summary;
     CancellationTokenSource? summaryCancel;
+    /// <summary>The record of the conversation before this task.</summary>
+    IReadOnlyList<string> past;
     /// <summary>The model called a stage over; the last summary failed.</summary>
     internal bool StageOver, SumFailed;
     /// <summary>Calls since it was last asked whether one is.</summary>
@@ -286,6 +295,7 @@ public sealed partial class Session : IListener {
 
     public Session(string goal, Executor ex, AskModel model, SessionOptions? options = null, Pace? pace = null) {
         (Goal, Ex, this.model, this.options, this.pace) = (goal, ex, model, options ??= new(), pace ??= new());
+        past = options.Past;
         bool opening = options.Opening != "";
         (MaxActions, MaxCalls) = options.Patient ? (pace.PatientActions, pace.PatientCalls) : (pace.MaxActions, pace.MaxCalls);
         Heard.Set();
@@ -463,7 +473,7 @@ public sealed partial class Session : IListener {
         options.Hook?.Invoke(kind, entry);
     }
 
-    static JsonObject Message(string role, JsonNode content) => new() { ["role"] = role, ["content"] = content };
+    internal static JsonObject Message(string role, JsonNode content) => new() { ["role"] = role, ["content"] = content };
 
     /// <summary>What a message says: with pictures, its first part.</summary>
     static string TextOf(JsonObject m) => (m["content"] is JsonArray parts ? parts[0]!["text"]! : m["content"]!).GetValue<string>();

@@ -265,7 +265,9 @@ namespace SightPilot.AgentTests;
         CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo("th-TH");   // where it is the year 2569 in 2026
         try {
             var m = Go(new([Hand(("task", "端口改成 81"), ("title", "改端口"))], Read(), Edit(), "改好了"), []);
-            Has($"今天是 {DateTime.Now.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)}", Str(m.Heard[0]));
+            string today = $"今天是 {DateTime.Now.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)}";
+            Has(today, Content(m.Heard[0][1]));
+            foreach (string part in (string[])[today, "k1", work]) Lacks(part, Content(m.Heard[0][0]));   // the system message is the same in every conversation
         } finally {
             CultureInfo.CurrentCulture = usual;   // the next test may run on this thread
         }

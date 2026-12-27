@@ -40,6 +40,16 @@ public partial class History {
     public void Save(JsonObject conversation) =>
         Files.Write(PathOf((string)conversation["id"]!), conversation.ToJsonString(Hub.Json));
 
+    /// <summary>For a copy of a conversation: what the core noted of its record, see PastNotes. Without it a long one would be told whole again.</summary>
+    public void CopyPast(string from, string to) {
+        string old = Path.Combine(folder, Checked(from), "past.json"), now = Path.Combine(folder, Checked(to));
+        try {
+            if (!File.Exists(old)) return;
+            Directory.CreateDirectory(now);
+            File.Copy(old, Path.Combine(now, "past.json"));
+        } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }   // only dearer
+    }
+
     public JsonObject Load(string id) {
         string path = PathOf(id);
         if (!File.Exists(path)) throw new UserError(Texts.NoChat);

@@ -42,11 +42,12 @@ public static partial class OfficeText {
         - 软件记忆：M\apps\<软件名>\ 下，只和某个软件有关的偏好、规则说明、称呼、联系人和操作经验，软件名见“软件：”，该软件出现时给你它的索引，文件名带“必读”的要先 read 再操作；
         - 规则：M\rules\，只能用 rule 动作改；
         - 提案：M\提案\，任务结束复盘时你提议、等用户确认的记忆，由客户端处理，不要读写。
-        索引只显示首行（自记的经验每条一行），所以首行写成 30 字以内的标题，点明讲什么、何时用；具体内容从第二行起写。用户明确要你记住的，任务中直接写到对应位置，写入前会弹窗请用户确认；用户没这么说的，哪怕看出以后用得上，任务中也不要写记忆文件，任务结束后会让你复盘，到时再提。相关任务开始时先看看相关记忆。要交给别的 Agent 的工作，先问用户放在哪个目录（须是上面能写的目录），写成文件后告诉用户。不确定就问用户，不要乱做。
-        现有记忆（文件和首行，正文需要时再 read）：
-        {index}
+        索引只显示首行（自记的经验每条一行），所以首行写成 30 字以内的标题，点明讲什么、何时用；具体内容从第二行起写。用户明确要你记住的，任务中直接写到对应位置，写入前会弹窗请用户确认；用户没这么说的，哪怕看出以后用得上，任务中也不要写记忆文件，任务结束后会让你复盘，到时再提。相关任务开始时先看看相关记忆。要交给别的 Agent 的工作，先问用户放在哪个目录（须是可以直接用的目录），写成文件后告诉用户。不确定就问用户，不要乱做。
         """;
-    public static string WhereDoc => Lang.Of("只能用于这些目录：{roots}", "they only work in these folders: {roots}");
+    // These change, so they stand after all that does not: whatever comes after a change is not cached.
+    public static string IndexDoc => Lang.Of("\n\n现有记忆（文件和首行，正文需要时再 read）：\n{index}", "\n\nMemories there are now (files and first lines; read the text when you need it):\n{index}");
+    public static string RootsDoc => Lang.Of("\n\n可以直接用的目录：{roots}", "\n\nFolders you can use directly: {roots}");
+    public static string WhereDoc => Lang.Of("只能用于后面列出的“可以直接用的目录”", "they only work in the folders listed below under “Folders you can use directly”");
     public static string RunDoc => Lang.Of(RunDocZh, RunDocEn);
     const string RunDocZh = """
         {"do":"run","command":"PowerShell 语句","cwd":"工作目录"} 执行命令，每次都要用户确认；用户要求运行或检查时可用。command 本身就在 PowerShell 里执行，不要再套一层 powershell -Command

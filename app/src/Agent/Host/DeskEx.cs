@@ -43,6 +43,8 @@ public sealed class DeskExOptions {
     public Func<string, Answer>? Confirm { get; init; }
     public Judge? Judge { get; init; }
     public Func<string, string, IReadOnlyList<KeyValuePair<string, string>>>? Guides { get; init; }
+    /// <summary>Where the memory and guides of apps are told; null: in the prompt, for the first one.</summary>
+    public PastNotes? Notes { get; init; }
     /// <summary>What recognizes text; null starts the real one on first use. The tests always give one.</summary>
     public ITextReader? Reader { get; init; }
     /// <summary>What the prompt says of run and of the folders: run_doc and where_doc there.</summary>
@@ -144,6 +146,7 @@ public partial class DeskEx : TaskExecutor {
     public DeskEx(DesktopThread? pool, Windows windows, Halt halt, Desk d, DeskExOptions options) {
         (Pool, Windows, Halt, D, Pace, Vision) = (pool, windows, halt, d, options.Pace, options.Vision);
         (Overlay, Tools, Confirm, Judge, Guides, Personal) = (options.Overlay, options.Tools, options.Confirm, options.Judge, options.Guides, options.Personal);
+        notes = options.Notes;
         Desks = [d, .. options.Others];
         told = [d.Hwnd];
         if (!string.IsNullOrEmpty(options.Home)) {
@@ -156,15 +159,17 @@ public partial class DeskEx : TaskExecutor {
         Doc = OfficeText.ActionsDoc;
         if (Tools is not null) {
             string comma = Lang.Of("、", ", "), shut = string.Join(comma, Tools.ShownProtected);
-            Doc += OfficeText.ToolsDoc.Replace("{run}", options.RunDoc).Replace("{where}", options.WhereDoc).Replace("{roots}", string.Join(comma, Tools.ShownRoots))
-                .Replace("{protected}", shut == "" ? Lang.Of("无", "none") : shut).Replace("{home}", options.Home ?? "None").Replace("{index}", MemoryIndex(options.Home));
-            if (Recall(d) is { Length: > 0 } memory) toldDoc = "\n" + memory;
+            Doc += OfficeText.ToolsDoc.Replace("{run}", options.RunDoc).Replace("{where}", options.WhereDoc)
+                .Replace("{protected}", shut == "" ? Lang.Of("无", "none") : shut).Replace("{home}", options.Home ?? "None");
+            IndexDoc = OfficeText.IndexDoc.Replace("{index}", MemoryIndex(options.Home));
+            RootsDoc = OfficeText.RootsDoc.Replace("{roots}", string.Join(comma, Tools.ShownRoots));
+            if (Recall(d) is { Length: > 0 } memory && notes is null) toldDoc = "\n" + memory;
         }
         if (Desks.Count > 1) Doc += OfficeText.WindowsDoc;
         if (Vision) Doc += OfficeText.VisionDoc.Replace("{aim}", Pace.Aim ? OfficeText.AimDoc : "") + OfficeText.UntilDoc;
         firstRules = RuleList();
-        if (Rules.Count > 0) Doc += Lang.Of("\n用户定的规则：\n", "\nRules the user set:\n") + firstRules;
-        if (RuleFile is { Bad: true }) Doc += "\n" + RulesBad() + Lang.Of("。先把这件事告诉用户", ". Tell the user about this first");
+        if (Rules.Count > 0) RulesDoc = Lang.Of("\n用户定的规则：\n", "\nRules the user set:\n") + firstRules;
+        if (RuleFile is { Bad: true }) RulesDoc += "\n" + RulesBad() + Lang.Of("。先把这件事告诉用户", ". Tell the user about this first");
     }
 
     Loop? loop;                                 // for Message()
@@ -260,9 +265,14 @@ public partial class DeskEx : TaskExecutor {
     public override nint Hwnd => D.Hwnd;
     /// <summary>LiveEx adds to it.</summary>
     protected internal string Doc { get; set; }
+    internal string IndexDoc { get; } = "";
+    internal string RulesDoc { get; } = "";
+    internal string RootsDoc { get; } = "";
+    readonly PastNotes? notes;
+    public override string Here => notes is null || Recalled.Count == 0 ? "" : InRecord(string.Join(Lang.Of("、", ", "), Recalled.Keys));
     readonly string toldDoc = "";   // what is told of the window it starts in, see Recall()
-    /// <summary>What differs by window stands last: the prefix before it is cached from task to task.</summary>
-    public override string ActionsDoc => Doc + toldDoc;
+    /// <summary>What changes stands last, and what differs by window after all else: the prefix before it is cached from task to task.</summary>
+    public override string ActionsDoc => Doc + IndexDoc + RulesDoc + RootsDoc + toldDoc;
     public override IReadOnlySet<string>? BatchVerbs => Batched;
     public override bool TypesAlong => true;
     /// <summary>DeskEx itself: the title.</summary>

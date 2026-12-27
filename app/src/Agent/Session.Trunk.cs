@@ -114,6 +114,9 @@ public sealed partial class Session {
     internal (int Soft, int Hard) Sums() => Room is int room and not 0
         ? ((int)Math.Min(pace.SumTokens, Math.Floor(room / 2.0)), (int)Math.Min(pace.SumHard, Math.Floor(room * 6L / 10.0))) : (pace.SumTokens, pace.SumHard);
 
+    /// <summary>The record of the conversation. Whoever sums it up sees to its length.</summary>
+    string PastText() => Replies.PastText(past, options.SumPast is not null);
+
     /// <summary>Have the model sum up the trunk as it is now, in the background, if it has reached this size. The task goes on with the
     /// trunk as it was; Tidy() puts the summary in place between two calls.</summary>
     internal void Summarize(double least = 0) {
@@ -129,12 +132,16 @@ public sealed partial class Session {
         async Task<(Reply, long)> Write() {
             await Task.Yield();
             cancel.Token.ThrowIfCancellationRequested();
+            var record = options.SumPast?.Invoke(cancel.Token);
             Reply reply;
             try {   // no thinking: that shares the cache of the fast layer, the longest one
                 reply = await model([.. Trunk.Take(n), Message("user", SummaryTail)], "off", null, cancel.Token);
             } catch (Exception e) when (!cancel.IsCancellationRequested) {
                 reply = new(Finish: e.GetType().Name);
             }
+            try {
+                if (record is not null) past = await record;
+            } catch (Exception) when (!cancel.IsCancellationRequested) { }   // it stays as it was
             return (reply, Ms() - start);
         }
     }
@@ -144,8 +151,9 @@ public sealed partial class Session {
     static long Count(JsonObject? usage, string key) => usage is not null && usage.TryGetPropertyValue(key, out var n)
         ? (long)Replies.Number(n ?? throw new InvalidOperationException("no " + key)) : 0;
 
-    /// <summary>Between two calls: put a finished summary in place, or start one.</summary>
-    internal void Tidy() {
+    /// <summary>Between two calls: put a finished summary in place, or start one. Whether one took the place of what it covers.</summary>
+    internal bool Tidy() {
+        bool put = false;
         if (Summary is { Task.IsCompleted: true } over) {
             Summary = null;
             var (reply, took) = over.Task.GetAwaiter().GetResult();
@@ -155,11 +163,13 @@ public sealed partial class Session {
             bool done = text != "" && reply.Finish != "length" && Splice(text, over.N);
             Emit(done ? "summarized" : "no_summary", ("before", Whole(before)), ("after", Whole(Size())), ("text", text),
                 ("ms", took), ("usage", reply.Usage?.DeepClone()), ("finish", reply.Finish));
+            put = done;
             SumFailed = !done;
             SumAfter = done ? 0 : before + pace.SumRetry;
         }
         Summarize(StageOver ? Sums().Soft : Sums().Hard);
         StageOver = false;
+        return put;
     }
 
     /// <summary>What to add to a call's tail: now and then, the question whether a stage is over.</summary>
@@ -193,8 +203,12 @@ public sealed partial class Session {
         if (!now.Exists(o => o.Kind == "pic" && o.Window == here)
             && old.FindLast(o => o.Kind == "pic" && o.Window == here && !o.Folded) is { } last) stay.Add(last);
         List<string> texts = [TextOf(Trunk[0]), .. kept.Select(TextOf)], parts = [Lang.Of("（更早的内容已换成总结）", "(The earlier content has been replaced by a summary)"), pace.Clock()];
-        if (!Stays(Trunk[1]) && Replies.PastText(options.Past) is { Length: > 0 } past) parts.Add(PyText.RightStrip(past));
+        if (!Stays(Trunk[1]) && PastText() is { Length: > 0 } record) {
+            parts.Add(PyText.RightStrip(record));
+            texts.Add(record);
+        }
         parts.AddRange(Ex.Recalled.Values.Concat(Ex.Guided.Values).Where(x => !string.IsNullOrEmpty(x) && !texts.Exists(t => t.Contains(x, StringComparison.Ordinal))));
+        if (!Stays(Trunk[1]) && Ex.Here != "") parts.Add(Ex.Here);
         var words = Said.Where(s => !Stays(s.Message)).ToList();
         if (words.Count > 0) parts.Add(Lang.Of("用户说过的话，原文，按先后：\n", "What the user said, in their own words, in order:\n") + string.Join('\n', words.Select(s => s.Text)));
         // Else neither the commands nor the jobs could be named again, even those that are over.

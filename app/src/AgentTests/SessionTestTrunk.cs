@@ -258,6 +258,46 @@ public sealed class SessionTestSummingUp : SessionTests {
     }
 
     [TestMethod]
+    public void The_slow_layer_goes_on_from_a_summary() {
+        Limits(3000, 6000);
+        var ex = new FakeEx(Time);
+        var script = new Queue<string>([Slow(Click("a")), Slow(Click("b")), Json(Click("c")), Json(Click("d")), Over]);
+        var layers = new List<string>();
+        var s = Made(async (messages, _, _, _) => {
+            await Time.Sleep(0.2);
+            if (Sums(messages)) return new("前面做了很多");
+            layers.Add(Content(messages[^1])[..4] + (All(messages).Contains("前面做了很多") ? "+" : ""));
+            return new(script.Count > 0 ? script.Dequeue() : Over);
+        }, ex);
+        Fill(s, 10);
+        Run(s);
+        int at = layers.FindIndex(x => x.EndsWith('+'));
+        Assert.AreEqual("【慢层】+", layers[at]);
+        Assert.AreEqual(1, at);   // the step after a slow one, which the fast layer would do
+        Assert.AreEqual("【快层】+", layers[at + 1]);   // once only
+        CollectionAssert.AreEqual(new[] { "a", "b", "c", "d" }, ex.Done.Take(4).ToList());
+        Assert.AreEqual(Kinds(s).Count(k => k == "reply"), s.Calls);
+    }
+
+    [TestMethod]
+    public void The_record_is_summed_up_along_with_the_task() {
+        Limits(3000, 6000);
+        string[] before = ["用户：很早的事"];
+        var s = New("做事", new FakeEx(Time), (messages, _, _, _) => Task.FromResult(new Reply(Sums(messages) ? "前面做了很多" : Over)),
+            new() { Past = before, SumPast = _ => Task.FromResult<IReadOnlyList<string>>(["更短的记录"]) });
+        s.Add("user", Replies.PastText(before, true) + "用户：「做事」");
+        Fill(s, 10);
+        Time.Run(async () => {
+            s.Tidy();
+            await s.Summary!.Value.Task;
+            Assert.IsTrue(s.Tidy());
+            return true;
+        });
+        Has("更短的记录", Content(s.Trunk[1]));
+        HasNot("很早的事", Content(s.Trunk[1]));
+    }
+
+    [TestMethod]
     public void A_failed_summary_leaves_all_and_waits_for_more() {
         Limits(1000, 2000);
         foreach (var bad in (Reply[])[new(""), new("断", "length"), new("", "http-503")])

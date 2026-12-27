@@ -95,6 +95,8 @@ public abstract class Executor {
     public virtual bool AtWork(string ident) => false;
 
     // Memory.
+    /// <summary>Where the record has the memory of the app the task starts in; "" if that is in the prompt, or there is none.</summary>
+    public virtual string Here => "";
     /// <summary>Told on the way, by what it is about, in the order told: it stays word for word when the rest is summed up.</summary>
     public virtual OrderedDictionary<string, string> Recalled { get; } = [];
     public virtual OrderedDictionary<string, string> Guided { get; } = [];

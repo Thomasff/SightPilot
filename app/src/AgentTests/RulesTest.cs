@@ -65,6 +65,21 @@ public abstract class RulesBase : IDisposable {
         Has("不许发送", Named(e, "发送")!);
     }
 
+    [TestMethod] public void WhatChangesIsToldAfterWhatDoesNot() {
+        string Doc(string prefs, params string[] rules) {
+            home.Put("偏好.md", prefs);
+            PutRules(rules);
+            var e = Make(tools: true);
+            Has(prefs, e.IndexDoc);
+            Has(e.IndexDoc + e.RulesDoc + e.RootsDoc, e.ActionsDoc);
+            return e.ActionsDoc[..e.ActionsDoc.IndexOf(e.IndexDoc, StringComparison.Ordinal)];
+        }
+        string before = Doc("叫我老王", Send);
+        Assert.AreEqual(before, Doc("金额留两位小数", Save));
+        Has("任务结束后会让你复盘", before);
+        foreach (string part in (string[])["老王", "不许保存", "{roots}", "{index}"]) Lacks(part, before);
+    }
+
     [TestMethod] public void RulesChangedOnThePageAreToldOnce() {
         PutRules(Send);
         var e = Make();

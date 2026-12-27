@@ -139,7 +139,7 @@ public partial class DeskEx {
     }
 
     /// <summary>Preferences in full, then every other memory file but the apps' (see AppMemory). Fixed for the whole task, so it
-    /// sits in the system message without breaking the prefix cache.</summary>
+    /// sits in the system message, after what is the same in every task.</summary>
     public static string MemoryIndex(string? home) {
         string none = Lang.Of("（暂无）", "(none yet)");
         if (string.IsNullOrEmpty(home)) return none;
@@ -158,15 +158,29 @@ public partial class DeskEx {
             $"App: {app}. Its memory" + (rows != "" ? $"{hint}:\n{rows}" : $": none yet; anything to note goes under M\\apps\\{app}\\"));
     }
 
+    /// <summary>As Recall() tells it.</summary>
+    internal static string MemoryNow(string? home, string app) => AppMemory(home, app, ReadFirst);
+
+    static string InRecord(string app) => Lang.Of($"软件：{app}。它的记忆和操作引导在前面的记录里，现在仍然有效{ReadFirst}",
+        $"App: {app}. Its memory and guides are in the record above and still hold{ReadFirst}");
+
     /// <summary>The memory of d's app the first time it comes up in this task, and the guides to such a window not told yet; else
-    /// "". Appended where it comes up, so the prefix stays cached.</summary>
+    /// "". Appended where it comes up, so the prefix stays cached. What the record of the conversation has already is only pointed to.</summary>
     protected internal string Recall(Desktop.Desk d) {
         string app = Windows.ExeOf(d.Hwnd);
         if (Home is null || app == "") return "";
         var told = new List<string>();
-        if (!Recalled.ContainsKey(app)) told.Add(Recalled[app] = AppMemory(Home, app, ReadFirst));
+        bool known = false;
+        void Tell(string key, string text, bool lines) {
+            string said = notes?.Tell(key, text, lines) ?? text;
+            if (!said.EndsWith(text, StringComparison.Ordinal)) known = true;   // at least some of it is only there
+            if (said != "") told.Add(said);
+        }
+        if (!Recalled.ContainsKey(app)) Tell("app:" + app, Recalled[app] = MemoryNow(Home, app), true);
         foreach (var (what, text) in Guides?.Invoke(app, TitleOf(d.Hwnd)) ?? [])
-            if (Guided.TryAdd(what, text)) told.Add(text);
+            if (Guided.TryAdd(what, text)) Tell("guide:" + what, text, false);
+        if (known) told.Insert(0, InRecord(app));
+        if (notes is not null) told.AddRange(notes.Dropped());
         return string.Join("\n\n", told);
     }
 

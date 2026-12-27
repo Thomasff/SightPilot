@@ -130,7 +130,8 @@ public sealed partial class Host {
             TellStatus();
             return;
         }
-        var past = Items.Where(i => left is null || (HostText.Number(i["at"]) ?? 0) < HostText.Number(at)).Select(HostText.PastLine).OfType<string>().ToList();
+        List<JsonObject> earlier = [.. Items.Where(i => left is null || (HostText.Number(i["at"]) ?? 0) < HostText.Number(at))];
+        var past = new List<string>();   // what follows the entries
         if (!string.IsNullOrEmpty(Workspace)) past.Add(Lang.Of($"（这个对话的工作区：{Workspace}）", $"(The workspace of this chat: {Workspace})"));
         if (Jobs.TakeLeft() is { } gone && left is null) past.Add(gone.Brief());
         bool tour = opening is null && True(Setup["tour"]);
@@ -145,10 +146,10 @@ public sealed partial class Host {
             ["tokens"] = new JsonObject { ["input"] = 0, ["output"] = 0, ["cached"] = 0, ["cachedOf"] = 0 },
         };
         TellStatus();
-        Later(Soon(() => Run(text, voice, past, new(model, To), before, over, ident, at, left, opening ?? "", words ?? [], accepted, tour)), last: false);
+        Later(Soon(() => Run(text, voice, earlier, past, new(model, To), before, over, ident, at, left, opening ?? "", words ?? [], accepted, tour)), last: false);
     }
 
-    async Task Run(string text, bool voice, List<string> past, TaskModel model, Signal before, Signal over, string task, JsonNode? at, Left? left,
+    async Task Run(string text, bool voice, List<JsonObject> earlier, List<string> last, TaskModel model, Signal before, Signal over, string task, JsonNode? at, Left? left,
                    string opening, IReadOnlyList<string> words, bool? accepted, bool tour) {
         Session? s = null;
         TaskExecutor? ex = null;
@@ -156,7 +157,14 @@ public sealed partial class Host {
             await before.Wait();   // the task before this one may still be ending its last action
             if (!Live(over)) return;
             var ui = new Ui(this, over);
-            ex = await desktop.Open(ui, Target, Setup, model);
+            var notes = Notes;
+            string? conversation = Conversation;
+            notes.At = earlier.Select(i => HostText.Number(i["at"]) ?? 0).DefaultIfEmpty().Max();   // before the user's words
+            try {
+                ex = await desktop.Open(ui, Target, Setup, model);
+            } finally {
+                notes.At = null;
+            }
             if (!Live(over)) return;   // stopped meanwhile
             var trace = Trace = new Trace(Setup, Conversation, task);
             if (left is not null) {
@@ -169,9 +177,13 @@ public sealed partial class Host {
                 }
                 trace.Write(start);
             }
+            bool closing = false;
             void Heard(string kind, JsonObject e) {
                 if (kind == "act" && ex.Hwnd != 0) e = HostText.With(e, ("window", ex.Name(ex.Hwnd)));
-                else if (kind == "stop" && Jobs.Closed) e = HostText.With(e, ("closing", true));   // not the user's stop: it can be gone on with
+                else if (kind == "stop" && Jobs.Closed) {   // not the user's stop: it can be gone on with
+                    closing = true;
+                    e = HostText.With(e, ("closing", true));
+                }
                 trace.Write(e);
                 if (kind == "end") over.Set();   // the review that may follow needs no desktop
                 On(s!, kind, e);
@@ -188,9 +200,15 @@ public sealed partial class Host {
                 Hear(reply.Raw ?? "");
                 return reply;
             }
+            int Most() => (Pace ?? new()).SumPastAt(Room());   // the user may change the model meanwhile
+            List<string> Record() => [.. notes.Lines(earlier, Most()), .. last];
             s = new Session(text, ex, Ask, new() {
-                Hook = Heard, IdleS = IdleS, Listen = true, Voice = voice, Past = past, Patient = true, Opening = opening, Words = words,
+                Hook = Heard, IdleS = IdleS, Listen = true, Voice = voice, Past = Record(), Patient = true, Opening = opening, Words = words,
                 Touched = opening != "" ? desktop.Touched() : null,
+                SumPast = async cancel => {
+                    await SumPast(notes, earlier, s!.Trunk[0], model, Most(), 4, cancel);
+                    return Record();   // shorter too if one begun after the task before was finished during this one
+                },
             }, Pace) { Accepted = accepted, Reviews = !tour, Room = Room() };
             if (left is not null)   // the user wants it, as if they had just asked for it
                 (s.Shared, s.NeedSlow, s.Said) = (null, Lang.Of("程序中断过，接着做", "The program was interrupted, go on with the task"), [.. left.Said.Select(line => new Said(null, line.Text))]);
@@ -208,6 +226,7 @@ public sealed partial class Host {
             desktop.Watch(s, ex, Asking);
             if (Typing || !string.IsNullOrEmpty(Mic.Held)) Hold();
             await s.Run();
+            if (Conversation == conversation && s.Status != "ignored" && !closing) Later(SumPast(notes, [.. Items], s.Trunk[0], model, Most(), 1, default), last: false);
         } catch (Exception e) {
             Console.Error.WriteLine(e);
             if (Live(over)) {
@@ -218,6 +237,21 @@ public sealed partial class Host {
         } finally {
             over.Set();
             if (ex is not null) Voice.Daemon.Start(ex.CloseReader);   // it waits for what is being read
+        }
+    }
+
+    /// <summary>Sums up the record of the conversation once it is this long, off the user's time. Whether it did.</summary>
+    /// <param name="system">That of the task before: with the record after it, most of this is cached.</param>
+    /// <param name="part">Of that length, one part in so many is enough: when the task is summed up, the cache begins anew anyway.</param>
+    static async Task SumPast(PastNotes notes, List<JsonObject> items, JsonObject system, IModel model, int most, int part, CancellationToken cancel) {
+        if (!notes.Begin(items, most, part)) return;
+        try {
+            string record = Replies.PastText(notes.Lines(items, most, true), true);
+            var reply = await model.Ask([system, Session.Message("user", record), Session.Message("user", Session.PastTail)], "off", cancel: cancel);
+            string text = PyText.Strip(reply.Raw ?? "");
+            if (text != "" && reply.Finish != "length") notes.Sum(text, items);
+        } finally {
+            notes.Leave(items);
         }
     }
 

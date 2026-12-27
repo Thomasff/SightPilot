@@ -22,6 +22,7 @@ public sealed class LiveExOptions {
     /// <summary>Their index, for the prompt.</summary>
     public string Skills { get; init; } = "";
     public Func<string, string, IReadOnlyList<KeyValuePair<string, string>>>? Guides { get; init; }
+    public PastNotes? Notes { get; init; }
     public ITextReader? Reader { get; init; }
     public DeskPace Pace { get; init; } = new();
 }
@@ -84,7 +85,7 @@ public partial class LiveEx : DeskEx, IOverlay {
 
     public LiveEx(DesktopThread? pool, Windows windows, Halt halt, Connection? shared, nint hwnd, IUi ui, LiveExOptions options)
         : base(pool, windows, halt, windows.Window(shared!, hwnd), new() {
-            Tools = options.Tools, Home = options.Home, Judge = options.Judge, Guides = options.Guides, Reader = options.Reader,
+            Tools = options.Tools, Home = options.Home, Judge = options.Judge, Guides = options.Guides, Notes = options.Notes, Reader = options.Reader,
             Personal = options.Personal, Pace = options.Pace,
             RunDoc = options.Shell is null ? OfficeText.RunDoc : CommandRunner.RunDoc, WhereDoc = LiveText.WhereDoc,
         }) {

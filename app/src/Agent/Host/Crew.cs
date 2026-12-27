@@ -16,7 +16,10 @@ public interface IHooks {
     void Message(Crew crew, Message m);
     /// <summary>Whether the limit is reached.</summary>
     bool Spend(Crew crew, JsonObject? usage);
+    /// <summary>For the system message: the same in every conversation, or it and the tools after it are not cached.</summary>
     string About();
+    /// <summary>The day, the folders and what is kept of them.</summary>
+    string Here() => "";
     /// <summary>The user's preferences and rules, "" for none.</summary>
     string Wishes() => "";
     void Trail(Worker worker, JsonObject entry);

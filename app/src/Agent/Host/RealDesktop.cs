@@ -62,7 +62,7 @@ public sealed partial class RealDesktop(Halt halt, Windows windows, Apps apps) :
             model.Ask(messages, think, purpose: "aim", cancel: cancel);
         var ex = new LiveEx(pool, windows, halt, shared, at, ui, new() {
             Tools = tools, Home = home, Judge = Judge, Apps = apps, Mine = ours, Personal = personal,
-            Shell = tools is null ? null : ui.Shell(tools), Crew = tools is null ? null : ui.Crew(), Skills = ui.Skills(), Guides = ui.Guides,
+            Shell = tools is null ? null : ui.Shell(tools), Crew = tools is null ? null : ui.Crew(), Skills = ui.Skills(), Guides = ui.Guides, Notes = ui.Notes,
         });
         if (primed != (model.Url, model.Name, Lang.En)) {
             primed = (model.Url, model.Name, Lang.En);

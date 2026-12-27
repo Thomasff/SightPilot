@@ -36,12 +36,13 @@ public static partial class Replies {
     }
 
     /// <summary>What was said and done earlier in the conversation, the latest that fits; "" for nothing.</summary>
-    public static string PastText(IReadOnlyList<string> lines) {
+    /// <param name="whole">Nothing is left out, and it holds what else was told of the apps and a summary, see PastNotes.</param>
+    public static string PastText(IReadOnlyList<string> lines, bool whole = false) {
         var kept = new List<string>();
         int size = 0;
         foreach (string line in lines.Reverse()) {
             size += PyText.Len(line) + 1;
-            if (size > PastChars) {
+            if (size > PastChars && !whole) {
                 kept.Add(Lang.Of("（更早的省略）", "(earlier ones left out)"));
                 break;
             }
@@ -49,8 +50,11 @@ public static partial class Replies {
         }
         if (kept.Count == 0) return "";
         kept.Reverse();
-        return Lang.Of("这个对话里之前的记录，用来理解用户说的“刚才”“那个”。里面的事已经结束，不要重做；界面可能变了，以当前界面为准：\n",
-                "The record of what came earlier in this chat, for understanding what the user means by “just now” or “that one”. What is in it is over, do not do it again; the view may have changed, go by the current view:\n")
+        // A task that is done need not be all of what the user is after: that may take them several.
+        return (whole ? Lang.Of("这个对话里之前的记录，用来理解用户说的“刚才”“那个”，也用来接着做：用户常把一件事分几次说，前面为这件事提过的要求仍然算数。做过的不要重做，用户没再提的旧事不要自己去做；界面可能变了，以当前界面为准。里面的软件记忆、操作引导，和用户说以后都要照做的，仍然有效：\n",
+                "The record of what came earlier in this chat, for understanding what the user means by “just now” or “that one”, and for going on from there: users often ask for one thing in several goes, and what they asked for it before still counts. Do not do again what was done, nor take up by yourself older things the user has not come back to; the view may have changed, go by the current view. The app memory and app guides in it, and what the user wants done from now on, still hold:\n")
+            : Lang.Of("这个对话里之前的记录，用来理解用户说的“刚才”“那个”。里面的事已经结束，不要重做；界面可能变了，以当前界面为准：\n",
+                "The record of what came earlier in this chat, for understanding what the user means by “just now” or “that one”. What is in it is over, do not do it again; the view may have changed, go by the current view:\n"))
             + string.Join('\n', kept) + Lang.Of("\n（记录结束）\n", "\n(end of the record)\n");
     }
 

@@ -1073,6 +1073,7 @@ class LiveApps(Windows windows) : Apps(windows) {
         words["RUN_DOC"] = ToolsGoldenTest.RunDoc;
         words["SEND_ALSO"] = "同意，不再问";   // see AsBefore()
         words["AGENT_DOC"] = words["AGENT_DOC"].Replace("用户的偏好和规则由程序附给它；流程和软件记忆它看不到，里面和这件事有关的要求也写进 task。", "");   // that came after the port
+        words["WHERE_DOC"] = "在这些目录里直接用：{roots}" + LiveText.WhereDoc[LiveText.WhereDoc.IndexOf('。')..];   // see Stage.Ported()
         var e = Ex();
         Golden.Check("executor", asked => {
             string text = (string)asked![1]!;

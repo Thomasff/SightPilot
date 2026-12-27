@@ -59,8 +59,8 @@ SightPilot 的 API 密钥和密码一样：不问用户要，不替他填，也�
     public static string Locked => Lang.Of("这个窗口以管理员身份运行，Windows 不让助手操作它，未执行。不要再试，告诉用户这部分要自己做，或让用户不用管理员身份重新打开它",
         "This window runs as administrator, and Windows does not let the assistant operate it, not done. Do not try again. Tell the user that they have to do this part themselves, or ask them to reopen it without administrator rights");
     public static string LockedTag => Lang.Of("（以管理员身份运行，助手操作不了）", " (runs as administrator, the assistant cannot operate it)");
-    public static string WhereDoc => Lang.Of("在这些目录里直接用：{roots}。用户的事要用到别处的文件时也直接用，程序会先弹窗请用户同意，你不用另外问，也不用换地方",
-        "use them directly in these folders: {roots}. When the user's task needs files elsewhere, use them directly too: the program first asks the user in a popup, so you need not ask separately or move to another place");
+    public static string WhereDoc => Lang.Of("在后面“可以直接用的目录”里直接用。用户的事要用到别处的文件时也直接用，程序会先弹窗请用户同意，你不用另外问，也不用换地方",
+        "use them directly in the folders listed below under “Folders you can use directly”. When the user's task needs files elsewhere, use them directly too: the program first asks the user in a popup, so you need not ask separately or move to another place");
     public static string Hidden => Lang.Of("（这一行含个人信息，已省略）", "(this line has personal information, left out)");
     /// <summary>In place of a title.</summary>
     public static string Private => Lang.Of("（标题含个人信息）", "(the title has personal information)");

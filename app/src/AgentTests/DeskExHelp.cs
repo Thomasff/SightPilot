@@ -246,6 +246,21 @@ static partial class Stage {
     /// came after that.</summary>
     public static string Ported(string doc) => TypeDoc().Replace(LoadDoc().Replace(doc.Replace(SkipDoc, "").Replace("- change 和 password 要单独用，", "- 要单独用，").Replace("- 单独用的，等到以后", "- 等到以后"), ""), _ => """{"do":"type","text":"..."} 在当前焦点处输入文字；选中单元格后输入会替换原内容，"\n" 表示回车""");
 
+    /// <summary>The same with what changes back in its old places, among what does not.</summary>
+    public static string Ported(DeskEx e) {
+        string roots = e.RootsDoc == "" ? "" : e.RootsDoc[OfficeText.RootsDoc.IndexOf("{roots}", StringComparison.Ordinal)..];
+        string changing = e.IndexDoc + e.RulesDoc + e.RootsDoc, doc = e.ActionsDoc;
+        int at = changing == "" ? doc.Length : doc.IndexOf(changing, StringComparison.Ordinal);
+        string rest = doc[(at + changing.Length)..];
+        doc = doc[..at];
+        if (e.RulesDoc != "") doc = doc.Insert(doc.IndexOf(LiveText.LiveDoc, StringComparison.Ordinal) is var live and >= 0 ? live : doc.Length, e.RulesDoc);
+        doc = doc.Replace(LiveText.WhereDoc, $"在这些目录里直接用：{roots}" + LiveText.WhereDoc[LiveText.WhereDoc.IndexOf('。')..])
+            .Replace(OfficeText.WhereDoc, "只能用于这些目录：" + roots).Replace("（须是可以直接用的目录）", "（须是上面能写的目录）");
+        const string end = "不确定就问用户，不要乱做。";
+        if (e.IndexDoc != "") doc = doc.Insert(doc.IndexOf(end, StringComparison.Ordinal) + end.Length, e.IndexDoc[1..]);
+        return Ported(doc + rest);
+    }
+
     [GeneratedRegex(@"- (打开网页、跳转页面|写 text、gone、ask 的)[^\n]*\n")] private static partial Regex LoadDoc();
     [GeneratedRegex("""\{"do":"type","text":"\.\.\."\}[^\r\n]*""")] private static partial Regex TypeDoc();
 

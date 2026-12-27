@@ -191,6 +191,14 @@ public sealed class SessionTestPatient : SessionTests {
     }
 
     [TestMethod]
+    public void The_record_of_the_chat_comes_before_the_time() {
+        Pace.Clock = () => "现在是 2026-12-24 周四 20:16。";
+        var s = New("填今天的日期", new FakeEx(Time), Replying(Slow(null, plan: [])), new() { IdleS = 0.05, Patient = true, Past = ["用户：你好"] });
+        Drive(s);
+        StringAssert.StartsWith(Content(s.Trunk[1]), Replies.PastText(["用户：你好"]) + "现在是 2026-12-24 周四 20:16。\n用户：「填今天的日期」\n");
+    }
+
+    [TestMethod]
     public void The_time_as_told() => StringAssert.Matches(Replies.Clock(), new(@"^现在是 \d{4}-\d\d-\d\d 周[一二三四五六日] \d\d:\d\d。$"));
 
     [TestMethod]

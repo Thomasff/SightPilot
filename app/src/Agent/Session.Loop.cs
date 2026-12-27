@@ -10,7 +10,8 @@ public sealed partial class Session {
         string view = await Ex.View();
         string voice = options.Voice ? Lang.Of("（语音）", "(voice)") : "";
         string first = options.Opening != "" ? options.Opening : Lang.Of($"用户{voice}：", $"The user{(voice != "" ? " " + voice : "")}: ") + Quoted(Goal);
-        Add("user", $"{pace.Clock()}\n{Replies.PastText(options.Past)}{first}\n{UnderWay()}{Now(view)}");
+        // The record first: from task to task it only grows, so it is cached up to the time.
+        Add("user", $"{PastText()}{pace.Clock()}\n{(Ex.Here != "" ? Ex.Here + "\n" : "")}{first}\n{UnderWay()}{Now(view)}");
         if (options.Opening == "") Said.Add(new(Trunk[^1], Spoken(Goal, options.Voice)));
         Fresh = true;
         while (Status is null) {
@@ -367,8 +368,13 @@ public sealed partial class Session {
         bool overthought = Overthought;
         Overthought = false;
         string think = layer == "slow" && !overthought ? options.SlowThink : "off";
+        if (Tidy() && layer == "fast" && pace.SlowAfterSum) {
+            NeedSlow = Lang.Of("前面的内容刚换成总结。流程、记忆和 skill 里还要照着做的先重新 read；再核对做到哪、还剩什么，把 plan 写全",
+                "The earlier content has just been replaced by a summary. Read again whatever you still have to follow of workflows, memories and skills; then check how far you are and what is left, and write plan in full");
+            (Fresh, Overthought) = (true, overthought);
+            return null;
+        }
         Calls++;
-        Tidy();
         if (options.Views == "full" || SumFailed) Compact(layer == "slow");   // what needs no model, where a summary is not to be had
         Emit("call", ("layer", layer), ("v", v));
         double written = Written;

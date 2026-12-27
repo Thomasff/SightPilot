@@ -40,6 +40,9 @@ public class OfficeGoldenTest {
     [TestMethod] public void TextsAsInPython() => Golden.Check("office_texts", q => Text(q) switch {
         "ASK" => Waits.Ask,
         "ASK_NAME" => Waits.AskName,
+        // What changes was among them then, see Stage.Ported().
+        "WHERE_DOC" => "只能用于这些目录：{roots}",
+        "TOOLS_DOC" => Stage.Ported(OfficeText.ToolsDoc.Replace("（须是可以直接用的目录）", "（须是上面能写的目录）") + OfficeText.IndexDoc[1..]),
         var name => Stage.Ported(((string)typeof(OfficeText).GetProperty(string.Concat(name.Split('_').Select(x => x[0] + x[1..].ToLowerInvariant())))!.GetValue(null)!).Replace("text 和 why 用用户说的语言。", "")),   // those came after the port
     });
 
@@ -156,7 +159,7 @@ public class OfficeGoldenTest {
         tools.ShownRoots.AddRange(["R1", "R2"]);
         if (files.Count % 2 == 1) tools.ShownProtected.Add("P");
         var ex = Make(new() { Vision = false, Home = home, Tools = tools }, "某窗口", Text(q["app"]));
-        a["doc"] = Md5(Encoding.UTF8.GetBytes(Stage.Ported(ex.ActionsDoc).Replace(home, "H")));
+        a["doc"] = Md5(Encoding.UTF8.GetBytes(Stage.Ported(ex).Replace(home, "H")));
         a["asked"] = new JsonArray([.. Objects(q["writes"]).Select(w => {
             w["path"] = Text(w["path"]).Replace("{home}", home);
             return (JsonNode?)ex.MemoryWrite(w);

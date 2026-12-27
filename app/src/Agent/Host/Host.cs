@@ -43,6 +43,14 @@ public sealed partial class Host {
     internal nint? Target;
     /// <summary>The id of the open one.</summary>
     public string? Conversation { get; internal set; }
+    /// <summary>What the record of the open one holds besides its entries.</summary>
+    public PastNotes Notes { get; private set; } = new(null);
+    readonly Dictionary<string, PastNotes> notes = [];   // by conversation: a summary may still be written of one that was left
+
+    /// <summary>The conversation is deleted.</summary>
+    public void Forget(string conversation) {
+        if (notes.Remove(conversation, out var gone)) gone.Forget();
+    }
     /// <summary>The running task, once it is set up.</summary>
     public Session? Session { get; internal set; }
     public TaskExecutor? Ex { get; internal set; }
@@ -139,6 +147,13 @@ public sealed partial class Host {
                 Items = [.. (m["items"] as JsonArray ?? []).Select(i => i!.DeepClone().AsObject())];
                 Workspace = Text(m["workspace"]);
                 Conversation = Text(m["id"]);
+                if (other) {
+                    string chat = Conversation ?? "";
+                    if (!notes.TryGetValue(chat, out var known)) notes[chat] = known = PastNotes.Load(Jobs.PastFile(Conversation),
+                        name => Jobs.Skills()?.All().Exists(x => x.On && x.Name == name) == true, app => DeskEx.MemoryNow(Jobs.Memory, app));
+                    Notes = known;
+                }
+                Notes.Check(Items);
                 Status = new() { ["phase"] = "idle" };   // nothing more is told of the task before
                 Jobs.Opened();
                 Understood();

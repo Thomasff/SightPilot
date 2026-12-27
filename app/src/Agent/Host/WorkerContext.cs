@@ -65,6 +65,7 @@ public sealed partial class Worker {
             "\nThese words are about the whole matter, so that you understand the intention. Whatever in them is not part of the task above is done by the main agent; do not do it."));
         if (!string.IsNullOrEmpty(Then)) parts.Add(Lang.Of($"你做完以后主 Agent 会接着做：{Then}。这一步不归你做",
             $"Once you are done, the main agent goes on with: {Then}. That step is not yours to do"));
+        if (crew.Hooks.Here() is { Length: > 0 } here) parts.Add(here);
         if (crew.Hooks.Wishes() is { Length: > 0 } wishes) parts.Add(wishes);
         return string.Join("\n\n", parts);
     }

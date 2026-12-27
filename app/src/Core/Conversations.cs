@@ -185,6 +185,7 @@ public class Conversations(Hub hub, SettingsStore settings, History history) : I
             i.Remove("files");
         }
         history.Save(c);
+        history.CopyPast(id, (string)c["id"]!);
         return (string)c["id"]!;
     }
 

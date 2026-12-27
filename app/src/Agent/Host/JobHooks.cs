@@ -68,7 +68,9 @@ sealed class JobHooks(Host host, Jobs jobs, string conversation) : IHooks {
         return Spent >= (host.Pace?.MaxTokens ?? Session.MaxTokens);
     }
 
-    public string About() => jobs.About(conversation);
+    public string About() => jobs.About();
+
+    public string Here() => jobs.Here(conversation);
 
     public string Wishes() => jobs.Wishes(Rules());
 

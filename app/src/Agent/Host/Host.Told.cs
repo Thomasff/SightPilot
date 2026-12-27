@@ -141,6 +141,7 @@ public sealed partial class Host {
         if (conversation == Conversation) {
             var now = new Dictionary<string, JsonNode>();
             foreach (var f in files) now[Text(f!["id"])!] = f;
+            Notes.Refiled(Items, now);
             Items = [.. Items.Select(i => i["files"] is JsonArray { Count: > 0 } old
                 ? HostText.With(i, ("files", new JsonArray([.. old.Select(f => now.GetValueOrDefault(Text(f!["id"])!, f).DeepClone())]))) : i)];
         }

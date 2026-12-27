@@ -1041,11 +1041,11 @@ public abstract class VisionBase {
 
     public void Dispose() => home.Dispose();
 
-    StageEx Make() {
+    StageEx Make(PastNotes? notes = null) {
         var tools = new Writing(home.Path);
         tools.ShownRoots.Clear();
         tools.ShownRoots.Add(home.Path);
-        return Ex(new DeskExOptions { Overlay = new StageOverlay(), Reader = new StageReader(), Tools = tools, Home = home.Path, Others = [Desk(2), Desk(3)], Confirm = Confirm, Pace = Pace() });
+        return Ex(new DeskExOptions { Overlay = new StageOverlay(), Reader = new StageReader(), Tools = tools, Home = home.Path, Others = [Desk(2), Desk(3)], Confirm = Confirm, Pace = Pace(), Notes = notes });
     }
 
     static Acted Use(StageEx e, string window) => e.Do(new JsonObject { ["do"] = "use", ["window"] = window });
@@ -1081,6 +1081,30 @@ public abstract class VisionBase {
         Has("软件：powerpnt。它的记忆，首行和这次要做的事对得上的，动手前先 read：\nM\\apps\\powerpnt\\：\n- 联系人.md：PPT 里的秘密", note);
         Lacks("它的记忆", Use(e, "other").Note);   // Excel told
         Same(["excel", "powerpnt"], e.Recalled.Keys);
+    }
+
+    [TestMethod] public void AConversationIsToldTheMemoryOfAnAppOnce() {
+        var notes = new PastNotes(null);
+        var e = Make(notes);
+        Lacks("表头在第 2 行", e.ActionsDoc);   // the prompt is the same whatever the app
+        Has("表头在第 2 行", string.Join('\n', notes.Lines([], 20000)));
+        Has("软件：excel。它的记忆和操作引导在前面的记录里", e.Here);
+        Has("PPT 里的秘密", Use(e, "PowerPoint").Note);
+        home.Put("apps/powerpnt/联系人.md", "PPT 里的秘密");
+        home.Put("apps/powerpnt/新的.md", "新找到的菜单");
+        e = Make(notes);   // the next task
+        string note = Use(e, "PowerPoint").Note;
+        Has("软件：powerpnt。它的记忆和操作引导在前面的记录里", note);
+        Has("新增的记忆：\nM\\apps\\powerpnt\\：\n- 新的.md：新找到的菜单", note);
+        Lacks("PPT 里的秘密", note);
+        Has("PPT 里的秘密", e.Recalled["powerpnt"]);   // whole, for a summary
+        note = Use(Make(notes), "PowerPoint").Note;
+        Has("在前面的记录里", note);
+        Lacks("新找到的菜单", note);
+        home.Put("apps/powerpnt/新的.md", "换了位置的菜单");
+        note = Use(Make(notes), "PowerPoint").Note;
+        Has("有改动，以这份为准：", note);
+        Lacks("在前面的记录里", note);   // it is all here
     }
 
     [TestMethod] public void AnAppWithoutMemoryIsToldWhereToWrite() {

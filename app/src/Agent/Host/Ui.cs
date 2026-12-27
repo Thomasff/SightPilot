@@ -45,4 +45,6 @@ public interface IUi : IAsk {
     string Skills();
     /// <summary>What to tell of a window, by what it is, in that order.</summary>
     IReadOnlyList<KeyValuePair<string, string>> Guides(string app, string title);
+    /// <summary>Keeps in the record of the conversation what was told of apps; null: nothing does.</summary>
+    PastNotes? Notes => null;
 }

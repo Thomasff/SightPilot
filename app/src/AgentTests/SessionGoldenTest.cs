@@ -43,8 +43,12 @@ public sealed partial class SessionGoldenTest {
         [GeneratedRegex(@"等了 \d+\.\d 秒")]
         private static partial Regex Waited();
 
+        /// <summary>The time came before the record.</summary>
+        [GeneratedRegex(@"(这个对话里之前的记录，(?:(?!（记录结束）).)*（记录结束）\\n)(现在是 T。\\n)")]
+        private static partial Regex Recorded();
+
         /// <summary>Without what is time in it, and with the old words for a wait that may not be in a list: there none might.</summary>
-        static string Timeless(string text) => Waited().Replace(Told().Replace(text, "现在是 T。"), "等了 T 秒").Replace("等密码、change、run、agent 的 wait", "带 until、run 或 agent 的 wait");
+        static string Timeless(string text) => Waited().Replace(Recorded().Replace(Told().Replace(text, "现在是 T。"), "$2$1"), "等了 T 秒").Replace("等密码、change、run、agent 的 wait", "带 until、run 或 agent 的 wait");
         static JsonNode? Timeless(JsonNode? o) => PyJson.Parse(Timeless(PyJson.Write(o)));
 
         static List<(string, string)> Views(JsonNode o) => o.AsArray().Select(x => ((string)x![0]!, (string)x[1]!)).ToList();
@@ -79,7 +83,7 @@ public sealed partial class SessionGoldenTest {
         /// <summary>The constants of core.py as the scenario has them, MAX_ACTIONS being MaxActions here. AskedS is 0: there it waited
         /// after reading, too, and for 3 s at most whatever was done.</summary>
         Pace Paces() {
-            var pace = new Pace { SettleMs = 0, FirstMs = 0, SettleCapMs = 3000, PollMs = 1, QuietS = 0, AskedS = 0, StepGapS = 0.001, RetryS = [0.001, 0.001], Now = () => time.Now, Sleep = time.Sleep };
+            var pace = new Pace { SettleMs = 0, FirstMs = 0, SettleCapMs = 3000, PollMs = 1, QuietS = 0, AskedS = 0, StepGapS = 0.001, SlowAfterSum = false, RetryS = [0.001, 0.001], Now = () => time.Now, Sleep = time.Sleep };
             foreach (var (name, value) in sc["pace"]!.AsObject()) {
                 var field = typeof(Pace).GetField(string.Concat(name.Split('_').Select(w => w[0] + w[1..].ToLowerInvariant())))!;
                 field.SetValue(pace, value!.Deserialize(field.FieldType));

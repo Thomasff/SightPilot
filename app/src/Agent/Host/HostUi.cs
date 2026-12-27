@@ -8,6 +8,7 @@ namespace SightPilot.Agent.Host;
 /// or shown any more.</summary>
 public sealed class Ui(Host host, Signal over) : IUi {
     readonly string? owner = host.Conversation;
+    public PastNotes? Notes { get; } = host.Notes;
     string? action;   // what the checking of a command stands in for
     Shell? shell;
 
