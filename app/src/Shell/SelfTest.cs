@@ -26,6 +26,7 @@ static class SelfTest {
         Bubbles();
         Colours();
         Paths();
+        InFront();
         Boxes();
         Staying();
         WhoseInput();
@@ -364,6 +365,26 @@ static class SelfTest {
         } finally {
             Directory.Delete(dir, true);
         }
+    }
+
+    static void InFront() {
+        IntPtr front = 1;
+        int changes = 0;
+        using var watch = new ForegroundWatch(() => front);
+        watch.Changed += () => changes++;
+        front = 2;
+        watch.Told(2);
+        Is("the window in front", (watch.Last, watch.Waiting), ((IntPtr)2, false));
+        watch.Told(3);
+        Is("told of before it is in front", (watch.Last, watch.Waiting), ((IntPtr)2, true));
+        watch.Again();
+        Is("not there yet", (watch.Last, watch.Waiting), ((IntPtr)2, true));
+        front = 3;
+        watch.Again();
+        Is("in front at last", (watch.Last, watch.Waiting, changes), ((IntPtr)3, false, 2));
+        watch.Told(4);
+        for (int i = 0; i < 1000 && watch.Waiting; i++) watch.Again();
+        Is("never in front", (watch.Last, watch.Waiting), ((IntPtr)3, false));
     }
 
     static void Paths() {
