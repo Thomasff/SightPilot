@@ -33,8 +33,8 @@ Name: "zh"; MessagesFile: "compiler:Languages\ChineseSimplified.isl"
 Name: "en"; MessagesFile: "compiler:Default.isl"
 
 [CustomMessages]
-zh.DeleteModel=要一起删除语音识别模型吗？它占 0.7 到 1 GB，以后要用可以重新下载。%n%n设置、记忆和对话会保留在 %1。
-en.DeleteModel=Delete the speech model too? It takes 0.7 to 1 GB and can be downloaded again.%n%nSettings, memories and conversations are kept in %1.
+zh.DeleteModel=要一起删除语音识别模型吗？它占 0.7 到 1 GB，以后要用可以重新下载。它在：%n%1%n%n设置、记忆和对话会保留在 %2。
+en.DeleteModel=Delete the speech model too? It takes 0.7 to 1 GB and can be downloaded again. It is in:%n%1%n%nSettings, memories and conversations are kept in %2.
 
 [Tasks]
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"
@@ -89,17 +89,78 @@ begin
   Result := True;
 end;
 
+// The folder that the user chose for the speech model, from voice.json, see VoiceModel.cs. Empty if it is in the usual one.
+function Chosen: String;
+var
+  Raw: AnsiString;
+  S: String;
+  I: Integer;
+begin
+  Result := '';
+  if not LoadStringFromFile(GetEnv('USERPROFILE') + '\.SightPilot\voice.json', Raw) then Exit;
+  S := UTF8Decode(Raw);
+  I := Pos('"folder":"', S);
+  if I = 0 then Exit;
+  I := I + Length('"folder":"');
+  try
+    while S[I] <> '"' do begin
+      if Copy(S, I, 2) = '\u' then begin
+        Result := Result + Chr(StrToInt('$' + Copy(S, I + 2, 4)));
+        I := I + 6;
+      end else begin
+        if S[I] = '\' then I := I + 1;
+        Result := Result + S[I];
+        I := I + 1;
+      end;
+    end;
+  except
+    Result := '';   // damaged
+  end;
+end;
+
+// Whether the speech model or a part of it is in the folder. Only its own files are deleted, for the folder may be the user's.
+function Model(Folder: String; Delete: Boolean): Boolean;
+var
+  Names, Ends: TArrayOfString;
+  I, J: Integer;
+  Name: String;
+begin
+  Result := False;
+  if Folder = '' then Exit;
+  Names := ['Qwen3-ASR-0.6B.Q4_K_M.gguf', 'Qwen3-ASR-0.6B.mmproj-Q8_0.gguf', 'Qwen3-ASR-0.6B-Q8_0.gguf', 'mmproj-Qwen3-ASR-0.6B-Q8_0.gguf'];
+  Ends := ['', '.part', '.moving', '.part.moving'];
+  for I := 0 to GetArrayLength(Names) - 1 do
+    for J := 0 to GetArrayLength(Ends) - 1 do begin
+      Name := AddBackslash(Folder) + Names[I] + Ends[J];
+      if not FileExists(Name) then Continue;
+      Result := True;
+      if Delete then DelTree(Name, False, True, False);
+    end;
+end;
+
 procedure CurUninstallStepChanged(Step: TUninstallStep);
 var
-  Models: String;
+  Models, Where: String;
+  Folders: TArrayOfString;
+  I: Integer;
 begin
   if Step <> usPostUninstall then Exit;
   Models := ExpandConstant('{localappdata}\SightPilot\models');
-  if not DirExists(Models) then Exit;
-  if SuppressibleMsgBox(FmtMessage(CustomMessage('DeleteModel'), [GetEnv('USERPROFILE') + '\.SightPilot']), mbConfirmation, MB_YESNO, IDNO) <> IDYES then Exit;
-  DelTree(Models + '\lightstudio\Qwen3-ASR-0.6B-Q4_K_M-GGUF', True, True, True);
+  Folders := [Models + '\lightstudio\Qwen3-ASR-0.6B-Q4_K_M-GGUF', Models + '\ggml-org\Qwen3-ASR-0.6B-GGUF', Chosen];   // the second is of versions up to 0.1.1
+  if SameText(Folders[2], Folders[0]) or SameText(Folders[2], Folders[1]) then Folders[2] := '';
+  for I := 0 to 2 do
+    if Model(Folders[I], False) then begin
+      if Where <> '' then Where := Where + #13#10;
+      Where := Where + Folders[I];
+    end;
+  if Where <> '' then
+    if SuppressibleMsgBox(FmtMessage(CustomMessage('DeleteModel'), [Where, GetEnv('USERPROFILE') + '\.SightPilot']), mbConfirmation, MB_YESNO, IDNO) = IDYES then
+      for I := 0 to 2 do Model(Folders[I], True);
+  // Those that are empty now, or were since the model was moved.
+  if SameText(ExtractFileName(Folders[2]), 'SightPilot-voice') then RemoveDir(Folders[2]);
+  RemoveDir(Folders[0]);
+  RemoveDir(Folders[1]);
   RemoveDir(Models + '\lightstudio');
-  DelTree(Models + '\ggml-org\Qwen3-ASR-0.6B-GGUF', True, True, True);   // of versions up to 0.1.1
   RemoveDir(Models + '\ggml-org');
   RemoveDir(Models);
   RemoveDir(ExpandConstant('{localappdata}\SightPilot'));
