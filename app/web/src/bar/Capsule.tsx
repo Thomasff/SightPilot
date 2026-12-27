@@ -7,7 +7,7 @@ import { t } from "../text";
 import { Button, Dot, phaseName } from "../ui";
 import { Flow } from "../ui/Flow";
 import {
-  answering, background, beside, box, boxEntered, boxLeft, busiest, clickMic, doing, draft, end, explaining, fold, fresh, gripped, hasDraft, live, ongoing, openBox, opened, over, panelOpen, passing, reach, recognizing,
+  answering, background, beside, box, boxBlurred, boxEntered, busiest, clickMic, doing, draft, end, explaining, fold, fresh, gripped, hasDraft, live, ongoing, openBox, opened, over, panelOpen, passing, reach, recognizing,
   near, resume, secondsLeft, setComposing, setDraft, shape, shrink, spoken, submit, talk, talkEnds, talking, typing, unfold, works,
 } from "./state";
 import { tour } from "../tour";
@@ -200,7 +200,7 @@ function Box({ brief }: { brief: boolean }) {
           if (p && Math.hypot(e.clientX - p.x, e.clientY - p.y) > STILL) letGo();
         }}
         onLostPointerCapture={() => (letGo(), talkEnds())}
-        onFocus={(e) => boxEntered() || e.currentTarget.blur()} onBlur={boxLeft}
+        onFocus={(e) => boxEntered() || e.currentTarget.blur()} onBlur={boxBlurred}
         onCompositionStart={() => setComposing(true)} onCompositionEnd={() => setComposing(false)}
         onKeyDown={(e) => {
           // 229: the Enter that ends a composition, which some input methods send after the composition is over.

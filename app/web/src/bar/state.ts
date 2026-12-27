@@ -212,8 +212,12 @@ export function setDraft(text: string) {
 let active = false;
 window.addEventListener("blur", () => setTimeout(() => (active &&= document.hasFocus()), 200));
 
+const COMING_MS = 500, SETTLED_MS = 50;
+let askedAt = -Infinity;
+
 export function openBox() {
   active = true;
+  askedAt = performance.now();
   send({ type: "host.focus", on: true });
   boxEntered();
 }
@@ -259,7 +263,8 @@ effect(() => {
     filled = undefined;
     setDraft("");
   }
-  if (at === "say" && typing.peek()) {
+  // The manager's window says that it is there, whether or not the box has the focus just now.
+  if (at === "say") {
     suggest();
     tell();
   }
@@ -269,6 +274,16 @@ effect(() => {
 effect(() => {
   if (tour.value === "do" && draft.peek() === example.peek()) draft.value = "";
 });
+
+/** The first time the window is given the keyboard, the browser moves the focus on from the box to a button. Nobody
+ *  pressed Tab that soon, so the box takes it back, unless another window has it. */
+export function boxBlurred() {
+  if (!active || performance.now() - askedAt > COMING_MS) return boxLeft();
+  setTimeout(() => {
+    if (active && document.hasFocus()) box.current!.focus();
+    else boxLeft();
+  }, SETTLED_MS);
+}
 
 /** The focus went elsewhere by itself, so it is not given back. */
 export function boxLeft() {
