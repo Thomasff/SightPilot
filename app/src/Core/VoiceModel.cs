@@ -64,10 +64,11 @@ public sealed class VoiceModel : IService, IDisposable {
         models = model.Before is { } before ? [model, before] : [model];
         (standard, kept) = (folder, Path.Combine(home, "voice.json"));
         var (at, unfinished) = Load();
+        if (at is not null && Usual(at)) at = null;
         files = Best(sets = In(at));
         if (unfinished is not null) Forget(models.SelectMany(m => m.Parts).SelectMany(p => new[] { p.Name, p.Name + ".part" }).Select(n => Path.Combine(unfinished, n + ".moving")));
         foreach (var old in sets[1..])
-            if (!old.Complete && old.Got > 0 && Ours(old.Folder)) _ = Clear(old);   // nobody goes on with it
+            if (!old.Complete && old.Got > 0 && Ours(old.Folder)) _ = Clear(old, keep: at is not null);   // nobody goes on with it
         if (files.Complete) state = "ready";
         else if (at is not null && !Directory.Exists(at)) problem = string.Format(Texts.VoiceLost, at);
         else if (going) _ = hub.Run(() => {
@@ -385,11 +386,12 @@ public sealed class VoiceModel : IService, IDisposable {
         File.Move(to + ".moving", to, overwrite: true);
     }
 
-    /// <summary>Takes files out of a folder of ours that is not used any more. That it worked elsewhere counts more.</summary>
-    async Task Clear(Download old) {
+    /// <summary>Takes files that are not used any more out of a folder of ours. That it worked elsewhere counts more.</summary>
+    /// <param name="keep">The folder itself is still used.</param>
+    async Task Clear(Download old, bool keep = false) {
         try {
             await Closed(old.Delete);
-            Remove(old.Folder);
+            if (!keep) Remove(old.Folder);
         } catch (Exception e) when (e is IOException or UnauthorizedAccessException) {
             hub.Report(e);
         }

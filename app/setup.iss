@@ -43,7 +43,8 @@ Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"
 ; What the version before had and this one may not. Only where that version is, for the user can choose any folder.
 Type: filesandordirs; Name: "{app}\web"; Check: Before
 Type: filesandordirs; Name: "{app}\fixtures"; Check: Before
-Type: filesandordirs; Name: "{app}\models"; Check: Before
+; Not the whole folder: the speech model lies in it too if the user chose {localappdata}\SightPilot.
+Type: files; Name: "{app}\models\*.onnx"; Check: Before
 Type: filesandordirs; Name: "{app}\llama"; Check: Before
 Type: filesandordirs; Name: "{app}\licenses"; Check: Before
 

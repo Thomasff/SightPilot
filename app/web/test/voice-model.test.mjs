@@ -335,6 +335,38 @@ describe("the voice model", { concurrency: 4 }, () => {
     assert.deepEqual([whole(c), existsSync(c.before), s.got().map((a) => a.name)], [true, false, ["a.gguf", "b.gguf"]]);
   });
 
+  test("the old one half downloaded to another place gives way to the new one there", async (t) => {
+    const s = await site(t), half = { "old-a.gguf": old["old-a.gguf"], "old-b.gguf.part": old["old-b.gguf"].subarray(0, 900_000) };
+    const begun = (going) => {
+      const home = mkdtempSync(join(tmpdir(), "sightpilot-")), own = join(another(t), "SightPilot-voice");
+      mkdirSync(own);
+      for (const [name, d] of Object.entries(half)) writeFileSync(join(own, name), d);
+      writeFileSync(join(home, "voice.json"), JSON.stringify({ folder: own, going, moving: null }));
+      return { home, own };
+    };
+    const { home, own } = begun(false), paused = await core(t, [s], { home });
+    assert.deepEqual([paused.now.state, paused.now.problem, paused.now.got, paused.now.folder, readdirSync(own)], ["missing", undefined, 0, own, []]);
+    await paused.quit();
+    const again = await core(t, [s], { home, folder: paused.folder });
+    assert.deepEqual([again.now.state, again.now.problem, s.asked.length], ["missing", undefined, 0]);
+    const at = begun(true), c = await core(t, [s], { home: at.home });
+    await c.is("ready");
+    assert.deepEqual([c.now.folder, whole(c, at.own), readdirSync(at.own).sort()], [at.own, true, Object.keys(files)]);
+  });
+
+  test("the usual place is known however it is written", async (t) => {
+    const s = await site(t), folder = kept(old), home = mkdtempSync(join(tmpdir(), "sightpilot-"));
+    writeFileSync(join(home, "voice.json"), JSON.stringify({ folder: join(folder, "ORG", "Old"), going: false, moving: null }));
+    const c = await core(t, [s], { folder, home });
+    assert.deepEqual([c.now.state, c.now.total], ["ready", oldTotal]);
+    await c.ask("voiceModel.delete");
+    await c.ask("voiceModel.download");
+    await c.is("ready");
+    await c.quit();
+    const again = await core(t, [s], { folder, home });
+    assert.deepEqual([again.now.state, again.now.folder, whole(again)], ["ready", again.at, true]);
+  });
+
   test("the old one half in a folder of the user's stays there", async (t) => {
     const home = mkdtempSync(join(tmpdir(), "sightpilot-")), theirs = another(t, { "old-a.gguf": old["old-a.gguf"] });
     writeFileSync(join(home, "voice.json"), JSON.stringify({ folder: theirs, going: false, moving: null }));
