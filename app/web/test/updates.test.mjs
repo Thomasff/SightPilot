@@ -10,7 +10,10 @@ import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { freePort, serve } from "./port.mjs";
 
-const STUB = [process.execPath, join(dirname(fileURLToPath(import.meta.url)), "stub-core.mjs")];
+const here = dirname(fileURLToPath(import.meta.url));
+const STUB = [process.execPath, join(here, "stub-core.mjs")];
+const VERSION = /<Version>(.+?)</.exec(readFileSync(join(here, "../../Directory.Build.props"), "utf8"))[1];
+const NEXT = VERSION.replace(/\d+$/, (n) => +n + 1);
 
 function newHome(t, settings) {
   const home = mkdtempSync(join(tmpdir(), "sightpilot-"));
@@ -73,21 +76,21 @@ test("only a newer version counts, and it is remembered", async (t) => {
   const g = await github(t);
   const home = newHome(t);
   let c = await core(t, home, g.url);
-  assert.deepEqual([c.updates.version, c.updates.checkedAt, c.updates.latest], ["0.1.0", null, null]);
+  assert.deepEqual([c.updates.version, c.updates.checkedAt, c.updates.latest], [VERSION, null, null]);
   assert.match(c.updates.system, /^Windows 1[01] \d+$/);
-  for (const [tag, newer] of [["v0.1.0", null], ["0.1", null], ["v0.0.9", null], ["v0.1.1", "0.1.1"], ["V0.10", "0.10.0"], ["1.0.0", "1.0.0"]]) {
+  for (const [tag, newer] of [[`v${VERSION}`, null], ["0.1", null], ["v0.0.9", null], [`v${NEXT}`, NEXT], ["V0.10", "0.10.0"], ["1.0.0", "1.0.0"]]) {
     g.answer = release(tag, " 说明 ");
     assert.equal((await c.check()).error, undefined, tag);
     assert.deepEqual(c.updates.latest, newer && { version: newer, notes: "说明", size: null }, tag);
     assert.ok(Math.abs(Date.now() - c.updates.checkedAt) < 10000);
   }
-  assert.match(g.asked[0]["user-agent"], /^SightPilot\/0\.1\.0$/);
+  assert.equal(g.asked[0]["user-agent"], `SightPilot/${VERSION}`);
   await c.quit();
   c = await core(t, home, g.url);
   assert.equal(c.updates.latest.version, "1.0.0");
   await c.quit();
   const file = join(home, "updates.json");
-  writeFileSync(file, readFileSync(file, "utf8").replace("1.0.0", "0.1.0"));
+  writeFileSync(file, readFileSync(file, "utf8").replace("1.0.0", VERSION));
   c = await core(t, home, g.url);
   assert.equal(c.updates.latest, null, "no news once it is installed");
   await c.quit();
@@ -113,7 +116,7 @@ test("every kind of failure is told, and what was known stays", async (t) => {
     assert.ok(!error.includes("内部错误"), error);
     assert.deepEqual(c.updates, known);
   }
-  g.answer = release("v0.1.0");
+  g.answer = release(`v${VERSION}`);
   assert.equal((await c.check()).error, undefined);
   assert.equal(c.updates.latest, null, "a version that was withdrawn is gone");
 });
