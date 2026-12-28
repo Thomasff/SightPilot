@@ -270,6 +270,71 @@ namespace SightPilot.AgentTests;
     [LibraryImport("user32")] private static partial int DestroyWindow(nint h);
     [LibraryImport("user32", StringMarshalling = StringMarshalling.Utf16)] private static partial nint FindWindowW(string kind, string? title);
 
+    // ---------- a window that is slow to answer ----------
+
+    /// <summary>A window that nobody sees, on a thread of its own, counting the empty messages it gets.</summary>
+    sealed partial class Counting : IDisposable {
+        delegate nint Proc(nint h, uint message, nint w, nint l);
+        readonly Proc mine;
+        readonly Thread thread;
+        public nint Hwnd;
+        public int Empty, SlowMs;
+
+        public Counting() {
+            nint old = 0;
+            mine = (h, m, w, l) => {
+                if (m != 0) return CallWindowProcW(old, h, m, w, l);
+                Interlocked.Increment(ref Empty);
+                Thread.Sleep(SlowMs);
+                return 0;
+            };
+            using var made = new ManualResetEventSlim();
+            thread = new(() => {
+                Hwnd = CreateWindowExW(0x08000000, "STATIC", "", 0x80000000, -9000, -9000, 9, 9, 0, 0, 0, 0);   // WS_EX_NOACTIVATE, WS_POPUP
+                old = SetWindowLongPtrW(Hwnd, -4, Marshal.GetFunctionPointerForDelegate(mine));   // GWLP_WNDPROC
+                made.Set();
+                while (GetMessageW(out var m, 0, 0, 0) > 0 && m.Kind != 0x8000) { }   // WM_APP; what is sent is answered in here
+                DestroyWindow(Hwnd);
+            }) { IsBackground = true };
+            thread.Start();
+            made.Wait();
+        }
+
+        public void Dispose() {
+            PostMessageW(Hwnd, 0x8000, 0, 0);
+            thread.Join();
+        }
+
+        [StructLayout(LayoutKind.Sequential)] struct Message { public nint Hwnd; public uint Kind; public nint W, L; public uint Time; public int X, Y; }
+        [LibraryImport("user32")] private static partial nint CallWindowProcW(nint proc, nint h, uint message, nint w, nint l);
+        [LibraryImport("user32")] private static partial nint SetWindowLongPtrW(nint h, int what, nint to);
+        [LibraryImport("user32")] private static partial int GetMessageW(out Message m, nint h, uint from, uint to);
+        [LibraryImport("user32")] private static partial int PostMessageW(nint h, uint message, nint w, nint l);
+    }
+
+    sealed class Slow(nint hwnd) : WindowReader(null, hwnd, "") {
+        public override List<nint> Tops() {
+            Thread.Sleep(150);
+            return [];
+        }
+    }
+
+    [TestMethod] public void AWindowIsKeptAwakeWhileItIsRead() {
+        using var w = new Counting();
+        new Slow(w.Hwnd).Read();
+        int during = w.Empty;
+        Assert.IsTrue(during > 5, $"{during}");
+        Thread.Sleep(50);   // one may be on its way
+        int after = w.Empty;
+        Thread.Sleep(100);
+        Assert.AreEqual(after, w.Empty);
+        w.SlowMs = 1000;
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        new Slow(w.Hwnd).Read();
+        Assert.IsTrue(clock.ElapsedMilliseconds < 600, $"{clock.ElapsedMilliseconds}");   // one that does not answer holds nothing up
+        Assert.IsTrue(w.Empty <= after + 1);   // and is not sent more meanwhile
+    }
+
     // ---------- waiting for the window of an app ----------
 
     sealed class Opening(Func<double, nint[]> open) : Windows(new Halt()) {

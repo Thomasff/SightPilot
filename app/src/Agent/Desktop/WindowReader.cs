@@ -34,6 +34,8 @@ public partial class WindowReader(IUIAutomation? uia, nint window, string me, Ha
         Selected = 30079, Expand = 30070, Bounds = 30001, HasTextPattern = 30040, HasToggle = 30041, Handle = 30020, Password = 30019, Id = 30000;
     const int TextPattern = 10014, Edit = 50004, Thumb = 50027, ScrollBar = 50014, TitleBar = 50037, ElementAndSubtree = 7;
     const int DocChars = 20000, ValueChars = 400;
+    const int NudgeMs = 200;   // how long one empty message waits for its answer
+    const double NudgeS = 0.002;
     static string Hidden => Lang.Of("（密码框，内容不显示）", "(password field, content not shown)");   // stands for whatever is in a password field, also when it is empty
 
     IUIAutomationCacheRequest? request;   // made for the first read
@@ -57,6 +59,23 @@ public partial class WindowReader(IUIAutomation? uia, nint window, string me, Ha
 
     /// <summary>All controls on screen in document order, those of the window's menus and dialogs included.</summary>
     public virtual List<Node> Read() {
+        bool read = false;
+        // Word in front answers only every 60 ms or so while it has nothing to do, and is asked a dozen times: 1.3 s for a read, 0.15
+        // when empty messages keep it awake. The next one waits for the answer to the last, so that they do not pile up in a program that hangs.
+        new Thread(() => {
+            while (!Volatile.Read(ref read)) {
+                SendMessageTimeoutW(window, 0, 0, 0, 2, NudgeMs, out _);   // WM_NULL, SMTO_ABORTIFHUNG
+                Input.Rest(NudgeS);
+            }
+        }) { IsBackground = true, Name = "nudge" }.Start();
+        try {
+            return Walked();
+        } finally {
+            Volatile.Write(ref read, true);
+        }
+    }
+
+    List<Node> Walked() {
         (nodes, unseen, seen) = ([], [], []);
         there = Ahead(Foreground());
         if (there) focus = [];
