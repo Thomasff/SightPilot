@@ -189,6 +189,28 @@ public sealed class SessionTestLists : SessionTests {
     }
 
     [TestMethod]
+    public void A_look_shows_what_its_check_names() {
+        foreach (var (look, becomes) in new[] {
+            ("""{"do":"look","check":{"img":2,"box":[0,0,9,9],"detail":"low"}}""", """{"do": "look", "img": 2, "box": [0, 0, 9, 9], "detail": "low"}"""),
+            ("""{"do":"look","detail":"high","check":{"img":2,"detail":"low"}}""", """{"do": "look", "detail": "high", "img": 2}"""),
+            ("""{"do":"look","check":"low"}""", """{"do": "look", "detail": "low"}"""),
+            ("""{"do":"look","check":true}""", """{"do": "look"}"""),
+            ("""{"do":"look","img":3,"check":{"img":2,"box":[0,0,9,9]}}""", """{"do": "look", "img": 3}"""),   // its own come first
+            ("""{"do":"look","screen":true,"check":{"img":2}}""", """{"do": "look", "screen": true}"""),
+            ("""{"do":"click","target":"A","check":"low"}""", """{"do": "click", "target": "A", "check": "low"}"""),
+        }) {
+            foreach (string reply in (string[])[look, $$"""{"act":{{look}}}""", $$"""{"act":[{{look}}]}"""]) {   // the fast layer writes any of these
+                var said = Obj(reply);
+                Replies.FoldCheck(said);
+                Assert.AreEqual(becomes, Json(Replies.StepsOf(said["act"])?[0] ?? said));
+            }
+        }
+        var ex = new ListEx(Time);
+        Go(ex, List(Click("A"), Click("B"), Obj("""{"do":"look","check":{"img":1,"detail":"low"}}""")), Done);
+        Same("- {\"img\": 1, \"detail\": \"low\"}", ex.Checks);
+    }
+
+    [TestMethod]
     public void The_action_budget_holds_inside_a_list() {
         Pace.MaxActions = 2;
         var ex = new ListEx(Time);

@@ -288,8 +288,9 @@ public partial class DeskEx {
         if (wide >= 0) wide = near is null && detail != "low" ? wide + 1 : 0;
         if (wide == 2) {   // told in the prompt alone, it goes on writing true
             wide = -1;
-            remark += Lang.Of($"\n连着两次截了整个窗口。后面要看的如果还在同一处，就把那一处整个框进去，只截那里：\"check\":{{\"img\":{n},\"box\":[x1,y1,x2,y2],\"detail\":\"low\"}}",
-                $"\nThat was the whole window twice in a row. If what you look at next is still in one place, frame all of that place and capture only that: \"check\":{{\"img\":{n},\"box\":[x1,y1,x2,y2],\"detail\":\"low\"}}");
+            string area = $"\"img\":{n},\"box\":[x1,y1,x2,y2],\"detail\":\"low\"";
+            remark += Lang.Of($"\n连着两次截了整个窗口。接下来要看的如果都在一处，就把那一处整个框进去，只截那里，更省也更清楚：在最后一步操作里加 \"check\":{{{area}}}，或单独 {{\"do\":\"look\",{area}}}",
+                $"\nThat was the whole window twice in a row. If all you need to see next is in one place, frame all of that place and capture only that, which costs less and is clearer: add \"check\":{{{area}}} to the last operation, or on its own {{\"do\":\"look\",{area}}}");
         }
         if (near is null) {
             var own = D.FrameRect();   // waits compare the window alone, see Snap()

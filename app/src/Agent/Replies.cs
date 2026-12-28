@@ -3,6 +3,7 @@ using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
+using SightPilot.Agent.Host;
 
 namespace SightPilot.Agent;
 
@@ -176,11 +177,22 @@ public static partial class Replies {
             reply.Remove("check");
             done[^1]["check"] = beside;
         }
+        foreach (var o in (List<JsonObject>)[reply, .. StepsOf(reply["act"]) ?? []]) FoldLook(o);
         if (reply["act"] is not JsonArray { Count: >= 2 } acts || StepsOf(acts) is not { } steps) return;
         var last = steps[^1];
         if (Said(last["do"]) != "check" && (last.ContainsKey("do") || !last.ContainsKey("check"))) return;
         acts.RemoveAt(acts.Count - 1);
         if (!steps[^2].ContainsKey("check")) steps[^2]["check"] = Truthy(last["check"]) ? last["check"]!.DeepClone() : CheckOf(last);
+    }
+
+    /// <summary>A look takes the picture itself, so what is written as its check is what it is to show.</summary>
+    static void FoldLook(JsonObject step) {
+        if (Said(step["do"]) != "look" || step["check"] is not { } check) return;
+        step.Remove("check");
+        if (step.ContainsKey("img") || step.ContainsKey("box") || step.ContainsKey("screen")) return;
+        var part = check as JsonObject ?? (Said(check) is { } level && Shots.Detail.ContainsKey(level) ? new() { ["detail"] = level } : []);
+        foreach (string k in (string[])["img", "box", "detail"])
+            if (part[k] is { } v && !step.ContainsKey(k)) step[k] = v.DeepClone();
     }
 
     /// <summary>The check that asks for the same picture as a look.</summary>

@@ -342,7 +342,7 @@ namespace SightPilot.AgentTests;
                 string view = await e.View();
                 bool moved = await e.Motion();
                 int pictures = (await e.Picture())?.Count ?? 0;
-                return new JsonArray(view, moved, pictures, Regex.Replace(await e.Changes(), "\n连着两次截了整个窗口.*?}", ""));   // said since the port
+                return new JsonArray(view, moved, pictures, Regex.Replace(await e.Changes(), "\n连着两次截了整个窗口.*", ""));   // said since the port
             }
             case "mark": return await e.Mark((JsonObject)a!);
             case "spot": return e.Spot((JsonObject)a!) is { } rects ? J(rects) : null;
