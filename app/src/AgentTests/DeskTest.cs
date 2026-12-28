@@ -237,6 +237,15 @@ class ListedDesk(Halt halt, Connection? shared = null) : Desk(shared, halt, 1) {
 
     [TestMethod] public void AnEmojiGoesAsItsTwoHalvesAtOnce() => Same([[(0xD83D, 4), (0xD83D, 6), (0xDE04, 4), (0xDE04, 6)]], Typed("😄"));
 
+    /// <summary>Browsers tell pages which key it was (event.code) by its scan code alone, and some games go by that.</summary>
+    [TestMethod] public void KeysHaveTheirScanCodes() {
+        foreach (var (keys, scans) in ((string, int[])[])[("left", [0x4B]), ("up", [0x48]), ("right", [0x4D]), ("down", [0x50]), ("enter", [0x1C]), ("space", [0x39]), ("f5", [0x3F]), ("ctrl+shift+end", [0x1D, 0x2A, 0x4F])]) {
+            var d = new ListedDesk(new Halt()).Ready();
+            d.Keys(keys);
+            CollectionAssert.AreEqual((int[])[.. scans, .. scans.Reverse()], d.Sent.SelectMany(call => call).Select(e => (int)e.Scan).ToArray(), keys);
+        }
+    }
+
     [TestMethod] public void ADragCanBeStoppedByTheMouseAndEndsWhereItBegan() {
         var halt = new Halt();
         var d = new ListedDesk(halt).Ready();
@@ -421,6 +430,12 @@ class ListedDesk(Halt halt, Connection? shared = null) : Desk(shared, halt, 1) {
 
     static JsonNode Bytes(InputEvent e) => Convert.ToHexStringLower(MemoryMarshal.AsBytes(new ReadOnlySpan<InputEvent>(in e)));
 
+    /// <summary>Without the scan code of a key, which came after the port.</summary>
+    static InputEvent Ported(InputEvent e) {
+        if (e.Type == 1 && e.Vk != 0) e.Scan = 0;
+        return e;
+    }
+
     /// <summary>With the focus on a button once On says so.</summary>
     sealed class Acting(Halt halt) : ListedDesk(halt) {
         public Func<(string, bool)?> On = () => null;
@@ -454,7 +469,7 @@ class ListedDesk(Halt halt, Connection? shared = null) : Desk(shared, halt, 1) {
         } catch (ToolError e) {
             error = new JsonArray(e is Halted, Regex.Replace(e.Message, "（到“.*?”为止）", ""));   // that came after the port
         }
-        return new(new JsonArray([.. d.Sent.Select(call => (JsonNode)new JsonArray([.. call.Select(told)]))]), error);
+        return new(new JsonArray([.. d.Sent.Select(call => (JsonNode)new JsonArray([.. call.Select(e => told(Ported(e)))]))]), error);
     }
 
     sealed class Plain() : Desk(null, new Halt(), 1);

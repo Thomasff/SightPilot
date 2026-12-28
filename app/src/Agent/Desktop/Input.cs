@@ -79,8 +79,9 @@ public static partial class Input {
 
     const uint Up = 2, Unicode = 4;
 
+    // With the scan code: browsers fill in event.code from it, and some web games ignore a key without.
     static InputEvent Key(int vk, bool up) =>
-        new() { Type = 1, Vk = (ushort)vk, KeyFlags = (Extended.Contains(vk) ? 1u : 0) | (up ? Up : 0), KeyExtra = Ours };
+        new() { Type = 1, Vk = (ushort)vk, Scan = (ushort)MapVirtualKeyW((uint)vk, 0), KeyFlags = (Extended.Contains(vk) ? 1u : 0) | (up ? Up : 0), KeyExtra = Ours };
 
     /// <summary>Down and up again, together with others: the first is held longest.</summary>
     internal static InputEvent[] Keys(params int[] vks) => [.. vks.Select(v => Key(v, false)), .. vks.Reverse().Select(v => Key(v, true))];
