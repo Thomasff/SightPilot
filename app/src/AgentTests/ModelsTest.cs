@@ -177,7 +177,7 @@ public class ModelsTest {
         });
         Assert.AreEqual("""
             api.deepseek.com {"thinking": {"type": "disabled"}, "max_tokens": 4000, "temperature": 0, "stop": ["\n用户"]}
-            api.deepseek.com {"thinking": {"type": "enabled"}, "reasoning_effort": "low", "max_tokens": 4000}
+            api.deepseek.com {"thinking": {"type": "enabled"}, "reasoning_effort": "low", "max_tokens": 12000}
             dashscope.aliyuncs.com {"enable_thinking": false, "max_tokens": 4000, "temperature": 0, "stop": ["\n用户"]}
             dashscope.aliyuncs.com {"enable_thinking": true, "max_tokens": 4000}
             api.example.com {}
@@ -919,7 +919,9 @@ public class ModelsTest {
             var s = scenarios[n];
             var headers = new JsonObject();
             foreach (string k in (string[])["accept", "accept-encoding", "authorization", "content-length", "content-type", "user-agent"]) headers[k] = Service.Header(head, k);
-            got.GetOrAdd(n, _ => []).Add(new JsonObject { ["line"] = first.Replace($"/{n}/", "/"), ["headers"] = headers, ["body"] = Encoding.UTF8.GetString(body) });
+            string sent = Encoding.UTF8.GetString(body), then = sent.Replace("\"max_tokens\":12000", "\"max_tokens\":4000");   // Python left no more room to think
+            headers["content-length"] = S(headers["content-length"]) is { } length ? $"{int.Parse(length) - sent.Length + then.Length}" : null;
+            got.GetOrAdd(n, _ => []).Add(new JsonObject { ["line"] = first.Replace($"/{n}/", "/"), ["headers"] = headers, ["body"] = then });
             return await Play(s, to);
         });
         var clients = new Dictionary<double, HttpClient>();

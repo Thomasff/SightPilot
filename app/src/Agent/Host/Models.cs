@@ -13,7 +13,7 @@ namespace SightPilot.Agent.Host;
 /// <param name="client">See Client(): the time limits and the names of what fails are its.</param>
 /// <param name="note">Hears of every request.</param>
 public sealed class Model(HttpClient client, string url, string key, string name, Action<JsonObject>? note = null) : IModel {
-    const int FastTokens = 4000, SlowTokens = 4000, WorkTokens = 16000;
+    const int FastTokens = 4000, SlowTokens = 12000, WorkTokens = 16000;   // DeepSeek counts the thoughts too: planning under many conditions took up to 9000
     /// <summary>How a turn of the user begins that the model writes itself after its action; in JSON a line break is escaped.</summary>
     static string MadeUp => Lang.Of("\n用户", "\nThe user");
 
@@ -90,7 +90,7 @@ public sealed class Model(HttpClient client, string url, string key, string name
         var body = new JsonObject { ["model"] = name, ["messages"] = Copy(messages), ["stream"] = true, ["stream_options"] = new JsonObject { ["include_usage"] = true } };
         string host = HostOf(Url) ?? "";
         if (host.EndsWith("mistral.ai", StringComparison.Ordinal)) body.Remove("stream_options");   // may refuse it, and tells the usage anyway
-        Add(body, Asked(host, !off, off ? FastTokens : SlowTokens, think, name));
+        Add(body, Asked(host, !off, off || !OwnThoughts.DeepSeek(host, name) ? FastTokens : SlowTokens, think, name));
         if (OwnThoughts.Effort(host, name, hard: false) is { } effort) body["reasoning_effort"] = effort;
         if (off && purpose is ("slow" or "fast") && body.ContainsKey("temperature")) body["stop"] = new JsonArray(MadeUp);   // not with thoughts, which may well speak of the user
         var call = new Call();
