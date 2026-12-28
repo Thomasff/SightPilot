@@ -170,14 +170,23 @@ public static partial class Replies {
     /// <summary>float(o) of a number, however it is held.</summary>
     internal static double Number(JsonNode o) => o.GetValue<object>() is JsonElement e ? e.GetDouble() : Convert.ToDouble(o.GetValue<object>(), CultureInfo.InvariantCulture);
 
-    /// <summary>A check written as a last step of its own belongs to the step before it.</summary>
+    /// <summary>A check written as a last step of its own belongs to the step before it, one beside the steps to the last of them.</summary>
     public static void FoldCheck(JsonObject reply) {
+        if (reply["check"] is { } beside && StepsOf(reply["act"]) is { Count: > 0 } done && !done[^1].ContainsKey("check")) {
+            reply.Remove("check");
+            done[^1]["check"] = beside;
+        }
         if (reply["act"] is not JsonArray { Count: >= 2 } acts || StepsOf(acts) is not { } steps) return;
         var last = steps[^1];
         if (Said(last["do"]) != "check" && (last.ContainsKey("do") || !last.ContainsKey("check"))) return;
         acts.RemoveAt(acts.Count - 1);
-        if (!steps[^2].ContainsKey("check"))
-            steps[^2]["check"] = Truthy(last["check"]) ? last["check"]!.DeepClone() : Truthy(last["detail"]) ? last["detail"]!.DeepClone() : true;
+        if (!steps[^2].ContainsKey("check")) steps[^2]["check"] = Truthy(last["check"]) ? last["check"]!.DeepClone() : CheckOf(last);
+    }
+
+    /// <summary>The check that asks for the same picture as a look.</summary>
+    internal static JsonNode CheckOf(JsonObject look) {
+        if (look["img"] is null) return Truthy(look["detail"]) ? look["detail"]!.DeepClone() : true;
+        return new JsonObject(((string[])["img", "box", "detail"]).Where(k => look[k] is not null).Select(k => KeyValuePair.Create(k, (JsonNode?)look[k]!.DeepClone())));
     }
 
     /// <summary>Whether a reply of the slow layer has all it must: intent and plan, and nothing of the wrong kind.</summary>

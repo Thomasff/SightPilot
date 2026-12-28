@@ -18,7 +18,8 @@ public partial class DeskEx {
         int w = now.Image.Width, h = now.Image.Height;
         if (Eyed is not { } e || e.Hwnd != D.Hwnd || (e.Frame.Image.Width, e.Frame.Image.Height) != (w, h)) Eyed = e = new(D.Hwnd, now);
         var skip = SkipsOf(a).Select(x => Own(x, "skip")).Where(r => r.Right > r.Left && r.Bottom > r.Top).ToList();
-        var area = a["box"] is { } box ? Own(box, "box") : new(0, 0, w, h);
+        Rect all = new(0, 0, w, h);
+        var area = a["box"] is { } box ? Own(box, "box") : a["img"] is { } same && PartOf(Int(same)) is { } part ? InWindow(part) : all;
         if (area.Right <= area.Left || area.Bottom <= area.Top) throw new ToolError(Lang.Of("这块区域不在窗口里", "This area is not in the window"));
         if (skip.Count > 0) {
             var left = new GrayPicture(w, h, new byte[w * h]);
@@ -26,13 +27,17 @@ public partial class DeskEx {
             if (!Until.Blank(left, skip).Crop(area.Left, area.Top, area.Right, area.Bottom).Data.Contains((byte)1))
                 throw new ToolError(Lang.Of("skip 把要盯的地方全跳过了，至少留一块", "skip leaves nothing to watch, keep at least some of it"));
         }
-        return (e.Frame, area, a["box"] is null, skip);
+        return (e.Frame, area, a["box"] is null && area == all, skip);
 
         Rect Own(JsonNode? x, string name) {
             var (at, size) = Pic(Int(a["img"]));
             var box = BoxOf(x);
             if (!Inside(size, box)) throw new ToolError(Lang.Of($"{name} 超出图 {PyJson.Write(a["img"])}（宽 {size.Width} 高 {size.Height} 像素）", $"{name} is outside picture {PyJson.Write(a["img"])} ({size.Width} pixels wide, {size.Height} high)"));
-            var (l, t, r, b) = S.ToScreen(at, size, box);
+            return InWindow(S.ToScreen(at, size, box));
+        }
+
+        Rect InWindow(Rect on) {
+            var (l, t, r, b) = on;
             return new(Math.Max(0, l - now.At.Left), Math.Max(0, t - now.At.Top), Math.Min(w, r - now.At.Left), Math.Min(h, b - now.At.Top));
         }
     }
@@ -45,6 +50,7 @@ public partial class DeskEx {
     public override async Task<Waited> WaitUntil(JsonObject a, Func<bool> stopped) {
         string? wrong = !Vision ? Lang.Of("这里看不了画面，等不了条件", "the screen cannot be seen here, so no condition can be waited for") : Until.Problem(a);
         if (wrong is null && a["box"] is not null && !(ValidBox(a["box"]) && IsInt(a["img"]))) wrong = Lang.Of("box 写 [x1,y1,x2,y2]，并用 img 写明是哪张图", "write box as [x1,y1,x2,y2], and say with img which picture it is on");
+        if (wrong is null && a["img"] is not null && !IsInt(a["img"])) wrong = Lang.Of("img 写图的编号", "write the number of a picture as img");
         if (wrong is null && SkipsOf(a) is { Count: > 0 } skips && !(skips.All(ValidBox) && IsInt(a["img"]))) wrong = Lang.Of("skip 写 [[x1,y1,x2,y2],...]，并用 img 写明是哪张图", "write skip as [[x1,y1,x2,y2],...], and say with img which picture they are on");
         if (wrong is null && Str(a["until"]) == "ask" && Judge is null) wrong = Lang.Of("没有核对模型，换成别的条件", "there is no model to check with, use another condition");
         if (wrong is not null) return new(false, Lang.Of("动作格式不对：", "Wrong action format: ") + wrong, null);

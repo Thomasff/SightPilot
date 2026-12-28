@@ -111,9 +111,12 @@ public partial class DeskEx {
 
     public static bool ValidVision(JsonObject a) =>
         Str(a["do"]) == "look"
-            ? (a["box"] is null || ValidBox(a["box"]) && IsInt(a["img"])) && Flag(a["screen"])
-                && (a["detail"] is null || Str(a["detail"]) is { } level && S.Detail.ContainsKey(level))
+            ? ValidLook(a) && Flag(a["screen"])
             : IsInt(a["img"]) && Coord(a["x"]) && Coord(a["y"]) && Flag(a["double"]) && Named(a) && ValidButton(a, Str(a["do"]));
+
+    /// <summary>What a look and a check say of the part to show and how sharp.</summary>
+    static bool ValidLook(JsonObject a) => (a["box"] is null || ValidBox(a["box"]) && IsInt(a["img"])) && (a["img"] is null || IsInt(a["img"]))
+        && (a["detail"] is null || Str(a["detail"]) is { } level && S.Detail.ContainsKey(level));
 
     public static bool ValidRule(JsonObject a) {
         if (a.ContainsKey("drop")) return IsInt(a["drop"]);

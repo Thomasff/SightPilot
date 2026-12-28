@@ -51,9 +51,10 @@ public partial class DeskEx {
     }
 
     /// <summary>What picture n shows of the screen, and its size.</summary>
-    protected internal (Rect At, (int Width, int Height) Size) Pic(long n) {
+    /// <param name="read">Coordinates were read off it, so it must be there to be seen.</param>
+    protected internal (Rect At, (int Width, int Height) Size) Pic(long n, bool read = true) {
         if (n is < 1 or > int.MaxValue || !Pics.TryGetValue((int)n, out var shot)) throw new ToolError(Lang.Of($"没有图 {n}，先用 look 截图", $"There is no picture {n}, take a screenshot with look first"));
-        if (Folded.Contains((int)n)) throw new ToolError(Lang.Of($"图 {n} 已折叠，看不到了，先用 look 重新截图", $"Picture {n} was folded away and can no longer be seen, take a new screenshot with look first"));
+        if (read && Folded.Contains((int)n)) throw new ToolError(Lang.Of($"图 {n} 已折叠，看不到了，先用 look 重新截图", $"Picture {n} was folded away and can no longer be seen, take a new screenshot with look first"));
         if (shot.Window == FromFile) throw new ToolError(Lang.Of($"图 {n} 是文件里的图片，不在屏幕上，不能照着它点", $"Picture {n} is from a file, not on the screen, so it cannot be clicked by"));
         if (shot.Window != D.Hwnd)   // its coordinates would land on whatever window is in front now
             throw new ToolError(Lang.Of($"图 {n} 是“{TitleOf(shot.Window)}”窗口的，先用 use 切过去", $"Picture {n} is of the window “{TitleOf(shot.Window)}”, switch to it with use first"));
@@ -61,6 +62,12 @@ public partial class DeskEx {
             throw new ToolError(Lang.Of($"图 {n} 截下之后窗口移动过或改了大小，图上的坐标对不上了，先用 look 重新截图", $"The window was moved or resized after picture {n} was taken, so its coordinates no longer fit, take a new screenshot with look first"));
         return (shot.At, shot.Size);
     }
+
+    /// <summary>The part of the screen that picture n shows, to look at or watch once more; null if that is the whole window.</summary>
+    Rect? PartOf(long n) => Pic(n, read: false).At is var at && Whole(n) ? null : at;
+
+    /// <summary>Whether picture n shows all of a window. What sticks out of it may be there too.</summary>
+    bool Whole(long n) => n is > 0 and <= int.MaxValue && taken.TryGetValue((int)n, out var then) && (Pics[(int)n].At, then.Frame) is var (at, all) && at.Left <= all.Left && at.Top <= all.Top && at.Right >= all.Right && at.Bottom >= all.Bottom;
 
     /// <summary>Whether picture n is at least screen resolution and nothing was done since it was taken: a point read off it
     /// needs no aiming.</summary>
@@ -134,10 +141,10 @@ public partial class DeskEx {
 
     /// <summary>Where the picture changed over the last action, for the action result; "" when nobody needs to be told.</summary>
     public override async Task<string> Changes() {
-        var w = Watch;
-        Watch = null;
-        if (w is not { Tell: true } || w.Now is { } now && now != w.Hwnd) return "";
-        return await Task.Run(() => ChangesNow(w));   // text recognition: off the desktop thread
+        var (w, said) = (Watch, remark);
+        (Watch, remark) = (null, "");
+        if (w is not { Tell: true } || w.Now is { } now && now != w.Hwnd) return said;
+        return said + await Task.Run(() => ChangesNow(w));   // text recognition: off the desktop thread
     }
 
     protected internal string ChangesNow(Watched w) {
@@ -244,17 +251,24 @@ public partial class DeskEx {
 
     static Picture Part(Picture img, Rect at, Rect part) => img.Crop(part.Left - at.Left, part.Top - at.Top, part.Right - at.Left, part.Bottom - at.Top);
 
+    /// <param name="img">The picture box was measured on; without box, the same part as it shows.</param>
     /// <param name="sparing">No new picture when an earlier one shows the same.</param>
     protected internal string Look(Rect? box = null, string? detail = null, long? img = null, bool sparing = false) {
         var (shown, at) = Snap(true);
+        Rect? near = null;
         if (box is { } part) {
             var (from, size) = Pic(img ?? 0);
             var (l, t, r, b) = S.ToScreen(from, size, part);
             int x = l + r >> 1, y = t + b >> 1;   // too small a region tells the model nothing: widen it around its centre
             int w = Math.Max(r - l, MinZoom) / 2, h = Math.Max(b - t, MinZoom) / 2;
-            var near = new Rect(Math.Max(at.Left, x - w), Math.Max(at.Top, y - h), Math.Min(at.Right, x + w), Math.Min(at.Bottom, y + h));
-            if (near.Right <= near.Left || near.Bottom <= near.Top) throw new ToolError(Lang.Of("这块区域不在窗口里", "This area is not in the window"));
-            (shown, at) = (Part(shown, at, near), near);
+            near = new Rect(x - w, y - h, x + w, y + h);
+        } else if (img is { } same) {
+            near = PartOf(same);
+        }
+        if (near is var (nl, nt, nr, nb)) {
+            var cut = new Rect(Math.Max(at.Left, nl), Math.Max(at.Top, nt), Math.Min(at.Right, nr), Math.Min(at.Bottom, nb));
+            if (cut.Right <= cut.Left || cut.Bottom <= cut.Top) throw new ToolError(Lang.Of("这块区域不在窗口里", "This area is not in the window"));
+            (shown, at) = (Part(shown, at, cut), cut);
         }
         if (string.IsNullOrEmpty(detail)) detail = "mid";   // coordinates read off a 512-pixel picture missed a 50-pixel toolbar
         if (sparing && SeenIn(shown, at, detail) is { } old) {
@@ -271,12 +285,36 @@ public partial class DeskEx {
         var (n, (width, height)) = Keep(shown, at, detail);
         if (raws.Count >= LooksKept) raws.RemoveAt(0);
         raws.Add((n, Gray(shown), at, D.Hwnd));
-        if (box is null) {
+        if (wide >= 0) wide = near is null && detail != "low" ? wide + 1 : 0;
+        if (wide == 2) {   // told in the prompt alone, it goes on writing true
+            wide = -1;
+            remark += Lang.Of($"\n连着两次截了整个窗口。后面要看的如果还在同一处，就把那一处整个框进去，只截那里：\"check\":{{\"img\":{n},\"box\":[x1,y1,x2,y2],\"detail\":\"low\"}}",
+                $"\nThat was the whole window twice in a row. If what you look at next is still in one place, frame all of that place and capture only that: \"check\":{{\"img\":{n},\"box\":[x1,y1,x2,y2],\"detail\":\"low\"}}");
+        }
+        if (near is null) {
             var own = D.FrameRect();   // waits compare the window alone, see Snap()
             var frame = Part(shown, at, own);
             Eyed = new(D.Hwnd, (frame, own), new() { [new(0, 0, frame.Width, frame.Height)] = n }, Windows.Pointer());
+        } else {
+            SeenPart(shown, at, n);
         }
-        return Lang.Of($"已截图：图 {n}（{(box is null ? "窗口" : "区域")}，{detail}，宽 {width} 高 {height}）", $"Screenshot taken: picture {n} ({(box is null ? "window" : "area")}, {detail}, {width} wide, {height} high)");
+        return Lang.Of($"已截图：图 {n}（{(near is null ? "窗口" : "区域")}，{detail}，宽 {width} 高 {height}）", $"Screenshot taken: picture {n} ({(near is null ? "window" : "area")}, {detail}, {width} wide, {height} high)");
+    }
+
+    /// <summary>Notes that picture n showed a part of the window, for waits to compare with. Around it all is as it was last seen.</summary>
+    void SeenPart(Picture img, Rect at, int n) {
+        if (Eyed is not { } e || e.Hwnd != D.Hwnd || e.Frame.At != D.FrameRect()) return;
+        var ((old, own), all) = (e.Frame, e.Frame.At);
+        var box = new Rect(Math.Max(at.Left, all.Left), Math.Max(at.Top, all.Top), Math.Min(at.Right, all.Right), Math.Min(at.Bottom, all.Bottom));
+        if (box.Left >= box.Right || box.Top >= box.Bottom) return;   // all of it on a popup that sticks out
+        var area = new Rect(box.Left - all.Left, box.Top - all.Top, box.Right - all.Left, box.Bottom - all.Top);
+        var now = Part(img, at, box);
+        if (Until.Differ(Gray(Part(old, default, area)), Gray(now))) {   // what showed it before no longer does
+            old = new(old.Width, old.Height, [.. old.Data]);
+            S.Paste(old, now, area.Left, area.Top);
+            Eyed = e = new(D.Hwnd, (old, own), null, Windows.Pointer());
+        }
+        e.Shown.TryAdd(area, n);
     }
 
     protected internal virtual async Task<Acted> See(JsonObject a, IReadOnlyList<string> words) {
@@ -289,7 +327,7 @@ public partial class DeskEx {
                 var size = Pic(Int(a["img"])).Size;
                 if (!(box is { } b ? Inside(size, b) : Inside(size, PointOf(a)))) return new(false, OffPicture(a, size));
             }
-            if (!click) return new(true, await On(() => Look(box, Str(a["detail"]), box is null ? null : Int(a["img"]), true)));
+            if (!click) return new(true, await On(() => Look(box, Str(a["detail"]), a["img"] is null ? null : Int(a["img"]), true)));
         } catch (ToolError e) {
             return new(false, e.Message);
         }
@@ -302,12 +340,27 @@ public partial class DeskEx {
     /// <summary>The picture to send with the latest action result, if any (see Session).</summary>
     public override async Task<IReadOnlyList<string>?> Picture() {
         if (WantShot is { } level) {
+            var check = wanted;
             WantShot = null;
-            await On(() => Look(detail: level));   // settling watched the pixels too (see Act)
+            await On(() => LookOnce(level, check));   // settling watched the pixels too (see Act)
         }
         var all = Images;
         Images = [];
         return all.Count > 0 ? all : null;
+    }
+
+    /// <summary>The picture for a check: of the part it names, or of the window if that part is no longer to be found.</summary>
+    string LookOnce(string level, JsonObject? check) {
+        if (check is not null)
+            try {
+                long n = Int(check["img"]);
+                if (check["box"] is null) return Look(null, level, n);
+                if (Inside(Pic(n).Size, BoxOf(check["box"]))) return Look(BoxOf(check["box"]), level, n);
+            } catch (ToolError) { }
+        if (check is not null)
+            remark = Lang.Of($"\n图 {PyJson.Write(check["img"])} 上的那块现在对不上了（没有这张图，或窗口换了、移动过、改了大小），图 {Pics.Count + 1} 截的是整个窗口",
+                $"\nThat part of picture {PyJson.Write(check["img"])} no longer fits (there is no such picture, or the window is another one, was moved or resized), so picture {Pics.Count + 1} shows the whole window");
+        return Look(detail: level);
     }
 
     /// <summary>Numbers a picture from a file and holds it for the model. The number.</summary>

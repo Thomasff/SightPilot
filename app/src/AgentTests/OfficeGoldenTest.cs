@@ -54,7 +54,7 @@ public class OfficeGoldenTest {
             ["vision"] = DeskEx.ValidVision(a), ["rule"] = DeskEx.ValidRule(a), ["box"] = DeskEx.ValidBox(a["box"]),
             ["mods"] = DeskEx.ModsOf(a) is { } mods ? List(mods) : null, ["problem"] = Waits.Problem(a), ["words"] = List(Waits.Words(a)),
         };
-    }, 4);
+    }, 4, skip: q => q![0] is JsonObject a && Replies.Said(a["do"]) == "look" && a["img"] is { } img && !Left.Whole(img));   // img alone meant nothing there
 
     [TestMethod] public void RuleFilesAsInPython() => Golden.Check("office_rule_files", q => DeskEx.WholeRules(q));
 

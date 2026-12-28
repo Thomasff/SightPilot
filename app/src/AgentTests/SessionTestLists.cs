@@ -177,6 +177,18 @@ public sealed class SessionTestLists : SessionTests {
     }
 
     [TestMethod]
+    public void A_check_beside_the_steps_goes_to_the_last_one() {
+        foreach (var (steps, checks) in new (JsonNode, string)[] { (List(Click("A"), Click("B")), "- {\"img\": 1}"), (Click("A"), "{\"img\": 1}"),
+            (List(Click("A"), Obj("""{"do":"click","target":"B","check":"low"}""")), "- \"low\"") }) {
+            var ex = new ListEx(Time);
+            var reply = Obj(Slow(steps));
+            reply["check"] = Obj("""{"img":1}""");
+            Assert.AreEqual("done", Run(New("目标", ex, Model((Json(reply), 0), Done), new() { IdleS = 0.01 })));
+            Same(checks, ex.Checks);
+        }
+    }
+
+    [TestMethod]
     public void The_action_budget_holds_inside_a_list() {
         Pace.MaxActions = 2;
         var ex = new ListEx(Time);
@@ -238,9 +250,15 @@ public sealed class SessionTestLists : SessionTests {
             Same("- " + check, ex.Checks);
             Same("slow fast", model.Layers);
         }
-        // A zoom needs a picture the steps have changed since.
-        var (s, _, _) = Go(new ListEx(Time), List(Click("A"), Obj("""{"do":"look","img":1,"box":[0,0,9,9]}""")), (Slow(), 0));
-        Logged("cut", s);
+        foreach (string part in (string[])[""" "img": 1, "box": [0, 0, 9, 9] """, """ "img": 1, "detail": "low" """]) {
+            ex = new ListEx(Time);
+            var (s, _, _) = Go(ex, List(Click("A"), Click("B"), Obj($$"""{"do":"look",{{part}}}""")), Done);
+            Same("- {" + part.Trim() + "}", ex.Checks);
+            NotLogged("cut", s);
+            ex = new ListEx(Time);
+            Assert.AreEqual("done", Run(New("目标", ex, Model((Slow(List(Click("A"), Click("B"), Obj($$"""{"do":"check",{{part}}}"""))), 0), Done), new() { IdleS = 0.01 })));
+            Same("- {" + part.Trim() + "}", ex.Checks);
+        }
     }
 
     [TestMethod]

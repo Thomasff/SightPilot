@@ -342,7 +342,7 @@ namespace SightPilot.AgentTests;
                 string view = await e.View();
                 bool moved = await e.Motion();
                 int pictures = (await e.Picture())?.Count ?? 0;
-                return new JsonArray(view, moved, pictures, await e.Changes());
+                return new JsonArray(view, moved, pictures, Regex.Replace(await e.Changes(), "\n连着两次截了整个窗口.*?}", ""));   // said since the port
             }
             case "mark": return await e.Mark((JsonObject)a!);
             case "spot": return e.Spot((JsonObject)a!) is { } rects ? J(rects) : null;
@@ -430,7 +430,7 @@ namespace SightPilot.AgentTests;
 
     static string Ascii(string text) => PyJson.Write(text, ascii: true)[1..^1];
 
-    [TestMethod] public void WholeTasksGoAsInPython() => Golden.Check("live", Play, 8, tries: 3);   // it waits by the real clock: on a busy computer a short one may be over too soon
+    [TestMethod] public void WholeTasksGoAsInPython() => Golden.Check("live", Play, 8, tries: 3, except: [269]);   // it waits by the real clock: on a busy computer a short one may be over too soon. 269: a wait whose img is no number is refused now
 
     // ---------- by hand ----------
 

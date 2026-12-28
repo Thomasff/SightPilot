@@ -330,6 +330,39 @@ namespace SightPilot.AgentTests;
         Has("1 处", note);   // no word of the others
     }
 
+    [TestMethod] public void ThePartIsNamedByAPictureOfIt() {
+        foreach (var (name, x, end) in ((string, int, string)[])[("outside", 600, "timeout"), ("inside", 200, "met")]) {
+            Fresh();
+            e.Look();
+            e.Look(new(128, 128, 512, 512), null, 1);
+            var got = Wait("""{"until":"change","max":0.4,"img":2}""", (0.05, Dot(x, 200)));
+            Assert.AreEqual(end, got.End, name);
+            Has("图 3（盯的区域，现在的样子）", got.Note);
+            Assert.AreEqual(e.Pics[2].At, e.Pics[3].At);
+        }
+        Assert.IsFalse(Wait("""{"until":"change","img":"棋盘"}""").Ok);
+        Fresh();
+        e.Look();
+        Assert.AreEqual("met", Wait("""{"until":"change","max":0.4,"img":1}""", (0.05, Dot(600))).End);
+    }
+
+    /// <summary>What a look at a part has shown is not sent again as it was before the wait.</summary>
+    [TestMethod] public void APartLookedAtIsKnown() {
+        e.Look();
+        e.Look(new(128, 128, 512, 512), null, 1);
+        Has("和图 1 比", Wait(Change, (0.05, Dot(600))).Note);   // nothing had changed there: the whole is known still
+        Fresh();
+        e.Look();
+        e.Look(new(128, 128, 512, 512), null, 1);
+        D.Pressing = Dot(200, 200);
+        e.Do("""{"do":"key","keys":"down","check":{"img":2,"detail":"low"}}""");
+        Run(e.Motion);
+        e.Pictured();
+        string note = Wait("""{"until":"change","max":0.4,"img":2}""", (0.05, Dot(300, 200))).Note;
+        Has("附图 4（盯的区域，现在的样子），和图 3 比", note);
+        Lacks("等之前的样子", note);
+    }
+
     /// <summary>A video in the middle: most of the box is left out, and what surrounds it is watched.</summary>
     [TestMethod] public void AHoleInABox() {
         foreach (var (name, x, y, end) in ((string, int, int, string)[])[("in the hole", 300, 250, "timeout"), ("around it", 104, 104, "met"), ("outside", 700, 500, "timeout")]) {

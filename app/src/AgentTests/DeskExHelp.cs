@@ -242,9 +242,12 @@ static partial class Stage {
     /// <summary>What the prompt says of skip, which came after the port.</summary>
     public const string SkipDoc = """还可以加 "img":2,"skip":[[x1,y1,x2,y2],...]，写一块或几块不用看的，也能和 box 一起写，坐标都按 img 那张图；被无关的变化反复叫醒，或结果里写“仍在变化”的地方和要等的事无关时才加，框得比它稍大，只对这一次等待有效。""";
 
+    /// <summary>Of one part of the window, for look, check and wait: later too.</summary>
+    const string SameDoc = """。只写 "img" 不写 "box"，就是把那张图显示的地方再截一次""", WatchDoc = """。只写 "img" 不写 "box"，就盯那张图显示的地方；都不写就盯整个窗口。""";
+
     /// <summary>What the prompt says of the actions as it was when ported: skip, waiting for what loads, waits in a list, typing along and newline
     /// came after that.</summary>
-    public static string Ported(string doc) => TypeDoc().Replace(LoadDoc().Replace(doc.Replace("任务之后整理时你提议", "任务结束复盘时你提议").Replace("任务之后会另外整理，到时再提。", "任务结束后会让你复盘，到时再提。").Replace(SkipDoc, "").Replace("- change 和 password 要单独用，", "- 要单独用，").Replace("- 单独用的，等到以后", "- 等到以后"), ""), _ => """{"do":"type","text":"..."} 在当前焦点处输入文字；选中单元格后输入会替换原内容，"\n" 表示回车""");
+    public static string Ported(string doc) => TypeDoc().Replace(LoadDoc().Replace(CheckDoc().Replace(doc, OldCheck).Replace("任务之后整理时你提议", "任务结束复盘时你提议").Replace("任务之后会另外整理，到时再提。", "任务结束后会让你复盘，到时再提。").Replace(SkipDoc, "").Replace(SameDoc, "").Replace(WatchDoc, "，不写就盯整个窗口。").Replace("- change 和 password 要单独用，", "- 要单独用，").Replace("- 单独用的，等到以后", "- 等到以后"), ""), _ => """{"do":"type","text":"..."} 在当前焦点处输入文字；选中单元格后输入会替换原内容，"\n" 表示回车""");
 
     /// <summary>The same with what changes back in its old places, among what does not.</summary>
     public static string Ported(DeskEx e) {
@@ -261,6 +264,8 @@ static partial class Stage {
         return Ported(doc + rest);
     }
 
+    const string OldCheck = """任何动作都可加 "check"：动作做完后附一张当前窗口的截图，按你 say 里说的核对。true 用 mid，也可直接写 "low" 或 "high"。效果在图上""";
+    [GeneratedRegex("""任何动作都可加 "check"：.*?效果在图上""", RegexOptions.Singleline)] private static partial Regex CheckDoc();
     [GeneratedRegex(@"- (打开网页、跳转页面|写 text、gone、ask 的)[^\n]*\n")] private static partial Regex LoadDoc();
     [GeneratedRegex("""\{"do":"type","text":"\.\.\."\}[^\r\n]*""")] private static partial Regex TypeDoc();
 

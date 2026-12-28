@@ -23,7 +23,7 @@ public partial class DeskEx {
         string? doing = Str(a["do"]);
         if (Tools is not null && doing is not null && ToolVerbs.ContainsKey(doing)) return await Tool(a);
         var check = Vision && doing != "look" ? CheckOf(a) : null;
-        if (!Flag(check) && !(Str(check) is { } given && S.Detail.ContainsKey(given))) return new(false, Lang.Of("check 只能是 true 或 \"low\"、\"mid\"、\"high\"，未执行", "check can only be true, \"low\", \"mid\" or \"high\", not done"));
+        if (!ValidCheck(check)) return new(false, WrongCheck + Lang.Of("，未执行", ", not done"));
         // Pixels stand in for the view where it says little, and wherever a picture follows: a canvas redraws without
         // touching the view that settling watches. Looking and rules change nothing on screen.
         bool still = doing is "look" or "rule";
@@ -44,10 +44,14 @@ public partial class DeskEx {
     /// <summary>The check of an action. The model sometimes puts true in quotes.</summary>
     static JsonNode? CheckOf(JsonObject a) => Str(a["check"]) switch { "true" => true, "false" => false, _ => a["check"] };
 
+    static bool ValidCheck(JsonNode? check) => check is JsonObject o ? ValidLook(o) : Flag(check) || Str(check) is { } level && S.Detail.ContainsKey(level);
+
+    static string WrongCheck => Lang.Of("check 只能是 true、\"low\"、\"mid\"、\"high\"，或 {\"img\":2,\"box\":[x1,y1,x2,y2],\"detail\":\"low\"}", "check can only be true, \"low\", \"mid\", \"high\", or {\"img\":2,\"box\":[x1,y1,x2,y2],\"detail\":\"low\"}");
+
     public override async Task<Acted> Checked(JsonObject a, Acted done) {
         var check = CheckOf(a);
         if (!Vision || !done.Ok || !Truthy(check)) return done;
-        if (!Flag(check) && !(Str(check) is { } given && S.Detail.ContainsKey(given))) return done with { Note = done.Note + Lang.Of("。check 只能是 true 或 \"low\"、\"mid\"、\"high\"，没有附图", ". check can only be true, \"low\", \"mid\" or \"high\", no picture attached") };
+        if (!ValidCheck(check)) return done with { Note = done.Note + Lang.Of("。", ". ") + WrongCheck + Lang.Of("，没有附图", ", no picture attached") };
         if (Watch is null)
             try {
                 await Do(() => WatchNow(false));
@@ -57,10 +61,13 @@ public partial class DeskEx {
 
     /// <summary>Has a picture taken once the screen settles, see Picture(). The note with that added.</summary>
     string WantCheck(JsonObject a, string note) {
-        WantShot = Str(CheckOf(a)) ?? "mid";
+        var check = CheckOf(a);
+        WantShot = Str(check is JsonObject o ? o["detail"] : check) ?? "mid";
+        wanted = (check as JsonObject)?["img"] is null ? null : (JsonObject)check;
+        string shows = wanted is not null && (wanted["box"] is not null || !Whole(Int(wanted["img"]))) ? Lang.Of("区域", "area") : Lang.Of("窗口", "window");
         string said = Str(a["say"]) is { } say && PyText.Strip(say) != "" ? $"“{say}”" : Lang.Of("这一步想要的效果", "the effect this step was meant to have");
-        return Lang.Of($"{note}。附图 {Pics.Count + 1}（窗口，{WantShot}）。核对：图上是否已经是{said}？不是就先改正",
-            $"{note}. Attached: picture {Pics.Count + 1} (window, {WantShot}). Check: does the picture already show {said}? If not, correct that first");
+        return Lang.Of($"{note}。附图 {Pics.Count + 1}（{shows}，{WantShot}）。核对：图上是否已经是{said}？不是就先改正",
+            $"{note}. Attached: picture {Pics.Count + 1} ({shows}, {WantShot}). Check: does the picture already show {said}? If not, correct that first");
     }
 
     protected internal virtual async Task<Acted> Ui(JsonObject a, IReadOnlyList<string> words) {

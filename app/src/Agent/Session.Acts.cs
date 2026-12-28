@@ -137,10 +137,10 @@ public sealed partial class Session {
         var all = Listed(steps);
         if (ahead is null && (!await HandsOff(all, v) || Outdated(all, v))) return;
         steps = steps.ConvertAll(a => (JsonObject)a.DeepClone());
-        if (steps.Count > 1 && Verb(steps[^1]) == "look" && !steps[^1].ContainsKey("box") && !steps[^1].ContainsKey("screen")) {
+        if (steps.Count > 1 && Verb(steps[^1]) == "look" && !steps[^1].ContainsKey("screen")) {
             var look = steps[^1];
             steps.RemoveAt(steps.Count - 1);
-            if (!steps[^1].ContainsKey("check")) steps[^1]["check"] = Take(look, "detail") is { } detail && Replies.Truthy(detail) ? detail : true;   // to look once done is what check is for
+            if (!steps[^1].ContainsKey("check")) steps[^1]["check"] = Replies.CheckOf(look);   // to look once done is what check is for
         }
         JsonObject? wait = null;   // what the steps bring about is waited for with no call in between
         if (steps.Count > 1 && Follows(steps[^1])) {

@@ -231,7 +231,16 @@ public partial class DeskEx : TaskExecutor {
     /// <summary>Data URIs waiting to go to the model with the next action result.</summary>
     protected internal List<string> Images { get; set; } = [];
     /// <summary>"low", "mid" or "high" of the picture to take once the screen settles.</summary>
-    protected internal string? WantShot { get; set; }
+    protected internal string? WantShot {
+        get;
+        set => (field, wanted) = (value, null);
+    }
+    /// <summary>The check that wants it, if of the part some picture shows.</summary>
+    JsonObject? wanted;
+    /// <summary>What to say of the latest picture with the next result.</summary>
+    string remark = "";
+    /// <summary>How many pictures in a row were of the whole window and not "low". Below 0 once the model was told of it.</summary>
+    int wide;
     /// <summary>The latest pictures sent. Only the tests look at them, and each takes some megabytes.</summary>
     protected internal List<(Rect At, Picture Image)> Shots { get; } = [];
     /// <summary>Actions done so far, other than switching and looking.</summary>

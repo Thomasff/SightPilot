@@ -120,6 +120,95 @@ public abstract class VisionBase {
         Has("附图 4（窗口，mid）", Run(() => e.Checked(A("""{"do":"click","target":"加粗","check":"true"}"""), new(true, "已点击"))).Note);   // of a list
     }
 
+    [TestMethod] public void ACheckOfOnePart() {
+        var e = Ex();
+        e.InPlaceOfUi = () => new(true, "已按键");
+        var part = new Rect(1000, 450, 1300, 750);
+        e.Look(null, "high");   // 1600x800 for the 2000x1000 window
+        (string Note, Rect At, int Width) Check(string check) {
+            string note = e.Do($$"""{"do":"key","keys":"down","check":{{check}}}""").Note;
+            e.Pictured();
+            Assert.AreEqual("", Run(e.Changes));
+            int n = e.Pics.Count;
+            Has($"附图 {n}（", note);
+            return (note, e.Pics[n].At, e.Pics[n].Size.Width);
+        }
+        var (note, at, width) = Check("""{"img":1,"box":[720,320,960,560],"detail":"low"}""");
+        Has("（区域，low）", note);
+        Assert.AreEqual((part, 512), (at, width));
+        e.Fold(2);   // nothing is read off it
+        Assert.AreEqual((part, 512), (Check("""{"img":2,"detail":"low"}""") is var again ? (again.At, again.Width) : default));
+        (note, at, width) = Check("""{"img":3}""");
+        Has("（区域，mid）", note);
+        Assert.AreEqual((part, 600), (at, width));
+        (note, at, _) = Check("""{"img":1,"detail":"low"}""");
+        Has("（窗口，low）", note);   // all of it, what sticks out included
+        Assert.AreEqual(StageDesk.Frame, at);
+        Assert.AreEqual(StageDesk.Frame, Check("""{"detail":"low"}""").At);
+        Has("附图 7（区域，low）", Run(() => e.Checked(A("""{"do":"key","keys":"down","check":{"img":3,"detail":"low"}}"""), new(true, "已按键"))).Note);   // of a list
+        foreach (string bad in (string[])["""{"box":[0,0,9,9]}""", """{"img":1,"box":[9,9,0,0]}""", """{"img":"棋盘"}""", """{"img":1,"detail":"ultra"}""", "[1]", "3"])
+            Assert.IsFalse(e.Do($$"""{"do":"key","keys":"down","check":{{bad}}}""").Ok, bad);
+    }
+
+    [TestMethod] public void ACheckOfAPartThatIsNoLongerThereShowsTheWindow() {
+        foreach (var (check, moved) in ((string, bool)[])[("""{"img":2}""", true), ("""{"img":1,"box":[720,320,960,560]}""", true), ("""{"img":9}""", false), ("""{"img":1,"box":[0,0,9000,9]}""", false)]) {
+            var e = Ex();
+            e.InPlaceOfUi = () => new(true, "已按键");
+            e.Look(null, "high");
+            e.Look(new(720, 320, 960, 560), null, 1);
+            Assert.IsTrue(e.Do($$"""{"do":"key","keys":"down","check":{{check}}}""").Ok, check);
+            if (moved) e.Desk.At = new(300, 50);
+            e.Pictured();
+            Assert.AreEqual(e.Desk.FrameRect(), e.Pics[3].At, check);
+            Has("图 3 截的是整个窗口", Run(e.Changes));
+            Assert.AreEqual("", Run(e.Changes));
+        }
+    }
+
+    [TestMethod] public void TwoOfTheWholeWindowInARowBringAWordOnFramingAPart() {
+        const string Word = "连着两次截了整个窗口";
+        string Told(StageEx e, params string[] checks) {
+            e.InPlaceOfUi = () => new(true, "已按键");
+            string said = "";
+            foreach (string check in checks) {
+                e.Do($$"""{"do":"key","keys":"down","check":{{check}}}""");
+                e.Pictured();
+                said += Run(e.Changes).Contains(Word) ? "1" : "0";
+            }
+            return said;
+        }
+        var e = Ex();
+        e.Do("""{"do":"look"}""");
+        e.Pictured();
+        Assert.AreEqual("", Run(e.Changes));
+        e.InPlaceOfUi = () => new(true, "已按键");
+        e.Do("""{"do":"key","keys":"down","check":true}""");
+        e.Pictured();
+        Has("""
+            "check":{"img":2,"box":
+            """, Run(e.Changes));
+        Assert.AreEqual("000", Told(e, "true", "true", "true"));   // once will do
+        Assert.AreEqual("01", Told(Ex(), "true", "\"high\""));
+        Assert.AreEqual("0000", Told(Ex(), "\"low\"", "true", "\"low\"", "\"low\""));   // those cost little
+        Assert.AreEqual("0001", Told(Ex(), "true", """{"img":1,"box":[0,0,300,300]}""", "true", "true"));
+    }
+
+    [TestMethod] public void TheSamePartIsLookedAtByTheNumberOfItsPicture() {
+        var e = Ex();
+        e.Look(null, "high");
+        e.Look(new(720, 320, 960, 560), null, 1);
+        e.Desk.Paint.Add((Ink.Blue, new(1000, 500, 1050, 550)));
+        e.Fold(2);
+        Has("图 3（区域", e.Sees("""{"do":"look","img":2}""").Note);
+        Assert.AreEqual(e.Pics[2].At, e.Pics[3].At);
+        Has("图 4（窗口", e.Sees("""{"do":"look","img":1}""").Note);
+        e.Desk.At = new(300, 50);
+        var (ok, note, _) = e.Sees("""{"do":"look","img":2}""");
+        Assert.IsFalse(ok);
+        Has("移动过", note);
+        Assert.IsFalse(e.Sees("""{"do":"look","img":"棋盘"}""").Ok);
+    }
+
     [TestMethod] public void ClickChecksTheControlUnderIt() {
         var e = Ex();
         e.Look(null, "high");
