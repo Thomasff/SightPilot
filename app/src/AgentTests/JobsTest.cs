@@ -425,6 +425,35 @@ namespace SightPilot.AgentTests;
         Assert.AreEqual((false, true), (File.Exists(files[0]), File.Exists(files[1])));
     }
 
+    /// <summary>All in the folder was written and made long ago, also the folders.</summary>
+    static void Age(string at) {
+        foreach (string f in Directory.GetFileSystemEntries(at, "*", new EnumerationOptions { RecurseSubdirectories = true, AttributesToSkip = 0 }).OrderByDescending(f => f.Length).Append(at)) {
+            FileSystemInfo info = Directory.Exists(f) ? new DirectoryInfo(f) : new FileInfo(f);
+            info.CreationTimeUtc = info.LastWriteTimeUtc = DateTime.UtcNow.AddDays(-31);
+        }
+    }
+
+    /// <summary>A folder for temporary files goes once nothing was put into it for long, whatever is in it, and nothing beyond it.</summary>
+    [TestMethod] public void OldTemporaryFoldersAreDropped() {
+        string At(string name) => folder.At("temp/SightPilot/" + name);
+        string theirs = folder.Put("work/keep/x.txt", "x");
+        foreach (string f in (string[])["old/sub/deep/a.txt", "old/b.txt", "fresh/sub/a.txt", "copied/sub/old.docx", "moved/there/a.txt", "linked/a.txt", "not ours/a.txt"]) folder.Put("temp/SightPilot/" + f, "x");
+        Directory.CreateDirectory(At("empty"));
+        Directory.CreateDirectory(At("young"));
+        ToolsTest.Junction(At("linked/link"), folder.At("work/keep"));
+        ToolsTest.Junction(At("alink"), folder.At("work/keep"));
+        new FileInfo(At("old/b.txt")).IsReadOnly = true;
+        foreach (string name in (string[])["old", "fresh", "copied", "moved", "empty", "not ours"]) Age(At(name));
+        File.SetLastWriteTimeUtc(At("fresh/sub/a.txt"), DateTime.UtcNow);
+        File.SetCreationTimeUtc(At("copied/sub/old.docx"), DateTime.UtcNow);   // it keeps the time it was written
+        Directory.SetLastWriteTimeUtc(At("moved"), DateTime.UtcNow);
+        foreach (var f in (FileSystemInfo[])[new FileInfo(At("linked/a.txt")), new DirectoryInfo(At("linked/link")), new DirectoryInfo(At("alink")), new DirectoryInfo(At("linked"))])
+            f.CreationTimeUtc = f.LastWriteTimeUtc = DateTime.UtcNow.AddDays(-31);
+        Go(new([Slow(null, null, NoPlan)]));
+        Same(["copied", "fresh", "moved", "not ours", "young"], Directory.GetFileSystemEntries(folder.At("temp/SightPilot")).Select(d => Path.GetFileName(d)).Where(d => d != "k1").Order());
+        Assert.IsTrue(File.Exists(At("copied/sub/old.docx")) && File.Exists(At("moved/there/a.txt")) && File.Exists(theirs));
+    }
+
     [TestMethod] public void WithoutAKeyTheBackgroundIsNotHeld() => Assert.IsFalse(Play(new Both([]), [At(0, SAY)], key: false).Unread);
 
     [TestMethod] public void HoldingToTalkAndLettingGo() {
@@ -519,6 +548,25 @@ namespace SightPilot.AgentTests;
         Assert.IsNull(Answered(7));
         Assert.IsFalse(host.Jobs.Crews.ContainsKey("k1"));
         Same([], Jobs()[^1]);
+    }
+
+    [TestMethod] public void ItsTemporaryFilesGoWithAConversation() {
+        string mine = folder.Put("temp/SightPilot/k1/sub/a.txt", "x"), other = folder.Put("temp/SightPilot/k2/a.txt", "x"), theirs = folder.Put("work/keep/x.txt", "x");
+        ToolsTest.Junction(folder.At("temp/SightPilot/k1/link"), folder.At("work/keep"));
+        Go(new([Slow(null, null, NoPlan)]), [At(0.3, Msg("job.close", ("conversation", "../SightPilot"), ("req", 6))), At(0.4, Msg("job.close", ("conversation", ""), ("req", 6))),
+            At(0.5, () => bin.Add($"{File.Exists(mine)}")), At(0.6, Msg("job.close", ("conversation", "k1"), ("req", 7))), At(1.0, Nothing)]);
+        Assert.IsNull(Answered(7));
+        Same(["True"], bin);
+        Assert.AreEqual((false, true, true), (Directory.Exists(folder.At("temp/SightPilot/k1")), File.Exists(other), File.Exists(theirs)));
+    }
+
+    [TestMethod] public void WhatIsInUseIsLeftAndTheRestDeleted() {
+        string busy = folder.Put("temp/SightPilot/k1/sub/m.txt", "x");
+        foreach (string f in (string[])["a.txt", "sub/a.txt", "sub/z.txt", "z.txt"]) folder.Put("temp/SightPilot/k1/" + f, "x");
+        using (new FileStream(busy, FileMode.Open, FileAccess.Read, FileShare.Read))
+            Go(new([Slow(null, null, NoPlan)]), [At(0.3, Msg("job.close", ("conversation", "k1"), ("req", 7))), At(1.0, Nothing)]);
+        Assert.IsNull(Answered(7));
+        Same([busy], Directory.GetFiles(folder.At("temp/SightPilot/k1"), "*", SearchOption.AllDirectories));
     }
 
     [TestMethod] public void ClosingTheAppLeavesItToBeGoneOnWith() {

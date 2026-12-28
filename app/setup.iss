@@ -138,6 +138,18 @@ begin
     end;
 end;
 
+// Only what is made again when it is needed. What the user has is kept: conversations, memory and settings, also how the pages
+// were left, which is in webview2.
+procedure Leftovers;
+var
+  Python: String;
+begin
+  Python := ExpandConstant('{localappdata}\SightPilot\python');
+  if FileExists(Python + '\pyvenv.cfg') then DelTree(Python, True, True, True);
+  if GetEnv('USERPROFILE') = '' then Exit;
+  DelTree(GetEnv('USERPROFILE') + '\.SightPilot\update', True, True, True);
+end;
+
 procedure CurUninstallStepChanged(Step: TUninstallStep);
 var
   Models, Where: String;
@@ -145,6 +157,7 @@ var
   I: Integer;
 begin
   if Step <> usPostUninstall then Exit;
+  Leftovers;
   Models := ExpandConstant('{localappdata}\SightPilot\models');
   Folders := [Models + '\lightstudio\Qwen3-ASR-0.6B-Q4_K_M-GGUF', Models + '\ggml-org\Qwen3-ASR-0.6B-GGUF', Chosen];   // the second is of versions up to 0.1.1
   if SameText(Folders[2], Folders[0]) or SameText(Folders[2], Folders[1]) then Folders[2] := '';

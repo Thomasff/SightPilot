@@ -109,13 +109,44 @@ public sealed partial class Jobs(Host host) {
         foreach (string d in Inside(history))
             if (PyPath.Exists(PyPath.Join(d, "files"))) Backup(PyPath.BaseName(d));   // which does it
         host.Later(Task.Run(() => {
-            List<string> all = [.. Inside(history).SelectMany(d => Inside(PyPath.Join(d, "outputs"))), .. Inside(scratch).SelectMany(d => Inside(d))];
-            foreach (string f in all)
+            foreach (string f in Inside(history).SelectMany(d => Inside(PyPath.Join(d, "outputs"))))
                 try {
                     if (DaysOld(f) > KeepDays) File.Delete(f);
                 } catch (Exception e) when (FileErrors.Any(e)) { }
+            // Another SightPilot with a history of its own uses the same folder: how old a folder is counts, not whether we know its conversation.
+            foreach (string d in Inside(scratch).Where(d => Name().IsMatch(PyPath.BaseName(d))))
+                try {
+                    if (new DirectoryInfo(d) is { Exists: true } folder && Rested(folder, DateTime.UtcNow.AddDays(-KeepDays))) Clear(folder);
+                } catch (Exception e) when (FileErrors.Any(e)) { }
         }));
         host.Later(Recall(history));
+    }
+
+    static bool IsLink(FileSystemInfo f) => f.Attributes.HasFlag(FileAttributes.ReparsePoint);
+
+    /// <summary>Whether nothing in a folder was written or put there since. A file copied or unpacked keeps the time it was written,
+    /// one that was moved also that it was made; the folder it was put into tells.</summary>
+    static bool Rested(DirectoryInfo folder, DateTime since) {
+        static DateTime Last(FileSystemInfo f) => f.LastWriteTimeUtc > f.CreationTimeUtc ? f.LastWriteTimeUtc : f.CreationTimeUtc;
+        return Last(folder) < since && (IsLink(folder) || folder.EnumerateFileSystemInfos().All(f => f is DirectoryInfo d ? Rested(d, since) : Last(f) < since));
+    }
+
+    /// <summary>Deletes a folder with all that is in it but what is in use: then it throws at the end. Links are removed, never followed.</summary>
+    static void Clear(DirectoryInfo folder) {
+        if (!IsLink(folder)) {
+            foreach (var f in folder.GetFileSystemInfos()) {
+                try {
+                    if (f is DirectoryInfo d) {
+                        Clear(d);
+                        continue;
+                    }
+                    if (f.Attributes.HasFlag(FileAttributes.ReadOnly) && !IsLink(f)) f.Attributes &= ~FileAttributes.ReadOnly;
+                    f.Delete();
+                } catch (Exception e) when (FileErrors.Any(e)) { }
+            }
+            if (folder.Attributes.HasFlag(FileAttributes.ReadOnly)) folder.Attributes &= ~FileAttributes.ReadOnly;
+        }
+        folder.Delete();
     }
 
     /// <summary>What a folder holds, as glob() finds it: nothing where there is no folder.</summary>
@@ -217,7 +248,8 @@ public sealed partial class Jobs(Host host) {
 
     public Shell Shell(string? conversation, Tools tools) {
         var asks = host.Reviewers(r => host.Note(HostText.With(r, ("task", null), ("conversation", conversation)), null));
-        return new(host.Commands, new(host.Parser.Parse, tools.Ok, [.. tools.ShownRoots, .. tools.Temp is { } temp ? (string[])[temp] : []], Home() is { } home ? [home] : [], asks), conversation,
+        var ours = new Ours(Folder(conversation) is null ? null : Scratch(conversation!), PythonFolder());
+        return new(host.Commands, new(host.Parser.Parse, tools.Ok, [.. tools.ShownRoots, .. tools.Temp is { } temp ? (string[])[temp] : []], Home() is { } home ? [home] : [], asks) { Ours = ours }, conversation,
             host.Reviewing, Folder(conversation) is { } folder ? PyPath.Join(folder, "outputs") : null);
     }
 
@@ -235,6 +267,10 @@ public sealed partial class Jobs(Host host) {
     /// <summary>The user trusts it from now on: the shell keeps the settings. From any thread.</summary>
     void Trust(string folder) => host.Loop.Soon(() => host.Send(new() { ["type"] = "trust", ["path"] = folder }));
 
+    /// <summary>The environment all skills share. The uninstaller deletes it.</summary>
+    static string PythonFolder() =>
+        PyPath.Join(Environment.GetEnvironmentVariable("LOCALAPPDATA") is { Length: > 0 } folder ? folder : Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "SightPilot", "python");
+
     /// <summary>Looking for the user's Python takes a moment.</summary>
     void Warm() {
         if (python is not null && pythonEn == Lang.En) return;
@@ -242,8 +278,7 @@ public sealed partial class Jobs(Host host) {
         var found = python = new();
         Voice.Daemon.Start(() => {
             try {
-                string local = Environment.GetEnvironmentVariable("LOCALAPPDATA") is { Length: > 0 } folder ? folder : Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
-                found.SetResult(Describe(PyPath.Join(local, "SightPilot", "python")));
+                found.SetResult(Describe(PythonFolder()));
             } catch (Exception e) {
                 found.SetResult(Lang.Of($"查找 Python 时出错（{(FileErrors.Any(e) ? Work.Tools.ErrorName(e) : e.GetType().Name)}）",
                     $"Something went wrong while looking for Python ({(FileErrors.Any(e) ? Work.Tools.ErrorName(e) : e.GetType().Name)})"));
@@ -662,6 +697,12 @@ public sealed partial class Jobs(Host host) {
         DropOffers(key);
         host.Forget(key);
         host.Withdraw(job => job.Conversation == key);
+        if (Folder(conversation) is not null)
+            host.Later(Task.Run(() => {
+                try {
+                    if (new DirectoryInfo(Scratch(key)) is { Exists: true } folder) Clear(folder);
+                } catch (Exception e) when (FileErrors.Any(e)) { }   // in use: Sweep() gets it
+            }));
         Publish();
     }
 

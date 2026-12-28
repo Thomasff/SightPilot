@@ -232,6 +232,10 @@ describe("the voice model", { concurrency: 4 }, () => {
     const to = another(t);
     assert.equal((await c.ask("voiceModel.place", { folder: to })).error, undefined);
     assert.ok(whole(c, join(to, "SightPilot-voice")) && whole(c, theirs), "copied, not moved");
+    assert.equal((await c.ask("voiceModel.place", { folder: theirs })).error, undefined);
+    assert.equal(c.now.theirs, true);
+    assert.equal((await c.ask("voiceModel.delete")).error, undefined);
+    assert.deepEqual([c.now.state, c.now.folder, c.now.theirs, whole(c, theirs)], ["missing", c.at, undefined, true], "used no more, not deleted");
   });
 
   test("where it cannot go it stays as it was", async (t) => {

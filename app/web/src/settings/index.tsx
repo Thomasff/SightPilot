@@ -87,7 +87,7 @@ function Notice() {
 
 /** The model that understands speech, and where it is. */
 function SpeechRows() {
-  const { state, got, total, problem } = voiceModel.value!;
+  const { state, got, total, problem, theirs } = voiceModel.value!;
   const [deleting, setDeleting] = useState(false);
   useEffect(() => setDeleting(false), [state]);
   const remove = async () => {
@@ -100,7 +100,7 @@ function SpeechRows() {
   };
   if (deleting) {
     return (
-      <Row title={t("voice.model")} about={t("voice.deleting")}>
+      <Row title={t("voice.model")} about={t(theirs ? "voice.leaving" : "voice.deleting")}>
         <Button onClick={() => setDeleting(false)}>{t("common.keep")}</Button>
         <Button look="danger" onClick={() => void remove()}>{t("common.delete")}</Button>
       </Row>

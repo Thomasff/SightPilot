@@ -44,12 +44,27 @@ public sealed class Update : IService, IDisposable {
             File.Delete(begun);
             if (Updates.Mine >= to) {
                 state = "done";
-                if (Directory.Exists(folder)) Directory.Delete(folder, recursive: true);
+                _ = Tidy();
             } else (state, problem) = ("failed", Texts.UpdateNotDone);
         } catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException or InvalidOperationException or FormatException or ArgumentException
             or NullReferenceException) {
             hub.Report(e);
         }
+    }
+
+    /// <summary>Deletes the installer. It started us, and may not have ended yet.</summary>
+    async Task Tidy() {
+        for (int left = 30; ; left--)
+            try {
+                if (stop is null && Directory.Exists(folder)) Directory.Delete(folder, recursive: true);
+                return;
+            } catch (Exception e) when (e is IOException or UnauthorizedAccessException) {
+                if (left == 0) {
+                    hub.Report(e);
+                    return;
+                }
+                await Task.Delay(1000);
+            }
     }
 
     public IEnumerable<string> Handles => ["update."];

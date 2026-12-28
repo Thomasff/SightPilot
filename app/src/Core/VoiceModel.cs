@@ -96,6 +96,7 @@ public sealed class VoiceModel : IService, IDisposable {
         var (got, total) = moved ?? (files.Got, files.Total);
         var e = new JsonObject { ["type"] = "voiceModel", ["state"] = state, ["got"] = got, ["total"] = total, ["folder"] = Folder, ["free"] = Download.Free(Folder) };
         if (problem is not null) e["problem"] = problem;
+        if (!Ours(Folder)) e["theirs"] = true;
         return e;
     }
 
@@ -220,6 +221,11 @@ public sealed class VoiceModel : IService, IDisposable {
         Save();
         if (state == "missing" && sets.All(s => s.Got == 0)) return;
         if ((bool)settings.Current["mic"]!["enabled"]!) settings.Change(new() { ["mic"] = new JsonObject { ["enabled"] = false } });
+        if (!Ours(Folder)) {   // the files there are the user's: they are only used no more
+            foreach (var s in sets) s.Dispose();
+            files = Best(sets = In(null));
+            Save();
+        }
         moved = (0, sets[0].Total);   // to the user it is gone
         Turn("missing");   // the process that has it open ends on this
         try {
