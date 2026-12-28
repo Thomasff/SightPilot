@@ -164,6 +164,16 @@ public sealed class SessionTestPatient : SessionTests {
     }
 
     [TestMethod]
+    public void A_long_task_is_not_stopped_for_its_many_steps() {
+        const int steps = 210;   // one to a call
+        var ex = new FakeEx(Time);
+        var s = Made(ex, Replying([A, .. Enumerable.Range(1, steps - 1).Select(i => Json(Click("B" + i))), Over]));
+        Assert.AreEqual("done", Drive(s));
+        Assert.AreEqual(steps, ex.Done.Count);
+        NotLogged("limit", s);
+    }
+
+    [TestMethod]
     public void Draft_holds_the_task_until_the_box_is_cleared() {
         var ex = new FakeEx(Time);
         var s = Made(ex, Replying(A, Json(Click("B")), Over));

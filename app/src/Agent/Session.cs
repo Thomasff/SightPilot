@@ -53,8 +53,9 @@ public sealed class Pace {
     /// <summary>A model call that fails (no connection, busy server) is made again after these pauses, then the user is told.</summary>
     public double[] RetryS = [1, 4];
     public long MaxTokens = Session.MaxTokens;
-    // With a real user the counts end nothing: past them the assistant asks whether to go on (see SessionOptions.Patient).
-    public int MaxActions = 40, MaxCalls = 80, PatientActions = 100, PatientCalls = 200;
+    // With a real user (see SessionOptions.Patient) the counts stop nothing: a long task is no sign of trouble, and MaxTokens
+    // bounds it. If they are set all the same, the assistant asks past them whether to go on.
+    public int MaxActions = 40, MaxCalls = 80, PatientActions = int.MaxValue, PatientCalls = int.MaxValue;
     // Compaction folds old observations (full views, pictures) into notes; actions, results, the user's words and the
     // model's replies stay in order. Kept: the latest view and picture of each window and the observations of the last Recent
     // messages. Past the soft limit, at the next slow call (a natural boundary), it folds only if that pays for itself (see
@@ -109,10 +110,9 @@ public interface IListener {
 /// Splice()): the model sums up the trunk in the background while the task goes on, and the summary then takes the place of
 /// what it covers, all at once.</summary>
 public sealed partial class Session : IListener {
-    /// <summary>Tokens one instruction may use, in and out, before the user is asked whether to go on. Waits that end with what
-    /// they waited for start the counts of calls and actions anew (a board game is one instruction and many turns), so this is
-    /// what bounds them.</summary>
-    public const long MaxTokens = 3_000_000;
+    /// <summary>Tokens one instruction may use, in and out, cached ones too, before the user is asked whether to go on. This is
+    /// what bounds a long task: with a real user calls and actions are not limited.</summary>
+    public const long MaxTokens = 10_000_000;
     /// <summary>Steps in one list, seconds of a plain wait, as told in BatchDoc.</summary>
     internal const int MaxBatch = 10, MaxWaitS = 10;
     /// <summary>How long a wait at the end of a list goes on if it does not say: the model has not seen what the steps before it did.</summary>
