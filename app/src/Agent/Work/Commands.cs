@@ -58,7 +58,7 @@ public static class Commands {
         format-table format-list format-wide out-null out-string out-default convertfrom-json convertto-json test-json convertfrom-csv convertto-csv
         join-path split-path new-timespan start-sleep
         """);
-    static readonly HashSet<string> Methods = Set("""
+    internal static readonly HashSet<string> Methods = Set("""
         substring gettype min max split trim trimstart trimend tostring contains startswith endswith round floor ceiling abs tolower toupper
         padleft padright indexof lastindexof join isnullorempty isnullorwhitespace adddays addhours addminutes
         """);
@@ -84,13 +84,13 @@ public static class Commands {
     static readonly HashSet<string> Lists = ["get-childitem", "get-item", "resolve-path", "where-object", "sort-object", "select-object"];   // what they pass on is where they looked
     static readonly Regex Drive = PyRegex.Make(@"(?<![A-Za-z])[A-Za-z]:[\\/]");
     static readonly Regex Dots = PyRegex.Make(@"(^|[\\/])\.\.($|[\\/])");
-    static readonly Regex Keeps = PyRegex.Make(@"^(ov|pv|ev|wv|iv|outv\w*|pipelinev\w*|errorv\w*|warningv\w*|informationv\w*)$", anyCase: true);   // -OutVariable and the like
+    static readonly Regex Keeps = PyRegex.Make(@"^(ov|pv|ev|wv|iv|outv\w*|pi\w*|errorv\w*|warningv\w*|informationv\w*)$", anyCase: true);   // -OutVariable and the like
 
     /// <summary>Any beginning of a parameter's name stands for it.</summary>
     static bool IsRemote(string p) => p.Low() == "cn" || p != "" && ((string[])["computername", "cimsession", "pssession"]).Any(x => x.Starts(p.Low()));
 
     /// <summary>Whether this command by itself changes nothing. What stands in its blocks is judged on its own.</summary>
-    static bool OnlyReads(Command c) {
+    internal static bool OnlyReads(Command c) {
         if (!c.Plain || c.Args.Any(a => a.Kind == "splat")) return false;
         string n = c.Name;
         var words = c.Words;
@@ -305,6 +305,23 @@ public static class Commands {
     static readonly Regex ShellWords = PyRegex.Make("""
         "[^"]*"|'[^']*'|\S+
         """);
+    static readonly Regex BatVariable = PyRegex.Make(@"%[^~%\s\d][^%\s]*%|![^!\s]+!|powershell|pwsh", anyCase: true);
+
+    /// <summary>The kind of danger of a script that is not Python or the like, null for none.</summary>
+    /// <param name="error">What to say of one PowerShell cannot read.</param>
+    internal static string? ScriptDanger(Func<string, JsonObject> parse, string path, string text, Func<string, bool> trusted, IReadOnlyList<string> own, string? error) {
+        string ext = PyPath.SplitExt(path).Ext.Low();
+        if (ext is ".ps1" or ".psm1") return Look(parse, text, PyPath.DirName(path), trusted, own) is { Error: "" } look ? look.Danger : error;
+        if (ext is not (".bat" or ".cmd" or ".sh")) return null;
+        if (ext != ".sh" && BatVariable.IsMatch(PyRegex.Flat(text))) return "opaque";
+        foreach (string line in text.Replace("^", "").Split('\n')) {   // a command may stand anywhere, as after if and for
+            List<string> words = [.. PyText.Split(line)];
+            for (int i = 0; i < words.Count; i++)
+                if (TextDanger(string.Join(' ', words.Skip(i))) is { } kind) return kind;
+        }
+        return null;
+    }
+
     static readonly Regex SetsVariable = PyRegex.Make(@"^\w+=");
     static readonly HashSet<string> LeadsUp = ["call", "start", "exec", "env", "cross-env", "nohup", "time", "if", "do", "then", "@"];
 
@@ -381,6 +398,8 @@ public static class Commands {
     static readonly HashSet<string> Paired = ["-X", "-W", "-r", "--require", "--import"];   // options that take the next word
     static readonly HashSet<string> Inline = ["-c", "-m", "-e", "-p", "--eval", "--print"];   // what follows is code or a module, not a file
 
+    internal static bool IsScript(string path) => path.Low().Ends(Scripts) || path.Low().EndsWith(".psm1", StringComparison.Ordinal);
+
     /// <summary>What a command runs out of a file: ("file", path), ("module", name), ("job", name), the second null if only known
     /// when it runs; null if it runs no script.</summary>
     public static (string Kind, string? Name)? Runs(Command c) {
@@ -442,13 +461,20 @@ public static class Commands {
     /// <param name="parse">Parser.Parse</param>
     /// <param name="trusted">Whether a path lies in the trusted folders.</param>
     /// <param name="own">Folders of SightPilot itself, for the user alone to have changed.</param>
-    public static Look Look(Func<string, JsonObject> parse, string text, string cwd, Func<string, bool> trusted, IReadOnlyList<string> own, int deep = 0) {
+    /// <param name="ours">What a command may tidy up or fill without the user being asked in any case.</param>
+    public static Look Look(Func<string, JsonObject> parse, string text, string cwd, Func<string, bool> trusted, IReadOnlyList<string> own, int deep = 0, Ours? ours = null) {
         if (PyText.Len(text) > Long) return new Look { Danger = "opaque" };
         var r = parse(text);
         if (r.Part("error").True()) return new Look { Error = r.Part("error").Text(), Danger = deep > 0 ? "opaque" : null };
         List<JsonNode?> parts = [.. r.All("commands")];
-        bool keeps = parts.Any(c => c.All("args").Any(a => a.Get("p") is { } p && Keeps.IsMatch(PyRegex.Flat(p.Text()))));
-        var known = keeps ? [] : Constants(r.All("sets"));
+        bool keeps = parts.Any(KeepsAny) || (r.Get("strings") as JsonArray ?? []).Any(s => s.Text().Low().Starts("variable:"));
+        // Where it starts stands for $PWD, unless it goes elsewhere.
+        var start = new Dictionary<string, List<string>>();
+        var bare = keeps ? [] : Constants(r.All("sets"), start);
+        List<bool> goes = [.. parts.Select(c => c.Get("said") is JsonValue n && Going.IsMatch(n.Text()) || Command(c, bare)?.Name is "set-location" or "push-location" or "pop-location")];
+        bool lost = (r.Get("calls") as JsonArray ?? []).Any(m => m.Text().Low() is "setlocation" or "pushcurrentlocation" or "poplocation");
+        if (deep == 0 && !lost && !goes.Contains(true)) start["pwd"] = [cwd];
+        var known = keeps ? [] : Constants(r.All("sets"), start);
         var got = new Look { Cwd = cwd };
         List<Command?> all = [.. parts.Select(c => Command(c, known))];
         var moved = parts.Zip(all).Where(x => x.Second?.Name is "set-location" or "push-location").ToList();
@@ -457,6 +483,7 @@ public static class Commands {
             string? to = x!.Args.Find(a => a.P is null && a.Values is { Count: > 0 })?.Values![0];
             got.Cwd = moved.Count == 1 && c.Part("first").True() && !string.IsNullOrEmpty(to) ? PyPath.NormPath(PyPath.Join(cwd, to)) : null;
         }
+        if (lost || goes.Contains(true)) got.Astray = got.Cwd is not { } there || !PyPath.IsDir(there) || lost || goes.Count(g => g) > 1 || moved is not [var (_, one)] || Goes(one!, cwd) != there;
 
         var links = new Links(trusted);
         bool Ok(string path) {
@@ -476,7 +503,12 @@ public static class Commands {
                 got.Reads = false;
                 continue;
             }
-            kinds.Add(Danger(c));
+            string? kind = Danger(c);
+            if (deep == 0 && !keeps && got.Cwd is not null && !got.Astray && ours?.Note(kind, r, parts[i], got.Cwd, start) is { } note) {
+                got.Notes.Add(note);
+                kind = null;
+            }
+            kinds.Add(kind);
             // An object made up on the way may name any file to the command it is passed to.
             bool reads = OnlyReads(c), inside = !Files.Contains(c.Name) || ReadsInside(c, Ok) && !(r.Part("hash").True() && c.Before.Count > 0);
             if (got.Cwd is { } at) {
@@ -504,12 +536,30 @@ public static class Commands {
                     (reads, inside) = (c.Plain && x.Reads, inside && x.Inside && got.Cwd is not null);
                     all.AddRange(x.Commands);
                     got.Notes.AddRange(x.Notes);
+                    got.Fetches |= x.Fetches;
+                    got.Puts.AddRange(x.Puts);
+                    got.Named.AddRange(x.Named);
+                    got.Loose |= x.Loose;
                 }
             }
             got.Reads &= reads;
             got.Inside &= inside;
         }
         got.Commands = [.. all.OfType<Command>()];
+        got.Fetches |= got.Commands.Any(c => Fetch.Contains(c.Name)) || r.Texts("calls").Any(m => m.Low() is var x && (x.Starts("download") || FetchCalls.Contains(x)));
+        // What a variable holds is not sure either after a call that may be given it.
+        bool doubt = r.Get("types") is not JsonArray types || types.Any(t => t.Text().Low() is "ref") || all.Any(c => c is not null && c.Args.Any(a => a.Kind == "splat")) || r.Texts("calls").Any(m => m.Low() is var x && !Methods.Contains(x) && !PutCalls.Contains(x) && !Quiet.Contains(x));
+        // What comes when the last script is done does not change it, if it is waited for.
+        static bool Waits(Command c) => Runs(c) is { Kind: "file" } && (Programs.Contains(c.Name) || PyPath.SplitExt(c.Said).Ext.Low() is ".ps1" or ".bat" or ".cmd");
+        static bool Again(JsonNode? c) => c.Get("again") is JsonValue v && v.GetValue<bool>();
+        var runs = parts.Zip(all).Where(x => x.Second is not { } c || Runs(c) is not null || c.Said.AsSpan().ContainsAny('\\', '/') || c.Name is "import-module" or "powershell" or "pwsh" or "cmd").ToList();
+        int last = runs.Count == 0 || runs.Any(x => x.Second is not { } c || !Waits(c) || Again(x.First)) ? int.MaxValue : runs.Max(x => x.First.Get("end") is JsonValue v ? v.GetValue<int>() : int.MaxValue);
+        bool Late(JsonNode? c, Command x) => x.Before.Count == 0 && !Again(c) && c.Get("at") is JsonValue at && at.GetValue<int>() >= last;
+        var end = runs.Count > 0 && runs[^1] is var run && run.Second is { } lone && !Again(run.First) && (lone.Name == "import-module" || lone.Said.AsSpan().ContainsAny('\\', '/') && PyPath.SplitExt(lone.Said).Ext == "") ? lone : null;   // .\x may be the script itself
+        got.Loose |= parts.Zip(all).Any(x => x.Second is { } c && c != end && !Clear(c) && !Late(x.First, c));
+        var sure = doubt ? [] : known;
+        Writes(got, r, cwd, parts.Zip(all).Where(p => p.Second is { } x && (Writers.ContainsKey(x.Name) || !Late(p.First, x))).Select(p =>
+            (doubt ? Command(p.First, sure) ?? p.Second : p.Second, Writers.ContainsKey(p.Second!.Name) && p.First.Get("fed") is { } fed ? Worth(fed, sure) : null)), sure);
         if (!got.Reads && TouchesOwn(text, got.Commands, known.Values, cwd, own)) kinds.Add("own");
         got.Danger = Why.Keys.FirstOrDefault(kinds.Contains);
         if (got.Danger is null && !(got.Reads && got.Inside)) {
@@ -518,6 +568,128 @@ public static class Commands {
         }
         return got;
     }
+
+    static readonly Regex Going = PyRegex.Make(@"\A(cd(\.\.|\\)|[a-z]:)\z", anyCase: true);   // functions of PowerShell that change the folder
+
+    /// <summary>Whether it gives variables a value in another way than by =.</summary>
+    static bool KeepsAny(JsonNode? c) {
+        string name = c.Get("name") is JsonValue n ? n.Text().Low() : "";
+        return name is "set-variable" or "new-variable" or "clear-variable" || c.All("args").Any(a => a.Get("p") is { } p && (Keeps.IsMatch(PyRegex.Flat(p.Text()))
+            || p.Text().Low() is var x && (x == "p" && name.Contains('-') || name == "tee-object" && x.Starts("v"))));
+    }
+
+    /// <summary>The folder a Set-Location leads to if it is there, null if that cannot be told for certain.</summary>
+    static string? Goes(Command c, string cwd) {
+        var args = c.Args.Where(a => !(a.Kind == "" && a.P?.Low() is "path" or "literalpath")).ToList();
+        if (args is not [{ Values: [var to] } a] || a.P is not null && a.P.Low() is not ("path" or "literalpath")) return null;
+        if (to is "" or "-" or "+" || to.StartsWith('~') || FileText.Wild(to) || to.IndexOf(':') is >= 0 and not 1) return null;
+        return PyPath.NormPath(PyPath.Join(cwd, to));
+    }
+
+    // Parameters by position, others with a value, and switches.
+    static readonly Dictionary<string, (string[] Order, HashSet<string> Named, HashSet<string> Switches)> Writers = new() {
+        ["set-content"] = (["path", "value"], Set("path literalpath value encoding erroraction ea"), Set("force nonewline passthru")),
+        ["add-content"] = (["path", "value"], Set("path literalpath value encoding erroraction ea"), Set("force nonewline passthru")),
+        ["out-file"] = (["filepath", "encoding"], Set("filepath literalpath encoding width inputobject erroraction ea"), Set("append force noclobber nonewline")),
+        ["tee-object"] = (["filepath"], Set("filepath literalpath inputobject erroraction ea"), Set("append")),
+        ["new-item"] = (["path"], Set("path name itemtype type value erroraction ea"), Set("force")),
+    };
+    static readonly HashSet<string> PutCalls = ["writealltext", "writealllines", "appendalltext", "appendalllines"];
+    static readonly HashSet<string> Fetch = Set("invoke-webrequest invoke-restmethod curl wget start-bitstransfer bitsadmin certutil");
+    static readonly HashSet<string> FetchCalls = ["getasync", "sendasync", "getstringasync", "getbytearrayasync", "getstreamasync", "openread", "getresponse", "frombase64string"];
+
+    /// <summary>What a command that writes a file is given, by parameter; null if it is another command or not all is clear.</summary>
+    static Dictionary<string, List<string>?>? Given(Command c) {
+        if (!Writers.TryGetValue(c.Name, out var how) || !c.Plain) return null;
+        var got = new Dictionary<string, List<string>?>();
+        var order = new Queue<string>(how.Order);
+        for (int i = 0; i < c.Args.Count; i++) {
+            var a = c.Args[i];
+            if (a.Kind == "splat") return null;
+            if (a.P is null) {
+                while (order.TryPeek(out string? next) && got.ContainsKey(next)) order.Dequeue();
+                if (!order.TryDequeue(out string? name)) return null;
+                got[name] = a.Values;
+                continue;
+            }
+            string p = a.P.Low();
+            if (how.Switches.Contains(p)) continue;
+            if (!how.Named.Contains(p)) return null;
+            if (a.Kind == "" && ++i == c.Args.Count) return null;
+            if (!got.TryAdd(p == "literalpath" ? how.Order[0] : p, c.Args[i].Values)) return null;
+        }
+        return got;
+    }
+
+    /// <summary>Where a cmdlet that writes a file writes to: one file or folder that is known, else null.</summary>
+    internal static string? Target(Command c) {
+        if (Given(c) is not { } given || !given.TryGetValue(Writers[c.Name].Order[0], out var where)) return null;
+        if (where is not [var to] || to == "" || FileText.Wild(to) || Elsewhere(to)) return null;
+        if (c.Name != "new-item") return to;
+        if ((given.ContainsKey("itemtype") || given.ContainsKey("type"))   // a file if nothing is said
+            && ((given.GetValueOrDefault("itemtype") ?? given.GetValueOrDefault("type")) is not [var kind] || kind.Low() is not ("file" or "directory"))) return null;
+        return !given.TryGetValue("name", out var name) ? to : name is [var one] && !one.Contains(':') ? PyPath.Join(to, one) : null;
+    }
+
+    /// <summary>Whether a path may lead out of the file system: only a drive's letter stands before a colon in it.</summary>
+    internal static bool Elsewhere(string path) => path.LastIndexOf(':') is >= 0 and not 1;
+
+    static readonly HashSet<string> Programs = Set("python python3 py node powershell pwsh");
+    // Methods that change no variable.
+    static readonly HashSet<string> Quiet = Set("""
+        new readalltext readalllines readallbytes exists combine getfullpath getfilename getdirectoryname getextension getfilenamewithoutextension
+        gettemppath getbytes getstring getactiveobject createdirectory tochararray replace append appendline
+        """);
+
+    /// <summary>Whether it is known what files it writes, as far as they are named: see Look.Named.</summary>
+    static bool Clear(Command c) => OnlyReads(c) || c.Name is "remove-item" or "new-object" || Programs.Contains(c.Name) || Runs(c) is not null || Target(c) is not null || MakesFolder(c)
+        || c.Name == "copy-item" && Copies(c) && !c.Args.Any(a => a.P is not null && "recurse".Starts(a.P.Low()) || a.Values?.Any(FileText.Wild) == true);
+
+    internal static bool MakesFolder(Command c) => c.Name is "mkdir" or "md" && c.Args.All(a => a.P is not null || a.Values is { } v && !v.Any(Elsewhere));
+
+    /// <summary>Whether it copies files from and to places that are known.</summary>
+    internal static bool Copies(Command c) => c.Name is "copy-item" or "expand-archive" && c.Plain && c.Args.All(a => a.Kind != "splat" && (a.P is not null && a.Kind == "" || a.Values is { } v && !v.Any(Elsewhere)));
+
+    /// <summary>What the command writes, and what else it may write to.</summary>
+    static void Writes(Look got, JsonObject r, string cwd, IEnumerable<(Command? Command, List<string>? Fed)> commands, Dictionary<string, List<string>> known) {
+        static string? One(List<string>? lines) => lines is null ? null : string.Join('\n', lines);
+        string? At(string? path, string? from) {
+            if (path is null || from is null || path.Contains('~')) return null;   // it may be the short name of another
+            return Same(from, path.Starts(@"\\?\") ? path[4..] : path);
+        }
+        foreach (var (c, fed) in commands) {
+            if (c is null || OnlyReads(c) || c.Name == "remove-item") continue;
+            if (Writers.ContainsKey(c.Name)) {
+                var given = Given(c);
+                if (c.Name == "new-item" && given?.ContainsKey("value") == false) continue;   // an empty one, or a folder
+                bool joined = c.Args.Any(a => a.P?.Low() == "nonewline");   // to one line
+                string? text = given is null ? null : given.TryGetValue("value", out var v) || given.TryGetValue("inputobject", out v) ? One(v) : c.Before.Count > 0 ? One(fed) : null;
+                if (joined && ((given?.GetValueOrDefault("value") ?? given?.GetValueOrDefault("inputobject") ?? fed) is not { Count: 1 })) text = null;
+                got.Puts.Add(new(At(Target(c), got.Cwd), text));
+            } else if (!(c.Name is "powershell" or "pwsh" && !string.IsNullOrEmpty(PsText(c).Text)) && !OnlyRuns(c) && c.Name != "import-module") {
+                got.Named.AddRange(c.Words.OfType<string>());
+            }
+        }
+        foreach (var use in r.Get("uses") as JsonArray ?? []) {
+            List<List<string>?> args = [.. use.All("args").Select(a => Worth(a, known))];
+            if (PutCalls.Contains(use.Part("m").Text().Low())) got.Puts.Add(new(args is [[var to], ..] ? At(to, cwd) : null, args.Count > 1 && args[1] is [var all] ? all : null));   // .NET stays in the first folder
+            else got.Named.AddRange(args.OfType<List<string>>().SelectMany(a => a));
+        }
+        foreach (var to in r.Get("into") as JsonArray ?? [])
+            got.Puts.Add(new(Worth(to.Part("to"), known) is [var path] ? At(path, got.Cwd) : null, to.Get("v") is { } v ? One(Worth(v, known)) : null));
+    }
+
+    /// <summary>Whether it does nothing but run a script, as far as its own words go.</summary>
+    static bool OnlyRuns(Command c) {
+        if (Runs(c) is not { Kind: "file" }) return false;
+        if (ShellText(c) is not { } inner) return c.Name is not ("start-process" or "invoke-item");
+        string all = string.Join(' ', inner);
+        string first = PyText.Split(all).FirstOrDefault() ?? "";
+        return !all.AsSpan().ContainsAny("&|<>^\n") && (first.Trim('"', '\'').Low().Ends(Scripts) || Runners.ContainsKey(Bare(first)));
+    }
+
+    /// <summary>A path in the one form by which two that name the same file are the same.</summary>
+    public static string Same(string cwd, string path) => PyPath.NormCase(PyPath.AbsPath(PyPath.Join(cwd, path)));
 
     /// <summary>re.match(r"\w{2,}:", path): what stands before the colon is more than a letter.</summary>
     static bool NamedDrive(string path) {
@@ -531,17 +703,29 @@ public static class Commands {
         return Types.Contains(t.EndsWith("[]", StringComparison.Ordinal) ? t[..^2] : t);
     }
 
-    /// <summary>The variables given one plain text and nothing else, by name.</summary>
-    static Dictionary<string, List<string>> Constants(IEnumerable<JsonNode?> sets) {
-        var given = sets.Where(s => s.Holds("var")).GroupBy(s => s.Part("var").Text().Low());
-        var known = new Dictionary<string, List<string>>();
+    // PowerShell gives them a value itself: to give them another fails, and the command goes on, or does not last.
+    static readonly HashSet<string> Automatic = Set("""
+        home pshome pwd error pid host executioncontext input args _ psitem this true false null ? ^ $ matches lastexitcode myinvocation pscmdlet
+        psscriptroot pscommandpath psboundparameters psversiontable psculture psuiculture psedition shellid stacktrace foreach switch sender event
+        eventargs eventsubscriber nestedpromptlevel consolefilename ofs profile
+        """);
+
+    /// <summary>The variables given one text and nothing else, by name. It may be made of those before.</summary>
+    /// <param name="start">Those known from the beginning.</param>
+    /// <param name="before">Only those that are for certain given by this place in the command.</param>
+    internal static Dictionary<string, List<string>> Constants(IEnumerable<JsonNode?> sets, Dictionary<string, List<string>> start, int? before = null) {
+        var given = sets.Where(s => s.Holds("var")).GroupBy(s => s.Part("var").Text().Low()).ToList();
+        var known = start.Where(s => given.All(g => g.Key != s.Key)).ToDictionary();
         foreach (var g in given)
-            if (g.Count() == 1 && g.First().Get("v") is { } v && Worth(v, []) is { Count: > 0 } got) known[g.Key] = got;
+            if (g.Count() == 1 && !Automatic.Contains(g.Key) && !given.Any(o => o.Key.EndsWith(":" + g.Key, StringComparison.Ordinal)) && (before is not { } end || g.First().Get("at") is JsonValue at && at.GetValue<int>() is >= 0 and var done && done <= end)
+                && g.First().Get("v") is { } v && Worth(v, known) is { Count: > 0 } got) known[g.Key] = got;
         return known;
     }
 
     /// <summary>The texts an expression stands for, or null if they are only known when it runs.</summary>
     static List<string>? Worth(JsonNode? v, Dictionary<string, List<string>> known) {
+        if (v.Get("join") is JsonArray { Count: 2 } two)
+            return Worth(two[0], known) is [var folder] && Worth(two[1], known) is [var rest] && folder != "" ? [folder.TrimEnd('\\', '/') + "\\" + rest.TrimStart('\\', '/')] : null;
         switch (v.Part("k").Text()) {
             case "const":
                 return [v.Part("s").Text()];
@@ -553,7 +737,7 @@ public static class Commands {
             case "expand":
                 string text = v.Part("s").Text();
                 foreach (string name in v.Texts("vars")) {
-                    if (known.GetValueOrDefault(name.Low()) is not { Count: 1 } one) return null;
+                    if (known.GetValueOrDefault(name.Low()) is not { Count: 1 } one || one[0].Contains('$')) return null;
                     text = PyRegex.Fill(text, name, one[0]);
                 }
                 return [text];
@@ -563,7 +747,7 @@ public static class Commands {
     }
 
     /// <summary>Null if what it runs is only known then.</summary>
-    static Command? Command(JsonNode? c, Dictionary<string, List<string>> known) {
+    internal static Command? Command(JsonNode? c, Dictionary<string, List<string>> known) {
         string? given = c.Part("name")?.Text(), name = given;
         if (string.IsNullOrEmpty(name)) name = Worth(c.Part("worth"), known) is { Count: > 0 } w ? w[0] : null;
         if (string.IsNullOrEmpty(name)) return null;

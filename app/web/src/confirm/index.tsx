@@ -1,11 +1,11 @@
-import { BookOpen, FolderCheck, MousePointerClick, ScrollText } from "lucide-preact";
+import { BookOpen, ChevronRight, FolderCheck, MousePointerClick, ScrollText } from "lucide-preact";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { answering, draft, hasDraft } from "../bar/state";
 import { MOVE_MS, moving } from "../bar/width";
 import { confirms, decided, send } from "../link";
 import type { Confirm } from "../protocol";
 import { t } from "../text";
-import { Button, Diff, Markdown } from "../ui";
+import { Button, Diff, Fold, Markdown } from "../ui";
 import { useArmed } from "../ui/armed";
 import "./confirm.css";
 
@@ -41,7 +41,17 @@ export function Confirms() {
     const now = move.current = el.animate([{ height: `${before}px` }, { height: `${height}px` }], { duration: MOVE_MS, easing: "cubic-bezier(0.2, 0, 0, 1)" });
     now.onfinish = () => void (moving.value = 0);
   });
-  useEffect(() => () => void (moving.value = 0), []);
+  useEffect(() => {
+    // It also grows and shrinks by itself, as its code unfolds.
+    const watch = new ResizeObserver(() => {
+      if (move.current?.playState !== "running") was.current.height = frame.current!.offsetHeight;
+    });
+    watch.observe(frame.current!);
+    return () => {
+      watch.disconnect();
+      moving.value = 0;
+    };
+  }, []);
 
   return (
     <section class="confirm" ref={frame}>
@@ -54,6 +64,7 @@ function Card({ confirm: c, nth, of, turned }: { confirm: Confirm; nth: number; 
   const { armed, by } = useArmed(!c.draft);   // counted from when it is all there
   const [next, setNext] = useState(false);
   const [sent, setSent] = useState(false);
+  const [open, setOpen] = useState(false);
   const answered = useRef(false);
   const more = useRef<HTMLDivElement>(null);
   const reading = useRef(false);   // the user scrolled up in what is being written
@@ -84,24 +95,31 @@ function Card({ confirm: c, nth, of, turned }: { confirm: Confirm; nth: number; 
   });
 
   const Icon = ICONS[c.kind];
+  const all = (c.detail || c.diff) && (
+    <div class="more" ref={more} onScroll={(e) => {
+      const { scrollHeight, scrollTop, clientHeight } = e.currentTarget;
+      reading.current = scrollHeight - scrollTop - clientHeight > 24;
+    }}>
+      {c.detail && <Markdown text={c.detail} />}
+      {c.diff && <Diff lines={c.diff} />}
+    </div>
+  );
   return (
-    <div class={`ask ${c.kind} ${armed && !sent ? "armed" : ""} ${turned ? "turned" : ""}`} role="group" aria-labelledby="confirm-title" aria-describedby="confirm-object">
+    <div class={`ask ${c.kind} ${armed && !sent ? "armed" : ""} ${turned ? "turned" : ""}`} role="group" aria-labelledby="confirm-title" aria-describedby={c.why ? "confirm-object confirm-why" : "confirm-object"}>
       <header>
         <div class="kind"><Icon size={14} aria-hidden="true" />{t(`confirm.kinds.${c.kind}`)}{of > 1 ? <span class="count" role="img" aria-label={t("confirm.count", { nth, of })}>{nth}/{of}</span> : next && <span class="tag accent">{t("confirm.next")}</span>}
           {c.setting && <button type="button" class="toward" onClick={() => send({ type: "host.manager", page: { tab: "settings", section: "permissions", at: c.setting } })}>{t("confirm.permissions")}</button>}
         </div>
         <h2 id="confirm-title">{c.title}</h2>
-        <p id="confirm-object">{c.object}</p>
+        <p id="confirm-object" class={c.why && "told"}>{c.object}</p>
+        {c.why && <p id="confirm-why" class="why">{t("confirm.why", { why: c.why })}</p>}
+        {c.why && all && (
+          <button type="button" class="fold" aria-expanded={open} onClick={() => setOpen(!open)}>
+            {t("confirm.code")}<ChevronRight size={14} class="turn" aria-hidden="true" />
+          </button>
+        )}
       </header>
-      {(c.detail || c.diff) && (
-        <div class="more" ref={more} onScroll={(e) => {
-          const { scrollHeight, scrollTop, clientHeight } = e.currentTarget;
-          reading.current = scrollHeight - scrollTop - clientHeight > 24;
-        }}>
-          {c.detail && <Markdown text={c.detail} />}
-          {c.diff && <Diff lines={c.diff} />}
-        </div>
-      )}
+      {c.why ? <Fold open={open}>{all}</Fold> : all}
       <footer class={c.also && "three"}>
         <span id="confirm-how" role="status">{c.draft ? t("confirm.writing") : armed && (sent ? t("confirm.answered") : meant ? t("confirm.enter", { button: meant }) : t("confirm.how"))}</span>
         <Button class={meant === c.yes ? "meant" : ""} {...answer(true)}>{c.yes}</Button>

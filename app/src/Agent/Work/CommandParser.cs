@@ -94,11 +94,25 @@ public sealed class Look {
     public bool Inside;
     /// <summary>Where its relative paths start, null if unknown.</summary>
     public string? Cwd;
+    /// <summary>That is only what it looks like, or the folder is not there: then going to it fails, and the rest runs where it was.</summary>
+    public bool Astray;
     /// <summary>What it runs, for finding its scripts.</summary>
     public List<Command> Commands = [];
     /// <summary>What its words do not show, for the reviewer: where links lead, and what git would run.</summary>
     public List<string> Notes = [];
+    /// <summary>Whether it gets something from the web, or decodes it.</summary>
+    public bool Fetches;
+    /// <summary>What it writes into files.</summary>
+    public List<Put> Puts = [];
+    /// <summary>Before a script runs there are commands of which it is not known what they write.</summary>
+    public bool Loose;
+    /// <summary>What else it names that it may write to.</summary>
+    public List<string> Named = [];
 }
+
+/// <param name="Path">Where to, see Commands.Same; null if only known when it runs.</param>
+/// <param name="Text">null if only known when it runs.</param>
+public sealed record Put(string? Path, string? Text);
 
 /// <param name="Name">Without its alias, folder and .exe.</param>
 /// <param name="Plain">Called by a bare name, as opposed to a path, &amp; or .</param>

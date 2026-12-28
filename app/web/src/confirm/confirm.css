@@ -15,6 +15,18 @@
 .ask h2 { margin: 0; font-size: var(--text-l); font-weight: 600; }
 .ask h2, .ask #confirm-object { max-height: 4.5em; overflow-y: auto; overflow-wrap: anywhere; }
 .ask #confirm-object { user-select: text; }
+/* All of the sentence shows, as the code is folded away. */
+.ask #confirm-object.told { max-height: 12em; white-space: pre-line; }
+
+.ask .why { margin: var(--gap-1) 0 0; color: var(--ink-2); font-size: var(--text-s); overflow-wrap: anywhere; user-select: text; }
+.ask .fold {
+  display: inline-flex; align-items: center; gap: 4px; min-height: 26px; margin: 2px 0 0 -6px; padding: 0 6px;
+  border: 0; border-radius: var(--round-s); background: none; color: var(--ink-2); font-size: var(--text-s);
+}
+.ask .fold:hover { background: var(--hover); color: var(--ink); }
+.ask .turn { transition: transform var(--quick) var(--ease); }
+.ask .fold[aria-expanded="true"] .turn { transform: rotate(90deg); }
+.ask > .unfolds { flex: 0 1 auto; min-height: 0; display: flex; flex-direction: column; }
 
 /* At least a few lines, or nobody would know there is something to read. */
 .ask .more { flex: 0 1 auto; min-height: 40px; overflow-y: auto; padding: var(--gap-2) var(--gap-3); border: 1px solid var(--line); border-radius: var(--round-s); background: var(--surface); }

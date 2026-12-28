@@ -7,8 +7,8 @@
     { "wait": 900 },
     {
       "confirm": {
-        "kind": "action", "title": "运行这条命令？", "object": "D:\\work\\demo",
-        "detail": "```powershell\nnpm install\n```\n\n**为什么问你**：会安装或卸载软件",
+        "kind": "action", "title": "运行这条命令？", "object": "给 demo 安装它需要的库，会在 demo 文件夹里新增很多文件。",
+        "detail": "```powershell\nnpm install\n```\n\n在这个文件夹里运行：\n```text\nD:\\work\\demo\n```", "why": "会安装、更新或卸载软件",
         "yes": "同意", "no": "不同意"
       },
       "onYes": [

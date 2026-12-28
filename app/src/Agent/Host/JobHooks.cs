@@ -10,7 +10,7 @@ sealed class Asking(Host host, JobHooks hooks, Worker worker) : IAsk {
 
     public Answer AllowCommand(string command, string cwd, string why = "") => Allow(Host.CommandCard(command, cwd, why));
 
-    public Answer AllowCommand(string command, string cwd, string why, string? setting) => Allow(Host.CommandCard(command, cwd, why) with { Setting = setting });
+    public Answer AllowCommand(string command, string cwd, string why, string? setting, string does = "") => Allow(Host.CommandCard(command, cwd, why, does) with { Setting = setting });
 
     Answer Allow(Card card) {
         var answer = new TaskCompletionSource<Answer>(TaskCreationOptions.RunContinuationsAsynchronously);

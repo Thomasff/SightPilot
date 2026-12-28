@@ -108,6 +108,8 @@ export interface Confirm {
   object: string;
   /** More to look at before deciding. Markdown. */
   detail?: string;
+  /** Why the user is asked. The object then says all that matters, and the detail is folded away. */
+  why?: string;
   /** For changes to files. */
   diff?: DiffLine[];
   yes: string;
@@ -271,6 +273,8 @@ export interface VoiceModel {
   folder?: string;
   /** What is left on that disk, null if that is not known. */
   free?: number | null;
+  /** The folder is one of the user's own: its files are never deleted. */
+  theirs?: boolean;
 }
 
 /** A newer version on its way in, as the user asked for.

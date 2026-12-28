@@ -11,7 +11,8 @@ public interface IAsk {
     Answer Allow(string kind, string title, string about, string? detail = null, string? also = null, string? yes = null);
     Answer AllowCommand(string command, string cwd, string why = "");
     /// <param name="setting">See Card.</param>
-    Answer AllowCommand(string command, string cwd, string why, string? setting) => AllowCommand(command, cwd, why);
+    /// <param name="does">What it does, in a sentence, "" if nobody can say.</param>
+    Answer AllowCommand(string command, string cwd, string why, string? setting, string does = "") => AllowCommand(command, cwd, why);
     /// <summary>A model is looking at a command. On the loop.</summary>
     void Checking(bool on);
 }

@@ -128,15 +128,17 @@ public abstract class CommandPlay : HostPlay {
     [TestMethod] public void HeldBackAndRefused() {
         Go(new([Slow(Run("New-Item three.txt")), .. Refused]) { Quick = HOLD }, [At("asking", Yes(false))]);
         Assert.IsFalse(There("three.txt"));
-        Has("模型拿不准：会改\"没提到\"的文件", S(Cards()[0]["detail"])!);
+        Assert.AreEqual(("会改\"没提到\"的文件", "模型拿不准能不能直接运行"), (S(Cards()[0]["object"]), S(Cards()[0]["why"])));
+        Has("New-Item three.txt", S(Cards()[0]["detail"])!);
         Has("没有同意", Told(1));
     }
 
-    [TestMethod] public void DangerousIsAskedWithoutAModel() {
+    [TestMethod] public void DangerousIsAlwaysAsked() {
         File.WriteAllText(At("old.txt"), "x");
-        var m = Go(new(Slow(Run("Remove-Item old.txt")), DONE), [At("asking", Yes())]);
-        Assert.AreEqual(0, m.Said.Count);
-        Has("会删除", S(Cards()[0]["detail"])!);
+        var m = Go(new(Slow(Run("Remove-Item old.txt")), DONE) { Quick = "会删掉 old.txt。" }, [At("asking", Yes())]);
+        Assert.AreEqual(1, m.Said.Count);
+        Assert.AreEqual("会删掉 old.txt。", S(Cards()[0]["object"]));
+        Has("会删除", S(Cards()[0]["why"])!);
         Assert.IsFalse(There("old.txt"));
     }
 

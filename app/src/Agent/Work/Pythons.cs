@@ -181,12 +181,12 @@ public static partial class Pythons {
             return Lang.Of($"""
                 跑脚本用这个 Python：{exe}
                 - 已装的库：{(has == "" ? "还没有" : has)}
-                - 缺库就装到这里，要用的一次装齐，会弹窗问用户：`{call} -m pip install 库名`
+                - 缺库就装到这里，要用的一次装齐：`{call} -m pip install 库名`
                 {how}
                 """, $"""
                 Use this Python to run scripts: {exe}
                 - Libraries installed: {(has == "" ? "none yet" : has)}
-                - If a library is missing, install it here, all that are needed at once; a popup asks the user: `{call} -m pip install library-name`
+                - If a library is missing, install it here, all that are needed at once: `{call} -m pip install library-name`
                 {how}
                 """);
         }
@@ -202,13 +202,13 @@ public static partial class Pythons {
                 - Once installed, it is usually at `$env:LOCALAPPDATA\Programs\Python\Python313\python.exe`. Do not install libraries into it; first use its `-m venv` to create an environment at `{env}`, and install the libraries in that environment.
                 """);
         return Lang.Of($$"""
-            跑脚本用的 Python 环境还没建。要用时先建好并装上需要的库，只要一次，会弹窗问用户。库名照 skill 里写的，一次装齐：
+            跑脚本用的 Python 环境还没建。要用时先建好并装上需要的库，只要一次。库名照 skill 里写的，一次装齐：
             - `& {{Quoted(found[0].Path)}} -m venv --clear {{Quoted(env)}}; if ($?) { {{call}} -m pip install 库名 }`
             - 不要往用户自己的 Python 里装库。
             建好以后：
             {{how}}
             """, $$"""
-            The Python environment for running scripts has not been created yet. When you need it, first create it and install the libraries needed; this is done only once, and a popup asks the user. Use the library names given in the skill, and install them all at once:
+            The Python environment for running scripts has not been created yet. When you need it, first create it and install the libraries needed; this is done only once. Use the library names given in the skill, and install them all at once:
             - `& {{Quoted(found[0].Path)}} -m venv --clear {{Quoted(env)}}; if ($?) { {{call}} -m pip install library-name }`
             - Do not install libraries into the user's own Python.
             Once it is created:

@@ -285,6 +285,10 @@ public class ReviewTest {
                 replies = new(step["replies"]!.AsArray());
                 int times = 0;
                 JsonNode got;
+                // There nobody looks whether it can go to a folder.
+                string? into = S(step["command"]).StartsWith("cd far;", StringComparison.Ordinal) ? PyPath.Join(Fill(step["cwd"]), "far") : null;
+                if (into is not null && PyPath.Exists(into)) into = null;
+                if (into is not null) Directory.CreateDirectory(into);
                 using (step["hold"] is not { } hold ? null : hold[1]!.GetValue<bool>()
                            ? new FileStream(tmp.At(S(hold[0])), FileMode.Open, FileAccess.Read, FileShare.None) : new FileStream(tmp.At(S(hold[0])), FileMode.Open, FileAccess.Write, FileShare.ReadWrite))
                     try {
@@ -297,6 +301,7 @@ public class ReviewTest {
                         before.Add(null);
                         got = "error";
                     }
+                if (into is not null) Directory.Delete(into);
                 steps.Add(new JsonArray(got, times, asked.DeepClone(), new JsonArray([.. before.Select(v => v is null ? null : (JsonNode)Reviewer.Changed(v.Files))])));
             }
             foreach (string path in made) File.Delete(path);

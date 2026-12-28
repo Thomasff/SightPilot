@@ -23,6 +23,7 @@ public class CommandRunnerTest {
         public readonly List<string> Said = [];                  // to the models that review
         public readonly List<(string Command, string Why)> Cards = [];
         public readonly List<bool> Checks = [];
+        public readonly List<string> Does = [];
         public Func<string, CancellationToken, Task<string?>> Quick, Model;
         public Answer Answer = Answer.No;
         public bool Review = true, May = true, Stopped;
@@ -70,7 +71,8 @@ public class CommandRunnerTest {
             lock (Cards) Cards.Add((command, why));
             return Answer;
         }
-        Answer IAsk.AllowCommand(string command, string cwd, string why, string? setting) {
+        Answer IAsk.AllowCommand(string command, string cwd, string why, string? setting, string does) {
+            Does.Add(does);
             Settings.Add(setting);
             return ((IAsk)this).AllowCommand(command, cwd, why);
         }
@@ -123,15 +125,53 @@ public class CommandRunnerTest {
         b.Replies(Hold);
         var (ok, note, info) = await b.Run("New-Item three.txt");
         Assert.AreEqual((false, "已拦截：用户没有同意执行这条命令", "user", false), (ok, note, S(info["by"]), b.There("three.txt")));
-        Assert.AreEqual("模型拿不准：会改\"没提到\"的文件", b.Cards.Single().Why);
+        Assert.AreEqual(("模型拿不准能不能直接运行", "会改\"没提到\"的文件", 1), (b.Cards.Single().Why, b.Does.Single(), b.Said.Count));   // it said so when it judged
+        Assert.AreEqual("模型拿不准：会改\"没提到\"的文件", S(info["why"]));
     });
 
-    [TestMethod] public void DangerousIsAskedWithoutAModel() => Go(async b => {
+    /// <summary>The model only says what it does; without that the user is asked all the same.</summary>
+    [TestMethod] public void DangerousIsAlwaysAsked() => Go(async b => {
         File.WriteAllText(b.At("old.txt"), "x");
         b.Answer = Answer.Yes;
+        b.Replies("会删掉 old.txt。");
         var (ok, _, info) = await b.Run("Remove-Item old.txt");
-        Assert.AreEqual((true, 0, "user", false), (ok, b.Said.Count, S(info["by"]), b.There("old.txt")));
+        Assert.AreEqual((true, 1, "user", false), (ok, b.Said.Count, S(info["by"]), b.There("old.txt")));
         Has("会删除", b.Cards.Single().Why);
+        Assert.AreEqual("会删掉 old.txt。", b.Does.Single());
+        File.WriteAllText(b.At("old.txt"), "x");
+        b.Quick = (_, _) => throw new TimeoutException();
+        Assert.IsTrue((await b.Run("Remove-Item old.txt")).Ok);
+        Assert.AreEqual((2, ""), (b.Cards.Count, b.Does[^1]));
+        Assert.AreEqual(2, b.Checks.Count(on => on));
+    });
+
+    /// <summary>The code is folded away only where a sentence that fits stands for it.</summary>
+    [TestMethod] public void HeldBackWithoutAReasonOrWithALongOne() => Go(async b => {
+        b.Quick = (_, _) => Task.FromResult<string?>(b.Said.Count == 1 ? """{"ok":false}""" : "会新建 three.txt。");
+        Assert.IsFalse((await b.Run("New-Item three.txt")).Ok);
+        Assert.AreEqual((2, "会新建 three.txt。"), (b.Said.Count, b.Does[^1]));
+        b.Quick = (_, _) => Task.FromResult<string?>(b.Said.Count == 3 ? """{"ok":false}""" : "");
+        Assert.IsFalse((await b.Run("New-Item four.txt")).Ok);
+        Assert.AreEqual((4, "模型拿不准能不能直接运行", ""), (b.Said.Count, b.Cards[^1].Why, b.Does[^1]));
+        string most = new('长', Reviewer.TellChars);
+        foreach (var (why, does) in new[] { (most, most), (most + "了", "") }) {
+            b.Replies($$"""{"why":"{{why}}","ok":false}""");
+            Assert.IsFalse((await b.Run("New-Item five.txt")).Ok);
+            Assert.AreEqual(does, b.Does[^1]);
+            Assert.AreEqual(does == "", b.Cards[^1].Why.Contains(why));
+        }
+    });
+
+    [TestMethod] public void WordsWhileItIsSaidWhatItDoes() => Go(async b => {
+        b.Quick = async (_, cancel) => {
+            b.Stopped = true;
+            await Task.Delay(20000, cancel);
+            return "晚了";
+        };
+        double start = Clock.Now;
+        Assert.IsFalse((await b.Run("Remove-Item old.txt")).Ok);
+        Assert.AreEqual((0, 1, true), (b.Cards.Count, b.Said.Count, Clock.Now - start < 2.5));
+        Assert.AreEqual(false, b.Checks[^1]);
     });
 
     [TestMethod] public void AskAboutEach() => Go(async b => {

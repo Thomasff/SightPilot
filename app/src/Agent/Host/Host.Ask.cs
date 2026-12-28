@@ -12,19 +12,22 @@ public sealed partial class Host {
         if (!string.IsNullOrEmpty(card.Detail)) c["detail"] = card.Detail;
         if (!string.IsNullOrEmpty(card.Also)) c["also"] = card.Also;
         if (card.Setting is not null) c["setting"] = card.Setting;
+        if (!string.IsNullOrEmpty(card.Why)) c["why"] = card.Why;
         return c;
     }
 
-    public static Card CommandCard(string command, string cwd, string why = "") =>
-        new("action", Lang.Of("运行这条命令？", "Run this command?"), cwd, Fenced(command) + (why != "" ? "\n\n" + WhyAsked(why) : ""));
+    /// <param name="does">What it does, in a sentence. The code is folded away then: few would read it.</param>
+    public static Card CommandCard(string command, string cwd, string why = "", string does = "") => does != "" && why != ""
+        ? new("action", Lang.Of("运行这条命令？", "Run this command?"), does, $"{Fenced(command)}\n\n{Lang.Of("在这个文件夹里运行：", "Runs in this folder: ")}\n{Fenced(cwd, "text")}", Why: why)
+        : new("action", Lang.Of("运行这条命令？", "Run this command?"), cwd, Fenced(command) + (why != "" ? "\n\n" + WhyAsked(why) : ""));
 
     internal static string WhyAsked(string why) => Lang.Of("**为什么问你**：", "**Why you are asked**: ") + why;
 
     /// <summary>A command where Markdown is shown.</summary>
-    internal static string Fenced(string command) {
+    internal static string Fenced(string command, string kind = "powershell") {
         string fence = "```";
         while (command.Contains(fence)) fence += "`";   // nothing in the command may end the block it is shown in
-        return $"{fence}powershell\n{command}\n{fence}";
+        return $"{fence}{kind}\n{command}\n{fence}";
     }
 
     void Decide(string? ident, Answer yes) {

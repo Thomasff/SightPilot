@@ -49,8 +49,8 @@ public sealed class Toolkit(string who, Tools tools, Shell shell, IAsk ui, IRead
                 + "in the background, and the result gives its id. Write only what the task needs; what the user did not allow must not be tried again in another form. "
                 + "Environment variables whose name looks like a key or whose value contains a password are not passed to the command"),
             ["command", "cwd"],
-            ("command", "string", Lang.Of("PowerShell 语句，本身就在 Windows PowerShell 5.1 里执行：不要再套一层 powershell -Command，也没有 && 和 ||",
-                "PowerShell statements, which already run in Windows PowerShell 5.1: do not wrap them in another powershell -Command, and there is no && or ||")),
+            ("command", "string", Lang.Of("PowerShell 语句，本身就在 Windows PowerShell 5.1 里执行：不要再套一层 powershell -Command，也不要先写成脚本文件再运行，也没有 && 和 ||",
+                "PowerShell statements, which already run in Windows PowerShell 5.1: do not wrap them in another powershell -Command or write them to a script file first and run that, and there is no && or ||")),
             ("cwd", "string", Lang.Of("在哪个文件夹里运行", "The folder to run it in")),
             ("changes", "array", Lang.Of("会改动的已有文件的完整路径，好先存一份原文。能用 write、edit 改的就用它们",
                 "Full paths of the existing files it will change, so that the originals are saved first. If write or edit can make the change, use them")),

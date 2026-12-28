@@ -23,7 +23,7 @@ public sealed class Ui(Host host, Signal over) : IUi {
 
     public Answer AllowCommand(string command, string cwd, string why = "") => Allow(Host.CommandCard(command, cwd, why));
 
-    public Answer AllowCommand(string command, string cwd, string why, string? setting) => Allow(Host.CommandCard(command, cwd, why) with { Setting = setting });
+    public Answer AllowCommand(string command, string cwd, string why, string? setting, string does = "") => Allow(Host.CommandCard(command, cwd, why, does) with { Setting = setting });
 
     public bool ReviewsMessages => host.ReviewsMessages;
 

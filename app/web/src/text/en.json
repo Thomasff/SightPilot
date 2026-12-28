@@ -455,7 +455,9 @@
     "answered": "Answered",
     "how": "Click a button, or say what's on it",
     "enter": "Press Enter to choose “{{button}}”",
-    "permissions": "Permissions"
+    "permissions": "Permissions",
+    "why": "Why you are asked: {{why}}",
+    "code": "Show the code"
   },
   "changes": {
     "count_one": "Changed 1 file",
@@ -1302,6 +1304,7 @@
     "free": "Saved here, {{size}} free on this drive",
     "noRoom": "Only {{size}} free on this drive, which is not enough. Choose another folder",
     "deleting": "You will have to download it again before you can talk. “Always listening” is turned off too",
+    "leaving": "The model is in a folder of your own: it is only no longer used, and its files stay. You will have to download it again or choose that folder again before you can talk. “Always listening” is turned off too",
     "first": "Download the speech model first, then turn on “Always listening”.",
     "ask": "To talk, download the speech model first. It's about {{size}}, and only needed once.",
     "notNow": "Not now",

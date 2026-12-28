@@ -184,6 +184,9 @@ public class PythonsTest {
         return all.GetValueOrDefault;
     }
 
+    /// <summary>There the user is asked before anything is installed.</summary>
+    static string AsPython(string text) => text.Replace("要用的一次装齐：", "要用的一次装齐，会弹窗问用户：").Replace("只要一次。", "只要一次，会弹窗问用户。");
+
     [TestMethod] public void MadeUpFolders() => Golden.Check("pythons_find", q => {
         using var dir = new TempFolder();
         JsonNode Swap(JsonNode o, string from, string to) => PyJson.Parse(PyJson.Write(o, ascii: false).Replace(from.Replace("\\", "\\\\"), to.Replace("\\", "\\\\")))!;
@@ -194,6 +197,6 @@ public class PythonsTest {
         List<Pythons.Found> Find() => Pythons.Find(q[2]!.AsArray().Select(S), Pythons.FromPath(env), Pythons.FromConda(env));
         return Swap(List([Texts(Pythons.FromPath(env)), Texts(Pythons.FromConda(env)), Rows(Find()), Pythons.Base(made),
             List(Pythons.Libs(made).OrderBy(l => l.Key, Comparer<string>.Create(PyText.Compare)).Select(l => Texts([l.Key, l.Value]))),
-            Texts([Pythons.Describe(made, Find), Pythons.Describe(dir.At("none"), Find)])]), dir.Path, "<dir>");
+            Texts([AsPython(Pythons.Describe(made, Find)), AsPython(Pythons.Describe(dir.At("none"), Find))])]), dir.Path, "<dir>");
     });
 }
