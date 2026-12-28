@@ -21,19 +21,36 @@ public static partial class Replies {
     private static partial Regex CheckSlip();
     [GeneratedRegex(@"(?:^|\n)\s*用户(?:插话)?(?:（语音）)?[：:].*|(?:^|\n)\s*(?:The user|[Uu]ser)(?: says)?(?: ?\(voice\))?:.*", RegexOptions.Singleline)]
     private static partial Regex MadeUp();
+    [GeneratedRegex(@"^( *)\d+\| ")]
+    private static partial Regex LineNumber();
 
     /// <summary>The lines that went (- ) and came (+ ), in order; null when that is no shorter than the text after, or
-    /// when that keeps too few of its lines: a new page reads better whole.</summary>
+    /// when that keeps too few of its lines: a new page reads better whole. Lines of a text (see View.DocLines) are the same
+    /// whatever their numbers: one more at the top moves those of all others, which is told in a word.</summary>
     public static string? ViewDelta(string before, string after) {
         List<string> old = PyText.Lines(before), now = PyText.Lines(after);
-        var left = old.CountBy(x => x).ToDictionary();
+        List<string> was = old.ConvertAll(Unnumbered), are = now.ConvertAll(Unnumbered);
+        var left = was.CountBy(x => x).ToDictionary();
         // Comparing pages with little in common is slow, and the lines they share bound what can be kept.
-        if (now.CountBy(x => x).Sum(x => Math.Min(x.Value, left.GetValueOrDefault(x.Key))) < JumpKeep * now.Count) return null;
-        var diff = Difflib.Ndiff(old, now);
-        int kept = diff.Count(x => x.StartsWith("  ", StringComparison.Ordinal));
-        string text = string.Join('\n', diff.Where(x => x[..2] is "+ " or "- "));
+        if (are.CountBy(x => x).Sum(x => Math.Min(x.Value, left.GetValueOrDefault(x.Key))) < JumpKeep * now.Count) return null;
+        int i = 0, j = 0, kept = 0;
+        bool moved = false;
+        var lines = new List<string>();
+        foreach (string x in Difflib.Ndiff(was, are)) {
+            string mark = x[..2];
+            if (mark == "- ") lines.Add(mark + old[i++]);
+            else if (mark == "+ ") lines.Add(mark + now[j++]);
+            else if (mark == "  ") {
+                kept++;
+                moved |= old[i++] != now[j++];
+            }
+        }
+        if (moved) lines.Add(Lang.Of("（其余带行号的行只是行号变了，文字没变）", "(Of the other numbered lines only the numbers changed, not the text)"));
+        string text = string.Join('\n', lines);
         return PyText.Len(text) >= PyText.Len(after) || kept < JumpKeep * now.Count ? null : text;
     }
+
+    static string Unnumbered(string line) => LineNumber().Replace(line, "$1| ");
 
     /// <summary>What was said and done earlier in the conversation, the latest that fits; "" for nothing.</summary>
     /// <param name="whole">Nothing is left out, and it holds what else was told of the apps and a summary, see PastNotes.</param>

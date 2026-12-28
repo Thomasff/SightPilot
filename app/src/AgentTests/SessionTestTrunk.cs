@@ -401,6 +401,17 @@ public sealed class SessionTestViews : SessionTests {
     }
 
     [TestMethod]
+    public void Numbers_that_only_moved_are_no_changes() {
+        static string Page(params string[] lines) => "- 文档 \"甲\" [焦点]\n" + string.Join('\n', lines.Select((x, i) => $"  {i + 1}| {x}"));
+        string[] text = [.. Enumerable.Range(0, 30).Select(i => $"第 {i} 句")];
+        s.Screen(Page(text));
+        Assert.AreEqual("界面 2：界面 1 按下面改动（- 去掉，+ 加上）\n+   1| 新的\n（其余带行号的行只是行号变了，文字没变）", s.Screen(Page(["新的", .. text])));
+        Assert.AreEqual("界面 3：界面 2 按下面改动（- 去掉，+ 加上）\n-   1| 新的\n-   4| 第 2 句\n+   3| 改了\n（其余带行号的行只是行号变了，文字没变）",
+            s.Screen(Page([.. text.Take(2), "改了", .. text.Skip(3)])));
+        Assert.AreEqual("界面 4：界面 3 按下面改动（- 去掉，+ 加上）\n-   3| 改了\n+   3| 第 2 句", s.Screen(Page(text)));   // no number moved
+    }
+
+    [TestMethod]
     public void Full_again_after_many_changes() {
         s.Screen(tree);
         var heads = Enumerable.Range(1, 11).Select(i => Head(Change(i))).ToList();
