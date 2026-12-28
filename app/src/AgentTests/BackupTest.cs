@@ -121,6 +121,15 @@ public sealed class BackupTest : IDisposable {
         Assert.AreEqual("x", Read(p));
     }
 
+    [TestMethod] public void WithoutARecycleBinItSaysSo() {
+        t = new([root], new() { Ask = Ask, Backup = b, Bin = _ => false }) { Turn = "t1" };
+        string p = Path.Combine(root, "new.txt");
+        t.Write(p, "x");
+        StringAssert.Contains(t.Restore(p), "没有进回收站");
+        b.Redo(Last());
+        Assert.AreEqual("x", Read(p));
+    }
+
     [TestMethod] public void WhatTheUserChangedSinceIsAskedAbout() {
         string p = F("a.txt", "one\ntwo\n");
         t.Read(p);

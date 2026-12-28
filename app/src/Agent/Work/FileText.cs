@@ -123,7 +123,10 @@ public static partial class FileText {
         string tmp = Path.Combine(PyPath.DirName(path), $"~{Path.GetRandomFileName()[..8]}.tmp");   // short, as ReplaceFile takes no long paths
         var f = new FileStream(tmp, FileMode.CreateNew, FileAccess.Write);
         try {
-            using (f) fill(f);   // what is still in its buffer may not fit on the disk either
+            using (f) {   // what is still in its buffer may not fit on the disk either
+                fill(f);
+                f.Flush(true);   // else the name may be there after a power cut and the text not
+            }
             // Unlike a rename this keeps who may open the file and its attributes.
             if (!old || !ReplaceFile(path, tmp, null, 0, 0, 0)) File.Move(tmp, path, true);
         } catch {

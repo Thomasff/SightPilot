@@ -295,6 +295,21 @@ public sealed class VoiceModel : IService, IDisposable {
 
     static bool Same(string a, string b) => string.Equals(Path.TrimEndingDirectorySeparator(a), Path.TrimEndingDirectorySeparator(b), StringComparison.OrdinalIgnoreCase);
 
+    /// <summary>Also by another name, as over a link: moved there, the files would be deleted. What is put into one is in the other.</summary>
+    bool OneFolder(string a, string b) {
+        if (Same(a, b)) return true;
+        if (!Directory.Exists(a) || !Directory.Exists(b)) return false;
+        string name = $".{Guid.NewGuid():n}";
+        try {
+            File.WriteAllText(Path.Combine(b, name), "");
+            return File.Exists(Path.Combine(a, name));
+        } catch (Exception e) when (e is IOException or UnauthorizedAccessException) {   // nothing can be deleted there either
+            return false;
+        } finally {
+            Forget([Path.Combine(b, name)]);
+        }
+    }
+
     bool Usual(string folder) => models.Any(m => Same(folder, Path.Combine(standard, m.Folder)));
 
     /// <summary>We made it. In any other folder the files are the user's: they are copied from there, not moved.</summary>
@@ -308,7 +323,7 @@ public sealed class VoiceModel : IService, IDisposable {
         var next = In(Usual(chosen) ? null : chosen);
         if (!Usual(chosen) && !Same(Path.GetFileName(chosen), Own) && !Best(next).Complete) next = In(Path.Combine(chosen, Own));
         string to = next[Array.IndexOf(sets, files)].Folder;
-        if (Same(to, Folder) || Same(chosen, Folder)) return;
+        if (OneFolder(to, Folder) || OneFolder(chosen, Folder)) return;
 
         stop?.Cancel();   // a download goes on there
         await work;

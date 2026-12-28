@@ -2,7 +2,7 @@
 // Run: npm test   (build first: dotnet build app\src\Serve)
 import assert from "node:assert/strict";
 import { createHash, randomBytes } from "node:crypto";
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
@@ -150,6 +150,15 @@ test("by itself it looks once a day, if it may", async (t) => {
   assert.deepEqual(await asked({ welcomed: true }, hours(24 * 365)), [1, "0.2.0"], "the clock was wrong");
   assert.deepEqual(await asked({ welcomed: false }), [0, undefined], "not before the first-run page is done");
   assert.deepEqual(await asked({ welcomed: true, updates: { auto: false } }), [0, undefined]);
+});
+
+test("an installer that is no newer than this is deleted, one to go on with is not", async (t) => {
+  const g = await github(t), home = newHome(t), folder = join(home, "update");
+  mkdirSync(folder);
+  const names = [`SightPilot-${VERSION}-Setup.exe`, "SightPilot-0.0.1-Setup.exe.part", `SightPilot-${NEXT}-Setup.exe.part`, "SightPilot-x.txt"];
+  for (const n of names) writeFileSync(join(folder, n), "x");
+  await core(t, home, g.url, ["--installs"]);
+  assert.deepEqual(readdirSync(folder).sort(), names.slice(2).sort());
 });
 
 test("the installer is downloaded, checked and started when nobody is in the middle of something", async (t) => {

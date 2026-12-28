@@ -39,7 +39,12 @@ public sealed class Update : IService, IDisposable {
         (this.hub, this.updates, this.occupied, this.install) = (hub, updates, occupied, install);
         (folder, begun) = (Path.Combine(home, "update"), Path.Combine(home, "update.json"));
         try {
-            if (!File.Exists(begun)) return;
+            if (!File.Exists(begun)) {
+                // Installed by hand since. One that is newer may be gone on with.
+                foreach (string old in Directory.Exists(folder) ? Directory.GetFiles(folder, "SightPilot-*") : [])
+                    if (Version.TryParse(Path.GetFileName(old).Split('-')[1], out var v) && v <= Updates.Mine) File.Delete(old);
+                return;
+            }
             var to = Version.Parse((string)JsonNode.Parse(File.ReadAllText(begun))!["to"]!);
             File.Delete(begun);
             if (Updates.Mine >= to) {

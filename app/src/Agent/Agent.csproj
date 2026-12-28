@@ -13,7 +13,7 @@
     <RuntimeHostConfigurationOption Include="System.GC.ConserveMemory" Value="5" />
     <InternalsVisibleTo Include="SightPilot.AgentTests" />
     <InternalsVisibleTo Include="SightPilot.AgentCheck" />
-    <Compile Include="..\Core\Thoughts.cs;..\Core\Refusal.cs;..\Core\OwnThoughts.cs;..\Core\Near.cs" LinkBase="Host" />
+    <Compile Include="..\Core\Thoughts.cs;..\Core\Refusal.cs;..\Core\OwnThoughts.cs;..\Core\Near.cs;..\Core\RecycleBin.cs" LinkBase="Host" />
     <Content Include="Work\parse.ps1" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
   <!-- The library behind Voice/Silero.cs. Its C# package is not needed, and would bring the libraries for eight other systems along.

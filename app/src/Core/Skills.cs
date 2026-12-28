@@ -5,7 +5,6 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
-using Microsoft.Win32;
 
 namespace SightPilot.Core;
 
@@ -287,7 +286,7 @@ public partial class Skills : IService {
     /// <summary>Moves a folder to the recycle bin. False and nothing done where there is none, unless it may go for good.</summary>
     static bool Remove(string path, bool forever) {
         try {
-            if (TestBin is null ? HasBin(path) : Directory.Exists(TestBin)) {
+            if (TestBin is null ? RecycleBin.Takes(path) : Directory.Exists(TestBin)) {
                 if (TestBin is not null) {
                     Directory.Move(path, Path.Combine(TestBin, Path.GetFileName(path)));
                 } else {
@@ -304,18 +303,6 @@ public partial class Skills : IService {
         }
     }
 
-    /// <summary>Without one Windows would delete for good, and not say so.</summary>
-    static bool HasBin(string path) {
-        string root = Path.GetPathRoot(path)!;
-        var name = new StringBuilder(64);
-        if (root.StartsWith(@"\\") || new DriveInfo(root).DriveType != DriveType.Fixed || !GetVolumeNameForVolumeMountPoint(root, name, name.Capacity)) return false;
-        const string Settings = @"\Software\Microsoft\Windows\CurrentVersion\";
-        string volume = Regex.Match(name.ToString(), @"\{.*\}").Value;
-        return Registry.GetValue($@"HKEY_CURRENT_USER{Settings}Explorer\BitBucket\Volume\{volume}", "NukeOnDelete", 0) is not 1
-            && Registry.GetValue($@"HKEY_CURRENT_USER{Settings}Policies\Explorer", "NoRecycleFiles", 0) is not 1
-            && Registry.GetValue($@"HKEY_LOCAL_MACHINE{Settings}Policies\Explorer", "NoRecycleFiles", 0) is not 1;
-    }
-
     [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
     struct FileOperation {
         public nint Window;
@@ -330,8 +317,4 @@ public partial class Skills : IService {
 
     [DllImport("shell32.dll", CharSet = CharSet.Unicode)]
     static extern int SHFileOperation(ref FileOperation what);
-
-    [DllImport("kernel32.dll", CharSet = CharSet.Unicode)]
-    [return: MarshalAs(UnmanagedType.Bool)]
-    static extern bool GetVolumeNameForVolumeMountPoint(string root, StringBuilder name, int length);
 }

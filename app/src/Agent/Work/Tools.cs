@@ -45,6 +45,8 @@ public sealed class ToolsOptions {
     public Backup? Backup { get; init; }
     /// <summary>Folders the backup is not used for.</summary>
     public IEnumerable<string> Unsaved { get; init; } = [];
+    /// <summary>Whether a deleted file goes to the recycle bin there.</summary>
+    public Func<string, bool> Bin { get; init; } = RecycleBin.Takes;
     /// <summary>One more root, for commands that name no folder: made when needed, not backed up, and not in ShownRoots.</summary>
     public string? Temp { get; init; }
     /// <summary>Shared by all who may write the same files; taken with Monitor, and it may be taken again by who has it.</summary>
@@ -65,6 +67,7 @@ public partial class Tools {
     readonly Granted granted;
     readonly Backup? backup;
     readonly object alone;
+    readonly Func<string, bool> bin;
 
     /// <param name="roots">Folders the tools may touch.</param>
     public Tools(IEnumerable<string> roots, ToolsOptions? options = null) {
@@ -80,6 +83,7 @@ public partial class Tools {
         readableNames = [.. readable, .. more.Select(r => PyPath.NormCase(PyPath.AbsPath(r)))];
         closed = [.. options.Closed.Select(Real)];
         unsaved = [.. options.Unsaved.Select(Real), .. temp];
+        bin = options.Bin;
         (Ask, granted, backup, alone, ReadChars) = (options.Ask, options.Granted ?? new(), options.Backup, options.Lock ?? new(), options.ReadChars);
         Wide = IsWide;
     }
@@ -510,7 +514,8 @@ public partial class Tools {
         }
         Seen.TryRemove(key, out _);
         Restored(last.Id);
-        return last.Op == "new" ? Lang.Of("已撤回，这个新建的文件放进了回收站", "Reverted; the newly created file was moved to the Recycle Bin") : Lang.Of("已恢复到这次改动之前，要再改先重新 read",
+        return last.Op == "new" && !bin(p) ? Lang.Of("已撤回，这个新建的文件已经删除，没有进回收站", "Reverted; the newly created file was deleted, not moved to the Recycle Bin")
+            : last.Op == "new" ? Lang.Of("已撤回，这个新建的文件放进了回收站", "Reverted; the newly created file was moved to the Recycle Bin") : Lang.Of("已恢复到这次改动之前，要再改先重新 read",
             "Put back to how it was before this change; read it again before changing it further");
     }
 

@@ -2,7 +2,7 @@
 // Run: npm test   (build first: dotnet build app\src\Serve)
 import assert from "node:assert/strict";
 import { createHash, randomBytes } from "node:crypto";
-import { closeSync, existsSync, ftruncateSync, mkdirSync, mkdtempSync, openSync, readdirSync, readFileSync, rmSync, writeFileSync, writeSync } from "node:fs";
+import { closeSync, existsSync, ftruncateSync, mkdirSync, mkdtempSync, openSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync, writeSync } from "node:fs";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
@@ -220,6 +220,19 @@ describe("the voice model", { concurrency: 4 }, () => {
     assert.ok(!existsSync(c.at), "nothing is left behind");
     assert.equal((await c.ask("voiceModel.place", { folder: another(t) })).error, undefined);
     assert.ok(c.now.state === "ready" && whole(c, c.now.folder) && !existsSync(own));
+  });
+
+  test("the same folder by another name is no other place", async (t) => {
+    const s = await site(t), c = await core(t, [s]), real = another(t, files);
+    await c.quit();
+    rmSync(c.at, { recursive: true, force: true });
+    mkdirSync(dirname(c.at), { recursive: true });
+    symlinkSync(real, c.at, "junction");
+    const again = await core(t, [s], { folder: c.folder, home: c.home });
+    assert.equal(again.now.state, "ready");
+    assert.equal((await again.ask("voiceModel.place", { folder: real })).error, undefined);
+    assert.ok(again.now.state === "ready" && whole(again, real), "not deleted");
+    assert.deepEqual(readdirSync(real).sort(), [...Object.keys(files), "own.txt"]);
   });
 
   test("one that is there already is checked and used, and stays the user's", async (t) => {

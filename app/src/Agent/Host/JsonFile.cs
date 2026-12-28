@@ -62,7 +62,10 @@ public sealed class JsonFile(string path, Func<JsonNode?, bool> check) {
         try {
             string text = PyJson.Write(value, indent: 1);
             try {
-                File.WriteAllBytes(temp, new UTF8Encoding(false, true).GetBytes(text));
+                byte[] raw = new UTF8Encoding(false, true).GetBytes(text);
+                using var f = File.Create(temp);
+                f.Write(raw);
+                f.Flush(true);   // as in FileText.Put()
             } catch (EncoderFallbackException e) {   // half a character, as models write now and then; a ValueError there too
                 throw new ToolError($"'utf-8' codec can't encode character '\\u{(int)e.CharUnknown:x4}' in position {PyText.Len(text[..e.Index])}: surrogates not allowed", e);
             }
