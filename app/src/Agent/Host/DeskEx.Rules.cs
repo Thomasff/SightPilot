@@ -233,6 +233,9 @@ public partial class DeskEx {
         return answer != Answer.No ? null : Lang.Of($"已拦截：用户没有同意{what}", $"Blocked: the user did not allow: {what}");
     }
 
+    /// <param name="what">See MemoryWrite(), as is a.</param>
+    protected internal virtual string? AskMemory(string what, JsonObject a) => Ask(what);
+
     /// <summary>What is noted as "ok" of an answer.</summary>
     protected static JsonNode AsOk(Answer answer) => answer == Answer.Also ? "also" : answer == Answer.Yes;
 

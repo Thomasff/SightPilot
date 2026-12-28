@@ -281,6 +281,10 @@ namespace SightPilot.AgentTests;
             // The command a terminal is to run is shown in C# alone, see LiveExTest.
             if (detail is not null && (detail.StartsWith("助手输入的是下面这些", StringComparison.Ordinal) || detail.StartsWith("助手后来输入的是下面这些", StringComparison.Ordinal) || detail.StartsWith("没看到要运行什么", StringComparison.Ordinal))) detail = null;
             (detail, also) = LiveExTest.AsBefore(detail, also);
+            if (kind == "memory") {   // all of it, and what is taken out, are shown in C# alone, too
+                (title, detail) = ("记住这条？", detail!.Split("\n\n**会去掉**：")[0]);
+                if (PyText.Len(detail) > 200) detail = PyText.Slice(detail, 0, 200) + "…";
+            }
             w.Note(["allow", .. Trimmed(new(kind, title, about, detail, also)).Select(x => x?.DeepClone())]);
             var all = w.S["answers"]!.AsArray();
             var said = all[w.Asked++ % all.Count];

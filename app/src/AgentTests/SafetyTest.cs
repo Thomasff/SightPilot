@@ -242,6 +242,19 @@ namespace SightPilot.AgentTests;
         })]);
     }
 
+    [TestMethod] public void WhatIsWrittenInTheMemoryCanBeTakenBack() {
+        using var home = new TempFolder();
+        Directory.CreateDirectory(home.At("history/k1"));   // as the interface does
+        string p = home.Put("memory/偏好.md", "用中文\n少说话\n");
+        Play(new(), [At(0, () => {
+            var tools = host.Jobs.Tools("k1", new Trusts());
+            tools.Read(p);
+            tools.Write(p, "用英文\n");
+            tools.Restore(p);
+            Assert.AreEqual("用中文\n少说话\n", File.ReadAllText(p));
+        })], setup: Obj(("home", home.At("memory"))));
+    }
+
     /// <summary>Neither the interface nor a file nor a model hears of it, also where the service refuses it.</summary>
     [TestMethod] public void TheKeyOfTheModelGoesNowhereElse() {
         const string Key = "sk-made-up-0123456789";

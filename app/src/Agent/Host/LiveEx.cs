@@ -166,6 +166,10 @@ public partial class LiveEx : DeskEx, IOverlay {
             if (lasting is not null && answer == Answer.Also) Allowed.Steps.Add(lasting.Key);
             if (menu is not null && answer != Answer.No) agreed = new(what, Pays ? menu with { By = null } : menu, Clock.Now);   // a payment is asked about each time
         }
+        return Answered(what, answer);
+    }
+
+    string? Answered(string what, Answer answer) {
         Asks.Add(new() { ["what"] = what, ["ok"] = AsOk(answer) });
         return answer != Answer.No ? null : Lang.Of($"已拦截：用户没有同意{what}", $"Blocked: the user did not allow: {what}");
     }
@@ -213,13 +217,38 @@ public partial class LiveEx : DeskEx, IOverlay {
         return new("memory", Lang.Of("记住这条？", "Remember this?"), path.StartsWith(start, StringComparison.Ordinal) ? path[start.Length..] : path, what[(at + end.Length)..]);
     }
 
+    /// <summary>All of the text, where MemoryWrite() has only its beginning.</summary>
+    static Card WholeMemory(string what, JsonObject a) => MemoryCard(what) with { Detail = Text(a[Text(a["do"]) == "write" ? "content" : "new"]) };
+
+    protected internal override string? AskMemory(string what, JsonObject a) {
+        var card = WholeMemory(what, a);
+        if (Lost(a) is { Length: > 0 } lost)
+            card = card with { Title = Lang.Of("改这条记忆？", "Change this memory?"), Detail = $"{card.Detail}\n\n{Lang.Of("**会去掉**：", "**Taken out**:")}\n\n{Host.Fenced(lost, "text")}" };
+        return Answered(what, ui.Allow(card));
+    }
+
+    /// <summary>The lines that are there now and will not be any more.</summary>
+    static string Lost(JsonObject a) {
+        string was = "", now;
+        if (Text(a["do"]) == "edit") {
+            (was, now) = (Text(a["old"]) ?? "", Text(a["new"]) ?? "");
+        } else {
+            now = Text(a["content"]) ?? "";
+            try {
+                if (Text(a["path"]) is { } path && PyPath.IsFile(path)) was = FileText.Lines(PyPath.RealPath(path)).Text;
+            } catch (Exception e) when (FileErrors.Any(e) || e is ToolError) { }   // then it is not written either
+        }
+        HashSet<string> stay = [.. now.Split('\n').Select(PyText.Strip)];
+        return string.Join('\n', was.Split('\n').Select(x => x.TrimEnd('\r')).Where(x => PyText.Strip(x) != "" && !stay.Contains(PyText.Strip(x))));
+    }
+
     public override bool HasPreview => true;
 
     public override Card? Preview(JsonObject a) {
         string? text = Text(a["do"]) switch { "write" => "content", "edit" => "new", _ => null };
         if (text is null || !a.ContainsKey("path") || !a.ContainsKey(text)) return null;
         if (Text(a["path"]) is { } path) (a = (JsonObject)a.DeepClone())["path"] = Filed(path);
-        return MemoryWrite(a) is { } what ? MemoryCard(what) : null;
+        return MemoryWrite(a) is { } what ? WholeMemory(what, a) : null;
     }
 
     void IOverlay.Show(Rect? rect, bool boxed, string text, IReadOnlyList<Rect>? many) => ui.Mark(rect, text, many);

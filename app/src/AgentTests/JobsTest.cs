@@ -569,6 +569,13 @@ namespace SightPilot.AgentTests;
         Same([busy], Directory.GetFiles(folder.At("temp/SightPilot/k1"), "*", SearchOption.AllDirectories));
     }
 
+    [TestMethod] public void NotesThatWereReplacedAreKeptForAWhile() {
+        string Put(int days) => folder.Put($".SightPilot/memory-replaced/{DateTime.Now.AddDays(-days):yyyyMMdd}-120000-1 标题.md", "x");
+        string old = Put(40), fresh = Put(20), other = folder.Put(".SightPilot/memory-replaced/别的.md", "x");
+        Go(new([Slow(null, null, NoPlan)]), [At(1.0, Nothing)]);
+        Assert.AreEqual((false, true, true), (File.Exists(old), File.Exists(fresh), File.Exists(other)));
+    }
+
     [TestMethod] public void ClosingTheAppLeavesItToBeGoneOnWith() {
         Go(new([Hand(("task", "改端口"))], Read().After(5)), [At(0.6, Leave)]);
         Assert.AreEqual("left", new Crew(Path.Join(home, "history", "k1"), null).Get("a1").State);

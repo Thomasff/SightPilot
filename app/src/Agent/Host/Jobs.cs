@@ -113,6 +113,11 @@ public sealed partial class Jobs(Host host) {
                 try {
                     if (DaysOld(f) > KeepDays) File.Delete(f);
                 } catch (Exception e) when (FileErrors.Any(e)) { }
+            foreach (string f in Inside(PyPath.Join(home, "memory-replaced")))   // see Lessons.PutAway(): the name begins with the day
+                try {
+                    if (DateTime.TryParseExact(PyText.Slice(PyPath.BaseName(f), 0, 8), "yyyyMMdd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var day)
+                        && (DateTime.Now - day).TotalDays > KeepDays + 1) File.Delete(f);
+                } catch (Exception e) when (FileErrors.Any(e)) { }
             // Another SightPilot with a history of its own uses the same folder: how old a folder is counts, not whether we know its conversation.
             foreach (string d in Inside(scratch).Where(d => Name().IsMatch(PyPath.BaseName(d))))
                 try {
@@ -225,7 +230,7 @@ public sealed partial class Jobs(Host host) {
         return new([.. Trusted(), .. mine], new() {
             Protected = memory is null ? [] : [PyPath.Join(memory, "rules")],
             Readable = [.. folder is null ? [] : (string[])[PyPath.Join(folder, "outputs")], .. Skills()?.Folders() ?? []],
-            Closed = Home() is { } home ? [home] : [], Ask = ui.Allow, Granted = allowed, Backup = Backup(conversation), Lock = writing, Unsaved = mine,
+            Closed = Home() is { } home ? [home] : [], Ask = ui.Allow, Granted = allowed, Backup = Backup(conversation), Lock = writing, Unsaved = who == "" ? [] : mine,
             Temp = who == "" && folder is not null ? Scratch(conversation!) : null,
             ReadChars = who == "" ? MainRead : new ToolsOptions().ReadChars,
         }) { By = who, Restored = ident => host.Loop.Soon(() => Refile(conversation, ident)) };

@@ -407,7 +407,7 @@ public partial class DeskEx {
         if (Str(a["path"]) is { } path) (a = (JsonObject)a.DeepClone())["path"] = Filed(path);
         // The prompt alone did not keep unasked memories out of the task. The user may take their time.
         if (MemoryWrite(a) is { Length: > 0 } what) {
-            if (await Task.Run(() => Ask(what)) is { } refusal)
+            if (await Task.Run(() => AskMemory(what, a)) is { } refusal)
                 return new(false, refusal + Lang.Of("，这条不要再写，接着做任务", ". Do not write this one again, go on with the task"));
             a = await Task.Run(() => AsTheirs(a));
         }

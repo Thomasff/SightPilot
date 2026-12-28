@@ -1010,6 +1010,24 @@ class LiveApps(Windows windows) : Apps(windows) {
         CollectionAssert.AreEqual(new[] { new Card("memory", "记住这条？", @"写入 M\偏好.md", "用中文") }, ui.Asked);
     }
 
+    [TestMethod] public void MemoryConfirmShowsAllOfItAndWhatIsTakenOut() {
+        using var home = new TempFolder();
+        var e = Ex();
+        e.Home = home.Path;
+        string text = "用中文\n" + new string('长', 300) + "尾";
+        string? Asked(JsonObject a) => e.AskMemory(e.MemoryWrite(a)!, a);
+        Assert.IsNull(Asked(Do("write", ("path", home.At("新.md")), ("content", text))));
+        Assert.AreEqual(new Card("memory", "记住这条？", @"写入 M\新.md", text), ui.Asked[^1]);
+        Asked(Do("write", ("path", home.Put("偏好.md", "用中文\r\n少说话\r\n")), ("content", text)));
+        Assert.AreEqual(new Card("memory", "改这条记忆？", @"写入 M\偏好.md", text + "\n\n**会去掉**：\n\n```text\n少说话\n```"), ui.Asked[^1]);
+        Asked(Do("edit", ("path", home.At("偏好.md")), ("old", "少说话"), ("new", "")));
+        Has("少说话", ui.Asked[^1].Detail ?? "");
+        ui.Answer = Answer.No;
+        var no = Asked(Do("write", ("path", home.At("新.md")), ("content", text)));
+        Has("用户没有同意", no ?? "");
+        Assert.IsFalse(no!.Contains('尾'));   // the model knows what it wrote
+    }
+
     static JsonObject Message(string text, bool cut = false, params string[] files) => new() {
         ["sends"] = true, ["to"] = new JsonArray("张三"), ["text"] = text, ["files"] = new JsonArray([.. files.Select(f => (JsonNode)f)]), ["cut"] = cut,
     };
